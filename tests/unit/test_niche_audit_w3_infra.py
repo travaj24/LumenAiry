@@ -724,12 +724,13 @@ class TestA5DeepNbytesViewAccounting:
 # =========================================================================
 
 _A6_CHILD = r"""
-import sys, tracemalloc
+import sys, json, tracemalloc
 import numpy as np
 N = int(sys.argv[1]); dt = sys.argv[2]
 import lumenairy as la
 from lumenairy.propagators.asm import angular_spectrum_propagate
 E = np.ones((N, N), dtype=np.dtype(dt))
+mods0 = set(sys.modules)
 tracemalloc.start()
 tracemalloc.reset_peak()
 b = tracemalloc.get_traced_memory()[0]
@@ -745,11 +746,40 @@ for _ in range(3):
     del out
 tracemalloc.stop()
 print(cold, max(peaks), la.estimate_asm_memory(N, dt))
+# The modules the FIRST call imported, in import order.
+print(json.dumps([m for m in sys.modules if m not in mods0]))
+"""
+
+#: Same set-up as ``_A6_CHILD`` up to the call, then imports exactly the
+#: modules the first call imported (read from stdin) and reports the bytes
+#: they leave resident under tracemalloc -- the one-time import cost the
+#: first call pays in THIS environment.  A name the first call registered
+#: that cannot be imported on its own (a Cython runtime module such as
+#: ``_cython_3_1_5``) is loaded by its owner anyway and is skipped.
+_A6_IMPORT_CHILD = r"""
+import sys, json, importlib, tracemalloc
+import numpy as np
+N = int(sys.argv[1]); dt = sys.argv[2]
+import lumenairy as la
+from lumenairy.propagators.asm import angular_spectrum_propagate
+E = np.ones((N, N), dtype=np.dtype(dt))
+mods = json.loads(sys.stdin.read())
+tracemalloc.start()
+b = tracemalloc.get_traced_memory()[0]
+for m in mods:
+    if m in sys.modules:
+        continue
+    try:
+        importlib.import_module(m)
+    except ModuleNotFoundError:
+        pass
+print(tracemalloc.get_traced_memory()[0] - b)
 """
 
 
-def _measure_asm_peak(n_grid, dtype):
-    """Fresh-interpreter (cold, first-call) and steady-state ASM peaks."""
+def _measure_asm_first_call(n_grid, dtype):
+    """Fresh-interpreter cold first-call peak, steady-state peak, estimate
+    and the list of modules the first call imported."""
     proc = subprocess.run(
         [sys.executable, '-c', _A6_CHILD, str(n_grid), dtype],
         # stdin named explicitly (WP-A15a section 2.10): under pytest's
@@ -760,8 +790,28 @@ def _measure_asm_peak(n_grid, dtype):
         stdin=subprocess.DEVNULL, capture_output=True, text=True,
         timeout=600)
     assert proc.returncode == 0, proc.stderr[-2000:]
-    cold, steady, est = (int(v) for v in proc.stdout.split())
+    import json
+    first, mods = proc.stdout.splitlines()[-2:]
+    cold, steady, est = (int(v) for v in first.split())
+    return cold, steady, est, json.loads(mods)
+
+
+def _measure_asm_peak(n_grid, dtype):
+    """Fresh-interpreter (cold, first-call) and steady-state ASM peaks."""
+    cold, steady, est, _ = _measure_asm_first_call(n_grid, dtype)
     return cold, steady, est
+
+
+def _measure_first_call_import_bytes(n_grid, dtype, modules):
+    """Resident bytes of importing ``modules`` in a fresh interpreter set
+    up like ``_A6_CHILD`` (see ``_A6_IMPORT_CHILD``)."""
+    import json
+    proc = subprocess.run(
+        [sys.executable, '-c', _A6_IMPORT_CHILD, str(n_grid), dtype],
+        input=json.dumps(modules), capture_output=True, text=True,
+        timeout=600)
+    assert proc.returncode == 0, proc.stderr[-2000:]
+    return int(proc.stdout.split()[-1])
 
 
 # ---------------------------------------------------------------------------
@@ -779,8 +829,37 @@ def _measure_asm_peak(n_grid, dtype):
 # whole of the difference.  The cold peak is a ``tracemalloc`` COUNT, not a
 # wall-clock or RSS reading (0.003 % over 5 fresh interpreters per point when
 # last checked), so these are model constants, not noisy samples.
-_A6_COLD_FIXED_BYTES = 49.61 * 1024 * 1024
+#
+# RE-MEASURED 2026-12-08 on the Windows development box (CPython 3.14.6,
+# numpy 2.4.4, scipy 1.17.1, pyfftw 0.15.1, jax 0.11.0, cupy-cuda12x 14.0.1,
+# dask 2026.3.0, numexpr 2.14.1) with an accounting of what F IS.  The first
+# call on a NumPy field imports every optional backend it probes, and F is the
+# memory those imports leave resident: ``is_jax_array`` imports jax (36.67 MiB
+# alone), ``is_cupy_array`` imports cupy (6.85 MiB alone), the FFT plan imports
+# pyfftw, whose ``interfaces`` package imports dask (19.34 MiB alone), and the
+# transfer function imports numexpr (0.29 MiB).  Together, with their shared
+# dependencies counted once, they leave 55 447 180 B = 52.88 MiB resident, and
+# the measured cold peak is that plus 96.01 B/px to within 55 kB (0.07 % at
+# N = 512, 0.04 % at N = 1024).  The slope is the library's own allocation
+# profile; F is a property of the INSTALLED optional packages, not of the
+# library, so the 49.61 MiB fitted on 2026-09-12 could not be reproduced here:
+# the library as of that date (fa13469f) reads F = 65.8 MiB on this box today,
+# and none of the packages the first call imports has been updated on this box
+# since before that date.  The calibration environment carried a
+# different optional-package set.  The value below is this box's import cost;
+# the per-run check in ``test_est_bounds_measured_first_call_peak`` measures
+# the import cost of the environment it runs in instead of trusting either
+# number.
+_A6_COLD_FIXED_BYTES = 52.88 * 1024 * 1024
 _A6_COLD_SLOPE_B_PER_PX = {'complex128': 96.01, 'complex64': 48.01}
+
+#: Relative tolerance of ``cold == import_cost + slope * N^2``.  The residual
+#: is the first call's small non-array allocations (cache entries, plan
+#: metadata): 55 kB, constant in N, on the box above -- 0.07 % of the N = 512
+#: peak.  0.5 % (390 kB at N = 512) is seven times that, and is a third of the
+#: smallest regression the check exists to see: one extra resident
+#: complex128 grid is 16 B/px, 5.2 % of the N = 512 peak.
+_A6_COLD_MODEL_REL = 0.005
 
 #: Upper (tightness) bar on ``estimate_asm_memory / measured cold peak``.
 #:
@@ -791,6 +870,7 @@ _A6_COLD_SLOPE_B_PER_PX = {'complex128': 96.01, 'complex64': 48.01}
 #: the larger of the two endpoints:
 #:
 #:     F_est / F_meas  = 53 MiB / 49.61 MiB            = 1.0683
+#:                       (52.88 MiB re-measured 2026-12-08: 1.0023)
 #:     s_est / s_meas  = 101.6 / 96.01   (complex128)  = 1.0582
 #:                     =  53.6 / 48.01   (complex64)   = 1.1164
 #:
@@ -839,8 +919,9 @@ class TestA6EstimateAsmMemory:
 
         The A-6 contract is that the estimate BOUNDS the cold first-call
         peak, so the constant must not fall below the measured import cost
-        (:data:`_A6_COLD_FIXED_BYTES`, 49.61 MiB, fitted 2026-09-12 with
-        ``scipy.fft`` loading on first use) -- that
+        (:data:`_A6_COLD_FIXED_BYTES`: 49.61 MiB fitted 2026-09-12 with
+        ``scipy.fft`` loading on first use; 52.88 MiB re-measured on the
+        development box 2026-12-08, see that constant's accounting) -- that
         is the lower bar and it is the fail-safe direction.
 
         The UPPER bar is what was missing and what let the estimate drift:
@@ -1001,8 +1082,22 @@ class TestA6EstimateAsmMemory:
         (0.888 at N=512, 0.972 at N=1024).  The constant is 53 MiB
         (6.8 % over the worst fit) and the model constants above are
         re-fitted; the fence is unchanged because the complex64 slope
-        endpoint still sets it."""
-        cold, steady, est = _measure_asm_peak(n_grid, dtype)
+        endpoint still sets it.
+
+        2026-12-08: the dated model failed on the development box --
+        80 685 242 B against 77 188 301 B at N=512, 156 187 897 against
+        152 693 637 at N=1024, the same +3.50 MB at both N, so a
+        fixed-term difference.  The fixed term turned out to be nothing but
+        the resident memory of the optional backends the first call imports
+        (jax, cupy, pyfftw + dask, numexpr; accounting at
+        :data:`_A6_COLD_FIXED_BYTES`), i.e. a property of what is installed.
+        A dated constant cannot pin that across environments, so the cold
+        peak is now checked against ``import_cost + slope * N^2`` with the
+        import cost MEASURED in a second fresh interpreter that imports
+        exactly the modules this first call imported.  The slope stays a
+        constant: it is the library's allocation profile."""
+        cold, steady, est, first_call_modules = _measure_asm_first_call(
+            n_grid, dtype)
         ratio = est / cold
         assert ratio >= 1.0, (
             f"A-6: estimate_asm_memory({n_grid}, {dtype!r}) = {est} B does "
@@ -1020,8 +1115,12 @@ class TestA6EstimateAsmMemory:
         # 2026-09-12: the Windows fence is no longer a flat 1.35.  It is
         # ``_A6_EST_OVER_COLD_MAX``, which is derived from the two model
         # constants (see that constant's derivation), and the COLD PEAK
-        # itself is checked against its dated two-term model so that a
-        # drift in the environment is attributed rather than absorbed.
+        # itself is checked against its two-term model so that a drift is
+        # attributed rather than absorbed.  2026-12-08: the model's fixed
+        # term is the import cost measured in this environment (see the
+        # docstring), so a change in what is installed is attributed to the
+        # imports and only a change in the library's own first-call
+        # allocations moves the residual.
         # Linux keeps an "absurd only" fence: the fixed term is calibrated
         # on Windows and the CI-Linux allocator retains a much smaller cold
         # peak (measured on e1fd64a: est/measured 1.46 at N=1024 to 2.63 at
@@ -1031,17 +1130,22 @@ class TestA6EstimateAsmMemory:
         import sys
         if importlib.util.find_spec('pyfftw') is not None:
             if sys.platform == 'win32':
-                predicted_cold = (_A6_COLD_FIXED_BYTES
+                imports = _measure_first_call_import_bytes(
+                    n_grid, dtype, first_call_modules)
+                predicted_cold = (imports
                                   + _A6_COLD_SLOPE_B_PER_PX[dtype]
                                   * n_grid * n_grid)
-                assert cold == pytest.approx(predicted_cold, rel=0.02), (
-                    f"A-6: the measured cold first-call peak {cold} B has "
-                    f"moved off its dated model "
-                    f"{predicted_cold:.0f} B = {_A6_COLD_FIXED_BYTES:.0f} + "
-                    f"{_A6_COLD_SLOPE_B_PER_PX[dtype]} * {n_grid}^2 "
-                    f"(measured 2026-09-12, reproducible to 0.003 %).  "
-                    f"Re-fit it and re-calibrate "
-                    f"memory._ASM_FIRST_CALL_FIXED_BYTES in the same change.")
+                assert cold == pytest.approx(predicted_cold,
+                                             rel=_A6_COLD_MODEL_REL), (
+                    f"A-6: the measured cold first-call peak {cold} B is "
+                    f"not the first call's import cost plus its arrays: "
+                    f"{predicted_cold:.0f} B = {imports} B (the "
+                    f"{len(first_call_modules)} modules it imported, "
+                    f"measured here) + {_A6_COLD_SLOPE_B_PER_PX[dtype]} * "
+                    f"{n_grid}^2; residual {cold - predicted_cold:+.0f} B.  "
+                    f"The first call's own allocations have changed: "
+                    f"re-derive the slope and re-check "
+                    f"memory.estimate_asm_memory in the same change.")
                 assert ratio <= _A6_EST_OVER_COLD_MAX, (
                     f"A-6: estimate has drifted loose (est/measured = "
                     f"{ratio:.3f} > {_A6_EST_OVER_COLD_MAX}); the bar is the "
