@@ -4,11 +4,12 @@ All notable changes to the core library are documented here.
 
 ## [Unreleased]
 
-One GUI fix and the test corrections it came with.  Eight unit tests that
-pass on CI failed on a Windows development machine with the `gui` extra
-(PySide6, pyvista) and the accelerator packages (jax, cupy) installed.  One
-of them exposed a real defect: `File > New` raised in the designer.  The
-other seven were tests that assumed the CI environment.
+One GUI fix and the test corrections it came with.  Eight unit tests
+failed on a Windows development machine with the `gui` extra (PySide6,
+pyvista) and the accelerator packages (jax, cupy) installed; on CI seven of
+them pass and one is skipped for lack of Qt.  One of them exposed a real
+defect: `File > New` raised in the designer.  The other seven were tests
+that assumed the CI environment.
 
 ### Fixed -- `File > New` raised `RuntimeError` in the designer
 
@@ -88,12 +89,24 @@ pixel to within 55 kB.  The fixed term is therefore a property of what is
 installed, not of the library.  The library as it stood when the model was
 fitted measures 65.8 MiB on the same machine today.  The test now measures
 the import cost in a second fresh interpreter that imports exactly the
-modules the first call imported, and checks the cold peak against that
-plus the per-pixel term to 0.5 %.  A change in the library's own first-call
+modules the measuring interpreter loaded, and checks the cold peak against
+that plus the per-pixel term to 0.5 %.  A recorded module that cannot be
+re-imported on its own is listed rather than fatal; it fails the test only
+if its missing memory pushes the residual past the tolerance.  A change in the library's own first-call
 allocations still fails it (one extra float32 grid, 1.4 % of the N = 512
 peak, does).  The `est >= measured` bound is unchanged and still passes
 there (1.019 at N = 512, 1.038 at N = 1024).  The check stays
-Windows-only, as before.
+Windows-only, as before.  Only the residual check adapts to the installed
+packages; the `est / measured <= 1.12` tightness fence still assumes the
+calibration package set (see below).
+
+### Known limitation
+
+- The tightness fence of `test_est_bounds_measured_first_call_peak`
+  (`est / measured <= 1.12`) assumes the first-call import cost of jax, cupy,
+  pyfftw with dask, and numexpr.  On a Windows machine with pyfftw but
+  without jax and cupy it fails (2.06 at N = 512, 1.40 at N = 1024), as it
+  does on 5.51.2.
 
 ## [5.51.2] — 2026-11-17
 
