@@ -47,7 +47,7 @@ _REPO = pathlib.Path(__file__).resolve().parents[2]
 #: The requester is the first frame outside the import machinery.
 _CHILD = r"""
 import json, sys
-PKG = sys.argv[1]
+PKG, MODE = sys.argv[1], sys.argv[2]
 requesters = []
 
 
@@ -80,15 +80,22 @@ from lumenairy.backend import array as A, to_numpy
 at_import = PKG in sys.modules
 wl, dx = 1.31e-6, 2e-6
 E = np.ones((64, 64), complex)
-la.angular_spectrum_propagate(E, 0.01, wl, dx)
-la.angular_spectrum_propagate(np.ones((512, 512), complex), 0.05, wl, dx)
-la.fresnel_propagate(E, 0.01, wl, dx)
-la.angular_spectrum_propagate_mft(E, 0.01, wl, dx, dx, 32)
-la.apply_thin_lens(E, f=0.05, wavelength=wl, dx=dx)
-la.apply_aperture(E, dx, 'circular', {'diameter': 100e-6})
-la.beam_power(E, dx)
-A.array_namespace(E)
-to_numpy(E)
+if MODE == 'first_calls':
+    la.angular_spectrum_propagate(E, 0.01, wl, dx)
+    la.angular_spectrum_propagate(np.ones((512, 512), complex), 0.05, wl, dx)
+    la.fresnel_propagate(E, 0.01, wl, dx)
+    la.angular_spectrum_propagate_mft(E, 0.01, wl, dx, dx, 32)
+    la.apply_thin_lens(E, f=0.05, wavelength=wl, dx=dx)
+    la.apply_aperture(E, dx, 'circular', {'diameter': 100e-6})
+    la.beam_power(E, dx)
+    A.array_namespace(E)
+    to_numpy(E)
+else:   # 'helpers': namespace helpers given a JAX namespace or a NumPy array
+    import jax.numpy as jnp
+    A.backend_name(jnp)
+    A.to_backend(E, jnp)
+    from lumenairy.elements import _lens_traced as LT
+    LT._get_array_module(E)
 print(json.dumps({'at_import': at_import, 'requesters': requesters,
                   'imported': PKG in sys.modules}))
 """
@@ -98,18 +105,39 @@ print(json.dumps({'at_import': at_import, 'requesters': requesters,
 def test_numpy_first_calls_do_not_import_optional_backends(pkg):
     if importlib.util.find_spec(pkg) is None:
         pytest.skip(f'{pkg} is not installed: nothing could import it')
-    proc = subprocess.run(
-        [sys.executable, '-c', _CHILD, pkg], cwd=str(_REPO),
-        stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=900)
-    assert proc.returncode == 0, proc.stderr[-2000:]
-    got = json.loads(proc.stdout.strip().splitlines()[-1])
+    got = _run_child(pkg, 'first_calls')
     assert not got['at_import'], f'import lumenairy imported {pkg}'
-    ours = [r for r in got['requesters']
-            if r == 'lumenairy' or r.startswith('lumenairy.')]
+    ours = _ours(got)
     assert not ours, (
         f'a NumPy-input first call made {ours} import {pkg} (all requesters: '
         f'{got["requesters"]}); deciding that a NumPy array is not a {pkg} '
         f'array must not need {pkg}.')
+
+
+def _run_child(pkg, mode):
+    proc = subprocess.run(
+        [sys.executable, '-c', _CHILD, pkg, mode], cwd=str(_REPO),
+        stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=900)
+    assert proc.returncode == 0, proc.stderr[-2000:]
+    return json.loads(proc.stdout.strip().splitlines()[-1])
+
+
+def _ours(got):
+    return [r for r in got['requesters']
+            if r == 'lumenairy' or r.startswith('lumenairy.')]
+
+
+def test_namespace_helpers_do_not_import_cupy_to_compare_against_it():
+    """``backend_name`` / ``to_backend`` given ``jax.numpy`` and the traced
+    lens's ``_get_array_module`` given a NumPy array compared against CuPy
+    by importing it."""
+    for pkg in ('jax', 'cupy'):
+        if importlib.util.find_spec(pkg) is None:
+            pytest.skip(f'{pkg} is not installed')
+    got = _run_child('cupy', 'helpers')
+    assert not _ours(got), (
+        f'{_ours(got)} imported cupy to name or convert to a JAX namespace '
+        f'or to classify a NumPy array (all requesters: {got["requesters"]})')
 
 
 def test_jax_arrays_and_tracers_still_dispatch_to_jax():
@@ -146,6 +174,7 @@ def test_cupy_arrays_still_dispatch_to_cupy():
         A.array_namespace(np.ones(2), x)
 
 
+@pytest.mark.filterwarnings('ignore:the matrix subclass:PendingDeprecationWarning')
 @pytest.mark.parametrize('x,is_numpy', [
     (np.ones((3, 3), complex), True),
     (np.array(1.0), True),                                  # 0-d

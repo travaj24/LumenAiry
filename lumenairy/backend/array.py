@@ -205,12 +205,16 @@ def array_namespace(*arrays: Any) -> Any:
 
 def backend_name(xp: Any) -> str:
     """Short, human-readable name of an xp namespace returned by
-    :func:`array_namespace`."""
+    :func:`array_namespace`.
+
+    ``xp`` can only be CuPy or ``jax.numpy`` if that package is already
+    imported, so neither is imported just to compare against it.
+    """
     if xp is np:
         return 'numpy'
-    if CUPY_AVAILABLE and xp is _get_cupy():
+    if CUPY_AVAILABLE and 'cupy' in _sys.modules and xp is _get_cupy():
         return 'cupy'
-    if JAX_AVAILABLE and xp is _get_jnp():
+    if JAX_AVAILABLE and 'jax' in _sys.modules and xp is _get_jnp():
         return 'jax'
     return getattr(xp, '__name__', repr(xp))
 
@@ -244,17 +248,19 @@ def to_backend(x: Any, xp: Any) -> Any:
     jax.numpy).
 
     Cheap if ``x`` is already on the target backend.  For
-    cross-backend conversion this materialises through the host.
+    cross-backend conversion this materialises through the host.  As in
+    :func:`backend_name`, a target namespace is only compared against a
+    package that is already imported.
     """
     if xp is np:
         return to_numpy(x)
-    if CUPY_AVAILABLE and xp is _get_cupy():
+    if CUPY_AVAILABLE and 'cupy' in _sys.modules and xp is _get_cupy():
         if is_cupy_array(x):
             return x
         cp = _get_cupy()
         assert cp is not None  # CUPY_AVAILABLE branch guarantees module
         return cp.asarray(to_numpy(x))
-    if JAX_AVAILABLE and xp is _get_jnp():
+    if JAX_AVAILABLE and 'jax' in _sys.modules and xp is _get_jnp():
         if is_jax_array(x):
             return x
         jnp = _get_jnp()

@@ -39,6 +39,11 @@ work):
   instead of 2.4 s in a single run, and the Fresnel, Fraunhofer, MFT,
   thin-lens, aperture and Zernike first calls behaved alike.
 
+Three helpers had the same habit and now check `sys.modules` first:
+`backend_name` and `to_backend` imported CuPy to compare a JAX namespace
+against it (and JAX for a CuPy one), and the traced lens's internal
+`_get_array_module` imported CuPy on every call to classify a NumPy array.
+
 CuPy can still be imported on the first call where dask is installed:
 pyFFTW's `interfaces` package imports dask, which imports CuPy.  That chain
 belongs to those packages.

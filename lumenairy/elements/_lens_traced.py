@@ -2699,14 +2699,12 @@ def _get_array_module(arr):
     Enables array-API polymorphism: code that uses only namespace-
     agnostic operations (xp.asarray, xp.sum, xp.meshgrid, ...) runs
     unchanged on NumPy or CuPy arrays.  Gracefully degrades to NumPy
-    when CuPy isn't installed.
+    when CuPy isn't installed.  Asks :func:`_is_cupy_array`, which answers a
+    NumPy input without importing CuPy (and binds this module's ``cp`` when
+    the answer is True).
     """
-    try:
-        import cupy as _cp
-        if isinstance(arr, _cp.ndarray):
-            return _cp
-    except ImportError:
-        pass
+    if _is_cupy_array(arr):
+        return cp
     return np
 
 
