@@ -746,16 +746,26 @@ for _ in range(3):
     del out
 tracemalloc.stop()
 print(cold, max(peaks), la.estimate_asm_memory(N, dt))
-# The modules the FIRST call imported, in import order.
+# Every module imported since the set-up, in import order: by the first
+# call, the three warm calls and the estimate call together.  The warm calls
+# and the estimate import nothing further on the development box (849
+# modules after the first call, the same 849 after all five calls), so in
+# practice this is the first call's list; any later import would only be
+# counted into the import cost, never out of it.
 print(json.dumps([m for m in sys.modules if m not in mods0]))
 """
 
 #: Same set-up as ``_A6_CHILD`` up to the call, then imports exactly the
-#: modules the first call imported (read from stdin) and reports the bytes
+#: modules ``_A6_CHILD`` recorded (read from stdin) and reports the bytes
 #: they leave resident under tracemalloc -- the one-time import cost the
-#: first call pays in THIS environment.  A name the first call registered
-#: that cannot be imported on its own (a Cython runtime module such as
-#: ``_cython_3_1_5``) is loaded by its owner anyway and is skipped.
+#: first call pays in THIS environment.  A recorded name may not import on
+#: its own: a Cython runtime module such as ``_cython_3_1_5``, an alias that
+#: only exists as a ``sys.modules`` entry, or a plug-in that raises
+#: ``ImportError`` / ``RuntimeError`` when imported directly.  Each import
+#: is therefore tried on its own and a failure is recorded, not raised; the
+#: second output line lists the names that failed.  A failure that matters
+#: (the module's memory is then missing from the import cost) shows up as a
+#: residual above tolerance in the cold-peak check, which names them.
 _A6_IMPORT_CHILD = r"""
 import sys, json, importlib, tracemalloc
 import numpy as np
@@ -764,6 +774,7 @@ import lumenairy as la
 from lumenairy.propagators.asm import angular_spectrum_propagate
 E = np.ones((N, N), dtype=np.dtype(dt))
 mods = json.loads(sys.stdin.read())
+failed = []
 tracemalloc.start()
 b = tracemalloc.get_traced_memory()[0]
 for m in mods:
@@ -771,9 +782,12 @@ for m in mods:
         continue
     try:
         importlib.import_module(m)
-    except ModuleNotFoundError:
-        pass
-print(tracemalloc.get_traced_memory()[0] - b)
+    except Exception as e:
+        failed.append(f'{m} ({type(e).__name__})')
+resident = tracemalloc.get_traced_memory()[0] - b
+tracemalloc.stop()
+print(resident)
+print(json.dumps(failed))
 """
 
 
@@ -804,14 +818,16 @@ def _measure_asm_peak(n_grid, dtype):
 
 def _measure_first_call_import_bytes(n_grid, dtype, modules):
     """Resident bytes of importing ``modules`` in a fresh interpreter set
-    up like ``_A6_CHILD`` (see ``_A6_IMPORT_CHILD``)."""
+    up like ``_A6_CHILD``, and the names whose import raised (see
+    ``_A6_IMPORT_CHILD``)."""
     import json
     proc = subprocess.run(
         [sys.executable, '-c', _A6_IMPORT_CHILD, str(n_grid), dtype],
         input=json.dumps(modules), capture_output=True, text=True,
         timeout=600)
     assert proc.returncode == 0, proc.stderr[-2000:]
-    return int(proc.stdout.split()[-1])
+    resident, failed = proc.stdout.splitlines()[-2:]
+    return int(resident), json.loads(failed)
 
 
 # ---------------------------------------------------------------------------
@@ -847,9 +863,9 @@ def _measure_first_call_import_bytes(n_grid, dtype, modules):
 # and none of the packages the first call imports has been updated on this box
 # since before that date.  The calibration environment carried a
 # different optional-package set.  The value below is this box's import cost;
-# the per-run check in ``test_est_bounds_measured_first_call_peak`` measures
+# the residual check in ``test_est_bounds_measured_first_call_peak`` measures
 # the import cost of the environment it runs in instead of trusting either
-# number.
+# number (its tightness fence does not; see that test's known limitation).
 _A6_COLD_FIXED_BYTES = 52.88 * 1024 * 1024
 _A6_COLD_SLOPE_B_PER_PX = {'complex128': 96.01, 'complex64': 48.01}
 
@@ -1094,8 +1110,15 @@ class TestA6EstimateAsmMemory:
         A dated constant cannot pin that across environments, so the cold
         peak is now checked against ``import_cost + slope * N^2`` with the
         import cost MEASURED in a second fresh interpreter that imports
-        exactly the modules this first call imported.  The slope stays a
-        constant: it is the library's allocation profile."""
+        exactly the modules the child recorded.  The slope stays a
+        constant: it is the library's allocation profile.
+
+        Only that residual check adapts to the environment.  Known
+        limitation: the tightness fence ``est / cold <= 1.12``
+        (:data:`_A6_EST_OVER_COLD_MAX`) still assumes the import cost of the
+        heavy optional package set above, so on a Windows machine with
+        pyfftw but without jax and cupy it fails (est / cold 2.06 at N=512,
+        1.40 at N=1024; main fails there too)."""
         cold, steady, est, first_call_modules = _measure_asm_first_call(
             n_grid, dtype)
         ratio = est / cold
@@ -1130,11 +1153,25 @@ class TestA6EstimateAsmMemory:
         import sys
         if importlib.util.find_spec('pyfftw') is not None:
             if sys.platform == 'win32':
-                imports = _measure_first_call_import_bytes(
+                imports, failed_imports = _measure_first_call_import_bytes(
                     n_grid, dtype, first_call_modules)
                 predicted_cold = (imports
                                   + _A6_COLD_SLOPE_B_PER_PX[dtype]
                                   * n_grid * n_grid)
+                residual = cold - predicted_cold
+                print(f"A-6 N={n_grid} {dtype}: cold {cold} B, imports "
+                      f"{imports} B, residual {residual:+.0f} B "
+                      f"({residual / cold:+.4%}); re-imports that raised: "
+                      f"{failed_imports}")
+                # A recorded module whose re-import raised is NOT a failure
+                # by itself; it matters only if its memory is then missing,
+                # and that is exactly what the residual measures.
+                failed_note = (
+                    f"  Unless the residual is the memory of these "
+                    f"{len(failed_imports)} recorded module(s), which could "
+                    f"not be re-imported on their own and so are missing "
+                    f"from the import cost: {failed_imports[:20]}"
+                    if failed_imports else "")
                 assert cold == pytest.approx(predicted_cold,
                                              rel=_A6_COLD_MODEL_REL), (
                     f"A-6: the measured cold first-call peak {cold} B is "
@@ -1142,10 +1179,14 @@ class TestA6EstimateAsmMemory:
                     f"{predicted_cold:.0f} B = {imports} B (the "
                     f"{len(first_call_modules)} modules it imported, "
                     f"measured here) + {_A6_COLD_SLOPE_B_PER_PX[dtype]} * "
-                    f"{n_grid}^2; residual {cold - predicted_cold:+.0f} B.  "
+                    f"{n_grid}^2; residual {residual:+.0f} B.  "
                     f"The first call's own allocations have changed: "
                     f"re-derive the slope and re-check "
-                    f"memory.estimate_asm_memory in the same change.")
+                    f"memory.estimate_asm_memory in the same change."
+                    f"{failed_note}")
+                # NOT adapted to the environment: this fence assumes the
+                # import cost of the calibration package set (jax, cupy,
+                # pyfftw + dask, numexpr).  See the docstring's limitation.
                 assert ratio <= _A6_EST_OVER_COLD_MAX, (
                     f"A-6: estimate has drifted loose (est/measured = "
                     f"{ratio:.3f} > {_A6_EST_OVER_COLD_MAX}); the bar is the "
