@@ -13,11 +13,12 @@ anything.
 
 What is pinned here:
 
-* in a fresh interpreter, the first NumPy-input calls of the main entry
-  points do not make any ``lumenairy`` module import ``jax`` or ``cupy``
-  (the importer is recorded by a meta-path hook; a third-party import is
-  not the library's doing -- pyFFTW's ``interfaces`` package imports dask,
-  which imports cupy when installed);
+* in a fresh interpreter per entry point, the first NumPy-input call of
+  each of the main entry points (propagators, lenses, the carrier chain,
+  ``RandomState``, the namespace helpers) makes no ``lumenairy`` module
+  import ``jax`` or ``cupy`` (the importer is recorded by a meta-path hook;
+  a third-party import is not the library's doing -- pyFFTW's
+  ``interfaces`` package imports dask, which imports cupy when installed);
 * real JAX arrays, JAX tracers and CuPy arrays still dispatch to their
   backend, and mixing them with NumPy still raises;
 * NumPy subclasses, 0-d arrays, NumPy scalars, Python scalars, lists and
@@ -40,16 +41,28 @@ from lumenairy.backend import array as A
 
 _REPO = pathlib.Path(__file__).resolve().parents[2]
 
-#: Child: record WHO imports ``PKG``, then run first calls on NumPy input.
-#: Only a real import of ``PKG`` counts -- the import machinery between the
-#: hook and the requester holds a ``_find_and_load`` frame for that very
-#: name.  The ``importlib.util.find_spec`` availability probes at
-#: ``import lumenairy`` also reach meta-path finders but import nothing.
-#: The requester is the first frame outside the import machinery.
+#: Child: run ONE entry point on NumPy input in a fresh interpreter and
+#: record WHO imports each watched package.  Only a real import counts -- the
+#: import machinery between the hook and the requester holds a
+#: ``_find_and_load`` frame for that very name; the ``importlib.util.find_spec``
+#: availability probes at ``import lumenairy`` also reach meta-path finders
+#: but import nothing.  The requester is the first frame outside the import
+#: machinery.
+#:
+#: One entry point per child, because the hook sees only the FIRST import of
+#: a package: once anything has loaded it (pyFFTW's ``interfaces`` package
+#: imports dask, which imports cupy), a later ``import cupy`` anywhere is a
+#: dictionary lookup that no finder sees.  In a fresh child the only code
+#: that runs before the entry point is ``import lumenairy`` and building a
+#: NumPy array, so every library import of jax or cupy the call makes is the
+#: first one.  The single remaining blind spot is inside ONE call that plans
+#: a pyFFTW transform (``asm512``): an import placed after the plan would be
+#: masked.  The dispatch code of that call runs before the plan, and the same
+#: entry point also runs at N = 64 (``asm64``), where no plan is made.
 _CHILD = r"""
 import json, sys
-PKG, MODE = sys.argv[1], sys.argv[2]
-requesters = []
+CASE, PKGS = sys.argv[1], sys.argv[2].split(',')
+requesters = {p: [] for p in PKGS}
 
 
 def _machinery(f):
@@ -60,85 +73,120 @@ def _machinery(f):
 class _Recorder:
     @staticmethod
     def find_spec(name, path=None, target=None):
-        if name != PKG:
+        if name not in requesters:
             return None
         f = sys._getframe(1)
         loading = False
         while f is not None and _machinery(f):
             if (f.f_code.co_name in ('_find_and_load', '_find_and_load_unlocked')
-                    and f.f_locals.get('name') == PKG):
+                    and f.f_locals.get('name') == name):
                 loading = True
             f = f.f_back
         if loading:
-            requesters.append(f.f_globals.get('__name__', '?') if f else '?')
+            requesters[name].append(f.f_globals.get('__name__', '?') if f else '?')
         return None
 
 
 sys.meta_path.insert(0, _Recorder)
+import warnings
 import numpy as np
 import lumenairy as la
 from lumenairy.backend import array as A, to_numpy
-at_import = PKG in sys.modules
+at_import = [p for p in PKGS if p in sys.modules]
 wl, dx = 1.31e-6, 2e-6
 E = np.ones((64, 64), complex)
-if MODE == 'first_calls':
+presc = {
+    'wavelength': wl, 'aperture_diameter': 8e-3,
+    'surfaces': [
+        {'radius': 51.68e-3, 'thickness': 5e-3, 'glass_before': 'air',
+         'glass_after': 'N-BK7', 'semi_diameter': 4e-3},
+        {'radius': -51.68e-3, 'thickness': 0.0,
+         'glass_before': 'N-BK7', 'glass_after': 'air', 'semi_diameter': 4e-3}],
+    'thicknesses': [5e-3], 'stop_index': 0}
+if CASE == 'asm64':
     la.angular_spectrum_propagate(E, 0.01, wl, dx)
+elif CASE == 'asm512':
     la.angular_spectrum_propagate(np.ones((512, 512), complex), 0.05, wl, dx)
+elif CASE == 'fresnel':
     la.fresnel_propagate(E, 0.01, wl, dx)
+elif CASE == 'mft':
     la.angular_spectrum_propagate_mft(E, 0.01, wl, dx, dx, 32)
+elif CASE == 'thin_lens':
     la.apply_thin_lens(E, f=0.05, wavelength=wl, dx=dx)
+elif CASE == 'spherical_lens':
+    la.apply_spherical_lens(E, R1=0.05, R2=-0.05, d=0.003, n_lens=1.5,
+                            wavelength=wl, dx=dx)
+elif CASE == 'aperture':
     la.apply_aperture(E, dx, 'circular', {'diameter': 100e-6})
+elif CASE == 'beam_power':
     la.beam_power(E, dx)
+elif CASE == 'namespace':
     A.array_namespace(E)
     to_numpy(E)
-else:   # 'helpers': namespace helpers given a JAX namespace or a NumPy array
+elif CASE == 'carrier_referenced':
+    from lumenairy.propagators import carrier as C
+    C.propagate_carrier_referenced(E, 50e-3, 1e-3, wl, 8e-6)
+elif CASE == 'traced_carrier_chain':
+    from lumenairy.propagators import carrier as C
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        C.propagate_traced_carrier_chain(
+            E, [{'prescription': presc, 'gap_before': 2e-3}], wl, 8e-6,
+            r_in=np.inf, ray_subsample=4, final_distance=40e-3)
+elif CASE == 'random_state':
+    from lumenairy.backend.random import RandomState
+    try:
+        RandomState(np.random.RandomState(0))      # rejected, as always
+    except TypeError:
+        pass
+elif CASE == 'helpers':
+    # namespace helpers given a JAX namespace, and the traced lens's
+    # array-module lookup given a NumPy array
     import jax.numpy as jnp
     A.backend_name(jnp)
     A.to_backend(E, jnp)
     from lumenairy.elements import _lens_traced as LT
     LT._get_array_module(E)
-print(json.dumps({'at_import': at_import, 'requesters': requesters,
-                  'imported': PKG in sys.modules}))
+else:
+    raise SystemExit('unknown case ' + CASE)
+print(json.dumps({'at_import': at_import, 'requesters': requesters}))
 """
 
-
-@pytest.mark.parametrize('pkg', ['jax', 'cupy'])
-def test_numpy_first_calls_do_not_import_optional_backends(pkg):
-    if importlib.util.find_spec(pkg) is None:
-        pytest.skip(f'{pkg} is not installed: nothing could import it')
-    got = _run_child(pkg, 'first_calls')
-    assert not got['at_import'], f'import lumenairy imported {pkg}'
-    ours = _ours(got)
-    assert not ours, (
-        f'a NumPy-input first call made {ours} import {pkg} (all requesters: '
-        f'{got["requesters"]}); deciding that a NumPy array is not a {pkg} '
-        f'array must not need {pkg}.')
+_CASES = ['asm64', 'asm512', 'fresnel', 'mft', 'thin_lens', 'spherical_lens',
+          'aperture', 'beam_power', 'namespace', 'carrier_referenced',
+          'traced_carrier_chain', 'random_state', 'helpers']
 
 
-def _run_child(pkg, mode):
+def _run_child(case, pkgs):
     proc = subprocess.run(
-        [sys.executable, '-c', _CHILD, pkg, mode], cwd=str(_REPO),
+        [sys.executable, '-c', _CHILD, case, ','.join(pkgs)], cwd=str(_REPO),
         stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=900)
     assert proc.returncode == 0, proc.stderr[-2000:]
     return json.loads(proc.stdout.strip().splitlines()[-1])
 
 
-def _ours(got):
-    return [r for r in got['requesters']
-            if r == 'lumenairy' or r.startswith('lumenairy.')]
-
-
-def test_namespace_helpers_do_not_import_cupy_to_compare_against_it():
-    """``backend_name`` / ``to_backend`` given ``jax.numpy`` and the traced
-    lens's ``_get_array_module`` given a NumPy array compared against CuPy
-    by importing it."""
-    for pkg in ('jax', 'cupy'):
-        if importlib.util.find_spec(pkg) is None:
-            pytest.skip(f'{pkg} is not installed')
-    got = _run_child('cupy', 'helpers')
-    assert not _ours(got), (
-        f'{_ours(got)} imported cupy to name or convert to a JAX namespace '
-        f'or to classify a NumPy array (all requesters: {got["requesters"]})')
+@pytest.mark.parametrize('case', _CASES)
+def test_numpy_first_call_does_not_import_optional_backends(case):
+    """A NumPy-input first call of ``case`` makes no ``lumenairy`` module
+    import jax or cupy (``helpers`` imports jax.numpy itself, so there only
+    cupy is watched).  Skipped only where nothing could be imported."""
+    pkgs = [p for p in ('jax', 'cupy')
+            if importlib.util.find_spec(p) is not None]
+    if case == 'helpers':
+        if 'jax' not in pkgs:
+            pytest.skip('jax is not installed: the helper case needs it')
+        pkgs = [p for p in pkgs if p == 'cupy']
+    if not pkgs:
+        pytest.skip('neither jax nor cupy is watchable here')
+    got = _run_child(case, pkgs)
+    assert not got['at_import'], f'import lumenairy imported {got["at_import"]}'
+    ours = {p: [r for r in reqs if r == 'lumenairy' or r.startswith('lumenairy.')]
+            for p, reqs in got['requesters'].items()}
+    ours = {p: r for p, r in ours.items() if r}
+    assert not ours, (
+        f'{case}: a NumPy-input first call made {ours} import that package '
+        f'(all requesters: {got["requesters"]}); deciding that a NumPy value '
+        f'is not a JAX / CuPy one must not need the package.')
 
 
 def test_jax_arrays_and_tracers_still_dispatch_to_jax():
