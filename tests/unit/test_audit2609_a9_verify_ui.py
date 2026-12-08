@@ -597,7 +597,10 @@ def _wave_worker(cfg_over=None, model_build=None):
     cfg.update(cfg_over or {})
     w = WV.WaveOpticsWorker(m, cfg)
     got = []
-    w.finished_result.connect(got.append)
+    # Direct, so the payload is collected even when the worker runs on its
+    # own thread (``_h.run_interrupted`` under a real Qt); for a plain
+    # ``w.run()`` on this thread it is the same as the default connection.
+    _h.connect_direct(w.finished_result, got.append)
     return w, got
 
 
@@ -621,9 +624,10 @@ def test_u4_the_real_worker_restores_the_globals_on_every_exit_path():
     w.run()
     assert _globals_state() == base and len(got) == 1 and 'error' not in got[0]
 
+    # Interrupted on a RUNNING thread -- a real Qt ignores the request on
+    # a thread that was never started (see ``_h.run_interrupted``).
     w, got = _wave_worker()
-    w.requestInterruption()
-    w.run()
+    _h.run_interrupted(w)
     assert _globals_state() == base
     assert got == [{'error': 'Stopped by user'}]
 
@@ -1143,11 +1147,13 @@ def test_followup_86_interrupted_optimizer_reports_cancelled():
 
     w = O.OptimizeWorker(m, max_iter=200,
                          advanced_kwargs={'method': 'Nelder-Mead'})
-    w.requestInterruption()
     got, cancels = [], []
-    w.finished_result.connect(lambda ok, msg: got.append((ok, msg)))
-    w.cancelled.connect(lambda: cancels.append(True))
-    w.run()
+    _h.connect_direct(w.finished_result,
+                      lambda ok, msg: got.append((ok, msg)))
+    _h.connect_direct(w.cancelled, lambda: cancels.append(True))
+    # Interrupted on a RUNNING thread -- a real Qt ignores the request on
+    # a thread that was never started (see ``_h.run_interrupted``).
+    _h.run_interrupted(w)
 
     assert len(got) == 1 and got[0][0] is False
     assert 'Cancelled' in got[0][1], got[0][1]

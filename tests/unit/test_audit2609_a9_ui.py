@@ -38,6 +38,7 @@ set at 1e-12 relative (four decades of headroom) except where exact
 equality is the point, and the pre-fix values are decades on the wrong
 side of every bar.
 """
+import contextlib
 import os
 import sys
 import types
@@ -231,6 +232,95 @@ def _qt_stub_visible():
         yield
     finally:
         _park_stub()
+
+
+# ---------------------------------------------------------------------------
+# Interrupting a worker the way Qt does
+# ---------------------------------------------------------------------------
+# A real ``QThread`` only records ``requestInterruption()`` while it is
+# RUNNING: on a thread that was never started (or has finished) the call is
+# a no-op and ``isInterruptionRequested()`` reads False (Qt's qthread.cpp;
+# both functions return early unless the thread is running).  The stub
+# keeps the flag unconditionally.  So ``w.requestInterruption(); w.run()``
+# -- calling ``run()`` on the test's own thread -- exercises the worker's
+# cancellation path under the stub but silently runs it to completion under
+# a real PySide6.  Under a real Qt the worker is therefore started for real,
+# and held at ``QThread.started`` (emitted on the new thread just before
+# ``run()``) until the request has landed, so the request precedes the
+# worker's first poll every time.  The worker's signals then fire on the
+# worker thread; with no event loop in the test a default (queued)
+# connection would never deliver them, so slots that collect results must
+# be connected with :func:`connect_direct`.
+
+#: Upper bound on one interrupted worker run (it stops at its first poll;
+#: this only guards against a hang on a loaded box).
+_WORKER_WAIT_S = 120
+
+
+def connect_direct(signal, slot):
+    """Connect ``slot`` so it runs on the emitting thread.
+
+    Under the stub this is an ordinary ``connect`` (the stub calls slots
+    synchronously anyway)."""
+    if QT_FLAVOUR == 'real':
+        from PySide6.QtCore import Qt
+        signal.connect(slot, Qt.ConnectionType.DirectConnection)
+    else:
+        signal.connect(slot)
+
+
+def run_interrupted(worker):
+    """Run ``worker`` with an interruption requested before its first poll.
+
+    Stub: request, then ``run()`` on this thread (the stub's flag needs no
+    running thread).  Real Qt: start the thread, request while it is held
+    at ``started``, release it and wait for ``run()`` to return."""
+    if QT_FLAVOUR != 'real':
+        worker.requestInterruption()
+        worker.run()
+        return
+    import threading
+    from PySide6.QtCore import Qt
+    gate = threading.Event()
+    worker.started.connect(lambda: gate.wait(_WORKER_WAIT_S),
+                           Qt.ConnectionType.DirectConnection)
+    worker.start()
+    try:
+        worker.requestInterruption()
+        requested = worker.isInterruptionRequested()
+    finally:
+        gate.set()
+        finished = worker.wait(_WORKER_WAIT_S * 1000)
+    assert requested, 'Qt did not record the interruption on a running thread'
+    assert finished, f'worker still running after {_WORKER_WAIT_S} s'
+
+
+@contextlib.contextmanager
+def running_thread():
+    """A ``QThread`` that is running for the duration of a ``with`` block.
+
+    Under the stub it is a plain ``QThread()`` (nothing to start).  Under a
+    real Qt it is a thread parked on an event until the block exits, so
+    ``requestInterruption()`` issued inside the block is recorded."""
+    QThread = UI['_worker'].QThread
+    if QT_FLAVOUR != 'real':
+        yield QThread()
+        return
+    import threading
+    release = threading.Event()
+
+    class _Parked(QThread):
+        def run(self):
+            release.wait(_WORKER_WAIT_S)
+
+    th = _Parked()
+    th.start()
+    try:
+        yield th
+    finally:
+        release.set()
+        finished = th.wait(_WORKER_WAIT_S * 1000)
+    assert finished, f'parked thread still running after {_WORKER_WAIT_S} s'
 
 
 # ---------------------------------------------------------------------------
@@ -904,7 +994,12 @@ def test_u6h_optimizer_worker_never_touches_the_live_model():
 def test_u6i_workers_honour_request_interruption():
     """14 of 16 workers polled nothing, so ``_shutdown_dock_workers``'s
     ``requestInterruption()`` + ``wait(2000)`` timed out and Qt aborted
-    the process mid-run."""
+    the process mid-run.
+
+    The interruption is issued on a RUNNING thread (see
+    :func:`running_thread` / :func:`run_interrupted`): a real Qt ignores
+    it on a thread that was never started, as ``_shutdown_dock_workers``
+    only ever interrupts running workers."""
     _w = UI['_worker']
     QThread = _w.QThread
     ThreadCancellableProgress = _w.ThreadCancellableProgress
@@ -912,15 +1007,15 @@ def test_u6i_workers_honour_request_interruption():
     AnalysisWorker = _w.AnalysisWorker
     WorkerInterrupted = _w.WorkerInterrupted
 
-    th = QThread()
-    prog = ThreadCancellableProgress(th)
-    assert prog.should_stop is False
-    assert interrupt_check(th) is False
-    th.requestInterruption()
-    assert prog.should_stop is True, (
-        'requestInterruption() must trip the progress object every dock '
-        'loop polls')
-    assert interrupt_check(th) is True
+    with running_thread() as th:
+        prog = ThreadCancellableProgress(th)
+        assert prog.should_stop is False
+        assert interrupt_check(th) is False
+        th.requestInterruption()
+        assert prog.should_stop is True, (
+            'requestInterruption() must trip the progress object every dock '
+            'loop polls')
+        assert interrupt_check(th) is True
 
     # The dock's own Stop button still works independently.
     th2 = QThread()
@@ -937,9 +1032,8 @@ def test_u6i_workers_honour_request_interruption():
 
     w = _Spin()
     got = []
-    w.finished_result.connect(got.append)
-    w.requestInterruption()
-    w.run()
+    connect_direct(w.finished_result, got.append)
+    run_interrupted(w)
     assert got == [{'error': 'Stopped by user'}]
 
     class _Boom(AnalysisWorker):
