@@ -346,52 +346,83 @@ class TestUI6and7PsfMtfDockRayAccumulation:
     synthetic that doesn't touch the UI module and continues to run
     without the ``[gui]`` extras."""
 
+    @staticmethod
+    def _load_from_raytrace_def():
+        """The ``_load_from_raytrace`` definition, parsed WHOLE.
+
+        Both structural pins below used to read a fixed 3000-character
+        window after ``def _load_from_raytrace(``.  The function's own
+        commentary on the fix grew past that window and pushed the
+        ``np.add.at`` accumulator out of it (to about character 3600),
+        so the pin failed wherever Qt is installed while the code was
+        correct -- and a regression placed after the window would have
+        passed the "must be gone" checks unseen.  The parsed tree holds
+        every statement of the function however long it grows, and it
+        carries no comments, so the audit's quote of the pre-fix line in
+        the commentary cannot trip the regression check.
+        """
+        import ast
+        from lumenairy.ui import psf_mtf_dock
+        tree = ast.parse(inspect.getsource(psf_mtf_dock))
+        defs = [n for n in ast.walk(tree)
+                if isinstance(n, ast.FunctionDef)
+                and n.name == '_load_from_raytrace']
+        assert len(defs) == 1, (
+            f'expected one _load_from_raytrace in psf_mtf_dock, found '
+            f'{len(defs)}')
+        return defs[0]
+
+    @staticmethod
+    def _calls(fn, dotted):
+        """Every call in ``fn`` whose callee spells ``dotted``."""
+        import ast
+        return [n for n in ast.walk(fn)
+                if isinstance(n, ast.Call) and ast.unparse(n.func) == dotted]
+
     @_skip_no_qt
     def test_no_last_write_wins(self):
-        from lumenairy.ui import psf_mtf_dock
-        src = inspect.getsource(psf_mtf_dock)
-        # Locate _load_from_raytrace.
-        idx = src.find("def _load_from_raytrace(")
-        assert idx >= 0
-        body = src[idx:idx + 3000]
-        # Filter out comment lines so the audit's reference quote in
-        # our own commentary doesn't trigger the regression assertion.
-        non_comment_lines = [ln for ln in body.splitlines()
-                              if not ln.lstrip().startswith('#')]
-        body_code = '\n'.join(non_comment_lines)
-        # Pre-v4.15 line: opd_grid[iy, ix] = opl (last-write-wins).
-        assert "opd_grid[iy, ix] = opl" not in body_code, (
-            "P1-UI-6 regression: ``opd_grid[iy, ix] = opl`` still "
-            "present in executable code; multi-ray-per-pixel still "
-            "last-write-wins")
+        import ast
+        fn = self._load_from_raytrace_def()
+        # Pre-v4.15 line: opd_grid[iy, ix] = opl (last-write-wins).  Any
+        # plain store into ``opd_grid`` at the ray index arrays is that
+        # scatter, whatever the right-hand side is called.
+        scatters = [ast.unparse(n) for n in ast.walk(fn)
+                    if isinstance(n, ast.Assign)
+                    and any(ast.unparse(t) == 'opd_grid[iy, ix]'
+                            for t in n.targets)]
+        assert not scatters, (
+            "P1-UI-6 regression: ``opd_grid[iy, ix] = ...`` still "
+            f"present in executable code ({scatters}); multi-ray-per-pixel "
+            "still last-write-wins")
         # The fix uses np.add.at or similar mean-accumulation idiom.
-        assert "np.add.at" in body_code, (
+        assert self._calls(fn, 'np.add.at'), (
             "P1-UI-6 fix missing: no np.add.at accumulator in "
             "_load_from_raytrace (the analysis/core.py mean idiom)")
 
     @_skip_no_qt
     def test_bounds_mask_present(self):
-        from lumenairy.ui import psf_mtf_dock
-        src = inspect.getsource(psf_mtf_dock)
-        idx = src.find("def _load_from_raytrace(")
-        assert idx >= 0
-        body = src[idx:idx + 3000]
-        non_comment_lines = [ln for ln in body.splitlines()
-                              if not ln.lstrip().startswith('#')]
-        body_code = '\n'.join(non_comment_lines)
+        import ast
+        fn = self._load_from_raytrace_def()
         # Pre-v4.15: np.clip then .astype(int) wrote to the boundary.
         # Post: we mask BEFORE indexing.  Pin the structural change
         # by asserting the in-bounds-mask construction is present.
-        assert ("in_bounds" in body_code
-                or "in_bounds_mask" in body_code
-                or "in_bounds & " in body_code), (
+        masks = [t.id for n in ast.walk(fn) if isinstance(n, ast.Assign)
+                 for t in n.targets
+                 if isinstance(t, ast.Name)
+                 and t.id in ('in_bounds', 'in_bounds_mask')]
+        assert masks, (
             "P1-UI-7 fix missing: no in_bounds mask construction "
             "in _load_from_raytrace")
-        # And ``np.clip(((x/dx) + N/2).astype(int), 0, N-1)`` MUST be gone.
+        # And ``np.clip(((x/dx) + N/2).astype(int), 0, N-1)`` MUST be gone:
+        # no clip may wrap a pixel-index computation (a division by dx).
         # The new code computes ix_raw without clamping then filters.
-        assert "np.clip(((x / dx)" not in body_code, (
-            "P1-UI-7 regression: np.clip on x is still snapping "
-            "out-of-aperture rays to the pupil boundary")
+        clamps = [ast.unparse(c) for c in self._calls(fn, 'np.clip')
+                  if any(isinstance(n, ast.BinOp) and isinstance(n.op, ast.Div)
+                         and ast.unparse(n.right) == 'dx'
+                         for n in ast.walk(c))]
+        assert not clamps, (
+            "P1-UI-7 regression: np.clip on the pixel index is still "
+            f"snapping out-of-aperture rays to the pupil boundary ({clamps})")
 
     def test_mean_accumulation_numerically(self):
         """Synthetic test of the accumulation idiom independent of Qt.
