@@ -1140,6 +1140,11 @@ class TestA6EstimateAsmMemory:
         exactly the modules the child recorded.  The slope stays a
         constant: it is the library's allocation profile.
 
+        Margin of that residual check (0.5 %) over the measured residual
+        (about 55 kB at N=512): about 4.2x with the full package set (cold
+        peak 45.8 MB) and about 2.2x with jax, cupy and dask absent (cold
+        peak 26.1 MB, residual 58 kB).
+
         Only that residual check adapts to the environment.  Known
         limitation: the tightness fence ``est / cold <= 1.12``
         (:data:`_A6_EST_OVER_COLD_MAX`) still assumes the import cost of the

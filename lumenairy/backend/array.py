@@ -120,7 +120,10 @@ def is_cupy_array(x: Any) -> bool:
     NumPy array (subclasses included) is never a CuPy array, and no CuPy
     array can exist in a process that has not imported ``cupy``.  Only
     then is CuPy loaded for the ``isinstance`` check, so a NumPy-only run
-    never pays CuPy's import and CUDA initialisation.
+    never pays CuPy's import and CUDA initialisation.  The answer is taken
+    from ``sys.modules``, so a CuPy array whose top-level ``cupy`` module
+    has since been removed from ``sys.modules`` is reported as not CuPy;
+    nothing in the library or its tests does that.
     """
     if not CUPY_AVAILABLE:
         return False
@@ -141,7 +144,10 @@ def is_jax_array(x: Any) -> bool:
     NumPy array (subclasses included) is never a JAX array or tracer, and
     neither can exist in a process that has not imported ``jax``.  Only
     then is JAX loaded for the ``isinstance`` checks, so a NumPy-only run
-    never pays JAX's import.
+    never pays JAX's import.  The answer is taken from ``sys.modules``, so
+    a JAX array whose top-level ``jax`` module has since been removed from
+    ``sys.modules`` is reported as not JAX; nothing in the library or its
+    tests does that.
     """
     if not JAX_AVAILABLE:
         return False
