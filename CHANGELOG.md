@@ -9,13 +9,13 @@ failed on a Windows development machine with the `gui` extra (PySide6,
 pyvista) and the accelerator packages (jax, cupy) installed; on CI seven of
 them pass and one is skipped for lack of Qt.  One of them exposed a real
 defect: `File > New` raised in the designer.  The other seven were tests
-that assumed the CI environment.  Separately, the first propagation call on
-a NumPy field no longer imports JAX and CuPy.
+that assumed the CI environment.  Separately, the library no longer
+imports JAX or CuPy to classify a NumPy field.
 
-### Changed -- the first call on a NumPy field no longer imports JAX or CuPy
+### Changed -- a NumPy field is classified without importing JAX or CuPy
 
-Every propagator, lens and analysis function asks whether its input is a
-JAX or CuPy array before choosing a backend.  Those checks
+Propagators, lenses and analysis functions ask whether their input is a
+JAX or CuPy array before choosing a backend.  The central checks
 (`is_jax_array` and `is_cupy_array` in `lumenairy/backend/array.py`, and
 `is_cupy_array` in `lumenairy/backend/_optional.py`, which every module's
 CuPy check goes through) imported the package to look up its array type.
@@ -43,6 +43,14 @@ Three helpers had the same habit and now check `sys.modules` first:
 `backend_name` and `to_backend` imported CuPy to compare a JAX namespace
 against it (and JAX for a CuPy one), and the traced lens's internal
 `_get_array_module` imported CuPy on every call to classify a NumPy array.
+
+Two more checks of the same kind are fixed the same way: the carrier
+propagators' tracer test (`_is_traced` in `lumenairy/propagators/carrier.py`,
+called by `propagate_carrier_referenced` and the traced-carrier chain on
+every call) imported jax, and `RandomState` imported jax and CuPy to reject
+an rng it does not accept, such as a NumPy `RandomState`.  On the
+development machine the first `propagate_carrier_referenced` call on a
+64 x 64 NumPy field took 0.001 s instead of 0.88 s.
 
 CuPy can still be imported on the first call where dask is installed:
 pyFFTW's `interfaces` package imports dask, which imports CuPy.  That chain
