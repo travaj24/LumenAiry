@@ -30,6 +30,7 @@ import json
 import pathlib
 import subprocess
 import sys
+import warnings
 
 import numpy as np
 import pytest
@@ -174,12 +175,19 @@ def test_cupy_arrays_still_dispatch_to_cupy():
         A.array_namespace(np.ones(2), x)
 
 
-@pytest.mark.filterwarnings('ignore:the matrix subclass:PendingDeprecationWarning')
+# Built here, with NumPy's PendingDeprecationWarning for the matrix class
+# silenced: a parametrize argument is created at collection, outside any
+# per-test warning filter.
+with warnings.catch_warnings():
+    warnings.simplefilter('ignore', PendingDeprecationWarning)
+    _MATRIX = np.matrix([[1.0, 2.0]])
+
+
 @pytest.mark.parametrize('x,is_numpy', [
     (np.ones((3, 3), complex), True),
     (np.array(1.0), True),                                  # 0-d
     (np.ma.masked_array([1.0, 2.0], mask=[0, 1]), True),    # ndarray subclass
-    (np.matrix([[1.0, 2.0]]), True),                        # ndarray subclass
+    (_MATRIX, True),                                        # ndarray subclass
     (np.float64(1.0), False),
     (1.5, False),
     (1 + 2j, False),
