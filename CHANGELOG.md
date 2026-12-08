@@ -9,7 +9,46 @@ failed on a Windows development machine with the `gui` extra (PySide6,
 pyvista) and the accelerator packages (jax, cupy) installed; on CI seven of
 them pass and one is skipped for lack of Qt.  One of them exposed a real
 defect: `File > New` raised in the designer.  The other seven were tests
-that assumed the CI environment.
+that assumed the CI environment.  Separately, the first propagation call on
+a NumPy field no longer imports JAX and CuPy.
+
+### Changed -- the first call on a NumPy field no longer imports JAX or CuPy
+
+Every propagator, lens and analysis function asks whether its input is a
+JAX or CuPy array before choosing a backend.  Those checks
+(`is_jax_array` and `is_cupy_array` in `lumenairy/backend/array.py`, and
+`is_cupy_array` in `lumenairy/backend/_optional.py`, which every module's
+CuPy check goes through) imported the package to look up its array type.
+On a machine with jax and cupy installed, the first call on a plain NumPy
+field therefore imported both, with their dependencies, only to answer
+"no".  The checks now answer without importing anything when the answer
+cannot be yes: a NumPy array (including subclasses such as masked arrays)
+is never a JAX or CuPy array, and no JAX or CuPy array can exist in a
+process that has not imported that package.  Every answer is unchanged:
+JAX arrays, JAX tracers and CuPy arrays still dispatch to their backend,
+mixed inputs still raise, and NumPy outputs are bit-identical.
+
+What you notice, on the development machine with jax, cupy, dask and
+pyFFTW installed (three fresh runs each, CPU about 60-75 % busy with other
+work):
+
+- `angular_spectrum_propagate` at N = 512: the first call takes 1.0-1.2 s
+  instead of 2.0-2.3 s, and the process grows by 192 MiB instead of
+  249 MiB.  It imports 454 modules instead of 849.
+- At N = 128, where no pyFFTW plan is made, the first call took 0.02 s
+  instead of 2.4 s in a single run, and the Fresnel, Fraunhofer, MFT,
+  thin-lens, aperture and Zernike first calls behaved alike.
+
+CuPy can still be imported on the first call where dask is installed:
+pyFFTW's `interfaces` package imports dask, which imports CuPy.  That chain
+belongs to those packages.
+
+`estimate_asm_memory` follows the measurement.  Its one-time first-call
+term (`_ASM_FIRST_CALL_FIXED_BYTES` in `lumenairy/memory.py`) is now
+21 MiB instead of 53 MiB, re-measured at 19.69 MiB with the packages above
+installed.  Every estimate is 33.6 MB lower, and the estimate still bounds
+the measured first-call peak, by 6-11 %, at N = 256 to 2048 for both
+complex dtypes.
 
 ### Fixed -- `File > New` raised `RuntimeError` in the designer
 
@@ -103,10 +142,13 @@ calibration package set (see below).
 ### Known limitation
 
 - The tightness fence of `test_est_bounds_measured_first_call_peak`
-  (`est / measured <= 1.12`) assumes the first-call import cost of jax, cupy,
-  pyfftw with dask, and numexpr.  On a Windows machine with pyfftw but
-  without jax and cupy it fails (2.06 at N = 512, 1.40 at N = 1024), as it
-  does on 5.51.2.
+  (`est / measured <= 1.12`) assumes the first-call import cost of the
+  calibration package set: pyfftw with dask (and, through dask, cupy), plus
+  numexpr.  Since the first call no longer imports jax itself, it holds
+  with or without jax, provided dask and cupy are installed.  Without jax
+  and cupy it reads 1.22 at N = 512 (fails) and 1.11 at
+  N = 1024; without dask as well, 1.86 and 1.27.  On 5.51.2 the same
+  machine without jax and cupy read 2.06 and 1.40.
 
 ## [5.51.2] — 2026-11-17
 
