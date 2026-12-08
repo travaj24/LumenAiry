@@ -1712,10 +1712,16 @@ class SystemModel(QObject):
         on the live QObject to get this effect wiped all of them (and
         re-invoked ``QObject.__init__`` on an already-constructed C++
         object).
+
+        The defaults are read off a separately CONSTRUCTED model.  The
+        earlier ``__new__`` + ``QObject.__init__`` + ``SystemModel.__init__``
+        sequence initialised that model's QObject twice (once explicitly,
+        once through ``super().__init__``), which a real PySide6 refuses
+        with ``RuntimeError: ... can't initialize ... twice``, so
+        ``File > New`` raised in the GUI; only the headless Qt stub
+        accepted it.
         """
-        fresh = SystemModel.__new__(SystemModel)
-        QObject.__init__(fresh)
-        SystemModel.__init__(fresh)
+        fresh = SystemModel()
         self.elements = fresh.elements
         self.wavelength_nm = fresh.wavelength_nm
         self.wavelengths_nm = list(fresh.wavelengths_nm)
