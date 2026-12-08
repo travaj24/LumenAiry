@@ -24,6 +24,7 @@ Author: Andrew Traverso
 
 from __future__ import annotations
 
+import sys as _sys
 from typing import Any, Optional, Tuple, Union, cast
 
 import numpy as np
@@ -208,6 +209,10 @@ def _is_jax_prng_key(x: Any) -> bool:
     """
     if not JAX_AVAILABLE:
         return False
+    if 'jax' not in _sys.modules:
+        # No JAX key can exist in a process that has not imported jax, so a
+        # RandomState or other non-JAX rng is answered without importing it.
+        return False
     import jax
     if hasattr(jax.random, 'KeyArray') and isinstance(x, jax.random.KeyArray):
         return True
@@ -241,7 +246,8 @@ def _is_jax_prng_key(x: Any) -> bool:
 
 
 def _is_cupy_generator(x: Any) -> bool:
-    if not CUPY_AVAILABLE:
+    if not CUPY_AVAILABLE or 'cupy' not in _sys.modules:
+        # No CuPy generator can exist before cupy is imported.
         return False
     try:
         import cupy as cp

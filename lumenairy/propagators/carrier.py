@@ -493,10 +493,10 @@ def _is_traced(x):
     (``tests/unit/test_audit_except_budget.py``) does not sanction the
     catch-everything idiom here.  Same shape, and the same reason, as
     ``elements/pmm/stack.py::_is_traced_output``."""
-    try:
-        import jax
-    except ImportError:                              # pragma: no cover
+    import sys
+    if sys.modules.get('jax') is None:   # no tracer exists before jax is imported
         return False
+    import jax
     return isinstance(x, jax.core.Tracer)
 
 
