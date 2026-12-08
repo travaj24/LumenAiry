@@ -1,7 +1,7 @@
 <!-- lumenairy-history-doc
 module: lumenairy/memory.py
-ast_sha256: 2653c394146757318170438a03f6bc2f93bdbca5a48388dce9fdcfe3a2d650b0
-token_sha256: 76cf482f35a5f21814456eb4e6a984e1b5301db4a2e562c52f004b6d8c2a8c75
+ast_sha256: d839c355eeae58aff5056a602b16b03a749d32b3c83c0a16b6af041919108e85
+token_sha256: ddba8737aab73a16ab12604f84f31955eacc254f244b06732d353fbdbab7f749
 pre_relocation_lines: 1332
 recorded_by: WP-A17 SWEEP-4 (audit AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11, finding P2-4 / sec. 14 V6)
 checker: tests/unit/test_audit2609_a17_history_relocation.py
@@ -9,6 +9,7 @@ re_recorded: 2026-09-12 -- _ASM_FIRST_CALL_FIXED_BYTES 40 -> 53 MiB: the first-u
 re_recorded: 2026-09-14 -- Wave-5 item D (CI run 34914295323): DIGEST-SCHEME change, not a code change -- token_fingerprint now feeds an f-string to the digest as ONE STRING record holding its exact source text instead of the running tokenizer's FSTRING_START/FSTRING_MIDDLE/FSTRING_END run, so the recorded value is a property of the file rather than of the interpreter that read it; PEP 701 made CPython 3.12 tokenize f-strings differently from 3.11, these digests were recorded on 3.12+, and all five py3.11 CI shards read a different token_sha256 for byte-identical sources (110 of 123 documents, measured).  The module source is unchanged and ast_sha256 is unchanged.
 re_recorded: 2026-09-15 -- 5.47.1: the low-memory macro first-enable stash is registered as the knob low_memory_prior so _knobs.restore() undoes set_low_memory(True) completely (release run 34939783790 shard 6/8 read 8 == 16 from a stale stash)
 re_recorded: 2026-11-17 -- default byte caps of the grid-sized caches scale with total RAM (memory._ram_scaled_cap)
+re_recorded: 2026-12-08 -- _ASM_FIRST_CALL_FIXED_BYTES 53 -> 21 MiB: the first ASM call on a NumPy field no longer imports jax and cupy to classify it (backend array-type checks consult sys.modules first); fixed term re-measured at 19.69 MiB with its accounting
 -->
 
 # Version history -- `lumenairy/memory.py`
@@ -186,6 +187,51 @@ below as *Left in the source*.
 # dtypes, still a BOUND at every one.  Fail-safe direction unchanged: on CI
 # Linux the cold peak is much smaller still, so the bound only widens there.
 _ASM_FIRST_CALL_FIXED_BYTES = 40 * 1024 * 1024
+```
+
+### L616-653 -- `_ASM_FIRST_CALL_FIXED_BYTES` -- the 53 MiB calibration of 2026-09-12
+
+*Left in the source:* the present derivation (2026-12-08, 21 MiB over a measured fixed term of 19.69 MiB, after `backend.is_jax_array` / `is_cupy_array` stopped importing JAX and CuPy to classify a NumPy input).  The comment below stood over the 53 MiB constant from 2026-09-12 to 2026-12-08 and is recorded here verbatim.  On the development box the 53 MiB term covered a first call that imported jax and cupy only to decide that a NumPy field was neither: 52.88 MiB measured there on 2026-12-08, of which jax alone was 36.67 MiB.
+
+```text
+# One-time, N-INDEPENDENT cost of the first ASM call in a fresh process.  It
+# covers everything the first call pays exactly once: the import of the FFT
+# backend (pyFFTW, and the ``scipy.fft`` / ``scipy.special`` stack, which
+# ``fft_infra`` loads on first use rather than at ``import lumenairy``) plus
+# the backend's plan infrastructure and large-transform workspace.  At small
+# N this term dominates the estimate, which is why an estimate without it
+# under-read the first-call peak by 2x at N=512.
+#
+# MEASURED 2026-09-12 (audit 2026-09-11 remediation), the method of the
+# ``TestA6EstimateAsmMemory`` pins: fresh interpreter + ``tracemalloc``,
+# N = 256..2048 x {complex64, complex128}, fitting ``cold = slope * N^2 +
+# fixed`` on consecutive-N pairs (the N >= 256 asymptote is the one an
+# estimate must bound; below it the backend has not yet paid its
+# large-transform workspace):
+#
+#     pair    256 ->  512 :  fixed  49.60 MiB (c128)   49.60 MiB (c64)
+#     pair    512 -> 1024 :  fixed  49.61 MiB (c128)   49.61 MiB (c64)
+#     pair   1024 -> 2048 :  fixed  49.61 MiB (c128)   49.61 MiB (c64)
+#
+# with slopes 96.01 B/px (c128) / 48.01 B/px (c64), under the shape term's
+# 101.6 / 52.8.  Of the fixed term, 13.06 MiB is the ``scipy.fft`` import
+# alone (measured the same way in a fresh interpreter) -- the part that
+# moved into the first call when that import became lazy; the rest is the
+# pyFFTW backend and its plan workspace.  The cold peak is a tracemalloc
+# COUNT, not an RSS or wall-clock reading, and the six pair fits agree to
+# 0.01 MiB.
+#
+# The constant is the worst pair fit plus ~6 % headroom for dependency drift
+# (53 / 49.61 = 1.068), the calibration convention this file has always
+# used; the two-sided pins in ``tests/unit/test_niche_audit_w3_infra.py``
+# hold it between the measured fixed term and 1.10x of it, so a build
+# cannot drift the estimate loose without the test naming it.  With it,
+# est/measured stays a BOUND at every N >= 256 point of both dtypes and
+# within the derived tightness fence.  Fail-safe direction: on CI Linux the
+# allocator retains a much smaller cold peak, so the bound only widens
+# there.  Earlier calibrations of this constant are recorded in
+# docs/history/lumenairy.memory.md.
+_ASM_FIRST_CALL_FIXED_BYTES = 53 * 1024 * 1024
 ```
 
 ### L874-887 -- `estimate_asm_memory` docstring -- the accuracy band's calibration narrative

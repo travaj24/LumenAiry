@@ -866,15 +866,27 @@ def _measure_first_call_import_bytes(n_grid, dtype, modules):
 # the residual check in ``test_est_bounds_measured_first_call_peak`` measures
 # the import cost of the environment it runs in instead of trusting either
 # number (its tightness fence does not; see that test's known limitation).
-_A6_COLD_FIXED_BYTES = 52.88 * 1024 * 1024
+#
+# RE-MEASURED 2026-12-08, same box, after the array-type checks stopped
+# importing JAX and CuPy to classify a NumPy input.  The first call now
+# imports pyfftw (with dask from its ``interfaces`` package and, through
+# dask, cupy) and numexpr, nothing else: 20.59 MB resident at N = 512
+# complex128, and the cold peak is that plus 96.01 B/px to within 55 kB.
+# Pair fits over N = 256..2048: F = 19.26 / 19.69 / 19.69 MiB (c128) and
+# 19.36 / 19.37 / 19.37 MiB (c64), slopes unchanged.  The same fits without
+# jax and cupy installed read F = 14.1 MiB (dask still loads, without cupy),
+# and without dask as well 0.93 MiB.  ``memory._ASM_FIRST_CALL_FIXED_BYTES``
+# went 53 -> 21 MiB with it.
+_A6_COLD_FIXED_BYTES = 19.69 * 1024 * 1024
 _A6_COLD_SLOPE_B_PER_PX = {'complex128': 96.01, 'complex64': 48.01}
 
 #: Relative tolerance of ``cold == import_cost + slope * N^2``.  The residual
 #: is the first call's small non-array allocations (cache entries, plan
-#: metadata): 55 kB, constant in N, on the box above -- 0.07 % of the N = 512
-#: peak.  0.5 % (390 kB at N = 512) is seven times that, and is a third of the
+#: metadata): 55 kB, constant in N, on the box above -- 0.12 % of the N = 512
+#: peak (45.8 MB since the first call stopped importing JAX and CuPy).
+#: 0.5 % (229 kB at N = 512) is four times that, and is a twentieth of the
 #: smallest regression the check exists to see: one extra resident
-#: complex128 grid is 16 B/px, 5.2 % of the N = 512 peak.
+#: complex128 grid is 16 B/px, 9.2 % of the N = 512 peak.
 _A6_COLD_MODEL_REL = 0.005
 
 #: Upper (tightness) bar on ``estimate_asm_memory / measured cold peak``.
@@ -885,8 +897,8 @@ _A6_COLD_MODEL_REL = 0.005
 #: therefore lies BETWEEN them for every N -- no per-N bar is needed, only
 #: the larger of the two endpoints:
 #:
-#:     F_est / F_meas  = 53 MiB / 49.61 MiB            = 1.0683
-#:                       (52.88 MiB re-measured 2026-12-08: 1.0023)
+#:     F_est / F_meas  = 21 MiB / 19.69 MiB            = 1.0665
+#:                       (2026-09-12 to 2026-12-08: 53 MiB / 49.61 MiB)
 #:     s_est / s_meas  = 101.6 / 96.01   (complex128)  = 1.0582
 #:                     =  53.6 / 48.01   (complex64)   = 1.1164
 #:
@@ -900,6 +912,11 @@ _A6_COLD_MODEL_REL = 0.005
 #: c64) / 1.0777 (512 c64) / 1.0920 (1024 c64) / 1.1066 (2048 c64) -- a bound
 #: at every one, and the worst sits 1.2 % under this bar, where the complex64
 #: mediant endpoint puts it.
+#:
+#: RE-CONFIRMED 2026-12-08 with the 21 MiB term (the first call no longer
+#: importing JAX and CuPy): est/cold = 1.059 (2048 c128) / 1.060 (1024 c128) /
+#: 1.062 (512 c128) / 1.078 (256 c128) / 1.089 (256 c64) / 1.097 (512 c64) /
+#: 1.107 (1024 c64) / 1.114 (2048 c64).
 #:
 #: FAIL-BEFORE: with the 40 MiB term of the earlier 2026-09-12 calibration the
 #: ``>= 1.0`` bound below read 0.888 (N=512) / 0.972 (N=1024); with the 56 MiB
@@ -923,7 +940,11 @@ class TestA6EstimateAsmMemory:
         N=256..2048 and both dtypes at each of those dates."""
         from lumenairy import memory as m
         est_tiny = m.estimate_asm_memory(1, 'complex128')
-        assert est_tiny >= 32 * 1024 * 1024, (
+        # Derived: at N = 1 the estimate is the fixed term alone, which must
+        # cover the measured one-time import cost.  (A flat 32 MiB floor here
+        # stopped fitting when the first call stopped importing JAX and CuPy
+        # and the measured term fell to 19.69 MiB.)
+        assert est_tiny >= _A6_COLD_FIXED_BYTES, (
             f"A-6: no N-independent first-call term (est(N=1) = "
             f"{est_tiny} B); the estimate cannot bound a fresh-process "
             f"first call.")
@@ -937,7 +958,8 @@ class TestA6EstimateAsmMemory:
         peak, so the constant must not fall below the measured import cost
         (:data:`_A6_COLD_FIXED_BYTES`: 49.61 MiB fitted 2026-09-12 with
         ``scipy.fft`` loading on first use; 52.88 MiB re-measured on the
-        development box 2026-12-08, see that constant's accounting) -- that
+        development box 2026-12-08, then 19.69 MiB once the first call stopped
+        importing JAX and CuPy; see that constant's accounting) -- that
         is the lower bar and it is the fail-safe direction.
 
         The UPPER bar is what was missing and what let the estimate drift:
@@ -1016,6 +1038,11 @@ class TestA6EstimateAsmMemory:
         and the constant went 40 -> 53 MiB; the derived small-N ratio is
         19.60.  The asymptote is once more untouched.
 
+        2026-12-08: the first call on a NumPy field stopped importing JAX and
+        CuPy, the constant went 53 -> 21 MiB, and the derived small-N ratio
+        is 11.60.  The asymptote moves by 0.008 (4.36 -> 4.356), inside the
+        pin's 1 %.
+
         2026-08-10 (docs/audits/FIX_VERIFY_PERF_2026_08_10.md sec 1): the
         LARGE-N ratio moved 6.35 -> 4.36, and this test was already RED on
         Linux before that -- it is the one pin the D1 dtype defect reached.
@@ -1039,9 +1066,9 @@ class TestA6EstimateAsmMemory:
                                 + m._ASM_F64_GRID_ARRAYS * 8
                                 + 2 * 2 * 16) * 512 * 512)
                             / (512 * 512 * 16))
-        assert small_n_expected == pytest.approx(19.60, rel=0.02), (
+        assert small_n_expected == pytest.approx(11.60, rel=0.02), (
             f"the small-N ratio is now {small_n_expected:.2f}; the docstring "
-            f"above says 19.60 -- update both together.")
+            f"above says 11.60 -- update both together.")
         # rel=1e-7, not 0: ``estimate_asm_memory`` returns ``int(...)`` and the
         # 0.7-float64-array term makes the exact total fractional, so the
         # returned value is up to 1 B below the model -- 1.5e-8 relative here.
@@ -1116,9 +1143,12 @@ class TestA6EstimateAsmMemory:
         Only that residual check adapts to the environment.  Known
         limitation: the tightness fence ``est / cold <= 1.12``
         (:data:`_A6_EST_OVER_COLD_MAX`) still assumes the import cost of the
-        heavy optional package set above, so on a Windows machine with
-        pyfftw but without jax and cupy it fails (est / cold 2.06 at N=512,
-        1.40 at N=1024; main fails there too)."""
+        calibration package set.  Since the first call stopped importing JAX
+        and CuPy itself, what matters is dask (pyfftw imports it, and it
+        imports cupy when installed): without jax and cupy the fence reads
+        1.22 at N=512 (fails) and 1.11 at N=1024 (passes); without dask as
+        well, 1.86 and 1.27.  With the heavy set the 53 MiB term of 2026-09-12
+        failed it at 2.06 / 1.40 without jax and cupy."""
         cold, steady, est, first_call_modules = _measure_asm_first_call(
             n_grid, dtype)
         ratio = est / cold

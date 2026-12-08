@@ -43,6 +43,7 @@ Author: Andrew Traverso -- v5.45.2 (audit 2026-09-11 TESTS-ARCH P2-9).
 from __future__ import annotations
 
 import importlib.util as _importlib_util
+import sys as _sys
 from typing import Any, Optional, Tuple
 
 __all__ = [
@@ -114,9 +115,16 @@ def is_cupy_array(x: Any) -> bool:
     type is the check.
 
     False -- without importing anything -- when CuPy is not installed, so
-    this is safe to call on a hot path in a NumPy-only environment.
+    this is safe to call on a hot path in a NumPy-only environment.  Also
+    False without importing anything when CuPy is installed but has not
+    been imported in this process: no CuPy array can exist before
+    ``cupy`` is imported, so a NumPy input never triggers CuPy's import
+    and CUDA initialisation.  (This module imports nothing from NumPy;
+    the ``sys.modules`` test is the whole short-circuit.)
     """
     if not CUPY_AVAILABLE:
+        return False
+    if 'cupy' not in _sys.modules:
         return False
     cp = ensure_cupy()
     if cp is None:

@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import importlib.util as _importlib_util
 import os as _os
+import sys as _sys
 import threading as _threading
 from typing import Any, Optional, cast
 
@@ -113,8 +114,17 @@ def is_numpy_array(x: Any) -> bool:
 
 def is_cupy_array(x: Any) -> bool:
     """Return True if ``x`` is a CuPy ndarray.  False if CuPy is not
-    installed."""
+    installed.
+
+    Answers without importing CuPy whenever the answer cannot be True: a
+    NumPy array (subclasses included) is never a CuPy array, and no CuPy
+    array can exist in a process that has not imported ``cupy``.  Only
+    then is CuPy loaded for the ``isinstance`` check, so a NumPy-only run
+    never pays CuPy's import and CUDA initialisation.
+    """
     if not CUPY_AVAILABLE:
+        return False
+    if isinstance(x, np.ndarray) or 'cupy' not in _sys.modules:
         return False
     cp = _get_cupy()
     if cp is None:
@@ -126,8 +136,16 @@ def is_jax_array(x: Any) -> bool:
     """Return True if ``x`` is a JAX array (concrete or traced).
 
     Covers ``jax.Array`` (post-0.4) and JIT-traced ``Tracer`` objects.
+
+    Answers without importing JAX whenever the answer cannot be True: a
+    NumPy array (subclasses included) is never a JAX array or tracer, and
+    neither can exist in a process that has not imported ``jax``.  Only
+    then is JAX loaded for the ``isinstance`` checks, so a NumPy-only run
+    never pays JAX's import.
     """
     if not JAX_AVAILABLE:
+        return False
+    if isinstance(x, np.ndarray) or 'jax' not in _sys.modules:
         return False
     jax_mod = _get_jax()
     if jax_mod is None:

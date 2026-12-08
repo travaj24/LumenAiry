@@ -613,44 +613,46 @@ _LENS_MODELS = frozenset({'traced', 'real'})
 # nor a steady-state figure.
 _ASM_COMPLEX_ARRAYS = 2.0
 _ASM_F64_GRID_ARRAYS = 0.7       # dtype-independent frequency-grid transients
-# One-time, N-INDEPENDENT cost of the first ASM call in a fresh process.  It
-# covers everything the first call pays exactly once: the import of the FFT
-# backend (pyFFTW, and the ``scipy.fft`` / ``scipy.special`` stack, which
-# ``fft_infra`` loads on first use rather than at ``import lumenairy``) plus
-# the backend's plan infrastructure and large-transform workspace.  At small
-# N this term dominates the estimate, which is why an estimate without it
-# under-read the first-call peak by 2x at N=512.
+# One-time, N-INDEPENDENT cost of the first ASM call in a fresh process: the
+# resident memory of the optional packages that call imports.  On a NumPy
+# field the call imports pyFFTW (its FFT backend) and numexpr (the transfer
+# function); nothing else.  The array-type checks it makes on the way
+# (``backend.is_jax_array`` / ``is_cupy_array``) answer False for a NumPy
+# input without importing JAX or CuPy.  pyFFTW's own ``interfaces`` package
+# imports dask when dask is installed, and dask imports CuPy when CuPy is
+# installed; that chain is the package's, not this library's, and it is the
+# bulk of the term below.  At small N this term dominates the estimate, which
+# is why an estimate without it under-read the first-call peak by 2x at N=512.
 #
-# MEASURED 2026-09-12 (audit 2026-09-11 remediation), the method of the
-# ``TestA6EstimateAsmMemory`` pins: fresh interpreter + ``tracemalloc``,
-# N = 256..2048 x {complex64, complex128}, fitting ``cold = slope * N^2 +
-# fixed`` on consecutive-N pairs (the N >= 256 asymptote is the one an
-# estimate must bound; below it the backend has not yet paid its
+# MEASURED 2026-12-08 on the Windows development box (CPython 3.14.6, numpy
+# 2.4.4, pyfftw 0.15.1, dask 2026.3.0, cupy-cuda12x 14.0.1, numexpr 2.14.1),
+# the method of the ``TestA6EstimateAsmMemory`` pins: fresh interpreter +
+# ``tracemalloc``, N = 256..2048 x {complex64, complex128}, fitting ``cold =
+# slope * N^2 + fixed`` on consecutive-N pairs (the N >= 256 asymptote is the
+# one an estimate must bound; below it the backend has not yet paid its
 # large-transform workspace):
 #
-#     pair    256 ->  512 :  fixed  49.60 MiB (c128)   49.60 MiB (c64)
-#     pair    512 -> 1024 :  fixed  49.61 MiB (c128)   49.61 MiB (c64)
-#     pair   1024 -> 2048 :  fixed  49.61 MiB (c128)   49.61 MiB (c64)
+#     pair    256 ->  512 :  fixed  19.26 MiB (c128)   19.36 MiB (c64)
+#     pair    512 -> 1024 :  fixed  19.69 MiB (c128)   19.37 MiB (c64)
+#     pair   1024 -> 2048 :  fixed  19.69 MiB (c128)   19.37 MiB (c64)
 #
 # with slopes 96.01 B/px (c128) / 48.01 B/px (c64), under the shape term's
-# 101.6 / 52.8.  Of the fixed term, 13.06 MiB is the ``scipy.fft`` import
-# alone (measured the same way in a fresh interpreter) -- the part that
-# moved into the first call when that import became lazy; the rest is the
-# pyFFTW backend and its plan workspace.  The cold peak is a tracemalloc
-# COUNT, not an RSS or wall-clock reading, and the six pair fits agree to
-# 0.01 MiB.
+# 101.6 / 52.8.  Accounting at N = 512 complex128: importing exactly the
+# modules the first call imports leaves 20.59 MB resident (pyFFTW with dask
+# and, through dask, CuPy: 20.27 MB; numexpr 0.31 MB), and the cold peak is
+# that plus 96.01 B/px to within 55 kB.  The same fit without dask installed
+# reads 0.93 MiB, and with dask but without CuPy 14.1 MiB.  The cold peak is
+# a tracemalloc COUNT, not an RSS or wall-clock reading.
 #
 # The constant is the worst pair fit plus ~6 % headroom for dependency drift
-# (53 / 49.61 = 1.068), the calibration convention this file has always
+# (21 / 19.69 = 1.066), the calibration convention this file has always
 # used; the two-sided pins in ``tests/unit/test_niche_audit_w3_infra.py``
-# hold it between the measured fixed term and 1.10x of it, so a build
-# cannot drift the estimate loose without the test naming it.  With it,
-# est/measured stays a BOUND at every N >= 256 point of both dtypes and
-# within the derived tightness fence.  Fail-safe direction: on CI Linux the
-# allocator retains a much smaller cold peak, so the bound only widens
-# there.  Earlier calibrations of this constant are recorded in
-# docs/history/lumenairy.memory.md.
-_ASM_FIRST_CALL_FIXED_BYTES = 53 * 1024 * 1024
+# hold it between the measured fixed term and 1.10x of it.  With it,
+# est/measured is 1.06-1.11 over the eight points above: a BOUND at every
+# one.  With fewer of those packages installed the fixed term is smaller,
+# so the estimate stays a bound (looser).  Earlier calibrations of this
+# constant are recorded in docs/history/lumenairy.memory.md.
+_ASM_FIRST_CALL_FIXED_BYTES = 21 * 1024 * 1024
 # Row-band (sag_chunk_rows) mode: the full-grid float64 lens stack never
 # materialises; the peak is the resident complex fields + FFT plan buffers +
 # band transients.  Calibrated from the c128 chunked anchor (26.3 GB at
@@ -898,14 +900,14 @@ def estimate_asm_memory(n_grid: int,
     N = 256..2048) -- so this estimate runs ~6.4x that at the shapes where a
     plan key still holds TWO workspaces, ~4.4x once the v5.33.2 per-key byte
     cap drops it to one (N >= 11181 at complex128, ``plan_cache_keys=2``),
-    and more at small N where the fixed import term dominates (19.60x at
-    N=512 complex128 with the 53 MiB fixed term).  Use
+    and more at small N where the fixed import term dominates (11.60x at
+    N=512 complex128 with the 21 MiB fixed term).  Use
     ``N * N * np.dtype(complex_dtype).itemsize`` if a steady-state per-call
     transient is what you want.
 
-    Accuracy (measured 2026-09-12, fresh-interpreter ``tracemalloc``,
-    pyFFTW present with the double-buffer ping-pong enabled, ``scipy.fft``
-    loading on first use): est/measured first-call peak = **1.06-1.11** over
+    Accuracy (measured 2026-12-08, fresh-interpreter ``tracemalloc``,
+    pyFFTW present with the double-buffer ping-pong enabled, dask and CuPy
+    installed): est/measured first-call peak = **1.06-1.11** over
     the eight points N = 256 / 512 / 1024 / 2048 x {complex64, complex128}
     -- conservative (a bound) at every one, within 11 %.  The band follows
     from the two model constants (see ``_ASM_FIRST_CALL_FIXED_BYTES`` for the
