@@ -1317,20 +1317,33 @@ def test_u7_matplotlib_is_not_imported_by_the_dock_modules():
     box, sub-second warm).
 
     Runs in a FRESH interpreter -- in this one the earlier tests have
-    already constructed figures -- and bootstraps the same Qt stub by
-    importing this module.
+    already constructed figures -- and bootstraps Qt the way this module
+    does.  Under the stub that means importing this module.  Under a real
+    PySide6 it means importing PySide6 and nothing else: this module
+    imports every ``_UI_MODULES`` entry, including ``main_window``, whose
+    3-D layout loads ``pyvistaqt`` and through it ``matplotlib.pyplot``
+    -- the harness's own import, not a dock's, which the ``before`` check
+    would then report.
     """
     import subprocess
+    if QT_FLAVOUR == 'real':
+        bootstrap = (
+            f'sys.path.insert(0, r"{_REPO}")\n'
+            'import PySide6.QtCore, PySide6.QtWidgets, PySide6.QtGui\n'
+            'import importlib\n')
+    else:
+        bootstrap = (
+            f'sys.path.insert(0, r"{_REPO / "tests" / "unit"}")\n'
+            f'sys.path.insert(0, r"{_REPO}")\n'
+            'import test_audit2609_a9_ui as _h\n'
+            '_h._unpark_stub()   # the harness parks it again after import\n'
+            'import importlib\n'
+            'for _k in list(sys.modules):\n'
+            '    if _k.startswith("lumenairy.ui"):\n'
+            '        del sys.modules[_k]\n')
     probe = (
         'import sys\n'
-        f'sys.path.insert(0, r"{_REPO / "tests" / "unit"}")\n'
-        f'sys.path.insert(0, r"{_REPO}")\n'
-        'import test_audit2609_a9_ui as _h\n'
-        '_h._unpark_stub()   # the harness parks it again after import\n'
-        'import importlib\n'
-        'for _k in list(sys.modules):\n'
-        '    if _k.startswith("lumenairy.ui"):\n'
-        '        del sys.modules[_k]\n'
+        + bootstrap +
         'before = "matplotlib.figure" in sys.modules\n'
         'for m in ("caustic_dock","ghost_dock","rayfan_dock",'
         '"spot_field_dock","tolerance_dock","jones_pupil_dock",'
