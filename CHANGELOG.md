@@ -4,6 +4,97 @@ All notable changes to the core library are documented here.
 
 ## [Unreleased]
 
+One GUI fix and the test corrections it came with.  Eight unit tests that
+pass on CI failed on a Windows development machine with the `gui` extra
+(PySide6, pyvista) and the accelerator packages (jax, cupy) installed.  One
+of them exposed a real defect: `File > New` raised in the designer.  The
+other seven were tests that assumed the CI environment.
+
+### Fixed -- `File > New` raised `RuntimeError` in the designer
+
+`SystemModel.reset_design` (`lumenairy/ui/model.py`), which `File > New`
+calls, built a model of defaults with `SystemModel.__new__`, then
+`QObject.__init__`, then `SystemModel.__init__`, which calls
+`QObject.__init__` a second time.  A real PySide6 refuses a second
+initialisation (`libshiboken: You can't initialize an PySide6.QtCore.QObject
+object in class SystemModel twice!`), so the menu action raised and the
+design was not cleared.  The code it replaced, which re-ran `__init__` on
+the live model, failed the same way.  Only the headless Qt stub the unit
+tests use without PySide6 accepted it, which is why CI never saw it.  The
+defaults are now read off a normally constructed `SystemModel()`.
+`test_u7_file_new_keeps_display_preferences`
+(`tests/unit/test_audit2609_a9_ui.py`) fails without the fix whenever
+PySide6 is installed.  The module's history fingerprint is re-recorded
+with this reason.
+
+### Tests -- the worker-interruption tests now interrupt a running thread
+
+`test_u6i_workers_honour_request_interruption`,
+`test_u4_the_real_worker_restores_the_globals_on_every_exit_path` and
+`test_followup_86_interrupted_optimizer_reports_cancelled`
+(`tests/unit/test_audit2609_a9_ui.py`,
+`tests/unit/test_audit2609_a9_verify_ui.py`) called `requestInterruption()`
+on a worker that was never started and then ran `run()` on the test's own
+thread.  The Qt stub records that request; a real Qt does not.
+`QThread.requestInterruption()` is ignored on a thread that is not
+running, and `isInterruptionRequested()` then reads False.  With PySide6
+installed the workers therefore ran to completion and the tests failed,
+although the workers do stop when interrupted while running, which is the
+only way the designer interrupts them.  Under a real Qt the tests now
+start the worker, hold it at `QThread.started` until the request has
+landed, and collect its signals through a direct connection (there is no
+event loop in a unit test).  Under the stub they do exactly what they did
+before.  Each still fails when the poll it guards is removed from the
+library.
+
+### Tests -- the dock-import probe no longer counts the harness's own imports
+
+`test_u7_matplotlib_is_not_imported_by_the_dock_modules` checks, in a fresh
+interpreter, that importing the dock modules does not import matplotlib.
+It set that interpreter up by importing its own test module, which with
+PySide6 installed imports `lumenairy.ui.main_window`; the 3-D layout loads
+`pyvistaqt`, which imports `matplotlib.pyplot`.  The probe then reported
+that the harness itself had loaded matplotlib before any dock was
+imported.  With a real PySide6 the probe now imports PySide6 only.  The
+docks themselves still import no matplotlib, and the test still fails if
+one does.
+
+### Tests -- the ray-accumulation pins read the whole function
+
+`test_no_last_write_wins` and `test_bounds_mask_present`
+(`tests/unit/test_v4_15_agent_e.py`) inspected the first 3000 characters of
+the source of the PSF/MTF dock's `_load_from_raytrace`.  The function's
+commentary has since grown, and the `np.add.at` accumulator the first test
+looks for now starts about 3600 characters in, so the test failed wherever
+PySide6 is installed (CI skips it).  A regression placed after character
+3000 would also have passed the "must be gone" checks.  Both tests now
+parse the whole function and check its statements: no store into
+`opd_grid[iy, ix]`, at least one `np.add.at` call, an `in_bounds` mask, and
+no `np.clip` around a pixel-index division by `dx`.
+
+### Tests -- the first-call memory model measures its fixed term
+
+`test_est_bounds_measured_first_call_peak`
+(`tests/unit/test_niche_audit_w3_infra.py`) compared the cold first-call
+peak of `angular_spectrum_propagate`, measured with tracemalloc in a fresh
+interpreter, with a dated model: 49.61 MiB plus 96.01 B per pixel.  On the
+development machine it read 3.50 MB more at both N = 512 and N = 1024
+(80 685 242 B against 77 188 301 B at N = 512).  The fixed term turned out
+to be exactly the memory left resident by the optional packages the first
+call imports: jax (through the JAX array check), cupy (through the CuPy
+array check), pyfftw (whose interfaces import dask) and numexpr.  Together
+they hold 52.88 MiB there, and the measured peak is that plus 96.01 B per
+pixel to within 55 kB.  The fixed term is therefore a property of what is
+installed, not of the library.  The library as it stood when the model was
+fitted measures 65.8 MiB on the same machine today.  The test now measures
+the import cost in a second fresh interpreter that imports exactly the
+modules the first call imported, and checks the cold peak against that
+plus the per-pixel term to 0.5 %.  A change in the library's own first-call
+allocations still fails it (one extra float32 grid, 1.4 % of the N = 512
+peak, does).  The `est >= measured` bound is unchanged and still passes
+there (1.019 at N = 512, 1.038 at N = 1024).  The check stays
+Windows-only, as before.
+
 ## [5.51.2] — 2026-11-17
 
 One solver fix, one memory fix, four test-correctness fixes and stall
