@@ -1,7 +1,7 @@
 <!-- lumenairy-history-doc
 module: lumenairy/propagators/carrier_field.py
-ast_sha256: 30e58f95ccbbb6ed84f604b41668db2bfd00db3e1590a099530cbbfd65249e94
-token_sha256: 3037cd63a48c957338801a7d2d839445553d23b8a6253f1ea93bee67885b84ce
+ast_sha256: 7b65bf56e2e277b2c12e5cd497f60ff8a1abe0c7a87b3786b842cec0897f0b23
+token_sha256: 7b99ff33dd4cd375cf61d67242e68674ff2a0b50652633946824d8a494e086af
 pre_relocation_lines: 1857
 recorded_by: WP-A17 (audit AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11, finding P2-4 / sec. 14 V6)
 checker: tests/unit/test_audit2609_a17_history_relocation.py
@@ -10,6 +10,9 @@ re_recorded: 2026-09-14 -- Wave-5 item D (CI run 34914295323): DIGEST-SCHEME cha
 re_recorded: 2026-09-14 -- Wave 5 item D (handoff 4.4): the warning chain is swept onto lumenairy.elements._lens_kernels.caller_stacklevel().  Every warnings.warn literal stacklevel and every threaded literal below it is retargeted to the computed level, which walks out to the first frame outside the package, so the attribution no longer depends on how deep the warn site sits.  MEASURED before the sweep (validation/probe_known_reds/probe_carrier_attribution.py): the tilt-inert notice named the caller when propagate_carrier_referenced was called directly and named library source when the identical site was reached through carrier_referenced_focus_readout -- 2 of 4 emissions misattributed, 0 of 4 after.  No physics changed.
 re_recorded: 2026-09-20 -- WP-C4 round 2 (VERIFY-WP-C4 D2): mft_method= added and threaded to the MFT call, so the shape rule's default flip keeps a one-keyword way back at every public entry point; None stamps nothing and no answer moves
 re_recorded: 2026-10-03 -- 5.50.0 removal: CarrierField is @dataclass(frozen=True) (assignment deprecated in 5.46, horizon 5.48 slipped once to 5.50); the __setattr__ warning shim, the _built gate, _CARRIER_FIELD_FROZEN_SINCE / _CARRIER_FIELD_FROZEN_IN and the two imports only the shim used are deleted; __hash__ = None keeps the class unhashable as before.  re_reference / aggregate / replace / pickle outputs byte-identical before/after on both builds
+re_recorded: 2026-12-04 -- perf/traced-pipeline: readout prefix/zoom split + multi-window readout (code motion), threaded row-band evaluation of elementwise phase builders (bit-identical), narrowed two broad excepts
+re_recorded: 2026-12-05 -- refactor 1a: numerics fingerprint instrumentation (records_numerics decorator on public entry points, guard/substitution/resolution notes, FFT backend counters)
+re_recorded: 2026-12-05 -- refactor 1b: refusing guards (multi-congruence detector C at every group, stationary-phase launch refusal, source-window refusal, announced retrace cap / exact n_fine_retrace, on_aliased / on_aperture_beam fatal, real_lens element key validation, pyFFTW import fallback)
 -->
 
 # Version history -- `lumenairy/propagators/carrier_field.py`

@@ -1,5 +1,5 @@
 """Tilted chain carriers -- niche D1 (roadmap
-ROADMAP_DESIGN121_FULL_CONFIGURATION_2026_07_27 P1a).
+ROADMAP_DESIGN_WILLOW_FULL_CONFIGURATION_2026_07_27 P1a).
 
 Why it exists.  ``propagate_traced_carrier_chain`` reduced every hand-off to a
 scalar sphere (``R = float(R_carrier)``), so a tilted congruence
@@ -33,19 +33,24 @@ Pins, in order:
 * ``_tilt_obliquity`` is the exact ``1/cos(theta)``, whose ``z L^3/2``
   correction is the whole reason the wave centroid lands on the ray trace;
 * ``L = M = 0`` reproduces the scalar chain to <= 1e-10 * scale (the shipped
-  design-121 acceptance cannot move);
+  design-willow acceptance cannot move);
 * the per-group chief-ray closure reproduces a WHOLE-SYSTEM exact ray trace at
   every intermediate plane (measured residual 0.0), where the lumped paraxial
   ABCD it replaced read 0.044 um out at gA and 0.288 um at gB;
 * a 46 mrad congruence through a 2-group relay lands on the EXACT meridional
   ray trace and reaches the same diffraction-limited spot the on-axis run
-  does, while the scalar chain fed the same physical field smears it;
+  does, while the scalar chain fed the same physical field, every guard at
+  its default, is REFUSED at chain entry by the multi-congruence gate (a
+  disposition, not a number: until 2026-12-09 this file pinned a "smear"
+  that was the readings of an identically zero tile -- see
+  ``test_scalar_chain_with_every_guard_at_its_default_is_refused_at_entry``);
 * energy is conserved;
 * the per-order residual angular spread is inside the 0.02 rad envelope
   (tilted) and outside it (scalar) -- the point of the whole exercise.
 """
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import warnings
 
@@ -69,88 +74,14 @@ from lumenairy.propagators.carrier import (
 from lumenairy.raytrace import RayBundle, Surface, make_ray, trace
 from lumenairy.raytrace.trace import surfaces_from_prescription
 
-_WL = 1.31e-6
-_K0 = 2.0 * np.pi / _WL
-
-# --- synthetic 2-group relay -------------------------------------------------
-_N, _DX = 1024, 12e-6          # 12.288 mm window; lambda/(2 dx) = 54.6 mrad,
-_W_IN = 1.0e-3                 # so the 46 mrad ramp is RESOLVED -- the scalar
-_TILT = 0.046                  # control gets a fair, unaliased input
-_GAP = 25e-3
-_DXO, _NO = 0.4e-6, 256
-_TKW = dict(on_undersample='silent', on_noncollimated='silent')
-
-
-def _singlet(R1, R2, d, glass, ap, name):
-    surfaces = [
-        {'radius': R1, 'glass_before': 'air', 'glass_after': glass,
-         'conic': 0.0, 'radius_y': None, 'conic_y': None,
-         'aspheric_coeffs': None, 'aspheric_coeffs_y': None},
-        {'radius': R2, 'glass_before': glass, 'glass_after': 'air',
-         'conic': 0.0, 'radius_y': None, 'conic_y': None,
-         'aspheric_coeffs': None, 'aspheric_coeffs_y': None}]
-    return {'name': name, 'aperture_diameter': ap,
-            'surfaces': surfaces, 'thicknesses': [d]}
-
-
-def _relay_prescriptions():
-    return (_singlet(60e-3, -60e-3, 3.0e-3, 'N-BK7', 10e-3, 'gA'),
-            _singlet(60e-3, -60e-3, 3.0e-3, 'N-BK7', 10e-3, 'gB'))
-
-
-def _paraxial_state(gA, gB, tilt):
-    """The PARAXIAL-ABCD version of the D1 closure, computed by hand: ``R`` by
-    the Moebius law, ``(x_c, L)`` as a paraxial ray through each GROUP, and the
-    exact ``1/cos(theta)`` obliquity on each FREE leg.
-
-    Two of these are still the chain's contract and are pinned as such:
-    ``R_A`` / ``R_B`` (the sphere DOES follow the ABCD Moebius law) and the
-    exact free-leg obliquity.  The chief-ray entries ``x_A``/``L_A``/
-    ``x_B``/``L_B``/``x_img`` are NO LONGER what the chain computes -- since
-    niche C3 (2026-07-30) it TRACES the chief ray through each group's own
-    surfaces -- so they are kept here as the superseded predictor, used only as
-    fail-before witnesses (measured 0.044 um out at gA, 0.288 um at gB and
-    0.121 um at the image plane against an exact trace).
-
-    ``x_img_paraxial`` is the same ABCD trace with the paraxial free-leg
-    advance ``L z`` instead of ``z L / cos(theta)`` -- kept so the tests can
-    show they discriminate the ``z L^3/2`` term."""
-    A1, B1, C1, D1 = _group_abcd(gA, _WL)
-    A2, B2, C2, D2 = _group_abcd(gB, _WL)
-    R_A, x_A, L_A = A1 / C1, B1 * tilt, D1 * tilt        # R_in = inf
-    ob_A = 1.0 / np.sqrt(1.0 - L_A ** 2)
-    R_g, x_g = R_A + _GAP, x_A + L_A * _GAP * ob_A
-    R_B = (A2 * R_g + B2) / (C2 * R_g + D2)
-    x_B, L_B = A2 * x_g + B2 * L_A, C2 * x_g + D2 * L_A
-    fd = -R_B
-    ob_B = 1.0 / np.sqrt(1.0 - L_B ** 2)
-    x_par = ((A2 * (x_A + L_A * _GAP) + B2 * L_A)
-             + (C2 * (x_A + L_A * _GAP) + D2 * L_A) * fd)
-    return dict(R_A=R_A, x_A=x_A, L_A=L_A, R_g=R_g, x_g=x_g,
-                R_B=R_B, x_B=x_B, L_B=L_B, fd=fd,
-                x_img_abcd=x_B + L_B * fd * ob_B, x_img_paraxial=x_par)
-
-
-def _relay_surfaces(gA, gB, image_distance):
-    """Both groups + the air gap + a flat image surface, as ONE surface list
-    for the exact ray trace (the chain sees the gap as a chain-level leg)."""
-    sa = surfaces_from_prescription(gA)
-    sb = surfaces_from_prescription(gB)
-    sa[-1] = dataclasses.replace(sa[-1], thickness=_GAP)
-    sb[-1] = dataclasses.replace(sb[-1], thickness=image_distance)
-    return sa + sb + [Surface(
-        radius=np.inf, conic=0.0, semi_diameter=np.inf, glass_before='air',
-        glass_after='air', is_mirror=False, thickness=0.0, label='img')]
-
-
-def _exact_chief_height(gA, gB, tilt, image_distance):
-    """EXACT meridional trace of the chief ray (entrance height 0, direction
-    cosine ``tilt``) through the real spherical surfaces -- no paraxial
-    approximation anywhere, so it is a genuinely independent oracle for the
-    chain's chief-ray bookkeeping."""
-    res = trace(make_ray(0.0, 0.0, tilt, 0.0, wavelength=_WL),
-                _relay_surfaces(gA, gB, image_distance), _WL)
-    return float(res.image_rays.x[0])
+# The relay itself (constants, prescriptions, paraxial state, exact chief
+# ray) is defined ONCE in tests/support/niche_d1_relay.py and re-exported
+# here, so importers of this module still find every name.
+from tests.support.niche_d1_relay import (  # noqa: E402,F401
+    _DX, _DXO, _GAP, _K0, _N, _NO, _TILT, _TKW, _TKW_SCALAR, _W_IN, _WL,
+    _exact_chief_height, _gauss_env, _paraxial_state, _relay_prescriptions,
+    _relay_surfaces, _singlet,
+)
 
 
 _FLAT = dict(radius=np.inf, conic=0.0, semi_diameter=np.inf,
@@ -219,12 +150,6 @@ def _exact_ray_rms_radius(gA, gB, tilt, image_distance, n=61):
     cy = float((yy * ww).sum() / ww.sum())
     r2 = float((((xx - cx) ** 2 + (yy - cy) ** 2) * ww).sum() / ww.sum())
     return float(np.sqrt(r2))
-
-
-def _gauss_env(n=_N, dx=_DX, w=_W_IN):
-    x = (np.arange(n) - n // 2) * dx
-    return np.exp(-(x[None, :] ** 2 + x[:, None] ** 2) / w ** 2
-                  ).astype(np.complex128)
 
 
 def _spot(field, dx_out, centre_abs):
@@ -311,7 +236,7 @@ def test_tilted_carrier_eikonal_and_gradient_are_analytic():
     np.testing.assert_allclose(_g0[1], M, rtol=1e-14)
     # fail-before: the superseded sphere-plus-ramp form is a DIFFERENT
     # function -- 0.078 waves over this (deliberately small, 1.28 mm) grid,
-    # and 2.5 waves within one beam radius on design 121's last coarse leg
+    # and 2.5 waves within one beam radius on design willow's last coarse leg
     _old = -(np.sqrt(u ** 2 + v ** 2 + R * R) - abs(R)) + L * u + M * v
     assert np.abs(W - _old).max() / _WL == pytest.approx(0.0775, rel=0.05)
     h = 1e-9
@@ -485,8 +410,12 @@ def test_zero_tilt_reproduces_the_scalar_chain(final_distance):
               {'prescription': presc, 'gap_before': 10e-3}]
     kw = dict(ray_subsample=8, n_workers=1, final_distance=final_distance,
               traced_kwargs=_TKW)
-    with warnings.catch_warnings():
-        warnings.simplefilter('ignore')
+    # The no-answer stencil warning (s1-lattice-amplitude) fires on this
+    # relay's second group at rs 8 -- 2100 mixed-stencil pixels against 2407
+    # no-answer nodes -- because the exit field at that edge reaches
+    # 1.215e-02 of its peak amplitude (measured, edge_amplitude_over_peak
+    # 0.012147; tolerance 1e-3).  Expected with exactly that level.
+    with _named_warnings((_W_RD_NO_ANSWER_EDGE,), 'zero-tilt reduction'):
         a = la.propagate_traced_carrier_chain(env, groups, _WL, dx,
                                               r_in=R_in, **kw)
         b = la.propagate_traced_carrier_chain(
@@ -526,35 +455,206 @@ def _relay():
                 x_ray_centroid=x_ray_centroid, env=env, groups=groups)
 
 
-def _run_chain(relay, field, r_in, centre_abs, n_out=_NO):
-    # D3 (2026-08-06): ``on_replica='ignore'`` -- this relay's readout window
-    # is wider than one Bluestein period, as it always has been.  Every metric
-    # this file takes is a CENTROID or a peak position on the core plus power
-    # bookkeeping; the outer window is not read.  Waived here rather than
-    # shrinking _NO, which sets the common grid every placement claim in the
-    # file is expressed on.
-    fr = dict(dx_out=_DXO, N_out=n_out, centre_out=(centre_abs, 0.0),
-              on_replica='ignore')
-    with warnings.catch_warnings():
-        warnings.simplefilter('ignore')
-        return la.propagate_traced_carrier_chain(
-            field, relay['groups'], _WL, _DX, r_in=r_in, ray_subsample=8,
-            n_workers=1, final_distance=relay['st']['fd'], focus_readout=fr,
-            traced_kwargs=_TKW)
+# 2026-12-04: the SCALAR arm below (a 46 mrad field carried on an untilted
+# carrier) is the deliberately mis-referenced configuration this file pins as
+# the "smear".  Its readings were taken with the historical remap arithmetic,
+# which bilinearly ATTENUATED the untracked residual tilt (power loss) and so
+# kept the misplaced light inside the readout window.  With the default
+# remap_interp='field' that light is conserved and the readout's containment
+# guard refuses the run -- the right verdict for a mis-referenced chain, but
+# not the comparison this file documents -- so the scalar arm states the
+# historical arithmetic explicitly.
+# 2026-12-05 NEW DEFAULT NUMBER (refactor rule): with the default transport
+# (field, quintic B-spline since audit D4) the scalar chain lands the spot with
+# the tilted chain's own FWHM (1.92e-05 m both) -- but NOT its profile: field
+# relative L2 0.419 against the carrier-arm field, 0.556 of the power in the
+# window (refactor 1b review condition 7; it was a strict xfail here).
+# 2026-12-09: neither scalar-arm readout is asserted in this file any more
+# (see test_scalar_chain_with_every_guard_at_its_default_is_refused_at_entry);
+# the phasor transport stays only for the per-order residual test, which
+# reads the group fronts.
+# _TKW_SCALAR (the phasor transport) is defined in the support module.
+
+# 2026-12-09 (ledger s1-opl-upsample, ruling on the d1 scalar arm): EVERY
+# warning a chain call in this file may emit is NAMED here, and a call that
+# emits anything else fails.  Until then ``_run_chain`` ran under a blanket
+# ``warnings.simplefilter('ignore')``, which hid all of the following (each
+# measured on 1d31cbc6 and on the s1-opl-upsample head):
+#   tilted arm   -- _W_CHIEF_OFF_AXIS, _W_APERTURE (x2), _W_PARAXIAL_READOUT;
+#   on-axis arm  -- _W_APERTURE (x2), _W_LSTSQ_QR (1-2), _W_PARAXIAL_READOUT;
+#   scalar arm   -- _W_OUTSIDE_ENVELOPE (x3), _W_TILT, _W_SZIKLAS_FRAME,
+#                   _W_APERTURE (x2), _W_READOUT_UNMEASURABLE, and, with the
+#                   readout window waived, a UserWarning that the window leaves
+#                   the faithful zone of the discrete transform; on the default
+#                   transport also _W_RD_ENERGY (x2: the ray-density energy
+#                   self-check FAILED, exit / aperture-transmitted power 0.77
+#                   and 0.74).  With every guard at its default the scalar arm
+#                   emits NONE of these: it is refused at chain entry first.
+_W_APERTURE = (UserWarning, r'prescription aperture\(s\) exceed the simulation grid')
+_W_PARAXIAL_READOUT = (RuntimeWarning, r'PARAXIAL read-out drops k z')
+_W_CHIEF_OFF_AXIS = (RuntimeWarning, r"chief ray sits .* off the OPTICAL AXIS")
+_W_LSTSQ_QR = (RuntimeWarning, r'deterministic least-squares: the Gram matrix screened as numerically '
+                               r'singular')
+_W_OUTSIDE_ENVELOPE = (RuntimeWarning, r'OUTSIDE the single-congruence envelope')
+_W_TILT = (RuntimeWarning, r'tilt_aware_rays=False with a non-trivial single-beam input tilt')
+_W_SZIKLAS_FRAME = (RuntimeWarning, r"outside the SZIKLAS-SIEGMAN FRAME's validity")
+_W_READOUT_UNMEASURABLE = (RuntimeWarning, r"paraxial read-out's dropped phase is NOT MEASURABLE")
+_W_RD_ENERGY = (RuntimeWarning, r"amplitude_model='ray_density' energy self-check FAILED")
+_W_RD_NO_ANSWER_EDGE = (RuntimeWarning, r"ray_subsample=8: 2100 exit pixel\(s\) .*no answer.* reaches "
+                                        r"1\.215e-02 of its peak amplitude")
+_EXPECT_TILTED = (_W_CHIEF_OFF_AXIS, _W_APERTURE, _W_PARAXIAL_READOUT)
+_EXPECT_ON_AXIS = (_W_APERTURE, _W_LSTSQ_QR, _W_PARAXIAL_READOUT)
+_EXPECT_SCALAR = (_W_OUTSIDE_ENVELOPE, _W_TILT, _W_SZIKLAS_FRAME, _W_APERTURE,
+                  _W_READOUT_UNMEASURABLE, _W_RD_ENERGY, _W_PARAXIAL_READOUT)
+# s1-gap-guard, the scalar arm's gap into gB with on_gap_q_eff / on_gap_spread
+# at 'warn' (one run on the merged head: Q_eff 0.1494, above the 0.05 warning;
+# spread fraction 0.9317 against F(N_w) 0.3923 at N_w 98.6).
+_W_GAP_Q_EFF = (RuntimeWarning, r'reads Q_eff = .*\(on_gap_q_eff;')
+_W_GAP_SPREAD = (RuntimeWarning, r'envelope-spread fraction of .*\(on_gap_spread\)')
+_EXPECT_SCALAR_GAP = (_W_GAP_Q_EFF, _W_GAP_SPREAD)
+# The other chain / element calls of this file (review S3, 2026-12-09) ran
+# under a blanket ``simplefilter('ignore')`` too.  Measured on the
+# s1-opl-upsample head, what each was hiding:
+#   test_zero_tilt_reproduces_the_scalar_chain          -- nothing;
+#   test_exact_final_leg_now_runs_for_a_tilted_carrier  -- _W_CHIEF_OFF_AXIS
+#       (at the EXACT final leg the chief ray sits 1.2237 mm = 2.163 beam
+#       radii off the optical axis), _W_G8 (the inverse-characteristic
+#       evaluator refused to build at guard G8, off-lattice OPL error
+#       1.03e-4 waves against the incumbent Newton path) and _W_APERTURE (x2:
+#       apply_real_lens_traced and apply_real_lens, the 10 mm system aperture
+#       past a 3.96 mm grid);
+#   test_tilted_run_without_a_focus_readout             -- nothing;
+#   test_per_group_tilted_override_reseeds_the_congruence -- nothing;
+#   test_multi_broadcasts_one_shared_tilted_carrier     -- _W_APERTURE (the
+#       6 mm aperture past a 5.12 mm grid: 3x from apply_real_lens_traced,
+#       22x from apply_real_lens);
+#   test_on_axis_beam_centre_is_inert, test_beam_centre_validation (element
+#       calls) -- nothing.
+_W_G8 = (RuntimeWarning, r'inverse-characteristic per-pixel evaluator refused '
+                         r'to build -- guard G8')
+# the chain-entry multi-congruence gate (guard ``on_multi_congruence``,
+# refactor 1b; default 'error'), refusing on the measured residual angular
+# spread -- detector A, the reading this arm's mis-referenced tilt produces
+_MULTI_CONGRUENCE_REFUSAL = (
+    r'propagate_traced_carrier_chain: the input is OUTSIDE the '
+    r'single-congruence envelope .*residual transverse angular spread '
+    r".*This refuses by default \(on_multi_congruence='error'\)")
+
+
+def _check_warnings(recorded, expect, label):
+    """Every recorded warning must be one of ``expect`` (category, regex)."""
+    import re
+    bad = [f'{w.category.__name__}: {str(w.message)[:160]}' for w in recorded
+           if not any(issubclass(w.category, c) and re.search(p, str(w.message))
+                      for c, p in expect)]
+    assert not bad, f'{label}: unexpected warning(s): ' + ' | '.join(bad)
+
+
+@contextlib.contextmanager
+def _named_warnings(expect, label):
+    """The same discipline as ``_run_chain`` for a call made directly: every
+    warning recorded, any not named in ``expect`` fails, the rest re-emitted.
+    (2026-12-09, review S3: these calls ran under a blanket
+    ``simplefilter('ignore')``; what each one was hiding is listed with
+    ``_W_G8`` above.)"""
+    with warnings.catch_warnings(record=True) as rec:
+        warnings.simplefilter('always')
+        yield
+    _check_warnings(rec, expect, label)
+    for w in rec:
+        warnings.warn_explicit(w.message, w.category, w.filename, w.lineno)
+
+
+def _run_chain(relay, field, r_in, centre_abs, n_out=_NO, tkw=None,
+               expect=(), waive_replica=False, readout=True, fr_extra=None,
+               **extra):
+    """One relay chain.  ``expect`` names the warnings this call may emit (any
+    other fails).  ``waive_replica`` -- ONLY the tilted arm sets it: D3
+    (2026-08-06) ``on_replica='ignore'`` because this relay's readout window
+    is wider than one Bluestein period, as it always has been, and every
+    metric this file takes on the tilted arm is a CENTROID or a peak position
+    on the core plus power bookkeeping -- the outer window is not read.
+    Waived rather than shrinking _NO, which sets the common grid every
+    placement claim in the file is expressed on.  ``readout=False`` runs the
+    chain without a focus readout and without the final leg (final_distance
+    0) -- for a test that reads only the group fronts;
+    ``fr_extra`` adds readout keys.  The recorded warnings are checked against
+    ``expect`` and then RE-EMITTED, so ``pytest.warns`` around a call sees
+    them and nothing is hidden from the run's warning summary."""
+    fr = None
+    if readout:
+        fr = dict(dx_out=_DXO, N_out=n_out, centre_out=(centre_abs, 0.0))
+        if waive_replica:
+            fr['on_replica'] = 'ignore'
+        fr.update(fr_extra or {})
+    res = exc = None
+    with warnings.catch_warnings(record=True) as rec:
+        warnings.simplefilter('always')
+        try:
+            res = la.propagate_traced_carrier_chain(
+                field, relay['groups'], _WL, _DX, r_in=r_in, ray_subsample=8,
+                n_workers=1,
+                final_distance=relay['st']['fd'] if readout else 0.0,
+                focus_readout=fr,
+                traced_kwargs=_TKW if tkw is None else tkw, **extra)
+        except Exception as ex:  # noqa: BLE001 -- re-raised below, after the check
+            exc = ex
+    _check_warnings(rec, expect, 'relay chain')
+    for w in rec:
+        warnings.warn_explicit(w.message, w.category, w.filename, w.lineno)
+    if exc is not None:
+        raise exc
+    return res
+
+
+def _scalar_in(relay):
+    """The SAME physical field as the tilted arm -- the 46 mrad ramp, resolved
+    by ``_DX`` -- handed to the chain on an UNTILTED carrier."""
+    x = (np.arange(_N) - _N // 2) * _DX
+    return relay['env'] * np.exp(1j * _K0 * _TILT * x[None, :])
 
 
 @pytest.fixture(scope='module')
 def _runs(_relay):
     tilted = _run_chain(_relay, _relay['env'],
                         la.TiltedCarrier(np.inf, _TILT, 0.0),
-                        _relay['x_exact'])
-    on_axis = _run_chain(_relay, _relay['env'], np.inf, 0.0)
+                        _relay['x_exact'], expect=_EXPECT_TILTED,
+                        waive_replica=True)
+    on_axis = _run_chain(_relay, _relay['env'], np.inf, 0.0,
+                         expect=_EXPECT_ON_AXIS)
+    return dict(tilted=tilted, on_axis=on_axis, scalar_in=_scalar_in(_relay))
+
+
+def test_the_scalar_arm_is_refused_at_the_gap_by_default(_relay):
+    """s1-gap-guard: the scalar arm (a 46 mrad field on an untilted carrier)
+    is a wrong answer the tests here measure on purpose; with only the
+    multi-congruence gate set to 'warn', the gap guards refuse its gap into gB
+    (measured 4.27 % field against the exact leg, on 8a26dac8).  The
+    assertion is on the RECORD written before the raise (review N4), not on
+    the reading against a bound: the spread guard refuses with a wide margin
+    (fraction 0.9317 against F 0.3923); Q_eff sits at its refusal level
+    (0.1494 against 0.15 on the merged head, 0.1501 on 8a26dac8), so either
+    guard may be the one that refuses, and the record says which.  The
+    warnings before the refusal, from one run on the merged head: the
+    single-congruence envelope (chain entry and the gA front vertex), the
+    element's tilt warning, and the Q_eff warning."""
     x = (np.arange(_N) - _N // 2) * _DX
     scalar_in = _relay['env'] * np.exp(1j * _K0 * _TILT * x[None, :])
-    scalar = _run_chain(_relay, scalar_in, np.inf, _relay['x_exact'],
-                        n_out=1024)
-    return dict(tilted=tilted, on_axis=on_axis, scalar=scalar,
-                scalar_in=scalar_in)
+    with pytest.raises(RuntimeError) as ei:
+        _run_chain(_relay, scalar_in, np.inf, _relay['x_exact'], n_out=1024,
+                   tkw=_TKW_SCALAR, on_multi_congruence='warn',
+                   expect=(_W_OUTSIDE_ENVELOPE, _W_TILT, _W_GAP_Q_EFF))
+    legs = ei.value.numerics_fingerprint['resolved']['gap_legs']
+    gap = [g for g in legs if g['leg'] == 'gap'][-1]
+    assert gap['verdict_spread'] == 'refuse', gap
+    assert gap['verdict_q_eff'] in ('refuse', 'warn'), gap
+    assert gap['refused_by'] == ('on_gap_q_eff'
+                                 if gap['verdict_q_eff'] == 'refuse'
+                                 else 'on_gap_spread'), gap
+    assert gap['refused_by'] in str(ei.value), str(ei.value)[:300]
+    assert gap['dispositions'] == {'on_gap_focus': 'error',
+                                   'on_gap_q_eff': 'error',
+                                   'on_gap_spread': 'error'}, gap
 
 
 def test_chief_ray_closure_matches_the_exact_chief_trace(_relay, _runs):
@@ -718,17 +818,63 @@ def test_tilted_relay_reaches_the_on_axis_diffraction_limit(_relay, _runs):
     assert fwhm_t == pytest.approx(fwhm_gauss, rel=0.10), (fwhm_t, fwhm_gauss)
 
 
-def test_scalar_chain_smears_the_same_physical_field(_relay, _runs):
-    """Fail-before.  Handing the SAME physical (tilted) field to the scalar
-    chain -- unaliased, ``dx`` resolves the 46 mrad ramp -- leaves the traced
-    correction referenced to a plane wave the beam does not follow."""
-    _, fwhm_t, _, pw_t = _spot(_runs['tilted'].field, _DXO, _relay['x_exact'])
-    _, fwhm_s, _, pw_s = _spot(_runs['scalar'].field, _DXO, _relay['x_exact'])
-    assert fwhm_s > 10 * fwhm_t, (fwhm_s, fwhm_t)
-    assert pw_s < 1e-3 * pw_t, (pw_s, pw_t)
-    pk_t = float(np.abs(np.asarray(_runs['tilted'].field)).max() ** 2)
-    pk_s = float(np.abs(np.asarray(_runs['scalar'].field)).max() ** 2)
-    assert pk_s < 1e-4 * pk_t
+def test_scalar_chain_with_every_guard_at_its_default_is_refused_at_entry(
+        _relay):
+    """The SAME physical (tilted) field handed to the scalar chain -- unaliased,
+    ``dx`` resolves the 46 mrad ramp -- on an UNTILTED carrier, with NO waiver
+    at all: ``on_multi_congruence``, ``on_replica`` and
+    ``on_focus_containment`` at their defaults, the default residual transport
+    and no traced keyword.  The claim is a DISPOSITION, not a number.
+
+    WHICH GUARD.  The chain-entry multi-congruence gate
+    (``on_multi_congruence='error'``, refactor 1b) refuses FIRST, before any
+    group runs: the input's residual transverse angular spread after its
+    (untilted) carrier is the whole 46 mrad ramp, 0.0460 rad against the
+    documented 0.02 rad envelope (``_NONCOLLIMATED_RESID_THRESH``).  Measured
+    at ray_subsample 8 and 1 on 1d31cbc6, on the s1-opl-upsample head and on
+    the s1-readout-guards head (e2db3fa7), with this traced-keyword set and
+    with none, on both residual transports -- the gate sits ahead of the ray
+    lattice, so no tree or lattice moves it.  ``expect=()`` makes the
+    ordering part of the claim: a warning from anything that ran before the
+    refusal fails the test.  The tilt warning (``tilt_aware_rays=False`` with
+    a 46 mrad single-beam tilt) therefore cannot fire here; it is asserted
+    where the element does run on this arm,
+    ``test_per_order_residual_stays_inside_the_documented_envelope``.
+
+    WHAT USED TO BE HERE (ruling on the d1 scalar arm, 2026-12-09, and its
+    amendment; ledger STATUS_REFACTOR, s1-opl-upsample).
+    (1) A pinned "smear", read with ``on_multi_congruence='warn'``, the
+    historical phasor transport and the readout's replica guard waived: FWHM
+    21.33x the tilted arm's, power in the core 0, peak 0.  Those readings
+    were of an IDENTICALLY ZERO tile (0 nonzero pixels, delivered power 0.0
+    against an input of 1.57e-6, on 1d31cbc6 as on later heads): the readout
+    went to the Sziklas route (the K1 ratio sat one ulp over 1), its
+    co-moving grid contracted about the axis, the beam wrapped and the replica
+    fill zeroed the tile -- and _spot reports the full window as the FWHM of
+    an empty field.  (2) A strict expected failure on the default transport,
+    read with the same two waivers: FWHM equal to the tilted arm's
+    (1.92e-05 m), field relative L2 0.419 against the carrier-arm field,
+    intensity 0.041, 0.556 of the power in the window, EE(25 um) 0.967
+    against 0.991.  (3) For one commit, two tests asserting the readout's
+    replica (Bluestein-period) refusal with only ``on_multi_congruence``
+    waived.  Dropped: s1-readout-guards (e2db3fa7) changes this arm's
+    readout.  It adds a K1 tolerance after which the phasor arm routes
+    one-step and RETURNS a non-zero wrong field once the replica guard is
+    waived (window power 0.858 of the input, peak amplitude 54.3, where
+    1d31cbc6 and the s1-opl-upsample head return an all-zero tile; capture
+    0.868 and ghost lobes 0.26 / 0.22 of peak per that package), and with
+    only ``on_focus_containment`` waived it emits stop-plane warnings (beam
+    centre off the grid, beam wrapped) that the replica test did not name,
+    so that test fails there.  Neither readout outcome is a property of this
+    arm; the faithful-route physics test, with an independent reference and
+    the ghost lobes, belongs to s1-readout-guards.  Diagnosed with a faithful
+    readout, the scalar arm is not a stable number to pin either: side lobes
+    at ~26 % of peak amplitude 70 um either side of the spot, and unconverged
+    in ray_subsample (0.373 of the input power after gA at rs 1 against 0.997
+    at rs 8)."""
+    with pytest.raises(RuntimeError, match=_MULTI_CONGRUENCE_REFUSAL):
+        _run_chain(_relay, _scalar_in(_relay), np.inf, _relay['x_exact'],
+                   n_out=1024, tkw={}, expect=())
 
 
 def test_energy_is_conserved_through_the_tilted_relay(_relay, _runs):
@@ -754,7 +900,7 @@ def test_per_order_residual_stays_inside_the_documented_envelope(_relay):
     scalar_in = _relay['env'] * np.exp(1j * _K0 * _TILT * x[None, :])
     seen = {}
 
-    def _measure(tag, field, r_in):
+    def _measure(tag, field, r_in, tkw=None, **extra):
         rec = []
         orig = _elements.apply_real_lens_traced
 
@@ -764,7 +910,13 @@ def test_per_order_residual_stays_inside_the_documented_envelope(_relay):
 
         _elements.apply_real_lens_traced = _spy
         try:
-            _run_chain(_relay, field, r_in, 0.0)
+            # readout=False (2026-12-09): this test reads the GROUP FRONTS the
+            # spy records; the final leg and the focus readout after the last
+            # group are not part of it (and on the scalar arm the readout
+            # measures a wrapped alias -- see
+            # test_scalar_chain_with_every_guard_at_its_default_is_refused_at_entry).
+            _run_chain(_relay, field, r_in, 0.0, tkw=tkw, readout=False,
+                       **extra)
         finally:
             _elements.apply_real_lens_traced = orig
         out = []
@@ -779,8 +931,21 @@ def test_per_order_residual_stays_inside_the_documented_envelope(_relay):
             out.append(_carrier_residual_rms(E_f, W, _WL, dxg))
         seen[tag] = out
 
-    _measure('tilted', _relay['env'], la.TiltedCarrier(np.inf, _TILT, 0.0))
-    _measure('scalar', scalar_in, np.inf)
+    _measure('tilted', _relay['env'], la.TiltedCarrier(np.inf, _TILT, 0.0),
+             expect=_EXPECT_TILTED)
+    # refactor 1b: the scalar arm is refused by default (it is the wrong
+    # answer this test measures); ask for it explicitly.  This is the one
+    # place in the file where the element runs on the scalar arm, so the tilt
+    # it was not given is asserted here: tilt_aware_rays=False with a 46 mrad
+    # single-beam tilt.
+    # s1-gap-guard: its gap into gB is refused by the gap guards too (the
+    # same wrong answer), so they are set to 'warn' and the warnings they
+    # give are named in the expected list.
+    with pytest.warns(_W_TILT[0], match=_W_TILT[1]):
+        _measure('scalar', scalar_in, np.inf, tkw=_TKW_SCALAR,
+                 expect=_EXPECT_SCALAR + _EXPECT_SCALAR_GAP,
+                 on_multi_congruence='warn', on_gap_q_eff='warn',
+                 on_gap_spread='warn')
     assert len(seen['tilted']) == len(seen['scalar']) == 2
     for r in seen['tilted']:
         assert r < 0.1 * _NONCOLLIMATED_RESID_THRESH, seen
@@ -842,8 +1007,7 @@ def test_exact_final_leg_now_runs_for_a_tilted_carrier(_relay, _runs):
     now runs and lands on the same chief ray the paraxial route reports.  Full
     coverage, including the fail-before/pass-after against an independent
     Kirchhoff oracle, lives in ``test_niche_d6_exact_tilted_leg.py``."""
-    with warnings.catch_warnings():
-        warnings.simplefilter('ignore')
+    with _named_warnings((_W_CHIEF_OFF_AXIS, _W_G8, _W_APERTURE), 'exact final leg'):
         res = la.propagate_traced_carrier_chain(
             _relay['env'], _relay['groups'], _WL, _DX,
             r_in=la.TiltedCarrier(np.inf, _TILT, 0.0), ray_subsample=8,
@@ -885,8 +1049,7 @@ def test_tilted_run_without_a_focus_readout(carrier_reference):
     if carrier_reference == 'parabola':
         tkw.update(amplitude_model='screen', preserve_input_phase=True)
     L, M = 0.02, 0.01
-    with warnings.catch_warnings():
-        warnings.simplefilter('ignore')
+    with _named_warnings((), f'no focus readout ({carrier_reference})'):
         res = la.propagate_traced_carrier_chain(
             env, [{'prescription': presc, 'gap_before': 2e-3}], _WL, dx,
             r_in=la.TiltedCarrier(np.inf, L, M), ray_subsample=8,
@@ -939,8 +1102,7 @@ def test_per_group_tilted_override_reseeds_the_congruence():
     the chain reported the ABCD's ``(B t, D t)`` instead, which is 0.00045 um
     out in height and 8.5e-9 out in direction cosine here."""
     n, dx, w, presc, env = _small_setup()
-    with warnings.catch_warnings():
-        warnings.simplefilter('ignore')
+    with _named_warnings((), 'per-group tilted override'):
         res = la.propagate_traced_carrier_chain(
             env, [{'prescription': presc, 'gap_before': 2e-3,
                    'r_in': la.TiltedCarrier(np.inf, 0.01, 0.0)}],
@@ -1190,8 +1352,7 @@ def test_on_axis_beam_centre_is_inert():
               amplitude_model='ray_density', newton_amp_mask_rel=0.0,
               on_undersample='silent', on_noncollimated='silent',
               on_aperture_beam='silent')
-    with warnings.catch_warnings():
-        warnings.simplefilter('ignore')
+    with _named_warnings((), 'beam_centre inert'):
         base = np.asarray(la.apply_real_lens_traced(env, **kw))
         none_ = np.asarray(la.apply_real_lens_traced(
             env, beam_centre=None, **kw))
@@ -1211,8 +1372,7 @@ def test_beam_centre_validation():
     kw = dict(prescription=presc, wavelength=_WL, dx=dx, ray_subsample=8,
               n_workers=1, on_undersample='silent',
               on_noncollimated='silent', on_aperture_beam='silent')
-    with warnings.catch_warnings():
-        warnings.simplefilter('ignore')
+    with _named_warnings((), 'beam_centre validation'):
         for bad in (1.0, (1e-3,), (1e-3, 2e-3, 3e-3), 'x'):
             with pytest.raises(ValueError, match='beam_centre'):
                 la.apply_real_lens_traced(env, beam_centre=bad, **kw)
@@ -1375,6 +1535,10 @@ def _pin_the_pre_d1_era(monkeypatch, _lt):
     """
     monkeypatch.setattr(_lt, 'REMAP_STATIONARY_PHASE_LAUNCH', False)
     monkeypatch.setattr(_lt, '_FIT_DISC_OUTSIDE_WEIGHT_REL', 0.0)
+    # another independent cure of the same hard-mask ghost: the forward
+    # ring fill (2026-12-05) takes the band beyond the disc's image from
+    # the traced map, so the fail-before arm switches it off too
+    monkeypatch.setattr(_lt, 'REMAP_FORWARD_RING_FILL', False)
     monkeypatch.setattr(_lt, 'DECENTRED_FIT_PREDICTOR', False)
     monkeypatch.setattr(_lt, 'DECENTRED_FIT_ARBITER', False)
     monkeypatch.setattr(_lt, 'LSTSQ_CONDITIONING_STEPDOWN', False)
@@ -1477,6 +1641,10 @@ def test_off_centre_fit_disc_does_not_ghost_the_exit_field(monkeypatch):
     # historical launch.
     monkeypatch.setattr(_lt, 'REMAP_STATIONARY_PHASE_LAUNCH', False)
     monkeypatch.setattr(_lt, '_FIT_DISC_OUTSIDE_WEIGHT_REL', 0.0)
+    # another independent cure of the same hard-mask ghost: the forward
+    # ring fill (2026-12-05) takes the band beyond the disc's image from
+    # the traced map, so the fail-before arm switches it off too
+    monkeypatch.setattr(_lt, 'REMAP_FORWARD_RING_FILL', False)
     # 5.32.1: this arm reconstructs the pre-D1 library, so it has to pin
     # the pre-D1 SOLVER and the pre-D1 SELECTOR as well.  Both moved, and
     # each of them ALONE is enough to stop this witness reproducing:
@@ -1631,6 +1799,10 @@ def test_the_fold_warning_on_an_off_centre_disc_was_a_true_positive(monkeypatch)
     # taken with C6 in force and is unchanged.
     monkeypatch.setattr(_lt, 'REMAP_STATIONARY_PHASE_LAUNCH', False)
     monkeypatch.setattr(_lt, '_FIT_DISC_OUTSIDE_WEIGHT_REL', 0.0)
+    # another independent cure of the same hard-mask ghost: the forward
+    # ring fill (2026-12-05) takes the band beyond the disc's image from
+    # the traced map, so the fail-before arm switches it off too
+    monkeypatch.setattr(_lt, 'REMAP_FORWARD_RING_FILL', False)
     # 5.32.1: this arm reconstructs the pre-D1 library, so it has to pin
     # the pre-D1 SOLVER and the pre-D1 SELECTOR as well.  Both moved, and
     # each of them ALONE is enough to stop this witness reproducing:
@@ -1737,13 +1909,15 @@ def test_multi_broadcasts_one_shared_tilted_carrier():
     x = (np.arange(n_grid) - n_grid // 2) * dx
     presc = _singlet(60e-3, -60e-3, 3e-3, 'N-BK7', 6e-3, 'm')
     tc = la.TiltedCarrier(0.200, 0.020, 0.010, 0.5e-3, 0.25e-3)
+    # on_carrier_frame='ignore' (refactor 1b per-emitter frame check): one
+    # DECENTRED carrier shared by emitters at (0.4 k mm, 0) names a position
+    # none of them sits at; the subject is tuple-vs-list broadcasting only.
     kw = dict(prescription=presc, wavelength=_WL, dx=dx, ray_subsample=8,
-              n_workers=1, **_TKW)
+              n_workers=1, on_carrier_frame='ignore', **_TKW)
     for n in (2, 5):
         fields = [np.exp(-((x[None, :] - 0.4e-3 * k) ** 2 + x[:, None] ** 2)
                          / w ** 2).astype(np.complex128) for k in range(n)]
-        with warnings.catch_warnings():
-            warnings.simplefilter('ignore')
+        with _named_warnings((_W_APERTURE,), f'multi, n = {n}'):
             one = np.asarray(la.apply_real_lens_traced_multi(
                 fields, carriers=tc, **kw))
             many = np.asarray(la.apply_real_lens_traced_multi(

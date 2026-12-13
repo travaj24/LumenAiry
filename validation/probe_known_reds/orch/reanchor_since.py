@@ -14,7 +14,7 @@ import re
 import subprocess
 import sys
 
-REPO = pathlib.Path(r"C:/tmp/lum_reds")
+REPO = pathlib.Path(r"<scratch>/lum_reds")
 FIX = REPO / "docs/audits/AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11/fixes"
 CIT = re.compile(r"(?<![\w/.-])((?:[\w.-]+/)*[\w-]+\.py):(\d+)(?:-(\d+))?(?![\w.-]*/)")
 ROOTS = ["lumenairy", "tests", "scripts", "validation"]

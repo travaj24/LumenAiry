@@ -7,8 +7,8 @@
 > re-measured on fixtures written for this verification, on both local builds,
 > across the OpenBLAS kernel and thread ladders.
 >
-> Verification tree: `C:\tmp\lum_vbor`, branch `verify/bor-multilayer-guards`.
-> Pre-build tree: `C:\tmp\lum_vbor_pre` (detached at `352173e`).
+> Verification tree: `<scratch>\lum_vbor`, branch `verify/bor-multilayer-guards`.
+> Pre-build tree: `<scratch>\lum_vbor_pre` (detached at `352173e`).
 > Probes and JSON: `validation/probe_verify_bor_guards/`.
 > New gates: `tests/unit/test_verify_bor_multilayer_guards.py`.
 >

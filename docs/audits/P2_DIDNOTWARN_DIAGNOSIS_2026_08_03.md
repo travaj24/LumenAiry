@@ -1,6 +1,6 @@
 # The P2 `DID NOT WARN`: the physics is excluded on every buildable axis, and the fixture was sitting 0.87 % from a routing cliff
 
-Niche P2 diagnosis, 2026-08-03.  Branch `feat/d121-final-closure`, measured on
+Niche P2 diagnosis, 2026-08-03.  Branch `feat/d_willow-final-closure`, measured on
 the working tree at `ea6d4c2` plus the in-flight C13 edit to
 `_lens_traced.py` (read-only for this study; `lumenairy/**` was not modified).
 
@@ -389,7 +389,7 @@ that stays silent under the condition it exists to report is worse than none").
 ```text
 tests/unit/test_niche_p2_guards.py                     the instrument + the routing pin
 docs/audits/P2_DIDNOTWARN_DIAGNOSIS_2026_08_03.md      this document
-validation/repro_traced_carrier_121/
+validation/repro_traced_carrier_willow/
     p2diag_route.py        one instrumented run: NA, route, per-metric drift, fired
     p2diag_ram_axis.py     axis 4 -- the RAM budget and the fine-grid cap
     p2diag_state.py        axis 7 -- every leakable dispatch global
@@ -411,25 +411,25 @@ carry only `I001` (the deliberate `sys.path` setup before imports, matching
 
 ```bash
 # the fixture's margin, the route, and the NA -- one run, fully instrumented
-python validation/repro_traced_carrier_121/p2diag_route.py
-NA_THR=0.14 python validation/repro_traced_carrier_121/p2diag_route.py   # EXACT branch
-WHICH=stable python validation/repro_traced_carrier_121/p2diag_route.py  # the sibling
+python validation/repro_traced_carrier_willow/p2diag_route.py
+NA_THR=0.14 python validation/repro_traced_carrier_willow/p2diag_route.py   # EXACT branch
+WHICH=stable python validation/repro_traced_carrier_willow/p2diag_route.py  # the sibling
 
 # axis 4 -- the RAM budget (and the fine-grid cap it drives)
-python validation/repro_traced_carrier_121/p2diag_ram_axis.py
-BUDGETS=13,1 python validation/repro_traced_carrier_121/p2diag_ram_axis.py
+python validation/repro_traced_carrier_willow/p2diag_ram_axis.py
+BUDGETS=13,1 python validation/repro_traced_carrier_willow/p2diag_ram_axis.py
 
 # axis 7 -- every dispatch global an earlier test could leave dirty
-python validation/repro_traced_carrier_121/p2diag_state.py
+python validation/repro_traced_carrier_willow/p2diag_state.py
 
 # capture mechanics -- registry dedup, leaked filters, the thread clobber
-python -m pytest validation/repro_traced_carrier_121/p2diag_capture.py -v
+python -m pytest validation/repro_traced_carrier_willow/p2diag_capture.py -v
 
 # the PRODUCTION dedup measurement
-python validation/repro_traced_carrier_121/p2diag_prod_dedup.py
+python validation/repro_traced_carrier_willow/p2diag_prod_dedup.py
 
 # the instrument's own poison test
-python validation/repro_traced_carrier_121/p2diag_instrument.py
+python validation/repro_traced_carrier_willow/p2diag_instrument.py
 
 # axis 11 -- CI's shard, reconstructed (py3.13 / Linux / no jax, as CI installs)
 python -m pytest tests/unit -m "not integration and not slow" \
@@ -442,7 +442,7 @@ python -m pytest tests/unit -m "not integration and not slow" --collect-only \
   -q -p no:cacheprovider --splits 3 --group 2 \
   --splitting-algorithm least_duration --durations-path .test_durations \
   | grep '::' > ids.txt
-python validation/repro_traced_carrier_121/p2diag_shardmap.py ids.txt shard.log
+python validation/repro_traced_carrier_willow/p2diag_shardmap.py ids.txt shard.log
 ```
 
 A CI-faithful Python 3.13 proxy was built for this study with

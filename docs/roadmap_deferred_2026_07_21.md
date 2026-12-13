@@ -240,10 +240,10 @@ cache ships.
 
 Added after the roadmap campaign surfaced
 `docs/audits/AUDIT_TRACED_CARRIER_CHAIN_2026_07_21.md` — traced-group fidelity on
-the design-121 carrier chain.  **F1+F2 are jointly the last blocker to a
+the design-willow carrier chain.  **F1+F2 are jointly the last blocker to a
 real-surface production traced model for corrected relays** (with them fixed, the
 carrier-referenced chain hits Zemax-class fidelity at N=2048 in <1 min, ~300×
-cheaper than fixed-grid).  Repro is local-only (needs the 121 `.zmx`), so
+cheaper than fixed-grid).  Repro is local-only (needs the willow `.zmx`), so
 remediation *unit* tests must be self-contained/synthetic.
 
 - **R6 / F1 (P1):** `carrier='auto'` does not engage on a clean spherical input
@@ -262,22 +262,22 @@ remediation *unit* tests must be self-contained/synthetic.
   ship the F4 ergonomics — a chain-orchestrator API (element supplies R_out) and
   packaged near-focus landing.
 
-### R9 (done) + the remaining 121-image blocker — wavefront-aware ray launch
+### R9 (done) + the remaining willow-image blocker — wavefront-aware ray launch
 
 - **R9 (shipped, general):** the paraxial carrier could not focus the NA-0.46
   final leg.  `carrier_referenced_exact_focus_readout` + the orchestrator's
   `final_leg='auto'` (NA threshold) route any high-NA leg through exact
   band-limited ASM (no paraxial approximation); design-agnostic (synthetic
-  NA-0.46 sphere → diffraction limit, EE-in-2w₀ 1.3% → 99.8%).  Lifted the 121
+  NA-0.46 sphere → diffraction limit, EE-in-2w₀ 1.3% → 99.8%).  Lifted the willow
   end-to-end EE6 7.3% → 69.7% (~10×).
 ## Part E — Wavefront-aware ray launch (close the corrected-relay image)
 
 **The flagship remaining item** (the last blocker to a production real-surface
-traced model for *corrected* relays; general, not 121-specific).  Isolated by
+traced model for *corrected* relays; general, not willow-specific).  Isolated by
 R7 + R9 after per-group fidelity (F2) and high-NA focusing (R9) were both solved.
 
 > **STATUS (updated 2026-07-25): CLOSED — the E4 acceptance is MET
-> (design-121 best-focus EE6 99.3% ≥ 99%, FWHM 3.55 µm at the readout's
+> (design-willow best-focus EE6 99.3% ≥ 99%, FWHM 3.55 µm at the readout's
 > ideal-field ceiling, on-axis, dx-flat, with ZERO configuration on the
 > new chain defaults).  The resolution was NOT a ray-launch change (E2's
 > premise stays refuted): the closing campaign
@@ -294,12 +294,12 @@ R7 + R9 after per-group fidelity (F2) and high-NA focusing (R9) were both solved
 >
 > Historical status (2026-07-24), superseded above:
 > STILL OPEN. Candidate 1 (E2 below) was
-> implemented, tested, and REVERTED. The 121 residual cause is now NARROWED but
+> implemented, tested, and REVERTED. The willow residual cause is now NARROWED but
 > unidentified — it is NOT the ray launch and NOT aperture/fit corruption.
 >
 > A carrier-relative residual launch (`tilt_aware_rays=True` + explicit carrier,
 > wired to a chain `wavefront_aware` opt-in) was built and then **reverted** — it
-> regressed the real 121 (EE6 50.0% → 10.0%) and gave no improvement on a
+> regressed the real willow (EE6 50.0% → 10.0%) and gave no improvement on a
 > synthetic corrected relay.  A follow-up "test all the literature options"
 > pass then produced a **major correction** (audit §4c):
 >
@@ -309,9 +309,9 @@ R7 + R9 after per-group fidelity (F2) and high-NA focusing (R9) were both solved
 >   sphere-only chain is **diffraction-limited (Strehl 0.997)**, tying GBD
 >   (0.999).  So the traced-carrier chain does **not** fail corrected relays.
 > - GBD (option 3) ties the plain chain on gentle relays but is known to
->   collapse on the 121 (2.4% power); options 1 (SFT/PFT) and 4 (ENZ) were not
+>   collapse on the willow (2.4% power); options 1 (SFT/PFT) and 4 (ENZ) were not
 >   built (unwarranted — the chain already meets the mark on well-posed relays).
-> - The **real 121** 50→99% gap is confirmed **not** the launch (wavefront-aware
+> - The **real willow** 50→99% gap is confirmed **not** the launch (wavefront-aware
 >   worsens it) and **not** aperture/fit (clean `_CARRIER_FIT_RADIUS_FRAC` sweep
 >   with no vignetting is flat at ~50%).  Its true cause is unidentified —
 >   remaining suspects: the high-NA tail readout, the envelope/reconstruct
@@ -334,7 +334,7 @@ congruence.  But a **corrected relay** deliberately carries **non-spherical
 intermediate wavefronts**: each group pre-shapes aberration that a later group
 cancels.  Launching along the sphere discards that inter-group deviation, so the
 pre-correction never propagates and the aberration the tail is designed to null
-isn't present when it gets there.  Measured on the 121: **~1.68 rad RMS**
+isn't present when it gets there.  Measured on the willow: **~1.68 rad RMS**
 (a₄w⁴ ≈ +27…+44 rad) already present *entering* the high-NA tail, even though every
 group is individually clean (per-group exit rms < 0.023 rad post-F2).  Proven it
 is NOT the final leg / reconstruct / gap transport (the whole tail on one fine
@@ -383,11 +383,11 @@ double-counted the carrier tilt.  Approach candidates:
   over-corrects, a tail that cancels) that a spherical launch (fail-before)
   leaves aberrated and the wavefront-aware launch focuses to the **diffraction
   limit** — validated vs an inline exact meridional-raytrace + eikonal oracle
-  (no `.zmx`, CI-safe).  This proves the *capability* independent of the 121.
-- **121 end-to-end (acceptance instance):** `propagate_traced_carrier_chain`
+  (no `.zmx`, CI-safe).  This proves the *capability* independent of the willow.
+- **willow end-to-end (acceptance instance):** `propagate_traced_carrier_chain`
   reaches **EE6 ≥ 99% at ~2.9 µm** (Zemax 2.736 µm; stigmatic 2.97 µm), from the
-  current ~70% / 4.05 µm.  Repro: `validation/repro_traced_carrier_121/
-  carrier_chain_121.py` (local `.zmx`).
+  current ~70% / 4.05 µm.  Repro: `validation/repro_traced_carrier_willow/
+  carrier_chain_willow.py` (local `.zmx`).
 - **Byte-identical defaults:** stigmatic / single-element / collimated launches
   unchanged (the sphere == the wavefront there, so the residual is ~0).
 
@@ -395,9 +395,9 @@ double-counted the carrier tilt.  Approach candidates:
 
 **L** — a genuine ray-launch model change touching the carrier reference, the
 tilt-aware path (unifying F3), and the per-group grid.  General: closes the
-image for *any* corrected relay, not just the 121.  Runs as its own campaign
+image for *any* corrected relay, not just the willow.  Runs as its own campaign
 (same impl → adversarial-verify → fix harness), with the E4 synthetic as the
-generality gate and the 121 as the acceptance instance.
+generality gate and the willow as the acceptance instance.
 
 ## Suggested sequencing
 

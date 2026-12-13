@@ -1,8 +1,8 @@
 """pytest plugin: apply ONE curved-mortar mutant (env ``V8_MUT``) at import,
 so a test file can be run against it (Phase E2 verifier, item 8):
 
-  cd /c/tmp/lum_vcurved_e2 && V8_MUT=h_no_measure \
-    PYTHONPATH="C:/tmp/lum_vcurved_e2;C:/tmp/lum_vcurved_e2/validation/probe_pmm2d_curved/verify_e2" \
+  cd <scratch>/lum_vcurved_e2 && V8_MUT=h_no_measure \
+    PYTHONPATH="<scratch>/lum_vcurved_e2;<scratch>/lum_vcurved_e2/validation/probe_pmm2d_curved/verify_e2" \
     python -m pytest tests/unit/test_pmm2d_staggered_curved_e2.py -p v8_mut_plugin ...
 
 Mutants: h_no_measure, h_no_offdiag, e_no_factor, sqrt_off, tang_missed,

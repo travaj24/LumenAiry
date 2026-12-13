@@ -15,8 +15,8 @@ WARNING SET is recorded beside it, so a fixture that silently gained or lost a
 warning is a mismatch even when its numbers are identical.
 
 Run:
-  ``python v6_bitid.py post C:/tmp/lum_vmortar3``
-  ``python v6_bitid.py pre  C:/tmp/lum_vmortar3_pre``
+  ``python v6_bitid.py post <scratch>/lum_vmortar3``
+  ``python v6_bitid.py pre  <scratch>/lum_vmortar3_pre``
   ``python v6_bitid.py compare``
 """
 from __future__ import annotations

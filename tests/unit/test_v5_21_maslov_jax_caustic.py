@@ -150,6 +150,22 @@ def test_maslov_integration_method_auto_matches_and_is_fast():
 
 
 def _folded_rx(mirror_R):
+    """Plano-convex lens, fold mirror, then a 2 mm N-BK7 window.
+
+    RE-RECORDED (no power rescaling by default, conventions audit item 9).
+    The leg after the fold used to be ONE air/air flat dummy surface.  A
+    Maslov call on that identity leg returns essentially nothing -- MEASURED
+    raw power 1.7e-19 against 5.8e+03 entering it (P/Pin 2.9e-23; strict
+    expected failure ``test_maslov_identity_leg_keeps_its_power`` in
+    test_maslov_no_rescale_default.py) -- and the old default
+    ``normalize_output='power'`` scaled that residue back up by ~1e11, which
+    is the only reason the curved-vs-flat assertion below ever saw a
+    difference above 1e-2 (raw: 9.1e-12).  The window makes the last leg a
+    real refracting leg, so the test checks the fold plumbing on fields that
+    mean something: raw P/Pin after the three legs 0.938 / 0.918 / 0.904
+    (flat fold; the 0.4 mm grid clips the 2 mm beam), fold_split vs the manual
+    chain max|dE| = 0 exactly, curved vs flat fold max|dE| = 2.17 (0.85 of
+    max|E|)."""
     d_in, d_out = 20e-3, 15e-3
     elements = [
         {'element_type': 'surface', 'radius': 50e-3, 'conic': 0.,
@@ -158,11 +174,13 @@ def _folded_rx(mirror_R):
          'glass_before': 'N-BK7', 'glass_after': 'air'},
         {'element_type': 'mirror', 'radius': mirror_R, 'conic': 0.},
         {'element_type': 'surface', 'radius': float('inf'), 'conic': 0.,
-         'glass_before': 'air', 'glass_after': 'air'}]
+         'glass_before': 'air', 'glass_after': 'N-BK7'},
+        {'element_type': 'surface', 'radius': float('inf'), 'conic': 0.,
+         'glass_before': 'N-BK7', 'glass_after': 'air'}]
     return {'elements': elements,
             'surfaces': [e for e in elements if e['element_type'] == 'surface'],
-            'thicknesses': [3e-3, d_in + d_out, 0.0],
-            'all_thicknesses': [3e-3, d_in, d_out],
+            'thicknesses': [3e-3, d_in + d_out, 2e-3],
+            'all_thicknesses': [3e-3, d_in, d_out, 2e-3],
             'aperture_diameter': 8e-3, 'name': 'f'}
 
 

@@ -35,7 +35,7 @@ re-auditing ``propagators/carrier.py`` + ``elements/**`` for the same patterns:
    (exact no-op from wf=4 up, so the shipping default 7.0 is unaffected).
 
 Every fix is either an error-path change, a documented opt-in, or a restoration
-of an existing byte-identity contract; the design-121 acceptance is unchanged.
+of an existing byte-identity contract; the design-willow acceptance is unchanged.
 """
 from __future__ import annotations
 
@@ -206,8 +206,13 @@ def test_fit_radius_alias_guard_fires_only_past_nyquist():
                                       _WL, extent / 2048)
     assert not rec, [str(w_.message) for w_ in rec]
     dx = extent / 128
+    # refactor 1b: the default REFUSES (the radius is meaningless past the
+    # alias point); 'warn' still returns it with the warning.
+    with pytest.raises(ValueError, match='per-pixel phase step'):
+        carrier_referenced_fit_radius(_gauss(128, dx, w, R), _WL, dx)
     with pytest.warns(RuntimeWarning, match='per-pixel phase step'):
-        bad = carrier_referenced_fit_radius(_gauss(128, dx, w, R), _WL, dx)
+        bad = carrier_referenced_fit_radius(_gauss(128, dx, w, R), _WL, dx,
+                                            on_aliased='warn')
     assert abs(bad / R) > 10                        # meaningless, as warned
     # ... and acknowledging it silences the guard without changing the number
     with warnings.catch_warnings(record=True) as rec:
@@ -397,7 +402,10 @@ def test_row_band_assembly_matches_whole_grid_under_a_carrier():
     for cr in (32, 128, 7):                     # divisor and non-divisor bands
         band = np.asarray(apply_real_lens_traced(E, sag_chunk_rows=cr, **kw))
         assert _rel(band, whole) < 1e-12, (cr, _rel(band, whole))
-    # ... and the carrier=None default stays on order-1 for both paths
+    # ... and the carrier=None arm: since s1-opl-upsample it takes the SAME
+    # cubic upsample as the carrier arm (the order-1 branch it used to stay on
+    # was a lattice-periodic phase ripple); both decompositions still agree
+    # to the bit
     kw_nc = dict(kw)
     kw_nc['carrier'] = None
     w0 = np.asarray(apply_real_lens_traced(E, sag_chunk_rows=0, **kw_nc))

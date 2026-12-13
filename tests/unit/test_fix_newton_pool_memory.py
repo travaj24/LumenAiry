@@ -1,12 +1,12 @@
 """The Newton process pool must not out-spend the box.
 
-FAIL-BEFORE (design-121 capstone, docs/audits/CAPSTONE_D121_2026_08_06.md sec 5
+FAIL-BEFORE (design-willow capstone, docs/audits/CAPSTONE_D_WILLOW_2026_08_06.md sec 5
 and this fix's own docs/audits/FIX_POOL_MEMORY_2026_08_06.md).
 ``_invert_newton_parallel`` split the wave grid into ``n_workers`` chunks and
 submitted every one of them to a persistent ``ProcessPoolExecutor`` with NO
 memory accounting anywhere on the path, while the fine grid those chunks come
 from is sized by ``carrier._memory_bounded_n_fine`` against a SINGLE-PROCESS
-cost model (4 x 16 B x n^2).  Measured on the design-121 acceptance at the
+cost model (4 x 16 B x n^2).  Measured on the design-willow acceptance at the
 shipped ``n_workers=8``: 22.1 GB committed PER WORKER, ~177 GB across the pool,
 system commit 205.7 / 227.5 GB, free physical RAM 0.0 GB, run killed at 9.7 min.
 The serial peak for the identical physics was 20.86 GB.
@@ -21,7 +21,7 @@ chunk-shaped:
   * the INTRINSIC per-worker cost, measured DEAD linear at 267.2 B per Newton
     point on a 1.728 GB import intercept (4-point sweep, 0.1 % spread over an
     8x range) -- this is what the memory clamp prices; and
-  * the term that actually killed design 121: a ``spawn`` worker RE-EXECUTES an
+  * the term that actually killed design willow: a ``spawn`` worker RE-EXECUTES an
     unguarded ``__main__`` module body in full before serving its chunk, so each
     worker paid the caller's WHOLE acceptance chain (~20.9 GB) rather than its
     1.9 GB chunk.  No worker count makes that acceptable, so it returns SERIAL.
@@ -50,13 +50,20 @@ import pytest
 import lumenairy as la
 from lumenairy.elements import _lens_traced as LT
 
-# Design 121's own Stage-B numbers, so the arithmetic below is about the
+from tests.support.syspath_guard import (
+    CHILD_TREE_IMPORT,
+    TREE,
+    inside,
+    tree_child_env,
+)
+
+# Design willow's own Stage-B numbers, so the arithmetic below is about the
 # workload that produced the failure rather than an invented one:
 # 2048 / ray_subsample 4 -> 512^2 Newton points per group, and the biggest
 # measured Chebyshev fit grid on that chain was 531^2 (spy over the real run).
-_D121_POINTS = 262_144
-_D121_FIT = 531 * 531
-_D121_NW = 8
+_D_WILLOW_POINTS = 262_144
+_D_WILLOW_FIT = 531 * 531
+_D_WILLOW_NW = 8
 
 
 def _budget(free_b):
@@ -80,22 +87,22 @@ def test_the_pre_fix_path_would_have_submitted_every_chunk():
     the box; the shipped resolver returns a count that does.
     """
     free_b = 12.0e9
-    pre_fix = _D121_NW                      # the old gate, verbatim
-    per_worker = LT._newton_worker_bytes(_D121_POINTS / pre_fix, _D121_FIT)
+    pre_fix = _D_WILLOW_NW                      # the old gate, verbatim
+    per_worker = LT._newton_worker_bytes(_D_WILLOW_POINTS / pre_fix, _D_WILLOW_FIT)
     assert pre_fix * per_worker > _budget(free_b), (
         'the mocked scarcity is not actually scarce for the pre-fix dispatch, '
         'so this test would pass for free')
 
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
-        got = LT._newton_resolve_workers(_D121_NW, _D121_POINTS, _D121_FIT,
+        got = LT._newton_resolve_workers(_D_WILLOW_NW, _D_WILLOW_POINTS, _D_WILLOW_FIT,
                                          _free_b=free_b)
     assert 1 <= got < pre_fix, (
         f'the resolver returned {got} workers where the pre-fix path submitted '
         f'{pre_fix}; the clamp did not bind')
     # ...and what it returned actually FITS, priced at the chunk size that
     # count implies (fewer workers = bigger chunks, so re-pricing is required).
-    assert (got * LT._newton_worker_bytes(_D121_POINTS / got, _D121_FIT)
+    assert (got * LT._newton_worker_bytes(_D_WILLOW_POINTS / got, _D_WILLOW_FIT)
             <= _budget(free_b)), (
         'the capped count still over-spends the budget: the resolver priced '
         'the cap at the REQUESTED chunk size instead of the one it will run')
@@ -108,12 +115,12 @@ def test_the_cap_degrades_all_the_way_to_serial():
     resource problem into a failed run."""
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
-        counts = [LT._newton_resolve_workers(_D121_NW, _D121_POINTS, _D121_FIT,
+        counts = [LT._newton_resolve_workers(_D_WILLOW_NW, _D_WILLOW_POINTS, _D_WILLOW_FIT,
                                              _free_b=f)
                   for f in (200e9, 60e9, 30e9, 12e9, 6e9, 1e9, 0.0)]
-    assert counts[0] == _D121_NW
+    assert counts[0] == _D_WILLOW_NW
     assert counts[-1] == 1
-    assert all(1 <= c <= _D121_NW for c in counts)
+    assert all(1 <= c <= _D_WILLOW_NW for c in counts)
     assert counts == sorted(counts, reverse=True), (
         f'worker count {counts} is not monotone in available memory')
 
@@ -130,11 +137,11 @@ def test_the_clamp_reads_live_available_memory(monkeypatch):
                         lambda: vm._replace(available=int(12e9)))
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
-        scarce = LT._newton_resolve_workers(_D121_NW, _D121_POINTS, _D121_FIT)
+        scarce = LT._newton_resolve_workers(_D_WILLOW_NW, _D_WILLOW_POINTS, _D_WILLOW_FIT)
     monkeypatch.setattr(psutil, 'virtual_memory',
                         lambda: vm._replace(available=int(400e9)))
-    abundant = LT._newton_resolve_workers(_D121_NW, _D121_POINTS, _D121_FIT)
-    assert scarce < abundant == _D121_NW, (
+    abundant = LT._newton_resolve_workers(_D_WILLOW_NW, _D_WILLOW_POINTS, _D_WILLOW_FIT)
+    assert scarce < abundant == _D_WILLOW_NW, (
         f'the resolver read {scarce} workers at 12 GB and {abundant} at '
         f'400 GB; it is not reading live memory')
 
@@ -150,9 +157,9 @@ def test_abundant_memory_leaves_the_requested_worker_count_alone():
     slowdown on the default path."""
     with warnings.catch_warnings(record=True) as rec:
         warnings.simplefilter('always')
-        got = LT._newton_resolve_workers(_D121_NW, _D121_POINTS, _D121_FIT,
+        got = LT._newton_resolve_workers(_D_WILLOW_NW, _D_WILLOW_POINTS, _D_WILLOW_FIT,
                                          _free_b=400e9)
-    assert got == _D121_NW
+    assert got == _D_WILLOW_NW
     assert [str(w.message) for w in rec] == [], (
         'the clamp warned on a box with 400 GB free; the warning must be '
         'reserved for a cap that actually binds')
@@ -193,9 +200,9 @@ def test_the_clamp_can_only_ever_lower_the_count():
     for req in (2, 4, 8, 24):
         assert LT._newton_resolve_workers(req, 1024, 64,
                                           _free_b=1e15) == req
-    assert LT._newton_resolve_workers(1, _D121_POINTS, _D121_FIT,
+    assert LT._newton_resolve_workers(1, _D_WILLOW_POINTS, _D_WILLOW_FIT,
                                       _free_b=0.0) == 1
-    assert LT._newton_resolve_workers(0, _D121_POINTS, _D121_FIT,
+    assert LT._newton_resolve_workers(0, _D_WILLOW_POINTS, _D_WILLOW_FIT,
                                       _free_b=0.0) == 1
 
 
@@ -209,8 +216,8 @@ def test_a_missing_memory_oracle_keeps_the_historical_behaviour(monkeypatch):
         raise OSError('no memory oracle')
 
     monkeypatch.setattr(psutil, 'virtual_memory', _boom)
-    assert LT._newton_resolve_workers(_D121_NW, _D121_POINTS,
-                                      _D121_FIT) == _D121_NW
+    assert LT._newton_resolve_workers(_D_WILLOW_NW, _D_WILLOW_POINTS,
+                                      _D_WILLOW_FIT) == _D_WILLOW_NW
 
 
 # ---------------------------------------------------------------------------
@@ -225,7 +232,7 @@ def test_the_cap_warning_fires_once_and_names_the_numbers():
     box has, what the budget rule allowed, and what will actually run."""
     free_b = 12.0e9
     with pytest.warns(RuntimeWarning) as rec:
-        got = LT._newton_resolve_workers(_D121_NW, _D121_POINTS, _D121_FIT,
+        got = LT._newton_resolve_workers(_D_WILLOW_NW, _D_WILLOW_POINTS, _D_WILLOW_FIT,
                                          _free_b=free_b)
     msgs = [str(w.message) for w in rec
             if 'Newton process pool' in str(w.message)]
@@ -233,12 +240,12 @@ def test_the_cap_warning_fires_once_and_names_the_numbers():
         f'{len(msgs)} cap warnings for one binding dispatch; expected exactly '
         f'one')
     msg = msgs[0]
-    per_worker = LT._newton_worker_bytes(_D121_POINTS / _D121_NW, _D121_FIT)
+    per_worker = LT._newton_worker_bytes(_D_WILLOW_POINTS / _D_WILLOW_NW, _D_WILLOW_FIT)
     for needle in (
-            f'asked for {_D121_NW} workers',
+            f'asked for {_D_WILLOW_NW} workers',
             f'{per_worker / 1e9:.2f} GB per worker',
-            f'{_D121_POINTS // _D121_NW} Newton points/chunk',
-            f'{_D121_FIT}-point ray-fit grid',
+            f'{_D_WILLOW_POINTS // _D_WILLOW_NW} Newton points/chunk',
+            f'{_D_WILLOW_FIT}-point ray-fit grid',
             f'{free_b / 1e9:.1f} GB is available',
             f'{_budget(free_b) / 1e9:.1f} GB',
             f'running {got} worker(s) instead'):
@@ -262,11 +269,11 @@ def test_the_per_worker_model_reproduces_the_measurements():
     model of anything.
     """
     measured = [  # (chunk points, fit points, measured peak commit bytes)
-        (32_768, _D121_FIT, 1_915_604_992),
-        (2_097_152, _D121_FIT, 2_288_332_800),
-        (4_194_304, _D121_FIT, 2_849_161_216),
-        (8_388_608, _D121_FIT, 3_969_617_920),
-        (16_777_216, _D121_FIT, 6_210_768_896),
+        (32_768, _D_WILLOW_FIT, 1_915_604_992),
+        (2_097_152, _D_WILLOW_FIT, 2_288_332_800),
+        (4_194_304, _D_WILLOW_FIT, 2_849_161_216),
+        (8_388_608, _D_WILLOW_FIT, 3_969_617_920),
+        (16_777_216, _D_WILLOW_FIT, 6_210_768_896),
         (2_097_152, 1024 * 1024, 2_626_211_840),
         (2_097_152, 2048 * 2048, 5_274_189_824),
     ]
@@ -310,7 +317,7 @@ def test_the_budget_rule_matches_the_sibling_pool():
 # ---------------------------------------------------------------------------
 
 # The two scripts differ in ONE thing: whether the "expensive" top-level work
-# (here, one line appended to a log -- design 121's version of it was the whole
+# (here, one line appended to a log -- design willow's version of it was the whole
 # acceptance chain) sits inside the guard.  The imports are identical and run in
 # the child either way, which is exactly why the shipped rule is about the
 # GUARD and not about the import.
@@ -364,7 +371,7 @@ def test_a_spawn_worker_really_does_rerun_an_unguarded_main(tmp_path):
     ``multiprocessing.spawn._fixup_main_from_path`` does
     ``runpy.run_path(main_path, run_name='__mp_main__')`` in every spawned
     child, so a ``__main__`` with no guard executes its ENTIRE body once per
-    worker.  That is why design 121's eight Newton workers each committed
+    worker.  That is why design willow's eight Newton workers each committed
     22.1 GB (the whole acceptance chain, re-run) instead of the 1.9 GB their
     chunk costs.  The guarded script is the control: identical file, identical
     imports, one line moved."""
@@ -399,7 +406,7 @@ def test_an_unguarded_main_forces_serial_and_says_why(tmp_path, monkeypatch):
     script.write_text('import numpy as np\nx = np.zeros(3)\nprint(x.sum())\n')
     _fake_main(monkeypatch, script)
     with pytest.warns(RuntimeWarning) as rec:
-        got = LT._newton_resolve_workers(_D121_NW, _D121_POINTS, _D121_FIT,
+        got = LT._newton_resolve_workers(_D_WILLOW_NW, _D_WILLOW_POINTS, _D_WILLOW_FIT,
                                          _free_b=1e15)
     assert got == 1, (
         f'{got} workers on an unguarded __main__ with infinite RAM; the rule '
@@ -423,13 +430,13 @@ def test_the_unguarded_warning_fires_once_per_process(tmp_path, monkeypatch):
     with warnings.catch_warnings(record=True) as rec:
         warnings.simplefilter('always')
         for _ in range(6):
-            assert LT._newton_resolve_workers(4, _D121_POINTS, _D121_FIT,
+            assert LT._newton_resolve_workers(4, _D_WILLOW_POINTS, _D_WILLOW_FIT,
                                               _free_b=1e15) == 1
     assert len([w for w in rec if '__main__' in str(w.message)]) == 1
     LT.close_worker_pool()
     with warnings.catch_warnings(record=True) as rec:
         warnings.simplefilter('always')
-        LT._newton_resolve_workers(4, _D121_POINTS, _D121_FIT, _free_b=1e15)
+        LT._newton_resolve_workers(4, _D_WILLOW_POINTS, _D_WILLOW_FIT, _free_b=1e15)
     assert len([w for w in rec if '__main__' in str(w.message)]) == 1, (
         'close_worker_pool did not return the process to a cold state for the '
         'guard verdict, so it is not the return-to-cold entry point it claims')
@@ -443,9 +450,9 @@ def test_a_guarded_main_is_left_alone(tmp_path, monkeypatch):
     _fake_main(monkeypatch, script)
     with warnings.catch_warnings(record=True) as rec:
         warnings.simplefilter('always')
-        got = LT._newton_resolve_workers(_D121_NW, _D121_POINTS, _D121_FIT,
+        got = LT._newton_resolve_workers(_D_WILLOW_NW, _D_WILLOW_POINTS, _D_WILLOW_FIT,
                                          _free_b=1e15)
-    assert got == _D121_NW
+    assert got == _D_WILLOW_NW
     assert [w for w in rec if '__main__' in str(w.message)] == []
 
 
@@ -473,8 +480,8 @@ def test_a_guarded_main_is_left_alone(tmp_path, monkeypatch):
     # covered, and a plain attribute read.  A spawn child repeats them for
     # free and idempotently, so refusing the pool over them would cost the
     # 8-worker Newton path on exactly the drivers it exists for.  Calibrated
-    # against ``validation/repro_traced_carrier_121/capstone_stageB.py`` and
-    # ``focus_scan_121.py``, both of which read True.
+    # against ``validation/repro_traced_carrier_willow/capstone_stageB.py`` and
+    # ``focus_scan_willow.py``, both of which read True.
     ("import os\nimport sys\nimport warnings\n"
      "_HERE = os.path.dirname(os.path.abspath(__file__))\n"
      "sys.path.insert(0, _HERE)\n"
@@ -709,7 +716,7 @@ def test_a_capped_pool_is_bit_identical_to_serial(monkeypatch):
     monkeypatch.setattr(LT, '_NEWTON_WORKER_FIT_BYTES_PER_POINT', 0.0)
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
-        assert LT._newton_resolve_workers(4, _D121_POINTS, _D121_FIT) == 2, (
+        assert LT._newton_resolve_workers(4, _D_WILLOW_POINTS, _D_WILLOW_FIT) == 2, (
             'the pinned arithmetic no longer lands on 2 workers, so this test '
             'would not exercise a capped pool')
 
@@ -788,7 +795,7 @@ def test_the_dispatch_path_consults_the_resolver():
     body = _dispatch_closure_source()
     assert '_newton_resolve_workers(_n_cpu_req, n_total, _fit_points' in body, (
         'the Newton dispatch no longer resolves a memory-clamped worker count; '
-        'this is the defect the design-121 capstone measured at 205.7 / '
+        'this is the defect the design-willow capstone measured at 205.7 / '
         '227.5 GB commit')
     assert 'min_pool_points=_POOL_MIN_PIXELS_WARM' in body, (
         'the clamp no longer receives the pool size bar, so it will announce '
@@ -1043,17 +1050,17 @@ def test_the_cap_notice_has_a_policy_knob_that_only_moves_the_report():
     free_b = 12.0e9
     with warnings.catch_warnings(record=True) as rec:
         warnings.simplefilter('always')
-        loud = LT._newton_resolve_workers(_D121_NW, _D121_POINTS, _D121_FIT,
+        loud = LT._newton_resolve_workers(_D_WILLOW_NW, _D_WILLOW_POINTS, _D_WILLOW_FIT,
                                           _free_b=free_b)
     caps = [w for w in rec if 'Newton process pool asked for' in str(w.message)]
     assert len(caps) == 1, f'expected exactly one cap notice, got {len(caps)}'
-    assert loud < _D121_NW, 'the premise is wrong: the clamp did not bind'
+    assert loud < _D_WILLOW_NW, 'the premise is wrong: the clamp did not bind'
 
     for action in ('silent', 'ignore', 'off'):
         with warnings.catch_warnings():
             warnings.simplefilter('error')
             quiet = LT._newton_resolve_workers(
-                _D121_NW, _D121_POINTS, _D121_FIT, on_pool_memory=action,
+                _D_WILLOW_NW, _D_WILLOW_POINTS, _D_WILLOW_FIT, on_pool_memory=action,
                 _free_b=free_b)
         assert quiet == loud, (
             f'on_pool_memory={action!r} changed the clamped worker count '
@@ -1075,7 +1082,7 @@ def test_the_cap_knob_is_gated_at_entry_not_inside_the_warning_branch():
     # abundant memory: the warning branch is unreachable, and junk STILL raises
     for bad in ('zzz', 'Silent', None, 1):
         with pytest.raises(ValueError, match='on_pool_memory'):
-            LT._newton_resolve_workers(_D121_NW, _D121_POINTS, _D121_FIT,
+            LT._newton_resolve_workers(_D_WILLOW_NW, _D_WILLOW_POINTS, _D_WILLOW_FIT,
                                        on_pool_memory=bad, _free_b=400e9)
     # ...and the entry gate is in apply_real_lens_traced itself, unconditional
     body = inspect.getsource(la.apply_real_lens_traced)
@@ -1096,7 +1103,7 @@ def test_the_unguarded_main_refusal_is_not_routed_through_the_knob(
     _fake_main(monkeypatch, script)
     with warnings.catch_warnings(record=True) as rec:
         warnings.simplefilter('always')
-        got = LT._newton_resolve_workers(_D121_NW, _D121_POINTS, _D121_FIT,
+        got = LT._newton_resolve_workers(_D_WILLOW_NW, _D_WILLOW_POINTS, _D_WILLOW_FIT,
                                          on_pool_memory='silent',
                                          _free_b=400e9)
     assert got == 1, 'the unguarded-__main__ rule stopped returning serial'
@@ -1408,7 +1415,11 @@ def test_the_dispatch_path_ships_the_built_fit():
         'key existed can no longer run')
 
 
-_PROBE = '''
+# The child imports THIS tree's lumenairy (``tree_child_env`` puts the tree
+# first on its path) and says where from; CHILD_TREE_IMPORT refuses (exit 3)
+# a library outside the tree, in the child and in the spawned worker, which
+# re-executes this __main__.  The worker also reports its own module file.
+_PROBE = CHILD_TREE_IMPORT + '''
 import multiprocessing as mp, pickle, sys
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
@@ -1431,7 +1442,8 @@ def probe(payload):
                                     backend='numpy')
     finally:
         LT._solve_lstsq_thread_safe = orig
-    return (np.asarray(ev.coeffs), np.asarray(refit.coeffs), n_ship)
+    return (np.asarray(ev.coeffs), np.asarray(refit.coeffs), n_ship,
+            LT.__file__)
 
 
 def main():
@@ -1447,8 +1459,9 @@ def main():
                'cheb_fit': {'opl': LT._cheb_fit_state(ev)}}
     with ProcessPoolExecutor(max_workers=1,
                              mp_context=mp.get_context('spawn')) as ex:
-        c_ship, c_refit, n_solves = ex.submit(probe, payload).result()
+        c_ship, c_refit, n_solves, w_file = ex.submit(probe, payload).result()
     parent = np.asarray(ev.coeffs)
+    print('WORKER_LUMENAIRY', w_file)
     print('SHIPPED_IDENTICAL', bool(np.array_equal(parent, c_ship)))
     print('WORKER_SOLVES', n_solves)
     print('REFIT_IDENTICAL', bool(np.array_equal(parent, c_refit)))
@@ -1478,9 +1491,16 @@ def test_a_real_spawned_worker_uses_the_parents_fit(tmp_path):
     script = tmp_path / 'probe_fit.py'
     script.write_text(_PROBE)
     out = subprocess.run([sys.executable, str(script)], capture_output=True,
-    stdin=subprocess.DEVNULL,
-    text=True, timeout=600)
+                         stdin=subprocess.DEVNULL, env=tree_child_env(),
+                         text=True, timeout=600)
     assert out.returncode == 0, out.stderr + out.stdout
+    files = [ln.split(' ', 1)[1].strip() for ln in out.stdout.splitlines()
+             if ln.startswith(('LUMENAIRY_FILE ', 'WORKER_LUMENAIRY '))]
+    assert any(ln.startswith('WORKER_LUMENAIRY ')
+               for ln in out.stdout.splitlines()), out.stdout
+    assert files and all(inside(f, TREE) for f in files), (
+        f'the child or its spawned worker imported lumenairy from outside '
+        f'the tree under test {TREE}: {files}')
     got = {}
     for ln in out.stdout.splitlines():
         parts = ln.split(' ', 1)

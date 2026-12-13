@@ -22,6 +22,7 @@ from typing import Optional, Tuple, Union
 
 import numpy as np
 
+from .. import _fingerprint as _fpr  # numerics fingerprint (review F11)
 from . import fft_infra as _state
 from .fft_infra import (
     CUPY_AVAILABLE,
@@ -698,6 +699,7 @@ def _asm_apply_H_streamed(
     return spec
 
 
+@_fpr.records_numerics
 def angular_spectrum_propagate(
     E_in: np.ndarray,
     z: float,
@@ -879,8 +881,15 @@ def angular_spectrum_propagate(
     # NumPy backend and only when the caller does not also want H handed back
     # -- the whole point is that H never exists as a grid.  Everything else
     # about the call is unchanged, including the 2-shift fold below.
-    if (stream_transfer_function and xp is np and not is_jax
-            and not return_transfer_function):
+    _streamed = bool(stream_transfer_function and xp is np and not is_jax
+                     and not return_transfer_function)
+    # Review F11: what this call resolved internally (dy None -> dx, the
+    # array backend, the complex dtype inferred from E_in, which H route).
+    _fpr.note_resolved(
+        dy=dy, backend='jax' if is_jax else ('numpy' if xp is np else 'cupy'),
+        complex_dtype=_fpr.dtype_name(np.dtype(target_cdtype)),
+        transfer_function='streamed' if _streamed else 'cached')
+    if _streamed:
         # WP-A2 section 5 item 4: same fold, same gate (see above).
         _fold_shifts = (Ny % 2 == 0) and (Nx % 2 == 0)
         spec = _fft2(E_in if _fold_shifts else np.fft.ifftshift(E_in))

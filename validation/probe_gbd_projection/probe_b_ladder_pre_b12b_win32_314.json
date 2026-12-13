@@ -8,7 +8,7 @@
  "version": "5.47.0",
  "arm": "pre_b12b",
  "inline_copy_present": true,
- "lumenairy_file": "C:\\tmp\\lum_gbd_pre\\lumenairy\\__init__.py",
+ "lumenairy_file": "<scratch>\\lum_gbd_pre\\lumenairy\\__init__.py",
  "symmetric": {
   "conic_ref": {
    "note": "the reference optic, CONIC last surface -- the in-line copy was exact here, so the field may move only by the Jacobian projection and floating-point reassociation",

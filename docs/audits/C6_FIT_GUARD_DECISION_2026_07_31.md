@@ -2,7 +2,7 @@
 
 **Date** 2026-07-31 - **Scope** the working tree of
 `fix/pmm-union-grid-conditioning` @ `d2e60ca` plus the uncommitted C4/C5/C6 and
-the two 2026-07-31 audits - **Subject** design 121's post-DOE chain, orders
+the two 2026-07-31 audits - **Subject** design willow's post-DOE chain, orders
 (0,0), (-1,0), (-2,0), (-3,0), (-4,0), (-4,-2), at `ray_subsample` 4 and 2 -
 **Question** does turning the fit guard on make the concentric branch pass the
 energy audit's six bounds, and what does it cost?
@@ -55,12 +55,12 @@ moment from +11.20 % / +12.73 % against the exact ray trace to **-0.27 % /
    made on the weighted branch, so it is a *different* defect from the
    concentric one this flag addresses.
 3. **The counter-example that keeps it opt-in was re-measured on the current
-   tree and it stands.** On `probe_ghost_synthetic.py`'s design-121-scale
+   tree and it stands.** On `probe_ghost_synthetic.py`'s design-willow-scale
    stand-in singlet the hard mask is exactly clean (`P/Pin` 0.99828, halo
    0.000e+00) and the guard manufactures energy: **`P/Pin` = 1.00697** with
    8.7e-03 of the input power beyond the exact-ray exit support at **88 % of
    peak**. A second fixture ('medium, finer grid') goes from 6.9e-06 to
-   **4.6e-02** of peak. Two of six fixtures regress. Design 121 itself shows no
+   **4.6e-02** of peak. Two of six fixtures regress. Design willow itself shows no
    such regression anywhere - the real design was checked, not only the
    synthetic - but a library-wide default is not answerable to one design.
 
@@ -83,7 +83,7 @@ independent reasons, either of which would be sufficient:
 
 What ships instead is the instrument that makes either choice *visible*: a
 **halo-amplitude term on the ray-density self-check** (S5.2), calibrated over
-180 element calls, which fires on design 121's on-axis relay exit with the
+180 element calls, which fires on design willow's on-axis relay exit with the
 guard OFF and is silent with it ON - and fires on the guard's own regression
 fixture, so a caller who takes the lever is told when it backfires. **On its
 first run through the niche suite it also found a manufactured lobe nobody had
@@ -121,8 +121,8 @@ reproduces that document to the digit (`(0,0)` ship `elem(5)` 0.999371, `g4`
 
 **The library change made afterwards is proved to move nothing** (S6.1):
 `probe_c6_byte_identity.py` reproduces the *committed* `HEAD` library bit for
-bit on all 12 synthetic cases and all 14 design-121 chain cases, and the
-`energy_ee_vs_conservation_121.py` NULL intervention is `array_equal = True`,
+bit on all 12 synthetic cases and all 14 design-willow chain cases, and the
+`energy_ee_vs_conservation_willow.py` NULL intervention is `array_equal = True`,
 `max|dE| = 0.000e+00` on the new library.
 
 `carrier.py` was **not modified by this study at all.**
@@ -131,21 +131,21 @@ bit on all 12 synthetic cases and all 14 design-121 chain cases, and the
 
 | instrument | what it measures | new? |
 |---|---|---|
-| `energy_stage_audit_121.py` | per-stage chain energy budget + halo; **+ a `guard` config axis and a pairwise per-stage byte-identity line** | extended |
+| `energy_stage_audit_willow.py` | per-stage chain energy budget + halo; **+ a `guard` config axis and a pairwise per-stage byte-identity line** | extended |
 | `fitguard_branch_map.py` | **which groups the guard actually touches**, by per-group replay | **new** |
-| `halo_calibration.py` | the halo statistic over the P2 battery, the synthetic fixtures and design 121, at five radius factors from one pass | **new** |
-| `energy_ee_vs_conservation_121.py` | both currencies on ONE production field; **+ the guard axis and a halo-warning column** | extended |
-| `energy_hull_121.py` | the exact traced exit hull + halo ceiling + r2m reference (run for the NEW order (-3,0)) | reused |
+| `halo_calibration.py` | the halo statistic over the P2 battery, the synthetic fixtures and design willow, at five radius factors from one pass | **new** |
+| `energy_ee_vs_conservation_willow.py` | both currencies on ONE production field; **+ the guard axis and a halo-warning column** | extended |
+| `energy_hull_willow.py` | the exact traced exit hull + halo ceiling + r2m reference (run for the NEW order (-3,0)) | reused |
 | `probe_ghost_synthetic.py` | the guard's own regression fixtures | reused verbatim |
 | `probe_c6_byte_identity.py`, `probe_c6_tilted_failbefore.py` | the fail-before contracts | reused verbatim |
-| `focus_scan_121.py` | the single-beam acceptance | reused |
+| `focus_scan_willow.py` | the single-beam acceptance | reused |
 
 ### 1.3 Differential floors - bit-exact, established before any delta
 
 | instrument | null intervention | reading |
 |---|---|---|
-| `energy_stage_audit_121.py` | two identical shipped chain runs | **all six stages `array_equal = True`, `max\|dE\| = 0.000e+00`**, on every order measured |
-| `energy_ee_vs_conservation_121.py` | two identical production runs, on the NEW library | **`array_equal = True`, `max\|dE\| = 0.000e+00`** |
+| `energy_stage_audit_willow.py` | two identical shipped chain runs | **all six stages `array_equal = True`, `max\|dE\| = 0.000e+00`**, on every order measured |
+| `energy_ee_vs_conservation_willow.py` | two identical production runs, on the NEW library | **`array_equal = True`, `max\|dE\| = 0.000e+00`** |
 | `probe_ghost_synthetic.py` | two identical runs per fixture | `array_equal = True`, all six fixtures |
 | `fitguard_branch_map.py` | guard-off vs guard-off replay is the same call | (the guard-ON/OFF pair is itself the measurement; a `no` row IS a zero-floor result) |
 
@@ -173,7 +173,7 @@ further propagation is *not* determined here.
 
 ### 1.5 The conservation and halo reference
 
-`energy_hull_121.py`, `NL=801`, the element's own carrier and input amplitude,
+`energy_hull_willow.py`, `NL=801`, the element's own carrier and input amplitude,
 traced with the Zemax-validated skew trace. The five previously-measured orders
 are carried from the energy audit S3.1; **(-3,0) is new**:
 
@@ -232,7 +232,7 @@ Three consequences.
 
 ## 3. The six-bound table, guard OFF vs guard ON
 
-`energy_stage_audit_121.py`, `RN=1024`, six post-DOE groups,
+`energy_stage_audit_willow.py`, `RN=1024`, six post-DOE groups,
 `final_distance=0`, `final_leg='paraxial'` - the diagnostic configuration, so
 nothing but the relay is scored. `ship` = C5+C6 as shipped, guard OFF;
 `shipG` = the same with `REMAP_STATIONARY_PHASE_FIT_GUARD = True`; `noC6` = the
@@ -342,7 +342,7 @@ on all six bounds with one exception, and that exception is an *improvement*
 
 ## 4. The EE half of the trade
 
-`energy_ee_vs_conservation_121.py`, the **production configuration** - the same
+`energy_ee_vs_conservation_willow.py`, the **production configuration** - the same
 `approx_common.run_chain` the campaign's EE numbers came from: six post-DOE
 groups, the 7.7058 mm trailing leg, `final_leg='exact'`, exact Bluestein
 readout, `NOUT=192`, `dx_out=0.1 um`, `n_fine_cap=12288`, `window_factor=4.0`,
@@ -386,7 +386,7 @@ a good trade on EE3.
 98.646 and 98.637), while EE12 and `P_tile` are unchanged to within 0.03. So it
 moves ~0.6 % of the power from inside 6 um to between 6 and 12 um: a real
 spot-quality cost at the 6 um radius that neither `ship` nor `noC6` pays.
-**On design 121's own on-axis order the guard is therefore not an unambiguous
+**On design willow's own on-axis order the guard is therefore not an unambiguous
 EE improvement over C6-off either** - better on EE3, worse on EE6 - and that,
 independently of the synthetic counter-example, is why this is not a default
 flip.
@@ -482,7 +482,7 @@ peak. Both the hull and the halo are referenced to the same traced centroid, so
 the statistic does not care where the beam sits on the grid.
 
 **Why amplitude and not power.** A power fraction is only as sensitive as the
-ghost is large. The lobe this catches on design 121 carries 0.34 % of the power
+ghost is large. The lobe this catches on design willow carries 0.34 % of the power
 and stands at **77 % of the peak**. `g_halo` is reported in the message for
 context and is deliberately not part of the bar.
 
@@ -493,7 +493,7 @@ statistic measured there is unreliable **in both directions** - measured twice,
 in S5.2.1 below. This is one line and it costs no calibrated defect.
 
 **Calibration - 180 element calls (177 readings), two populations, one pass.**
-`validation/repro_traced_carrier_121/halo_calibration.py` forces the tolerance
+`validation/repro_traced_carrier_willow/halo_calibration.py` forces the tolerance
 negative so every call prints its own reading (including the support radius and
 centroid), captures the field alongside, and re-scores at every radius factor
 offline - so the factor sweep costs nothing and no library constant is swept.
@@ -501,7 +501,7 @@ offline - so the factor sweep costs nothing and no library constant is swept.
 *Clean* = the CI-safe P2 battery (four designs x two beam sizes x two
 aperture:beam ratios, every group, at `ray_subsample` 1, 4 and 8 - 54 calls, 51
 readings, 3 declined), the synthetic C6 fixtures on their clean branches (18
-calls), and every design-121 call under its own exact-ray ceiling (108 calls,
+calls), and every design-willow call under its own exact-ray ceiling (108 calls,
 none declined). *Defective* = lobes confirmed manufactured against an exact ray
 trace.
 
@@ -526,16 +526,16 @@ worst clean reading and 5.7x below the mildest real defect.
 | configuration | fires? | true positive? |
 |---|---|---|
 | every P2 battery cell, every group, rs 1/4/8 | **no** (worst reading 1.6e-05) | - |
-| design 121 relay, all six orders, `noC6` | **no** | - |
-| design 121 relay, (0,0) last group, shipped (guard OFF) | **YES** (0.770) | yes - 9.5e6x its exact-ray ceiling |
-| design 121 relay, (0,0) last group, guard ON | **no** (1.5e-05) | - |
-| design 121 relay, (-2,0) / (-3,0) last group, guard OFF or ON | **YES** (5.7e-03 / 5.9e-03) | yes - 7.5x / 3.8x their ceilings, and exactly zero with C6 off |
-| synthetic 'design-121-scale stand-in', guard ON | **YES** (0.881) | yes - `P/Pin` 1.00697 |
+| design willow relay, all six orders, `noC6` | **no** | - |
+| design willow relay, (0,0) last group, shipped (guard OFF) | **YES** (0.770) | yes - 9.5e6x its exact-ray ceiling |
+| design willow relay, (0,0) last group, guard ON | **no** (1.5e-05) | - |
+| design willow relay, (-2,0) / (-3,0) last group, guard OFF or ON | **YES** (5.7e-03 / 5.9e-03) | yes - 7.5x / 3.8x their ceilings, and exactly zero with C6 off |
+| synthetic 'design-willow-scale stand-in', guard ON | **YES** (0.881) | yes - `P/Pin` 1.00697 |
 | synthetic 'medium, finer grid', guard ON | **YES** (4.6e-02) | yes |
 | the same two synthetic fixtures, guard OFF | **no** | - |
 | **niche D6's exact-tilted-leg RETRACE** | **YES** (0.641) | **yes, and NEW - see below** |
 
-So the check fires on 3 of design 121's 36 relay element calls and on none of
+So the check fires on 3 of design willow's 36 relay element calls and on none of
 the battery's 54. Every firing is a lobe independently confirmed against an
 exact ray trace, and **the energy self-check is silent on every one of them** -
 which is the entire argument for the term existing.
@@ -656,7 +656,7 @@ every change described above:
 
 | probe | arms | result |
 |---|---|---|
-| `probe_c6_byte_identity.py` | (a) 12 synthetic cases, all `preserve_input_phase` x `amplitude_model` combinations + `'remap'` + lattice + no-carrier, at `rs` 1 and 4; (b) 7 design-121 chain cases at order (0,0) (two grids, two subsamples, 3- and 5-group runs, both readout paths, `final_leg='exact'`); (c) the same 7 at (-4,-2); (d) the C5 contract with C6 shipped | **OK - `array_equal=True`, `max\|dE\| = 0.000e+00` on all 29 comparisons** |
+| `probe_c6_byte_identity.py` | (a) 12 synthetic cases, all `preserve_input_phase` x `amplitude_model` combinations + `'remap'` + lattice + no-carrier, at `rs` 1 and 4; (b) 7 design-willow chain cases at order (0,0) (two grids, two subsamples, 3- and 5-group runs, both readout paths, `final_leg='exact'`); (c) the same 7 at (-4,-2); (d) the C5 contract with C6 shipped | **OK - `array_equal=True`, `max\|dE\| = 0.000e+00` on all 29 comparisons** |
 | `probe_c6_tilted_failbefore.py` | orders (-4,-2), (-4,0), (-1,0), (0,0), C6-OFF vs the committed library | **OK - `array_equal=True`, `max\|dE\| = 0.000e+00` on all four** |
 
 Because the default was **not** flipped, the untilted path's byte-identity is
@@ -679,7 +679,7 @@ byte-identity above is what carries them to the final library.
 
 ### 6.2 Single-beam acceptance
 
-`focus_scan_121.py`, pure library defaults (`CREF`/`AM`/`PIP` unset), `N=2048`,
+`focus_scan_willow.py`, pure library defaults (`CREF`/`AM`/`PIP` unset), `N=2048`,
 `rs=4`, `NFC=8192`, `WF=4.0`, `NOUT=2048`. The line to read is
 `BEST-FOCUS[peak]`, because EE6 saturates at ~99.7 % and mis-selects.
 
@@ -738,7 +738,7 @@ the annulus is not a genuine annulus (S5.2.1, and artefact 9 in S8).
 3. **The EE cost was priced on two orders**, (0,0) and (-2,0), not on all six.
    The production run is ~5 min and ~50 GB resident per configuration.
 4. **`ray_subsample` was measured at 4 and 2 only.** The library's shipped
-   default is 8; design 121 does not use it, and the guard's behaviour there is
+   default is 8; design willow does not use it, and the guard's behaviour there is
    unmeasured on this design (the halo check was calibrated at 8 on the P2
    battery).
 5. **The halo check's radius factor was calibrated on one class of defect** -
@@ -748,14 +748,14 @@ the annulus is not a genuine annulus (S5.2.1, and artefact 9 in S8).
    is **not** implementable as a library self-check at all, because it needs a
    same-design C6-off reference run the element does not have.
 6. **The check does not reach a call whose traced exit fan is wider than its
-   own grid**, which on design 121 is the production readout leg (S5.2.1).
+   own grid**, which on design willow is the production readout leg (S5.2.1).
    What would extend it is a halo statement referenced to something other than
    the grid - the readout's own fine lattice has the resolution but not the
    extent - and that was not attempted. The corners-only regime between "full
    annulus" and "no annulus" was measured on three fields and found unreliable
    in both directions; the check now declines there and no bound is claimed.
 7. **Whether the guard's -0.59 EE6 points on axis is a property of the guard or
-   of design 121's on-axis branch** is not established. It is the same size
+   of design willow's on-axis branch** is not established. It is the same size
    against `ship` and against `noC6`, which suggests the weighted+order-10 fit
    itself, but no second design was priced in EE.
 8. **Only the post-DOE relay is scored.** Chain A (source -> DOE) and
@@ -821,15 +821,15 @@ the annulus is not a genuine annulus (S5.2.1, and artefact 9 in S8).
    rather than by reasoning about the harness. **The instrument disagreed with
    itself and the grid was the reason** - and the limitation is now a documented
    SCOPE clause and a test, instead of a silent hole.
-8. **`halo_calibration.py`'s design-121 arm measures the RELAY, not the shipped
-   production path**, and the first draft of S5.2 said "design 121's shipped
+8. **`halo_calibration.py`'s design-willow arm measures the RELAY, not the shipped
+   production path**, and the first draft of S5.2 said "design willow's shipped
    post-DOE chain warns on ...". Corrected to "relay" everywhere after item 7,
    because the two configurations do not give the same answer on the last
    group and conflating them would have overstated the check's coverage.
 9. **The first version of the check shipped without the decline condition and
    immediately warned three times inside the green niche suite.** Two of those
    were corners-only readings (niche D6's coarse call at 0.841 of peak, and
-   design 121's (-2,0) readout leg, where the *same* physical situation read
+   design willow's (-2,0) readout leg, where the *same* physical situation read
    silent with the fit guard off and warned with it on). Rather than accept
    them or tune the tolerance around them, the annulus was required to be a
    genuine annulus - and the whole calibration was re-run to prove that costs
@@ -850,28 +850,28 @@ the annulus is not a genuine annulus (S5.2.1, and artefact 9 in S8).
 
 ## 9. Reproduction
 
-All commands from `validation/repro_traced_carrier_121/`. Every runner prints
+All commands from `validation/repro_traced_carrier_willow/`. Every runner prints
 the sha256 of the library file it imported.
 
 ```bash
 # S3.1 -- the six-bound table, guard OFF vs ON, ray_subsample 4
 ORDERS='0,0 -1,0 -2,0 -3,0 -4,0 -4,-2' CONFIGS='ship,shipG,noC6' \
-    python energy_stage_audit_121.py
+    python energy_stage_audit_willow.py
 
 # S3.2 -- the same at ray_subsample 2 (chain A is cached at rs=2)
 RS=2 NULL=0 ORDERS='0,0 -1,0 -2,0 -3,0 -4,0 -4,-2' CONFIGS='ship,shipG,noC6' \
-    python energy_stage_audit_121.py
+    python energy_stage_audit_willow.py
 
 # S2 -- which groups the guard actually touches
 ORDERS='0,0 -1,0 -2,0 -3,0 -4,0 -4,-2' python fitguard_branch_map.py
 
 # S1.5 -- the exact-ray hull / halo ceiling / r2m reference for the new order
-ORDERS='-3,0' NL=801 python energy_hull_121.py
+ORDERS='-3,0' NL=801 python energy_hull_willow.py
 
 # S5.2 -- the halo-check calibration, three populations
 PART=synth python halo_calibration.py
 RS=8 PART=batt python halo_calibration.py      # also RS=4, RS=1
-PART=d121 ORDERS='0,0 -1,0 -2,0 -3,0 -4,0 -4,-2' CFGS='ship,shipG,noC6' \
+PART=d_willow ORDERS='0,0 -1,0 -2,0 -3,0 -4,0 -4,-2' CFGS='ship,shipG,noC6' \
     python halo_calibration.py
 
 # S0 -- the guard's own counter-example, re-measured on the current tree
@@ -880,9 +880,9 @@ python probe_ghost_synthetic.py
 # S4 -- both currencies on ONE production field.  ~5 min and ~50 GB per row:
 #       do NOT run concurrently with another chain batch.
 LUMEN_PIN=0 NULL=1 ORDERS='0,0' CONFIGS='ship,shipG,noC6' \
-    python energy_ee_vs_conservation_121.py
+    python energy_ee_vs_conservation_willow.py
 LUMEN_PIN=0 NULL=0 ORDERS='-2,0' CONFIGS='ship,shipG' \
-    python energy_ee_vs_conservation_121.py
+    python energy_ee_vs_conservation_willow.py
 
 # S5.2 -- why the production readout leg reports nothing (per-call grid/hull)
 LUMEN_PIN=0 ORDERS='0,0' CFGS='ship' FACTOR=0.05 python halo_production_probe.py
@@ -890,7 +890,7 @@ LUMEN_PIN=0 ORDERS='0,0' CFGS='ship' FACTOR=0.05 python halo_production_probe.py
 # S6 -- the contracts
 python probe_c6_byte_identity.py
 python probe_c6_tilted_failbefore.py
-python focus_scan_121.py
+python focus_scan_willow.py
 python -m pytest tests/unit/test_niche_c[1356]_*.py \
     tests/unit/test_niche_c7_*.py tests/unit/test_niche_d[12367]_*.py -q
 python -m ruff check lumenairy/ tests/unit/
@@ -898,15 +898,15 @@ python -m ruff check lumenairy/ tests/unit/
 
 ### Files added by this study
 
-`validation/repro_traced_carrier_121/fitguard_branch_map.py`,
-`validation/repro_traced_carrier_121/halo_calibration.py`,
-`validation/repro_traced_carrier_121/halo_production_probe.py`,
+`validation/repro_traced_carrier_willow/fitguard_branch_map.py`,
+`validation/repro_traced_carrier_willow/halo_calibration.py`,
+`validation/repro_traced_carrier_willow/halo_production_probe.py`,
 `tests/unit/test_niche_c7_ray_density_halo_check.py`, and this document.
-`energy_stage_audit_121.py` and `energy_ee_vs_conservation_121.py` gained a
+`energy_stage_audit_willow.py` and `energy_ee_vs_conservation_willow.py` gained a
 guard axis and identity/warning columns; nothing else about them changed.
 
 Raw logs: `_fg_stage_rs4.txt`, `_fg_stage_rs2.txt`, `_fg_halo_batt.txt`,
-`_fg_halo_d121.txt`, `_fg_ee_00.txt`, `_fg_ee_m20.txt`, `_fg_byteid.txt`.
+`_fg_halo_d_willow.txt`, `_fg_ee_00.txt`, `_fg_ee_m20.txt`, `_fg_byteid.txt`.
 
 ### Library changes
 

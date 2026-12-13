@@ -186,7 +186,7 @@ A strict byte-identity pin (`np.max(np.abs(a - b)) == 0.0`) between two arms
 of a PMM2D dispersive sweep, reading one ulp.  Nothing about it touches the
 traced path, the inverse map, or anything PR 29 changed.
 
-**Reproduced identically on the merge BASE** -- worktree `C:/tmp/lum_base`
+**Reproduced identically on the merge BASE** -- worktree `<scratch>/lum_base`
 at `755ad99`, i.e. plain `main` before PR 29 -- on **both** mounts (Windows
 py3.14 / numpy 2.4.4 and WSL py3.12 / numpy 2.4.6).  It is therefore
 pre-existing on `main` in this local environment and attributable to the

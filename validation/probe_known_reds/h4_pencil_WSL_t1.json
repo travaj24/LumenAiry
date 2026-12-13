@@ -1,7 +1,7 @@
 {
  "python": "3.12.3",
  "numpy": "2.4.6",
- "lumenairy_file": "/mnt/c/tmp/lum_reds/lumenairy/__init__.py",
+ "lumenairy_file": "<scratch>/lum_reds/lumenairy/__init__.py",
  "env": {
   "OPENBLAS_CORETYPE": null,
   "OMP_NUM_THREADS": "1",
@@ -226,7 +226,7 @@
    "internal_api": "openblas",
    "num_threads": 1,
    "prefix": "libscipy_openblas",
-   "filepath": "/home/travaj/lumvenv/lib/python3.12/site-packages/numpy.libs/libscipy_openblas64_-32a4b2a6.so",
+   "filepath": "<home>/lumvenv/lib/python3.12/site-packages/numpy.libs/libscipy_openblas64_-32a4b2a6.so",
    "version": "0.3.31.188.0",
    "threading_layer": "pthreads",
    "architecture": "Haswell"
@@ -236,7 +236,7 @@
    "internal_api": "openblas",
    "num_threads": 1,
    "prefix": "libscipy_openblas",
-   "filepath": "/home/travaj/lumvenv/lib/python3.12/site-packages/scipy.libs/libscipy_openblas-6cdc3b4a.so",
+   "filepath": "<home>/lumvenv/lib/python3.12/site-packages/scipy.libs/libscipy_openblas-6cdc3b4a.so",
    "version": "0.3.30",
    "threading_layer": "pthreads",
    "architecture": "Haswell"

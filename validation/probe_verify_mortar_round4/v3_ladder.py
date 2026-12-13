@@ -23,7 +23,7 @@ Five shapes, each swept over 2.4 decades of the segment width:
 
 Usage::
 
-    VMORTAR4_TREE=C:/tmp/lum_vmortar4 python .../v3_ladder.py --tag win
+    VMORTAR4_TREE=<scratch>/lum_vmortar4 python .../v3_ladder.py --tag win
 """
 # ``_path`` MUST be imported before anything that touches lumenairy, so this
 # block is deliberately not isort-ordered.

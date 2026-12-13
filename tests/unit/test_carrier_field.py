@@ -4,7 +4,7 @@ WHAT IS BEING PINNED, AND AGAINST WHAT
 --------------------------------------
 The two primitives here productize the arm-B code path of
 ``docs/audits/PROBE_SUM_AT_APERTURE_2026_08_11.md``.  That probe already
-measured the physics against the shipped per-order path on the real design-121
+measured the physics against the shipped per-order path on the real design-willow
 fan; what these tests pin is the ALGEBRA the probe took for granted, at
 tolerances the probe could not reach because every one of its numbers included
 an exact final leg:
@@ -14,12 +14,12 @@ an exact final leg:
 * with no leg in the loop, an A -> B -> A round trip on a smooth field is an
   ALGEBRAIC identity, and the bar here is **1e-12** -- seven decades tighter.
 
-The design-121 reproduction itself is NOT a unit test: it needs the probe's
+The design-willow reproduction itself is NOT a unit test: it needs the probe's
 1.07 GB cached aperture fields.  It lives in
-``validation/repro_traced_carrier_121/sumap_newapi_null_121.py`` and its
+``validation/repro_traced_carrier_willow/sumap_newapi_null_willow.py`` and its
 numbers are recorded in ``docs/audits/BUILD_CARRIER_FIELD_2026_08_11.md``.
 What IS a unit test is the geometry census that sizes the common grid --
-``test_nyquist_reproduces_the_design_121_census`` re-derives the probe's
+``test_nyquist_reproduces_the_design_willow_census`` re-derives the probe's
 2.02 um binding pitch from nothing but the two carriers.
 
 THREE RULES, NOT ONE
@@ -184,11 +184,11 @@ def test_carrier_field_refuses_a_bare_array_as_a_grid():
 # ---------------------------------------------------------------------------
 # (e) THE NYQUIST ARITHMETIC -- reproduce the probe's census
 # ---------------------------------------------------------------------------
-def test_nyquist_reproduces_the_design_121_census():
+def test_nyquist_reproduces_the_design_willow_census():
     """The probe's S3 grid-sizing table, re-derived from two CarrierSpecs.
 
     The three numbers that decided the architecture's common grid, for order
-    (-4,-2) against the on-axis common carrier at the design-121 back
+    (-4,-2) against the on-axis common carrier at the design-willow back
     aperture (R = -7.712425 mm, chief (-1.9151, -0.9575) mm, exit cosines
     (-6.872e-04, -3.436e-04), measured support radius 2.64 mm):
 
@@ -236,7 +236,7 @@ def test_nyquist_ramp_is_the_carrier_difference_not_the_chief_ray_tilt():
     still leave a large residual ramp when their spheres are displaced.
 
     Reading the ramp off the direction cosines (both zero here) would size a
-    grid from an infinite bound.  On design 121 that mistake was 400x."""
+    grid from an infinite bound.  On design willow that mistake was 400x."""
     R = -0.0077124254602782
     a = CarrierSpec(R=R, centre=(0.0, 0.0), tilt=(0.0, 0.0))
     b = CarrierSpec(R=R, centre=(2.14e-3, 0.0), tilt=(0.0, 0.0))
@@ -264,7 +264,7 @@ def test_round_trip_envelope_is_exact_to_1e_12():
     only pair satisfying both is equal extent at zero shift.  What varies is
     the PITCH (1024 @ 0.3 um <-> 1536 @ 0.2 um) and the whole carrier --
     sphere, chief ray, tilt and piston all move.  One-way origin shifts are
-    covered by the design-121 null control, whose three source grids differ
+    covered by the design-willow null control, whose three source grids differ
     in origin by 0 / -1.508 / -3.016 mm."""
     N, dx, w, R = 1024, 0.3e-6, 20e-6, -5.0e-4
     fA = _gauss_field(N, dx, w, R)
@@ -431,7 +431,7 @@ def test_piston_only_re_reference_preserves_total_opl_exactly(piston):
     move the constant from the CARRIER into the ENVELOPE and change nothing
     else.  Total optical path is preserved EXACTLY -- not to a tolerance.
 
-    3.007165811 mm is design 121's own axial path through the one slow
+    3.007165811 mm is design willow's own axial path through the one slow
     singlet FIX_TILT_QUADRATIC_OPL S4.4 measures against, i.e. 2295 waves =
     1.4e+04 rad of piston.  A naive ``exp(1j * k0 * piston)`` loses
     ``eps * k0 * |p|`` ~ 3e-12 rad of it; the OPL-domain reduction does
@@ -704,13 +704,13 @@ def test_guard_refuses_a_coarse_co_moving_plane_and_that_is_the_point():
     """PROBE_SUM_AT_APERTURE S2 in code: the only plane at which traced
     orders may legitimately be summed is the last group's back aperture ON
     THE EXACT LEG'S FINE RETRACE GRID.  A chain's coarse co-moving exit plane
-    cannot carry its own exit congruence -- design 121 measured dx 33.2 um
+    cannot carry its own exit congruence -- design willow measured dx 33.2 um
     where the exit sphere needs 4.26 um, 7.8x under-sampled -- and the
     ``reconstruct`` term refuses it.
 
     That is the finding ENFORCED, not restated, and it is why this test
     exists next to the exemption below: the exemption must not weaken it."""
-    # a design-121-shaped congruence on the coarse co-moving pitch
+    # a design-willow-shaped congruence on the coarse co-moving pitch
     coarse = FieldGrid((1024, 1024), 33.2112e-6)
     x, y = coarse.axes()
     env = np.exp(-((x[None, :] ** 2 + y[:, None] ** 2) / 1.1853e-3 ** 2)
@@ -1179,7 +1179,7 @@ def test_zarr_actually_compresses_the_envelope(tmp_path):
     carrier out is for -- so its float64 byte planes are highly correlated
     and shuffle+zstd bites.  A full field on the same grid carries the
     carrier's fringes and is close to incompressible.  The ratio measured on
-    a real design-121 aperture is in
+    a real design-willow aperture is in
     ``docs/audits/BUILD_CARRIER_FIELD_2026_08_11.md``; here the point is only
     that the two differ in the stated direction, on the same bytes."""
     N = 512

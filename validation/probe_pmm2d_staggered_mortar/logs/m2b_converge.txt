@@ -1,4 +1,4 @@
-lumenairy: c:\tmp\lum_mortarp\lumenairy\__init__.py
+lumenairy: <scratch>\lum_mortarp\lumenairy\__init__.py
 reference union(N=4) M=6:   23.8s  sumR(Ey) 0.28747575
 reference union(N=4) M=8:  198.9s  sumR(Ey) 0.28718334
 reference self-gap M=6 vs 8: 2.838e-02

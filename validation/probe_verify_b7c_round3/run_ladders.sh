@@ -7,7 +7,7 @@ tag="$1"; shift
 for o in "$@"; do
   echo "=== $o ==="
   OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
-    PYTHONPATH=/c/tmp/lum_vmb3 python v3ladder.py "$o" "ladder_${o}_${tag}" \
+    PYTHONPATH=<scratch>/lum_vmb3 python v3ladder.py "$o" "ladder_${o}_${tag}" \
     > "log_ladder_${o}_${tag}.txt" 2>&1
   echo "done $o"
 done

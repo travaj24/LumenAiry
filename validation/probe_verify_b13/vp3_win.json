@@ -1,7 +1,7 @@
 {
  "pid": 61804,
  "python": "3.14.6",
- "pythonpath": "C:/tmp/lum_vpool",
+ "pythonpath": "<scratch>/lum_vpool",
  "rungs": [
   {
    "answer_seconds": [
@@ -207,5 +207,5 @@
    "workers": 8
   }
  ],
- "sys_path0": "C:\\tmp\\lum_vpool\\validation\\probe_verify_b13"
+ "sys_path0": "<scratch>\\lum_vpool\\validation\\probe_verify_b13"
 }

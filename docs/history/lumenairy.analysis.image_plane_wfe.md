@@ -1,12 +1,15 @@
 <!-- lumenairy-history-doc
 module: lumenairy/analysis/image_plane_wfe.py
-ast_sha256: 540048fdfe24b40a46ba60f650573d06fddeee50909061eaca6f615bb2b5b34e
-token_sha256: bdf4951e165d69177385d5b486bdd02c3522b58f14277cfb53487c6a9585eb5d
+ast_sha256: fdcb4151891191ce4488faa22bb1809ae044bb767c84396282bfb0b48fc3a746
+token_sha256: c3d13603c27d1383b1b85820b15fe6611be69922c1cf03e4096207478e745c6b
 pre_relocation_lines: 1225
 recorded_by: WP-A17 SWEEP-1 (audit AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11, finding P2-4 / sec. 14 V6)
 checker: tests/unit/test_audit2609_a17_history_relocation.py
 re_recorded: 2026-09-14 -- Wave-5 item D (CI run 34914295323): DIGEST-SCHEME change, not a code change -- token_fingerprint now feeds an f-string to the digest as ONE STRING record holding its exact source text instead of the running tokenizer's FSTRING_START/FSTRING_MIDDLE/FSTRING_END run, so the recorded value is a property of the file rather than of the interpreter that read it; PEP 701 made CPython 3.12 tokenize f-strings differently from 3.11, these digests were recorded on 3.12+, and all five py3.11 CI shards read a different token_sha256 for byte-identical sources (110 of 123 documents, measured).  The module source is unchanged and ast_sha256 is unchanged.
 re_recorded: 2026-09-20 -- WP-C2 round 2 (VERIFY-WP-C2 D4): this module's exported internally-tracing entry point(s) take the tracer's own sphere_normal= / renormalize= keywords (default None, which stamps nothing) and forward them verbatim to the trace call, so the pre-WP-C2 arithmetic is one keyword away; 742/742 arrays byte-identical archive to archive on both builds
+re_recorded: 2026-12-06 -- s1-apertures review round 2 (C1): eval_image_plane_wfe takes the object conjugate from a loaded .zmx's object_at_infinity / object_to_first_vertex_m (raytrace.paraxial._object_conjugate), falling back to object_distance
+re_recorded: 2026-12-07 -- s1-apertures round 3 (coordinator ruling, no silent ignore): the object-conjugate helper refuses a loaded prescription whose object_distance no longer equals object_distance_as_loaded (exact comparison); edit object_to_first_vertex_m / object_at_infinity or remove them
+re_recorded: 2026-12-07 -- s1-surface-types review conditions: QBFS / QCON labelled as the library's own Q convention (warning + library_convention_surface_types key); OpticStudio air-phase type names extend the auto window; per-surface ignored_surface_type marker; GRINSUR1 named; wording fixes; zero-distance behaviour documented
 -->
 
 # Version history -- `lumenairy/analysis/image_plane_wfe.py`

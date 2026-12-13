@@ -10,7 +10,7 @@
 # number here comes from the JSON artifacts, so this is also the check that
 # those artifacts actually carry what the run claimed.
 #
-# THE BARS are the design-121 campaign's own (PROBE_SUM_AT_APERTURE S9):
+# THE BARS are the design-willow campaign's own (PROBE_SUM_AT_APERTURE S9):
 # 4e-05 on energy, 0.1 points on encircled energy, FWHM identical to the
 # printed digits.  They are arguments, not constants, because a different
 # design has different ones.
@@ -22,7 +22,27 @@ import argparse
 import glob
 import json
 import os
+import re
 import sys
+
+try:                                    # as part of the package
+    from .metrics import wrap_spot_records
+except ImportError:                     # as ``python report.py <workdir>``
+    sys.path.insert(0, os.path.dirname(os.path.dirname(
+        os.path.abspath(__file__))))
+    from pipeline.metrics import wrap_spot_records  # noqa: E402
+
+_EE_RE = re.compile(r'^ee_frac_of_tile_about_peak_r(\d+(?:p\d+)?)um$')
+
+
+def _ee_radii_um(spot):
+    """The radius labels (um, '2p5' = 2.5) of a spot record, ascending."""
+    labs = [m.group(1) for m in (_EE_RE.match(k) for k in spot) if m]
+    return sorted(labs, key=lambda s: float(s.replace('p', '.')))
+
+
+def _col(label, of, about):
+    return f'ee_frac_of_{of}_about_{about}_r{label}um'
 
 
 def _read(path):
@@ -166,34 +186,62 @@ def report(workdir, tag=None, mode=None, energy_bar=4e-5, ee_bar=0.1,
                      else 'PRE-FIX, FLAGGED')
             say(f"  piston fix: {adm.get('piston_fix')!r} -- piston columns "
                 f"{valid}")
-        eek = sorted((k for k in next(iter(ro['rows'].values()))['spot']
-                      if k.startswith('ee')),
-                     key=lambda s: float(s[2:].replace('p', '.')))
-        say('  %-9s %8s %s %14s %11s %11s %11s %9s'
-            % ('frame', 'FWHM/um', ' '.join('%8s' % k.upper() for k in eek),
-               'window power', 'P/P_shipped', 'relL2', 'piston/rad',
-               'leg/s'))
+        rows = wrap_spot_records(ro['rows'])
+        radii = _ee_radii_um(next(iter(rows.values()))['spot'])
+        # The campaign's bar is scored on the tile / peak family (what its
+        # printed numbers are, HARD pixel count).  The launched / peak and
+        # launched / chief columns are printed side by side because they use
+        # the SAME estimator (area-weighted disc), so their difference is the
+        # centring alone; comparing either with T/P mixes in the hard
+        # count's discretisation (up to ~1-2 points at R <= 3 um, dx 0.2 um).
+        eek = [_col(u, 'tile', 'peak') for u in radii]
+        eelp = [_col(u, 'launched', 'peak') for u in radii]
+        eel = [_col(u, 'launched', 'chief') for u in radii]
+        est = (next(iter(rows.values()))['spot'].get('ee_status') or {}).get(
+            'estimator', 'not recorded')
+        say('  enclosed energy in PERCENT, r in um:')
+        say('    "EE<r> T/P" = of the TILE power about the PEAK pixel -- HARD '
+            'count (whole pixels whose centres lie within r; the old ee<r>)')
+        say('    "EE<r> L/P", "EE<r> L/C" = of the power LAUNCHED into the beam '
+            'about the PEAK pixel / the EXACT chief-ray landing -- '
+            'AREA-WEIGHTED disc, one estimator for both (compare L/P with '
+            'L/C, not with T/P)')
+        say(f"    area-weighted estimator: {est}")
+        say('  %-9s %8s %s %s %s %9s %14s %11s %11s %11s %9s'
+            % ('frame', 'FWHM/um',
+               ' '.join('%9s' % ('EE%s T/P' % u) for u in radii),
+               ' '.join('%9s' % ('EE%s L/P' % u) for u in radii),
+               ' '.join('%9s' % ('EE%s L/C' % u) for u in radii),
+               'P/P_launch', 'window power', 'P/P_shipped', 'relL2',
+               'piston/rad', 'leg/s'))
         worst_e = worst_ee = 0.0
         fwhm_bad = []
         for k in ro['frames']:
-            r = ro['rows'][k]
+            r = rows[k]
             s = r['spot']
             ref = r.get('reference_spot')
             vr = r.get('vs_reference', {})
-            say('  %-9s %8.3f %s %14.7e %11s %11s %11s %9.1f'
+            say('  %-9s %8.3f %s %s %s %9.6f %14.7e %11s %11s %11s %9.1f'
                 % (k, _f(s['fwhm']) * 1e6,
-                   ' '.join('%8.4f' % (_f(s[q]) * 100.0) for q in eek),
+                   ' '.join('%9.4f' % (_f(s.get(q)) * 100.0) for q in eek),
+                   ' '.join('%9.4f' % (_f(s.get(q)) * 100.0) for q in eelp),
+                   ' '.join('%9.4f' % (_f(s.get(q)) * 100.0) for q in eel),
+                   _f(s.get('tile_power_frac_of_launched')),
                    _f(s['power']),
                    ('%.7f' % _f(r['power_ratio'])) if 'power_ratio' in r
                    else '-',
                    ('%.4e' % _f(vr['rel_l2'])) if vr else '-',
                    ('%+.3e' % _f(vr['piston'])) if vr else '-',
                    _f(r['t_leg'])))
+            for fam in ('launched', 'peak', 'chief'):
+                st = (s.get('ee_status') or {}).get(fam)
+                if st and st != 'ok':
+                    say(f"  {'':9s} {fam}: {st}")
             if ref and k in ro['included']:
                 worst_e = max(worst_e, abs(_f(r['power_ratio']) - 1.0))
                 for q in eek:
                     worst_ee = max(worst_ee,
-                                   abs(_f(s[q]) - _f(ref[q])) * 100.0)
+                                   abs(_f(s.get(q)) - _f(ref.get(q))) * 100.0)
                 if '%.3f' % (_f(s['fwhm']) * 1e6) != \
                         '%.3f' % (_f(ref['fwhm']) * 1e6):
                     fwhm_bad.append(k)
@@ -201,7 +249,7 @@ def report(workdir, tag=None, mode=None, energy_bar=4e-5, ee_bar=0.1,
             f" summed frame(s), against the campaign's own bars:")
         say(f"    worst |P/P_shipped - 1| = {worst_e:.3e}   (bar "
             f"{energy_bar:.0e})   {'ok' if worst_e <= energy_bar else 'FAIL'}")
-        say(f"    worst |dEE|             = {worst_ee:.4f} points   (bar "
+        say(f"    worst |dEE| tile/peak   = {worst_ee:.4f} points   (bar "
             f"{ee_bar})   {'ok' if worst_ee <= ee_bar else 'FAIL'}")
         say(f"    FWHM identical on every frame: "
             f"{'yes' if not fwhm_bad else 'NO -- ' + ', '.join(fwhm_bad)}")

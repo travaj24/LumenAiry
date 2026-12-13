@@ -2,7 +2,7 @@
 
 F3 (P2): ``apply_real_lens_traced(tilt_aware_rays=True)`` DEGRADES a steep
 explicit carrier -- the per-pixel tilt launch reads 1.8 rad rms / ~185%
-exit-curvature error on the 121 S5-S7 triplet vs 0.008 rad / <1% for the
+exit-curvature error on the willow S5-S7 triplet vs 0.008 rad / <1% for the
 ``carrier=R`` default (the N5 fix made tilt_aware collimated-safe but left it
 worse than the default on a steep spherical carrier).  Fix: when BOTH an
 EXPLICIT engaged carrier AND ``tilt_aware_rays`` are given, route the ray launch
@@ -22,7 +22,7 @@ F4 (P3): composition ergonomics.
 
 These tests are SELF-CONTAINED (no Zemax): a synthetic thick triplet with a
 steep spherical carrier validated against an INLINE exact meridional raytrace +
-eikonal oracle (mirroring ``validation/repro_traced_carrier_121/
+eikonal oracle (mirroring ``validation/repro_traced_carrier_willow/
 traced_group_oracle.py``), a synthetic multi-group carrier chain validated
 against the manual hand-off pattern, and a synthetic converging Gaussian
 validated against the analytic Gaussian focus.  The .zmx end-to-end acceptance
@@ -322,7 +322,7 @@ def _singlet(R1, R2, d, glass, ap, name='s'):
 
 
 def _qtrace_group_r_out(pres, R_in):
-    """Independent per-group wavefront-radius q-trace (carrier_chain_121 style)
+    """Independent per-group wavefront-radius q-trace (carrier_chain_willow style)
     restricted to one group -- the oracle for _paraxial_group_r_out."""
     R = R_in
     surfs = pres['surfaces']

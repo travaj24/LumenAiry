@@ -3,7 +3,7 @@
 Date: 2026-08-19
 Component: `lumenairy/analysis/plotting.py :: plot_lens_layout`
 Library version audited: 5.39.1
-Found during: design-122 (exp32) prescription layout figures
+Found during: design-birch (study63) prescription layout figures
 Status: **REMEDIATED 2026-08-22** on branch `fix/plot-ray-overlay`.  Every
 claim below was independently re-measured before the patch was written; the
 section-4 fix, the section-5.1/5.2 docstring notes, the section-5.3 behaviour
@@ -84,7 +84,7 @@ make_fan(semi_aperture=9.0e-3, n_rays=5, field_angle=radians(2.64), wavelength=1
 
 The obvious competing explanation -- that the rays die and are skipped by the
 `if not r.image_rays.alive[k]: continue` guard -- was tested and refuted.
-Rays alive out of 5, traced through design 122's post-DOE relay at three field
+Rays alive out of 5, traced through design birch's post-DOE relay at three field
 angles:
 
 | `semi_aperture` | 0 deg | 1.32 deg | 2.64 deg |
@@ -101,7 +101,7 @@ drawn at zero.
 
 ### 2.3 The figure
 
-Rendering design 121's post-DOE relay with `show_rays=True,
+Rendering design willow's post-DOE relay with `show_rays=True,
 n_field_angles=5, max_field_deg=2.6392` produces a single flat line at h = 0
 spanning the panel (all 25 rays superimposed; the visible colour is the
 last-drawn viridis-yellow). Replacing `rb.x` with `rb.y` in a local copy of the
@@ -189,7 +189,7 @@ docstring line.
 `show_rays` / `show_image_plane` trace from infinity and place the image plane
 at `find_paraxial_focus(surfaces, wavelength)`. For a system with a **finite
 object** this is simply the wrong model, and when the system is near-afocal fed
-collimated the focus runs away. On design 122's full prescription the image
+collimated the focus runs away. On design birch's full prescription the image
 plane landed **78 metres** downstream, autoscaling the panel to ~80 m and
 rendering the entire lens stack as a line at the origin.
 
@@ -245,8 +245,8 @@ assert np.ptp(f.y) > 0.0         # it is entirely in y
 
 Full-figure reproduction, including the working `rb.y` overlay used to confirm
 the fix, is in
-`validation/repro_traced_carrier_122/make_layout.py` (see the block headed
-`LIBRARY DEFECT WORKED AROUND HERE`). That script renders designs 121 and 122
+`validation/repro_traced_carrier_birch/make_layout.py` (see the block headed
+`LIBRARY DEFECT WORKED AROUND HERE`). That script renders designs willow and birch
 and is the artifact this audit came out of.
 
 ---
@@ -255,10 +255,10 @@ and is the artifact this audit came out of.
 
 * It does not claim any propagation, metric, or pipeline result is affected.
   `plot_lens_layout` is a diagnostic renderer; nothing reads back from it. The
-  design-121 and design-122 campaign results stand independent of this finding.
+  design-willow and design-birch campaign results stand independent of this finding.
 * It does not claim the section-4 fix has been validated in-tree. It was
   verified out-of-tree by reimplementing the loop against `rb.y` and confirming
-  the fan renders correctly on two independent prescriptions (121 and 122, 25
+  the fan renders correctly on two independent prescriptions (willow and birch, 25
   and 24 rays drawn respectively). The patch itself has not been applied or
   run against the test suite.
 * Sections 5.1 and 5.2 describe behaviour that is correct-as-designed. They are

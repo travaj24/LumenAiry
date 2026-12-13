@@ -471,7 +471,7 @@
   "sep/plain/s1o8/s1/sep0": "56b794baa875659e6e5bf713920cecc200d585b9e9e9bfedb826d70b04b15639",
   "sep/plain/s1o8/s1/sep1": "56b794baa875659e6e5bf713920cecc200d585b9e9e9bfedb826d70b04b15639"
  },
- "lumenairy_file": "C:\\tmp\\lum_vc4\\lumenairy\\__init__.py",
+ "lumenairy_file": "<scratch>\\lum_vc4\\lumenairy\\__init__.py",
  "rule_says": {
   "a_both_under": true,
   "a_thin": true,
@@ -487,6 +487,6 @@
   "s1o64": true,
   "s1o8": false
  },
- "tree": "C:/tmp/lum_vc4",
+ "tree": "<scratch>/lum_vc4",
  "version": "5.48.1"
 }

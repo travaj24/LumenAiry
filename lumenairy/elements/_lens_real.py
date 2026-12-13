@@ -28,6 +28,8 @@ from typing import Any, Dict, Optional
 
 import numpy as np
 
+from .. import _fingerprint as _fpr  # numerics fingerprint (census H1/H6)
+
 # Optional CuPy backend (lazy).  The availability probe, the first-use import
 # and the isinstance test live in ONE place for the whole library
 # (``backend/_optional.py``; audit 2026-09-11 TESTS-ARCH P2-9 measured five
@@ -102,7 +104,7 @@ def _drop_numexpr_out_retention():
     ``apply_real_lens_traced``): ``E_analytic`` -- a full-grid complex128,
     4.295 GB at ``n_fine = 16384`` -- was STILL ALIVE at the element's
     return, at the fine leg's return AND at the end of the chain, on the
-    ray_density + remap + lattice route design 121 ships.  Eleven other
+    ray_density + remap + lattice route design willow ships.  Eleven other
     ``del`` sites freed correctly; this one did not, and the frame census
     could not see it because the census sums ``f_locals`` and the NAME is
     gone.
@@ -332,13 +334,13 @@ def lens_sag_float32_opd_error(prescription: Dict[str, Any],
        pitch and the WINDOW are two different things, and passing a
        production ``field_check_dx`` fixes only the first.
 
-       **The production-grid adjudication (2026-08-17, design 121).**  Check 1
+       **The production-grid adjudication (2026-08-17, design willow).**  Check 1
        already IS a production-grid result: the radial OPD scan runs from the
        axis to the CLEAR-APERTURE EDGE at ``n_samples`` points and costs
        nothing, so ``max_opd_error_waves`` is full-aperture and grid-free.
        Check 2 is the one with a window, and at a production pitch the window
        that covers a production aperture IS the production grid -- design
-       121's groups are 20.4 to 31.8 mm across at ``dx = 0.9028 um``, i.e.
+       willow's groups are 20.4 to 31.8 mm across at ``dx = 0.9028 um``, i.e.
        ``field_check_n`` of 32768.  Running that A/B needs two such grids and
        is exactly the run the float32 lever was supposed to make affordable,
        so a true production-grid field check is NOT achievable there.
@@ -349,7 +351,7 @@ def lens_sag_float32_opd_error(prescription: Dict[str, Any],
        does NOT bound the production case: it under-reads, and steeply,
        because the sag -- and with it the float32 rounding error -- grows
        toward the pupil edge that a small window never reaches.  MEASURED on
-       design 121 group S25-S27 at the production pitch, ``field_check_n``
+       design willow group S25-S27 at the production pitch, ``field_check_n``
        walked up (window / cover of the 20.4 mm aperture / field error)::
 
             512   0.462 mm   2.3 %   1.1221e-06
@@ -388,7 +390,7 @@ def lens_sag_float32_opd_error(prescription: Dict[str, Any],
        production one, where a 512-point proxy under-reads by 100x or more --
        and never as a certificate.
 
-       On design 121's S25-S27 it reads ``2*pi*7.7376e-04 = 4.862e-03``, i.e.
+       On design willow's S25-S27 it reads ``2*pi*7.7376e-04 = 4.862e-03``, i.e.
        ~4.9x above the 1e-3 ``max_field_rel_error`` gate, while the 512-point
        proxy reports 1.1e-06 and passes.  Judged on OPD instead, that group's
        worst float32 sag error is 7.74e-04 waves against the
@@ -556,7 +558,7 @@ def lens_sag_float32_opd_error(prescription: Dict[str, Any],
             f"field_check_dx=<your production pitch> to make it a "
             f"measurement.  The float32 sag error "
             f"grows toward the pupil edge, so this reading UNDER-states the "
-            f"production one -- measured on design 121 it climbed 109x over "
+            f"production one -- measured on design willow it climbed 109x over "
             f"three window doublings and was still rising at 18 % cover.  "
             f"Either pass field_check_n >= {n_full} (which is the production "
             f"grid, and may not be affordable), or judge the run on the "
@@ -1848,6 +1850,23 @@ def _build_displaced_ray_map(surfaces, thicknesses, wavelength, r_max,
     return heights[m], h_out[m], opl[m]
 
 
+#: 2026-12-05 (audit D3).  How the displaced remap resamples the input
+#: field's residual against the traced congruence: 'bilinear' (default) --
+#: the historical resample, which attenuates a residual tilt (power 0.54-0.89,
+#: EE1 0.40-0.76 against 0.85 at 30-50 mrad on the method audit's f/16 wing
+#: case); 'spline' -- the library's one complex resampler
+#: (lumenairy._math.complex_resample, prefiltered quintic B-spline, exactly
+#: linear), which removes that loss (P 0.9997, EE1 0.8497 vs 0.8516 at
+#: 30 mrad).  NOT the default yet: the B-spline prefilter is GLOBAL, and on
+#: the library's even-N axis convention it breaks this remap's exact mirror
+#: symmetry by 2e-4 .. 7e-3 when the field reaches the grid edge (the L9 /
+#: B2 / B11 mirror tests pin 1e-12); choosing the interpolator from the
+#: field's edge content would make the transport depend on the field, which
+#: a propagation operator must not.  Stage 2 needs a symmetric grid
+#: convention or a local high-order interpolant to make 'spline' default.
+DISPLACED_REMAP_INTERP = 'bilinear'
+
+
 def _residual_input_field(E_in, W_conj, wavelength):
     """``E_in`` demodulated by the congruence the geometric remap traced,
     ``F = E_in * exp(-i k0 W_conj)``.
@@ -1934,10 +1953,17 @@ def _apply_displaced_remap(E_in, h_in, h_out, wavelength, dx, dy, opl,
         # on the input grid, before the resample).
         _W_in = np.asarray(eikonal_fn(r_out), dtype=np.float64)
     F = _residual_input_field(E_in, _W_in, wavelength)
-    amp = (map_coordinates(F.real, [cy, cx], order=1,
-                           mode='constant', cval=0.0)
-           + 1j * map_coordinates(F.imag, [cy, cx], order=1,
-                                  mode='constant', cval=0.0))
+    from .._math.complex_resample import complex_resample
+    if DISPLACED_REMAP_INTERP == 'spline':
+        # 2026-12-05 (audit D3): the library's ONE complex resampler -- the
+        # residual can advance quickly per pixel, and a bilinear resample of
+        # it attenuates any residual tilt (power 0.54-0.89 at 30-50 mrad).
+        amp = complex_resample(F, cy, cx)
+    else:
+        amp = (map_coordinates(F.real, [cy, cx], order=1,
+                               mode='constant', cval=0.0)
+               + 1j * map_coordinates(F.imag, [cy, cx], order=1,
+                                      mode='constant', cval=0.0))
     # The carried envelope is the input field over the largest CENTRED window
     # the caller's grid holds: |x| <= x[-1] = (Nx/2 - 1) dx, and the same in y.
     #
@@ -2625,11 +2651,17 @@ def _apply_displaced_remap_2d(E_in, ray_map_2d, wavelength, dx, dy,
     _F = _residual_input_field(E_in, _Wg, wavelength)
     cx = X0.ravel() / dx + Nx / 2.0
     cy = Y0.ravel() / dy + Ny / 2.0
+    # 2026-12-05 (audit D3): DISPLACED_REMAP_INTERP='spline' selects the
+    # library's ONE complex resampler (quintic B-spline, exactly linear); the
+    # default is still the historical bilinear resample (see the constant).
+    from .._math.complex_resample import complex_resample
+    _spl = DISPLACED_REMAP_INTERP == 'spline'
     amp_in = (map_coordinates(_F.real, [cy, cx], order=1,
                               mode='constant', cval=0.0)
               + 1j * map_coordinates(_F.imag, [cy, cx], order=1,
                                      mode='constant', cval=0.0)
-              ).reshape(X0.shape)
+              ).reshape(X0.shape) if not _spl else \
+        complex_resample(_F, cy, cx, X0.shape)
     del _F
     # The carried envelope is the input field over the largest CENTRED window
     # the caller's grid holds: |x| <= x[-1] = (Nx/2 - 1) dx, and the same in y.
@@ -3373,7 +3405,7 @@ def _unfold_mirror_surfaces(prescription: dict,
 # Writing the exit-plane model error as ``D = dLam - p . dx`` (the eikonal
 # difference plus the landing error carried back at the exit momentum, which
 # is exactly how the exact-ray oracle scores it) splits the defect into an OPD
-# channel and a DEFLECTION channel.  Measured on design 121 group 5, 3 mm
+# channel and a DEFLECTION channel.  Measured on design willow group 5, 3 mm
 # pupil, 54.9 mrad: the deflection channel alone is 0.0125 w, and the OPD
 # channel carries 0.0814 w of the corrected screen's 0.0870 w residual.  The
 # OPD channel is the deflection defect seen through the ray DRIFT: the
@@ -3397,11 +3429,11 @@ def _unfold_mirror_surfaces(prescription: dict,
 # for a plate (``sag == 0`` so ``E == 0``), and needs no ray trace: ``U``
 # accumulates on the grid beside ``p0``.  ``p0`` is read at the CARRIER-FREE
 # ray's own position when the drift is advanced (``p0 - (U . grad) p0``) --
-# the element re-images its own drift, worth 14 % of the term on design 121
+# the element re-images its own drift, worth 14 % of the term on design willow
 # group 5.
 #
 # MEASURED (exact-ray oracle, common-mode controlled at the exit plane;
-# docs/audits/BUILD_R1_WIRING_2026_08_12.md S2): with (7), design 121 group 5
+# docs/audits/BUILD_R1_WIRING_2026_08_12.md S2): with (7), design willow group 5
 # goes 0.25848 -> 0.01905 waves rms (13.6x, against 2.9x for (4) alone), and
 # the single-facet gains of S3.2 are unchanged (a lone facet has no gap in
 # front of it, so ``U == 0`` and (7) is exactly zero there).  What is left is
@@ -3428,13 +3460,13 @@ _SCREEN_OBLIQUITY_TOL_WAVES = 0.05
 # the gaps after the surface, which is not the gradient of any scalar and so
 # cannot be carried by a screen at all.  Measured ratios (residual /
 # uncorrected) across the campaign's powered cases, re-derived exactly from
-# ``_screen_obl_d121.json`` rather than from its printed 5-decimal digits
+# ``_screen_obl_d_willow.json`` rather than from its printed 5-decimal digits
 # (FIX_FINAL_WAVE_2026_08_13 S4.2):
 #
-#   design 121 group 5   r = 1 / 2 / 3 mm   0.040260 / 0.043894 / 0.047966
-#   design 121 group 4   r = 1 / 2 / 3 mm   0.037474 / 0.050153 / 0.055224
-#   design 121 group 2   r = 1 / 2 / 3 mm   0.041997 / 0.035100 / 0.029664
-#   design 121 group 3   r = 1 / 2 / 3 mm   0.001773 / 0.001930 / 0.002033
+#   design willow group 5   r = 1 / 2 / 3 mm   0.040260 / 0.043894 / 0.047966
+#   design willow group 4   r = 1 / 2 / 3 mm   0.037474 / 0.050153 / 0.055224
+#   design willow group 2   r = 1 / 2 / 3 mm   0.041997 / 0.035100 / 0.029664
+#   design willow group 3   r = 1 / 2 / 3 mm   0.001773 / 0.001930 / 0.002033
 #   single spherical surfaces, 10-100 mrad, N-BK7 / N-SF11, R = +-25/50 mm
 #                                           0.0012 - 0.0064
 #   plates (groups 0, 1)                    exactly 0 (sag == 0, so E == 0)
@@ -3451,7 +3483,7 @@ _SCREEN_OBLIQUITY_TOL_WAVES = 0.05
 # each shipped fixture's estimate names a FRAC at which its disposition flips:
 #
 #   _out_of_envelope_case  estimate 1.00880 w  -> must fire:  FRAC > 0.0496
-#   design 121 group 5     estimate 0.23910 w  -> must not:   FRAC < 0.2091
+#   design willow group 5     estimate 0.23910 w  -> must not:   FRAC < 0.2091
 #   _steep_case            estimate 0.12860 w  -> must not:   FRAC < 0.3888
 #
 # Every disposition the suite pins is therefore unchanged for any FRAC in
@@ -3467,7 +3499,7 @@ _SCREEN_OBLIQUITY_TOL_WAVES = 0.05
 # freeform element, and that -- not the size of the margin -- is the reason to
 # prefer :func:`apply_real_lens_traced` on one.  What IS settled is that the
 # number is not an arithmetic accident: the whole ladder reproduces to every
-# printed digit, and `_screen_obl_d121.json` / `_screen_obl_sphere.json`
+# printed digit, and `_screen_obl_d_willow.json` / `_screen_obl_sphere.json`
 # reproduce with zero numeric difference, across Windows/MKL/py3.14/numpy
 # 2.4.4 and WSL/OpenBLAS/py3.12/numpy 2.4.6 at 1, 2 and 8 threads (6
 # configurations).
@@ -3639,7 +3671,7 @@ def _screen_drift_step(p0x, p0y, pbx, pby, qx, qy, t, n_gap, xp):
     at the field point and ``(pbx, pby)`` the same quantity at the
     CARRIER-FREE ray's own position (``p0`` shifted back by the drift so far);
     they differ only once a drift exists, and that feedback -- the element
-    re-imaging its own drift -- is worth 14 % of the term on design 121 group
+    re-imaging its own drift -- is worth 14 % of the term on design willow group
     5.  ``q`` is the carrier's transverse optical momentum, in the same units
     (see :func:`_screen_obliquity_angle_field`).
 
@@ -3908,7 +3940,7 @@ def _screen_obliquity_rms_waves(field, X, Y, r_pupil, wavelength, xp):
 #
 #          - (1/2) W . (W . grad) p_out                                    (T3)
 #
-#      Carried to third order this term moves design 121 group 5 by 0.25 %
+#      Carried to third order this term moves design willow group 5 by 0.25 %
 #      (0.0028620 -> 0.0028547 waves rms), so the series is truncated here on
 #      a measurement rather than on taste.
 #
@@ -3916,13 +3948,13 @@ def _screen_obliquity_rms_waves(field, X, Y, r_pupil, wavelength, xp):
 # per-pixel Newton, no analytic sag derivative and no ray trace: it works for a
 # conic, an asphere, a biconic, a Q-freeform, a form-error map and a
 # ``sag_callable`` alike.  (A per-pixel fixed-point intersection was built and
-# measured as the alternative; it reads 0.0028621 waves on design 121 group 5
+# measured as the alternative; it reads 0.0028621 waves on design willow group 5
 # against this form's 0.0032381, i.e. 13 % better for a per-surface Newton and
 # a sag source restriction.  The grid form ships.)
 #
 # WHAT IT DOES NOT DO.  The walk W cannot be REPRESENTED by a vertex-plane
 # screen -- only referenced away -- and (T3) is the second order of that
-# referencing, not a fix.  On design 121 group 5's exit face (slope 0.244,
+# referencing, not a fix.  On design willow group 5's exit face (slope 0.244,
 # n 1.80 -> 1.00) the walk reaches 140 um across a 3 mm pupil and the tail of
 # that series is what holds the group at 0.0032 waves rms.  Closing it is the
 # transverse-REMAP axis (``surface_model='displaced'``), not this one.
@@ -3969,7 +4001,7 @@ _TANGENT_FACET_MIN_PZ_SQ = 1e-12
 #
 #   1. THE WALK IS THE HALO, AND IT IS A LENGTH, NOT A ROW COUNT.  The field is
 #      read at ``x + W``, and ``max|W|`` is a physical quantity -- 93.0 / 67.3 /
-#      31.7 um on the three faces of a design-121-like SSK2/SF57 doublet -- so
+#      31.7 um on the three faces of a design-willow-like SSK2/SF57 doublet -- so
 #      the halo in ROWS grows as the grid refines: 15 / 27 / 50 rows at
 #      dx = 8 / 4 / 2 um on that fixture, against a 256-row auto band.  Nothing
 #      about it resembles the fixed 1-3 rows every other banded block uses, and
@@ -4132,7 +4164,7 @@ def _tangent_facet_transport(px, py, t, n_gap, dx, dy, xp):
     The field that arrives at pixel ``x`` came from pixel ``x - w``,
     ``w = t p / pz``, so the accumulator has to be RESAMPLED, not left alone:
     a grid-local accumulation reads the momentum of the wrong ray and is worth
-    0.0335 waves rms on design 121 group 5 against 0.0032 for the transported
+    0.0335 waves rms on design willow group 5 against 0.0032 for the transported
     one.  One Taylor term is enough -- ``p`` is very nearly linear in ``x``
     across a lens pupil, so the remainder is second order in the gap walk
     against a THIRD derivative of the sag; emulated on the group-5 fixture it
@@ -4154,7 +4186,7 @@ def _tangent_facet_transport(px, py, t, n_gap, dx, dy, xp):
 # The pixel's ray re-crosses the vertex plane at ``x + W`` rather than at ``x``,
 # and a screen that lives on that plane can only REFERENCE that displacement
 # away -- (T3) is the second order of the referencing series -- never REPRESENT
-# it.  On design 121 group 5 the tail of that series holds the group at 0.0032
+# it.  On design willow group 5 the tail of that series holds the group at 0.0032
 # waves rms against a 0.001 bar.
 #
 # This model represents it.  The element becomes SCREEN + COORDINATE REMAP: the
@@ -4207,7 +4239,7 @@ def _tangent_facet_transport(px, py, t, n_gap, dx, dy, xp):
 #    the same 27 cells route 3 used.  (R5) is not optional: dropping it costs
 #    6500x on group 5 (1.66e-04 against 2.56e-08 waves rms).
 #
-# MEASURED (bundle arm, design 121, 3 mm pupil, waves rms against exact rays):
+# MEASURED (bundle arm, design willow, 3 mm pupil, waves rms against exact rays):
 #
 #     group    route 3      REMAP       facet arm (the old prize)
 #     g2      0.0000046   1.12e-10        0.0000196
@@ -4225,7 +4257,7 @@ def _tangent_facet_transport(px, py, t, n_gap, dx, dy, xp):
 # one output pixel has to come from one input pixel.  That is exactly
 # ``det A > 0``.  The guard refuses on a non-positive or near-zero determinant
 # and on a non-convergent inversion, and it never degrades: a folded map is not
-# approximated, it is declined.  Design 121's interior is comfortably clear
+# approximated, it is declined.  Design willow's interior is comfortably clear
 # (det in [0.927, 1.021] on group 5 at 3 mm), which is the design contract for
 # this family; the guard is the proof rather than a hope.
 #
@@ -4446,6 +4478,17 @@ def _tangent_facet_remap_apply(E, wx, wy, pox, poy, dx, dy, k0, order, xp,
             "path (the pull-back uses scipy.ndimage).")
     from scipy.ndimage import map_coordinates, spline_filter
     ny, nx = E.shape
+    # ODD GRIDS ARE VALID HERE (conventions audit #11, re-examined in the 1b
+    # review).  The pull-back runs in PIXEL-INDEX space (``iu``, ``iv``
+    # below), so the walk ``W / d`` it inverts is the screens' own; the
+    # ``(i - N//2) d`` axes are used only to fit the demodulating quadratic
+    # eikonal and to put it back at the pulled-back points, both in that
+    # same frame, so the half-pixel offset from the screens' ``(i - N/2) d``
+    # cancels exactly.  Measured (remap against tangent_facet on the same
+    # decentred beam): field relative L2 5.35e-5 / 4.10e-5 at N 129 / 257
+    # against 6.05e-5 / 4.31e-5 at N 128 / 256, centroid shift 1.5e-4 px on
+    # both parities (a half-pixel offset would read 0.5 px).  A refusal of
+    # odd grids added in refactor 1b without a measured error is removed.
     # ---- A = I + dW/dx, and its determinant -------------------------------
     _wx_y, _wx_x = np.gradient(wx, dy, dx)
     _wy_y, _wy_x = np.gradient(wy, dy, dx)
@@ -5186,6 +5229,7 @@ def _check_displaced_support(*, surface_model, slant_correction, fresnel,
                     f"surface_model='thin', or apply_real_lens_traced.")
 
 
+@_fpr.records_numerics
 def apply_real_lens(
     E_in: np.ndarray,
     *,
@@ -5752,7 +5796,7 @@ def apply_real_lens(
         facet kick.  A remap's kick is the gradient of the COMPOSITE, and that
         equals the exact refracted momentum identically -- verified at 1.5e-15
         to 4.6e-14 relative on a plane facet, where the model has no truncation
-        left.  Against exact rays on design 121's four powered groups at a 3 mm
+        left.  Against exact rays on design willow's four powered groups at a 3 mm
         pupil (waves rms): ``'tangent_facet'`` 0.0000046 / 0.0000033 /
         0.0000005 / 0.0032381 for g2/g3/g4/g5, this model 1.12e-10 / 5.03e-11 /
         4.17e-12 / 2.56e-08.
@@ -5761,7 +5805,7 @@ def apply_real_lens(
         ``det(I + dW/dx) > 0`` is exactly that statement, and a non-positive
         (or near-zero, or non-invertible-on-this-grid) determinant RAISES rather
         than silently returning one branch of a fold.  Element interiors of this
-        family are caustic-free by design contract -- design 121 group 5 runs at
+        family are caustic-free by design contract -- design willow group 5 runs at
         ``det`` in [0.927, 1.021] -- and the guard is the proof.  Near a genuine
         caustic use ``apply_real_lens_maslov``.
 
@@ -6255,6 +6299,9 @@ def _apply_real_lens_impl(
         dy = get_default_dy()
         if dy is None:
             dy = dx
+    # Numerics fingerprint (census H6/H7): the process-global defaults these
+    # ``None`` sentinels resolved to.
+    _fpr.note_resolved(wave_propagator=wave_propagator, dy=dy)
 
     # Mirror-in-``surfaces``: refuse, or -- when the caller has set
     # ``allow_unfolded_equivalent``, the SAME key the ``elements``-borne fold
@@ -8045,7 +8092,7 @@ def _apply_real_lens_impl(
             if _obl_total is not None:
                 # The ESTIMATOR scores equation (4) alone, which is the size
                 # of the defect the blind screen carries (measured 7.5 % low
-                # against the exact-ray truth on design 121 group 5).  R1 is a
+                # against the exact-ray truth on design willow group 5).  R1 is a
                 # SECOND correction to the SAME defect and partially cancels
                 # the first, so adding its magnitude in would double-count:
                 # scoring the sum reads 0.395 waves against a 0.258-wave truth.
@@ -8216,7 +8263,7 @@ def _apply_real_lens_impl(
         # for every other model -- the aperture is a property of the surface,
         # and the walk is what happens between the vertex plane and back.  Runs
         # at the LAST surface too: the exit face carries the largest walk of the
-        # element (measured 54.9 um on design 121 group 5 at a 3 mm pupil,
+        # element (measured 54.9 um on design willow group 5 at a 3 mm pupil,
         # against 18.2 and 2.2 um on the two entrance faces), so stopping one
         # surface short would drop the dominant term.
         if _rm_pending:
@@ -8456,6 +8503,13 @@ def _apply_real_lens_impl(
     # correction the thin screen needs) has nothing to read and would be
     # meaningless.  The guard is therefore silent for surface_model=
     # 'tangent_facet' -- stated in the docstring rather than faked.
+    if _obl_active and on_screen_obliquity == 'silent' and not _tf_active:
+        # 'silent' skips the estimator's accumulator altogether (a full-grid
+        # array per call), so the record says so instead of a value.
+        _fpr.note_guard('real_lens:screen_obliquity', fired=None,
+                        disposition='silent',
+                        threshold=_SCREEN_OBLIQUITY_TOL_WAVES,
+                        message='not measured: on_screen_obliquity=silent')
     if _obl_active and on_screen_obliquity != 'silent' and not _tf_active:
         X, Y, h_sq_axis = _ensure_full_grids()
         _r_pup = _screen_obliquity_pupil_radius(prescription, Nx, Ny, dx, dy)
@@ -8463,6 +8517,12 @@ def _apply_real_lens_impl(
             _obl_total, X, Y, _r_pup, wavelength, xp)
         _budget = _est * (_SCREEN_OBLIQUITY_RESIDUAL_FRAC if _obl_apply
                           else 1.0)
+        _fpr.note_guard('real_lens:screen_obliquity',
+                        fired=bool(_budget > _SCREEN_OBLIQUITY_TOL_WAVES),
+                        disposition=on_screen_obliquity,
+                        value=float(_budget),
+                        threshold=_SCREEN_OBLIQUITY_TOL_WAVES,
+                        estimate_waves=float(_est))
         if _budget > _SCREEN_OBLIQUITY_TOL_WAVES:
             _how = ('applied (the sag-obliquity term AND the R1 drift term), '
                     'but its own next-order residual (the DEFLECTION channel '

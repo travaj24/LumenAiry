@@ -1,7 +1,7 @@
 # BUILD -- the TRACED EXIT FIELD, deterministic by construction at any thread count
 
 Branch `feat/deterministic-traced-fit`, cut from `origin/main` @ `a33d69a`
-(the 5.41.0 release) -- worktree `C:/tmp/lum_dt`.  Closes the item
+(the 5.41.0 release) -- worktree `<scratch>/lum_dt`.  Closes the item
 `docs/audits/BUILD_DETERMINISTIC_CARRIER_FIT_2026_08_22.md` S7.3 declared
 open ("This is a live open item, not a closed one").
 
@@ -9,7 +9,7 @@ open ("This is a live open item, not a closed one").
 Windows 11 Pro 10.0.26200        AMD Ryzen 9 5950X   137.4 GB
 python 3.14.6   numpy 2.4.4      scipy 1.17.1
 scipy-openblas 0.3.31.188.0      USE64BITINT DYNAMIC_ARCH NO_AFFINITY
-lumenairy 5.41.0+ (worktree C:/tmp/lum_dt)
+lumenairy 5.41.0+ (worktree <scratch>/lum_dt)
 ```
 
 ---
@@ -640,7 +640,7 @@ rather than implied by omission.
 ### 12.1 Reproducing the evidence
 
 ```bash
-export LUMENAIRY_ROOT=C:/tmp/lum_dt PYTHONPATH=C:/tmp/lum_dt
+export LUMENAIRY_ROOT=<scratch>/lum_dt PYTHONPATH=<scratch>/lum_dt
 # thread-invariance, one arm per process, width pinned BEFORE numpy loads
 for T in 1 2 4 8; do
   OMP_NUM_THREADS=$T OPENBLAS_NUM_THREADS=$T MKL_NUM_THREADS=$T \

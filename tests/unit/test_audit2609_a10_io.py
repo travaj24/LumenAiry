@@ -81,10 +81,17 @@ def test_i2_paraxial_surface_and_its_stop_are_not_deleted(tmp_path):
 
     Post-fix the surface is inside the window, so it reaches the
     unsupported-SURFTYPE branch and warns loudly instead of vanishing.
+
+    s1-apertures step 2: inside the window a type imported without its
+    optical effect is now REFUSED by default (the ideal lens's focal length
+    is lost); this test states the import explicitly with
+    ignore_surface_types=['PARAXIAL'] and checks the default refusal.
     """
     p = _zmx(tmp_path, 'paraxial.zmx', _PARAXIAL_PLUS_GLASS)
+    with pytest.raises(NotImplementedError, match='TYPE PARAXIAL'):
+        la.load_zemax_zmx(p)
     with pytest.warns(UserWarning, match='PARAXIAL'):
-        rx = la.load_zemax_zmx(p)
+        rx = la.load_zemax_zmx(p, ignore_surface_types=['PARAXIAL'])
     surf_nums = [e.get('surf_num') for e in rx['elements']]
     assert 1 in surf_nums, (
         f'PARAXIAL surface 1 was dropped; elements = {surf_nums}')
@@ -284,7 +291,9 @@ def test_i5_hostile_name_cannot_escape_the_docstring_or_print(tmp_path):
     p = _zmx(tmp_path, 'ok.zmx', body)
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
-        rx = la.load_zemax_zmx(p)
+        # (s1-apertures step 2: the PARAXIAL surface is refused by default;
+        # this test is about the name, so it states the import explicitly)
+        rx = la.load_zemax_zmx(p, ignore_surface_types=['PARAXIAL'])
     rx['name'] = 'bad"""\nimport os\nos.system("echo pwned")\n"""'
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
@@ -415,11 +424,15 @@ def test_i7_scale_prescription_covers_q_type_diffractives_and_bfl():
     assert b['diffractives'][0]['period'] == pytest.approx(2e-6, rel=1e-14)
 
 
-def test_i7_scale_prescription_warns_on_unknown_length_key():
-    """An unrecognised length-like key must not be left unscaled in silence."""
+def test_i7_scale_prescription_refuses_an_unknown_length_key():
+    """An unrecognised length-like key must not be left unscaled in silence.
+
+    Re-routed (s1-apertures, coordinator ruling on scale_prescription): it
+    used to WARN and return the result with the key unscaled -- a quiet
+    wrong answer; it now REFUSES, naming the key."""
     rx = la.make_singlet(50e-3, -50e-3, 4e-3, 'N-BK7', aperture=25e-3)
     rx['surfaces'][0]['groove_depth_m'] = 1e-6
-    with pytest.warns(UserWarning, match='length-like'):
+    with pytest.raises(ValueError, match="length-like.*groove_depth_m"):
         la.scale_prescription(rx, 0.5)
 
 
@@ -481,7 +494,8 @@ def test_i7_single_config_file_has_no_configurations_key_content(tmp_path):
     p = _zmx(tmp_path, 'plain.zmx', _PARAXIAL_PLUS_GLASS)
     with warnings.catch_warnings(record=True) as w:
         warnings.simplefilter('always')
-        rx = la.load_zemax_zmx(p)
+        # (s1-apertures step 2: PARAXIAL is refused by default; stated)
+        rx = la.load_zemax_zmx(p, ignore_surface_types=['PARAXIAL'])
     assert rx['configurations'] is None
     assert not [x for x in w if 'MULTI-CONFIGURATION' in str(x.message)]
 

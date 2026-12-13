@@ -1,6 +1,6 @@
 {
  "build": "WIN-py3.14-np2.4.4",
- "carrier_file": "C:\\tmp\\vc3_head\\lumenairy\\propagators\\carrier.py",
+ "carrier_file": "<scratch>\\vc3_head\\lumenairy\\propagators\\carrier.py",
  "rows": [
   {
    "error": "Implicit conversion to a NumPy array is not allowed. Please use `.get()` to construct a NumPy array explicitly.",
@@ -50,5 +50,5 @@
    "outcome": "raised"
   }
  ],
- "tree": "C:\\tmp\\vc3_head"
+ "tree": "<scratch>\\vc3_head"
 }

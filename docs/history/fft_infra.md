@@ -1,7 +1,7 @@
 <!-- lumenairy-history-doc
 module: lumenairy/propagators/fft_infra.py
-ast_sha256: 83247efb1ad3b4153dbbde97bc218cea09f5fd3900243a69a519d5eab4a154af
-token_sha256: 6e2294f7ed7ee1948d5c6d654d2d0e01d10dfb0233b61a65b45dab98d021f872
+ast_sha256: 611789149645b34a217768eebc6f06a5b49d3fb2abcea562a408a2968d76d0b0
+token_sha256: 3e32bb0ca9980d0df7708395864056807be8ea08d3d7c4a242f77ad175e157b3
 pre_relocation_lines: 2678
 recorded_by: WP-A17 (audit AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11, finding P2-4 / sec. 14 V6)
 checker: tests/unit/test_audit2609_a17_history_relocation.py
@@ -9,6 +9,11 @@ re_recorded: 2026-09-12 -- scipy.fft deferred behind find_spec + a first-use acc
 re_recorded: 2026-09-14 -- Wave-5 item D (CI run 34914295323): DIGEST-SCHEME change, not a code change -- token_fingerprint now feeds an f-string to the digest as ONE STRING record holding its exact source text instead of the running tokenizer's FSTRING_START/FSTRING_MIDDLE/FSTRING_END run, so the recorded value is a property of the file rather than of the interpreter that read it; PEP 701 made CPython 3.12 tokenize f-strings differently from 3.11, these digests were recorded on 3.12+, and all five py3.11 CI shards read a different token_sha256 for byte-identical sources (110 of 123 documents, measured).  The module source is unchanged and ast_sha256 is unchanged.
 re_recorded: 2026-09-15 -- WAVE5-E: set_fft_double_buffer's byte-identity claim scoped to the transform's values; the module note gains the temp_elide mechanism and the measured cost of privatising the dispatchers
 re_recorded: 2026-11-17 -- default byte caps of the grid-sized caches scale with total RAM (memory._ram_scaled_cap)
+re_recorded: 2026-12-05 -- refactor 1a: numerics fingerprint instrumentation (records_numerics decorator on public entry points, guard/substitution/resolution notes, FFT backend counters)
+re_recorded: 2026-12-05 -- refactor 1a: pyFFTW import probe catches the exact (ImportError, OSError) set
+re_recorded: 2026-12-05 -- refactor 1b: refusing guards (multi-congruence detector C at every group, stationary-phase launch refusal, source-window refusal, announced retrace cap / exact n_fine_retrace, on_aliased / on_aperture_beam fatal, real_lens element key validation, pyFFTW import fallback)
+re_recorded: 2026-12-05 -- refactor 1a review fixes: guard verdicts recorded whatever the disposition, worker records adopted, pyFFTW probe cached, material tables readable in one place; no numerical change (bitwise identical on 11 cases)
+re_recorded: 2026-12-05 -- merge of the 1a review fixes into refactor 1b (union of both branches); 1b: multi-chain worker clamp prices the probe-measured fine grid, inverse-map probe Newton verdicts recorded separately, per-tile local de-chirp in the congruence detector, ray-fit residual record
 -->
 
 # Version history -- `lumenairy/propagators/fft_infra.py`
@@ -385,7 +390,7 @@ split -- it is a pure file-level refactor.
 # AUDIT_TRACED_MEMORY_2026_08_09 rows 2 and 5.4).  ``_PYFFTW_DOUBLE_BUFFER``
 # above is an all-or-nothing process switch, and the plan cache had no byte
 # bound of any kind -- 8 KEYS, each holding TWO full-grid aligned workspaces,
-# priced only in KEYS.  MEASURED retained after ONE design-121 order:
+# priced only in KEYS.  MEASURED retained after ONE design-willow order:
 ```
 
 ### L961-966 -- `_PYFFTW_PLAN_MAX_BYTES_PER_BUFFER` -- v5.33.3 -- the two corrected figures (11586 -> 11181, 4.5 s -> 1.6 s)

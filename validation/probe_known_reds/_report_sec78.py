@@ -17,7 +17,7 @@ _See the closing list._
 NEW = '''## 7. Runs
 
 All with `OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1` on the
-command line, `--capture=sys`, `PYTHONPATH=/c/tmp/lum_reds`, and every tail
+command line, `--capture=sys`, `PYTHONPATH=<scratch>/lum_reds`, and every tail
 grepped for `passed|failed|error|no tests ran`.
 
 ### 7.1 The two builds

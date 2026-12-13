@@ -10,9 +10,9 @@
 # be stripped -- otherwise pytest is handed a filename with a stray CR and
 # reports "file or directory not found" before running anything.
 set -u
-cd /mnt/c/tmp/lum_c3b
+cd <scratch>/lum_c3b
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
-export PYTHONPATH=/mnt/c/tmp/lum_c3b
+export PYTHONPATH=<scratch>/lum_c3b
 PY=~/lumvenv/bin/python
 B4=tests/unit/test_audit2609_b4_collins_transport.py
 LIST=validation/probe_c3_collins_default/blast_files.txt

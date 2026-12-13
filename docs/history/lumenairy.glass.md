@@ -1,12 +1,16 @@
 <!-- lumenairy-history-doc
 module: lumenairy/glass.py
-ast_sha256: 2f5b36a9ced1ffadf0bcd2cf242246a0069c1cfec1557909d01f83ec07ccbfe6
-token_sha256: c1cf2dcda509d6b8c578e078b6ba69b7cd0a4c046951a33c95c8078b50b5d9f1
+ast_sha256: ddb25c164459fc96dc5ac9bb3ac7c1d1fe80f911d3cfc4a21e389d640cc3f552
+token_sha256: 06f7a2b94a7403c475ae4de4b2e41e1f8f547a7a320fc993a663cfa7835fbfde
 pre_relocation_lines: 2160
 recorded_by: WP-A17 SWEEP-3 (audit AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11, finding P2-4 / sec. 14 V6)
 checker: tests/unit/test_audit2609_a17_history_relocation.py
 re_recorded: 2026-09-13 -- the glass-index memo covers the whole immutable-catalogue resolution (and the live catalogue arm) instead of only the closed-form evaluation: 13.283 -> 0.559 us warm on N-BK7; registry-invalidation generation counter added (WP-B11a item 15)
 re_recorded: 2026-09-14 -- Wave-5 item D (CI run 34914295323): DIGEST-SCHEME change, not a code change -- token_fingerprint now feeds an f-string to the digest as ONE STRING record holding its exact source text instead of the running tokenizer's FSTRING_START/FSTRING_MIDDLE/FSTRING_END run, so the recorded value is a property of the file rather than of the interpreter that read it; PEP 701 made CPython 3.12 tokenize f-strings differently from 3.11, these digests were recorded on 3.12+, and all five py3.11 CI shards read a different token_sha256 for byte-identical sources (110 of 123 documents, measured).  The module source is unchanged and ast_sha256 is unchanged.
+re_recorded: 2026-12-05 -- refactor 1a review fixes: guard verdicts recorded whatever the disposition, worker records adopted, pyFFTW probe cached, material tables readable in one place; no numerical change (bitwise identical on 11 cases)
+re_recorded: 2026-12-05 -- refactor 1c: POLYNOMIAL_COEFFICIENTS pair lists frozen to tuples at import (same numbers, same digest) so a numerics record can hold table values by reference
+re_recorded: 2026-12-05 -- refactor 1c (review F5): identified_glass gives a callable glass an identity for the numerics cache key; values unchanged
+re_recorded: 2026-12-07 -- s1-layout review round: eleven catalogue glasses of the lens design files (bundled Sellmeier rows, catalogue formula 2) / plot_lens_layout warns instead of silently skipping the ray overlay, narrow except, air-to-air surfaces dashed
 -->
 
 

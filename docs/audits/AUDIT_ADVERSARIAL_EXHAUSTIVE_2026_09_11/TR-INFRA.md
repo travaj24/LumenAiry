@@ -744,7 +744,7 @@ skipped on this route. The sibling comment at 6707–6714 fixed exactly this cla
 | 3 | `DETERMINISTIC_TRACED_FIT` on the 28-term fit | fit alone 277.7 ms (det) vs 31.1 ms (BLAS) at 66 049 samples | **8.9x on the fit** | `p12_perf.py`. The in-code note (2268–2275) prices the whole-call cost at +0.6 %, which I did not contradict — but the per-fit factor is 8.9x, not the 7.7x-improvement-over-D14 the note quotes, and it is worth recording because the note's "M = 28 … 34x" figure is the only number a reader has. |
 | 4 | `_decentred_fit_score` | 124.8 ms per candidate at a 257² lattice | the C11 arbiter runs **two** of these on top of the real fit | `p12_perf.py`. Each rebuilds the full `(n, M)` design matrix from scratch; the two candidates differ only in `weights` and `order`, so the `order`-6 Vandermonde could be shared. |
 | 5 | `_Cheb2DEvaluator.__init__` design-matrix build (3039–3045) | `_Tu_f[:, s:e][K1].T` writes an F-ordered source into a C-ordered destination | strided `np.multiply`; building `(M, n)` then one transpose-copy would be cache-friendly | desk-checked only |
-| 6 | `_newton_payload_blob` | 0.63 / 1.58 / 6.77 / 25.2 MB at n_launch = 161 / 256 / 531 / 1024, dumps+digest 1.2 / 15.7 / 98.7 / 43.0 ms | the residency protocol already removes the per-chunk cost; the *parent's* single dumps is 99 ms at design-121 size | measured |
+| 6 | `_newton_payload_blob` | 0.63 / 1.58 / 6.77 / 25.2 MB at n_launch = 161 / 256 / 531 / 1024, dumps+digest 1.2 / 15.7 / 98.7 / 43.0 ms | the residency protocol already removes the per-chunk cost; the *parent's* single dumps is 99 ms at design-willow size | measured |
 
 Three fits (Sx, Sy, So) are built from the **same** `xs_in` lattice at the same order:
 `A_full` is therefore identical across the three and is currently rebuilt three times
@@ -928,7 +928,7 @@ path and it is byte-preserving for the Gram (the same blocks, the same tree); th
   `grad W(x0,y0) == (L, M)` to 5.6e-17, analytic gradient matches finite differences to
   1e-10 relative, `|grad W| < 1` everywhere tested, the `R = ±inf` plane limit and the
   `L² + M² >= 1` refusal both fire correctly. The C5 exact-eikonal vs pre-C5
-  sphere-plus-ramp difference on design 121's last leg measures **4.41 waves** within
+  sphere-plus-ramp difference on design willow's last leg measures **4.41 waves** within
   one beam radius, consistent with (and slightly larger than) the docstring's 2.5.
 * **`_compute_carrier('auto')` is unwrap-free and correct.** It fits a *scalar
   potential* by matching its gradient to wrapped nearest-neighbour phase increments —

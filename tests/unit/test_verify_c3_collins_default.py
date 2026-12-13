@@ -91,7 +91,9 @@ def _relay_readout_input(n, monkeypatch, z=8e-3):
     every grid, and although the published K1 and the reconstructed one agree
     at N = 256 and N = 512 (both saturate), at N = 1024 they read
     **21.4224837152085** and **21.455686840208497** -- apart by exactly 17
-    angle quanta of ``2/N``.  Reconstructing the readout's input from a
+    angle quanta of ``2/N``.  (Dated readings: they were taken before the
+    stop was read per pixel, and N = 512 no longer saturates.)
+    Reconstructing the readout's input from a
     ``final_distance=0`` run is therefore not a way to read this condition,
     and this helper exists so nothing here does it.
     """
@@ -110,6 +112,9 @@ def _relay_readout_input(n, monkeypatch, z=8e-3):
     monkeypatch.setattr(C, '_collins_readout_k1', _spy)
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
+        # The gap guards run at their defaults and pass: the second gap reads
+        # spread fraction 0.535 against F(N_w) 0.696 at N = 256 and less on
+        # the finer grids.
         res = C.propagate_traced_carrier_chain(
             _gauss(n, dx, 4.5e-3), groups, LAM, dx, r_in=r_in,
             ray_subsample=16, n_workers=1, traced_kwargs=_CHAIN_TKW,
@@ -196,7 +201,7 @@ class TestTheRouteConditionIsAStaircase:
 
         This is what makes a quoted route margin readable: a margin below one
         step is not a margin, because the condition cannot take a value in
-        between.  WP-C3 reports the design-121 N = 1024 route as sitting
+        between.  WP-C3 reports the design-willow N = 1024 route as sitting
         ``4.2e-04`` below the bar; one step there is ``2/1024 = 1.95e-03``,
         4.7x larger, so that margin is inside the quantum and the stability
         evidence has to be the containment INDEX matching, not the K1 value.
@@ -244,11 +249,27 @@ class TestAGridClippedExitCannotReachTheOneStepReadout:
         seen, stage = _relay_readout_input(n, monkeypatch)
         angle, space, k1 = _decompose(seen['env'], seen['R'], seen['z'],
                                       seen['dx'])
-        assert angle == 1.0, (
-            f'expected the WP-B4 relay exit envelope to be angularly '
-            f'grid-clipped at N={n} (a 4.5 mm beam on a 15.4 mm window, '
-            f'truncated at 1.7 w), so the containment radius saturates at the '
-            f'outermost bin and angle_term reads exactly 1.0; got {angle!r}.')
+        if n == 256:
+            assert angle == 1.0, (
+                f'expected the WP-B4 relay exit envelope to be angularly '
+                f'grid-clipped at N={n} (a 4.5 mm beam on a 15.4 mm window, '
+                f'truncated at 1.7 w), so the containment radius saturates at '
+                f'the outermost bin and angle_term reads exactly 1.0; got '
+                f'{angle!r}.')
+            assert stage['readout_route_angle_saturated'] is True
+        else:
+            # MEASURED 2026-12-12: N = 512 sits ONE BIN under saturation,
+            # angle_term 255/256 (theta_x 1.7047e-2 against Nyquist
+            # 1.7114e-2), so the route is decided by K1, not by the angle.
+            # s1-lattice-amplitude: the stop is read per pixel, so the lattice no longer puts
+            # light past the ray-mapped edge (power beyond 6.5 mm at N 256: 0.00387 -> 0.00062).
+            assert round(angle * n / 2) == 255, (
+                f'angle_term={angle!r} at N={n} is not bin 255 of {n // 2}')
+            # the same eight-ULP bar as the K1 comparison below: angle_term is
+            # formed as 2 dx theta / lambda, not read as 255/256 directly
+            assert angle == pytest.approx(
+                255.0 / 256.0, rel=8.0 * float(np.finfo(float).eps), abs=0.0)
+            assert stage['readout_route_angle_saturated'] is False
         assert space > 0.0
         assert k1 > _K1_BAR, (
             f'K1={k1!r} at N={n}: with the angle term saturated the sum '
@@ -525,11 +546,17 @@ class TestOpenDefectsFiledByVerifyWpC3:
     # N = 256/512/1024/2048.  The docstring carries those numbers now, plus
     # the staircase and the slope, and the '5.76 mm / K1 = 56.0' clause and
     # the unreproducible free-leg 1.2359 are gone.
+    # RE-MEASURED 2026-12-12 (s1-lattice-amplitude: the stop is read per
+    # pixel): exit support radius 6.5828 mm, K1 = 80.51137 / 40.98292 /
+    # 21.61537 / 11.10093 at N = 256/512/1024/2048, route Sziklas by K1 on
+    # every grid; the docstring quotes these.
     def test_the_readout_k1_docstring_quotes_the_measured_reading(
             self, monkeypatch):
         doc = C._collins_readout_k1.__doc__ or ''
         _seen, stage = _relay_readout_input(256, monkeypatch)
-        assert f"{stage['readout_route_k1']:.2f}".startswith('82.3'), stage
+        assert f"{stage['readout_route_k1']:.2f}".startswith('80.5'), stage
+        assert f"{stage['readout_route_k1']:.5f}" in doc, (
+            'the docstring does not quote the K1 this fixture produces')
         assert 'K1 = 56.0' not in doc, (
             'the docstring states a K1 for this fixture that the fixture '
             'does not produce')

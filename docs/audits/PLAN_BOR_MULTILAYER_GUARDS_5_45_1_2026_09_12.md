@@ -7,7 +7,7 @@
 > and re-measured on the running build by the build's own tests, or (b) marked
 > **TO BE MEASURED** and fixed by a census the build runs before it fixes the bar.
 >
-> Working tree: `C:\tmp\lum_bor1`, branch `fix/bor-multilayer-guards`, forked from
+> Working tree: `<scratch>\lum_bor1`, branch `fix/bor-multilayer-guards`, forked from
 > `scope/bor-guards` so the report and its probes are inherited. Build evidence lands in
 > `docs/audits/BUILD_BOR_MULTILAYER_GUARDS_2026_09_12.md`.
 >

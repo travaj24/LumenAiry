@@ -3242,7 +3242,7 @@
    "doc": "docs/audits/AUDIT_TRACED_MEMORY_2026_08_09.md",
    "doc_line": 614,
    "file": "carrier.py",
-   "head_text": "# MEASURED (design-121 order, ``RN=1024 RS=4 NW=1 DXO=0.2 um NOUT=8192",
+   "head_text": "# MEASURED (design-willow order, ``RN=1024 RS=4 NW=1 DXO=0.2 um NOUT=8192",
    "n": 6015,
    "n2": "6038",
    "status": "CHANGED-OR-AMBIGUOUS",
@@ -6176,7 +6176,7 @@
    "doc": "docs/audits/AUDIT_TRACED_SPEED_2026_08_09.md",
    "doc_line": 278,
    "file": "carrier.py",
-   "head_text": "# MEASURED (design-121 order, ``RN=1024 RS=4 NW=1 DXO=0.2 um NOUT=8192",
+   "head_text": "# MEASURED (design-willow order, ``RN=1024 RS=4 NW=1 DXO=0.2 um NOUT=8192",
    "n": 6015,
    "n2": null,
    "status": "CHANGED-OR-AMBIGUOUS",
@@ -7961,7 +7961,7 @@
    "base_text": "* grids up to ``_GAP_ENV_SPECTRAL_MAX_N`` take the SPECTRAL route -- the",
    "base_text_now_at": 7668,
    "cite": "`carrier.py:7516`",
-   "doc": "docs/audits/CAPSTONE_D121_2026_08_06.md",
+   "doc": "docs/audits/CAPSTONE_D_WILLOW_2026_08_06.md",
    "doc_line": 153,
    "file": "carrier.py",
    "head_text": "#",
@@ -7987,7 +7987,7 @@
     11875
    ],
    "cite": "`carrier.py:3729`",
-   "doc": "docs/audits/CAPSTONE_D121_2026_08_06.md",
+   "doc": "docs/audits/CAPSTONE_D_WILLOW_2026_08_06.md",
    "doc_line": 367,
    "file": "carrier.py",
    "head_text": "raise ValueError(",
@@ -8000,7 +8000,7 @@
    "base_text": "#   2. ALL FOUR reference-phase builders drop their ``centre``.  Each",
    "base_text_now_at": 8720,
    "cite": "`carrier.py:8568`",
-   "doc": "docs/audits/CAPSTONE_D121_2026_08_06.md",
+   "doc": "docs/audits/CAPSTONE_D_WILLOW_2026_08_06.md",
    "doc_line": 377,
    "file": "carrier.py",
    "head_text": "# on it.  The caller needs both to hand the field on (see the",
@@ -9211,7 +9211,7 @@
    "trivial_line": false
   },
   {
-   "base_text": "#      to the aliased fraction at any level reached: 121 moves 0.010 EE3 points",
+   "base_text": "#      to the aliased fraction at any level reached: willow moves 0.010 EE3 points",
    "base_text_now_at": 7406,
    "cite": "`carrier.py:7254-7258`",
    "doc": "docs/audits/REVIEW_TRACED_EXACT_2026_08_05.md",
@@ -9266,7 +9266,7 @@
    "base_text": "with ``N = sqrt(1-|s|^2)`` -- so a tilt IS representable at paraxial",
    "base_text_now_at": 760,
    "cite": "`carrier.py:703`",
-   "doc": "docs/audits/ROADMAP_DESIGN121_FULL_CONFIGURATION_2026_07_27.md",
+   "doc": "docs/audits/ROADMAP_DESIGN_WILLOW_FULL_CONFIGURATION_2026_07_27.md",
    "doc_line": 48,
    "file": "carrier.py",
    "head_text": "# as the ``on_readout_windo`` typo under niche C1.)",
@@ -9279,7 +9279,7 @@
    "base_text": "# out of register with the transfer function it masks at ODD ``N``",
    "base_text_now_at": 2781,
    "cite": "`carrier.py:2629`",
-   "doc": "docs/audits/ROADMAP_DESIGN121_FULL_CONFIGURATION_2026_07_27.md",
+   "doc": "docs/audits/ROADMAP_DESIGN_WILLOW_FULL_CONFIGURATION_2026_07_27.md",
    "doc_line": 726,
    "file": "carrier.py",
    "head_text": "",
@@ -9292,7 +9292,7 @@
    "base_text": "py = _axis_carrier_phase(shape, dy, wavelength, float(R_y), 0, sign,",
    "base_text_now_at": 3008,
    "cite": "`carrier.py:2856-2861`",
-   "doc": "docs/audits/ROADMAP_DESIGN121_FULL_CONFIGURATION_2026_07_27.md",
+   "doc": "docs/audits/ROADMAP_DESIGN_WILLOW_FULL_CONFIGURATION_2026_07_27.md",
    "doc_line": 775,
    "file": "carrier.py",
    "head_text": "k = 2.0 * np.pi / wavelength",
@@ -11562,7 +11562,7 @@
    "trivial_line": false
   },
   {
-   "base_text": "#: WHERE IT ACTS.  A per-call census on design 121 (13 conversion calls) finds",
+   "base_text": "#: WHERE IT ACTS.  A per-call census on design willow (13 conversion calls) finds",
    "base_text_now_at": 5238,
    "cite": "`carrier.py:5086`",
    "doc": "docs/audits/AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11/CARRIER.md",
@@ -14653,7 +14653,7 @@
    "trivial_line": false
   },
   {
-   "base_text": "# NA, and the gap is not small: on design 121's order (-4,-2) the chain",
+   "base_text": "# NA, and the gap is not small: on design willow's order (-4,-2) the chain",
    "base_text_now_at": 8846,
    "cite": "`carrier.py:8694`",
    "doc": "docs/audits/AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11/CARRIER.md",
@@ -14757,7 +14757,7 @@
    "trivial_line": false
   },
   {
-   "base_text": "``on_gap_paraxial``'s first trip fires.  1 EE3 point (at design 121's",
+   "base_text": "``on_gap_paraxial``'s first trip fires.  1 EE3 point (at design willow's",
    "base_text_now_at": 9803,
    "cite": "`carrier.py:9651`",
    "doc": "docs/audits/AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11/CARRIER.md",
@@ -15280,7 +15280,7 @@
    "doc": "docs/audits/AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11/TR-MAIN-1.md",
    "doc_line": 220,
    "file": "carrier.py",
-   "head_text": "``window_factor * w_exit``): MEASURED on the design-121 production",
+   "head_text": "``window_factor * w_exit``): MEASURED on the design-willow production",
    "n": 6414,
    "n2": null,
    "status": "STALE-BASE-TEXT-MOVED",
@@ -16297,7 +16297,7 @@
    "trivial_line": true
   },
   {
-   "base_text": "cutoff with no margin, while the design-121 8x4 fan at +-46 / +-23 mrad",
+   "base_text": "cutoff with no margin, while the design-willow 8x4 fan at +-46 / +-23 mrad",
    "base_text_now_at": 9664,
    "cite": "`carrier.py:9512`",
    "doc": "docs/audits/AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11/fixes/VERIFY_WP-A6.md",
@@ -16310,7 +16310,7 @@
    "trivial_line": false
   },
   {
-   "base_text": "cutoff with no margin, while the design-121 8x4 fan at +-46 / +-23 mrad",
+   "base_text": "cutoff with no margin, while the design-willow 8x4 fan at +-46 / +-23 mrad",
    "base_text_now_at": 9664,
    "cite": "`carrier.py:9512`",
    "doc": "docs/audits/AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11/fixes/VERIFY_WP-A6.md",
@@ -16323,7 +16323,7 @@
    "trivial_line": false
   },
   {
-   "base_text": "cutoff with no margin, while the design-121 8x4 fan at +-46 / +-23 mrad",
+   "base_text": "cutoff with no margin, while the design-willow 8x4 fan at +-46 / +-23 mrad",
    "base_text_now_at": 9664,
    "cite": "`carrier.py:9512`",
    "doc": "docs/audits/AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11/fixes/VERIFY_WP-A6.md",
@@ -16336,7 +16336,7 @@
    "trivial_line": false
   },
   {
-   "base_text": "cutoff with no margin, while the design-121 8x4 fan at +-46 / +-23 mrad",
+   "base_text": "cutoff with no margin, while the design-willow 8x4 fan at +-46 / +-23 mrad",
    "base_text_now_at": 9664,
    "cite": "`carrier.py:9512`",
    "doc": "docs/audits/AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11/fixes/VERIFY_WP-A6.md",
@@ -16702,7 +16702,7 @@
    "doc": "docs/audits/AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11/fixes/WP-A24_REPORT.md",
    "doc_line": 231,
    "file": "carrier.py",
-   "head_text": "much more accurate model (design-121 best-focus EE6 79.7% -> 99.3%).",
+   "head_text": "much more accurate model (design-willow best-focus EE6 79.7% -> 99.3%).",
    "n": 9147,
    "n2": null,
    "status": "STALE-BASE-TEXT-MOVED",
@@ -17083,7 +17083,7 @@
    "trivial_line": false
   },
   {
-   "base_text": "cutoff with no margin, while the design-121 8x4 fan at +-46 / +-23 mrad",
+   "base_text": "cutoff with no margin, while the design-willow 8x4 fan at +-46 / +-23 mrad",
    "base_text_now_at": 9664,
    "cite": "`carrier.py:9512`",
    "doc": "docs/audits/AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11/fixes/WP-A6_REPORT.md",
@@ -29710,7 +29710,7 @@
    "doc": "docs/audits/AUDIT_TRACED_MEMORY_2026_08_09.md",
    "doc_line": 614,
    "file": "carrier.py",
-   "head_text": "# MEASURED (design-121 order, ``RN=1024 RS=4 NW=1 DXO=0.2 um NOUT=8192",
+   "head_text": "# MEASURED (design-willow order, ``RN=1024 RS=4 NW=1 DXO=0.2 um NOUT=8192",
    "n": 6015,
    "n2": "6038",
    "status": "CHANGED-OR-AMBIGUOUS",
@@ -32644,7 +32644,7 @@
    "doc": "docs/audits/AUDIT_TRACED_SPEED_2026_08_09.md",
    "doc_line": 278,
    "file": "carrier.py",
-   "head_text": "# MEASURED (design-121 order, ``RN=1024 RS=4 NW=1 DXO=0.2 um NOUT=8192",
+   "head_text": "# MEASURED (design-willow order, ``RN=1024 RS=4 NW=1 DXO=0.2 um NOUT=8192",
    "n": 6015,
    "n2": null,
    "status": "CHANGED-OR-AMBIGUOUS",
@@ -34364,7 +34364,7 @@
    "base_text": "* grids up to ``_GAP_ENV_SPECTRAL_MAX_N`` take the SPECTRAL route -- the",
    "base_text_now_at": 7668,
    "cite": "`carrier.py:7516`",
-   "doc": "docs/audits/CAPSTONE_D121_2026_08_06.md",
+   "doc": "docs/audits/CAPSTONE_D_WILLOW_2026_08_06.md",
    "doc_line": 153,
    "file": "carrier.py",
    "head_text": "#",
@@ -34390,7 +34390,7 @@
     11875
    ],
    "cite": "`carrier.py:3729`",
-   "doc": "docs/audits/CAPSTONE_D121_2026_08_06.md",
+   "doc": "docs/audits/CAPSTONE_D_WILLOW_2026_08_06.md",
    "doc_line": 367,
    "file": "carrier.py",
    "head_text": "raise ValueError(",
@@ -34403,7 +34403,7 @@
    "base_text": "#   2. ALL FOUR reference-phase builders drop their ``centre``.  Each",
    "base_text_now_at": 8720,
    "cite": "`carrier.py:8568`",
-   "doc": "docs/audits/CAPSTONE_D121_2026_08_06.md",
+   "doc": "docs/audits/CAPSTONE_D_WILLOW_2026_08_06.md",
    "doc_line": 377,
    "file": "carrier.py",
    "head_text": "# on it.  The caller needs both to hand the field on (see the",
@@ -35562,7 +35562,7 @@
    "trivial_line": false
   },
   {
-   "base_text": "#      to the aliased fraction at any level reached: 121 moves 0.010 EE3 points",
+   "base_text": "#      to the aliased fraction at any level reached: willow moves 0.010 EE3 points",
    "base_text_now_at": 7406,
    "cite": "`carrier.py:7254-7258`",
    "doc": "docs/audits/REVIEW_TRACED_EXACT_2026_08_05.md",
@@ -35578,7 +35578,7 @@
    "base_text": "with ``N = sqrt(1-|s|^2)`` -- so a tilt IS representable at paraxial",
    "base_text_now_at": 760,
    "cite": "`carrier.py:703`",
-   "doc": "docs/audits/ROADMAP_DESIGN121_FULL_CONFIGURATION_2026_07_27.md",
+   "doc": "docs/audits/ROADMAP_DESIGN_WILLOW_FULL_CONFIGURATION_2026_07_27.md",
    "doc_line": 48,
    "file": "carrier.py",
    "head_text": "# as the ``on_readout_windo`` typo under niche C1.)",
@@ -35591,7 +35591,7 @@
    "base_text": "# out of register with the transfer function it masks at ODD ``N``",
    "base_text_now_at": 2781,
    "cite": "`carrier.py:2629`",
-   "doc": "docs/audits/ROADMAP_DESIGN121_FULL_CONFIGURATION_2026_07_27.md",
+   "doc": "docs/audits/ROADMAP_DESIGN_WILLOW_FULL_CONFIGURATION_2026_07_27.md",
    "doc_line": 726,
    "file": "carrier.py",
    "head_text": "",
@@ -35604,7 +35604,7 @@
    "base_text": "py = _axis_carrier_phase(shape, dy, wavelength, float(R_y), 0, sign,",
    "base_text_now_at": 3008,
    "cite": "`carrier.py:2856-2861`",
-   "doc": "docs/audits/ROADMAP_DESIGN121_FULL_CONFIGURATION_2026_07_27.md",
+   "doc": "docs/audits/ROADMAP_DESIGN_WILLOW_FULL_CONFIGURATION_2026_07_27.md",
    "doc_line": 775,
    "file": "carrier.py",
    "head_text": "k = 2.0 * np.pi / wavelength",
@@ -37822,7 +37822,7 @@
    "trivial_line": false
   },
   {
-   "base_text": "#: WHERE IT ACTS.  A per-call census on design 121 (13 conversion calls) finds",
+   "base_text": "#: WHERE IT ACTS.  A per-call census on design willow (13 conversion calls) finds",
    "base_text_now_at": 5238,
    "cite": "`carrier.py:5086`",
    "doc": "docs/audits/AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11/CARRIER.md",
@@ -40874,7 +40874,7 @@
    "trivial_line": false
   },
   {
-   "base_text": "# NA, and the gap is not small: on design 121's order (-4,-2) the chain",
+   "base_text": "# NA, and the gap is not small: on design willow's order (-4,-2) the chain",
    "base_text_now_at": 8846,
    "cite": "`carrier.py:8694`",
    "doc": "docs/audits/AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11/CARRIER.md",
@@ -40965,7 +40965,7 @@
    "trivial_line": false
   },
   {
-   "base_text": "``on_gap_paraxial``'s first trip fires.  1 EE3 point (at design 121's",
+   "base_text": "``on_gap_paraxial``'s first trip fires.  1 EE3 point (at design willow's",
    "base_text_now_at": 9803,
    "cite": "`carrier.py:9651`",
    "doc": "docs/audits/AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11/CARRIER.md",
@@ -41436,7 +41436,7 @@
    "doc": "docs/audits/AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11/TR-MAIN-1.md",
    "doc_line": 220,
    "file": "carrier.py",
-   "head_text": "``window_factor * w_exit``): MEASURED on the design-121 production",
+   "head_text": "``window_factor * w_exit``): MEASURED on the design-willow production",
    "n": 6414,
    "n2": null,
    "status": "STALE-BASE-TEXT-MOVED",
@@ -42453,7 +42453,7 @@
    "trivial_line": true
   },
   {
-   "base_text": "cutoff with no margin, while the design-121 8x4 fan at +-46 / +-23 mrad",
+   "base_text": "cutoff with no margin, while the design-willow 8x4 fan at +-46 / +-23 mrad",
    "base_text_now_at": 9664,
    "cite": "`carrier.py:9512`",
    "doc": "docs/audits/AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11/fixes/VERIFY_WP-A6.md",
@@ -42466,7 +42466,7 @@
    "trivial_line": false
   },
   {
-   "base_text": "cutoff with no margin, while the design-121 8x4 fan at +-46 / +-23 mrad",
+   "base_text": "cutoff with no margin, while the design-willow 8x4 fan at +-46 / +-23 mrad",
    "base_text_now_at": 9664,
    "cite": "`carrier.py:9512`",
    "doc": "docs/audits/AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11/fixes/VERIFY_WP-A6.md",
@@ -42479,7 +42479,7 @@
    "trivial_line": false
   },
   {
-   "base_text": "cutoff with no margin, while the design-121 8x4 fan at +-46 / +-23 mrad",
+   "base_text": "cutoff with no margin, while the design-willow 8x4 fan at +-46 / +-23 mrad",
    "base_text_now_at": 9664,
    "cite": "`carrier.py:9512`",
    "doc": "docs/audits/AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11/fixes/VERIFY_WP-A6.md",
@@ -42492,7 +42492,7 @@
    "trivial_line": false
   },
   {
-   "base_text": "cutoff with no margin, while the design-121 8x4 fan at +-46 / +-23 mrad",
+   "base_text": "cutoff with no margin, while the design-willow 8x4 fan at +-46 / +-23 mrad",
    "base_text_now_at": 9664,
    "cite": "`carrier.py:9512`",
    "doc": "docs/audits/AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11/fixes/VERIFY_WP-A6.md",
@@ -42754,7 +42754,7 @@
    "doc": "docs/audits/AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11/fixes/WP-A24_REPORT.md",
    "doc_line": 231,
    "file": "carrier.py",
-   "head_text": "much more accurate model (design-121 best-focus EE6 79.7% -> 99.3%).",
+   "head_text": "much more accurate model (design-willow best-focus EE6 79.7% -> 99.3%).",
    "n": 9147,
    "n2": null,
    "status": "STALE-BASE-TEXT-MOVED",
@@ -43122,7 +43122,7 @@
    "trivial_line": false
   },
   {
-   "base_text": "cutoff with no margin, while the design-121 8x4 fan at +-46 / +-23 mrad",
+   "base_text": "cutoff with no margin, while the design-willow 8x4 fan at +-46 / +-23 mrad",
    "base_text_now_at": 9664,
    "cite": "`carrier.py:9512`",
    "doc": "docs/audits/AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11/fixes/WP-A6_REPORT.md",

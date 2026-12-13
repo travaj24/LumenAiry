@@ -1,11 +1,11 @@
-# PROBE -- design-121 chain-grid convergence ladder, and inter-chain piston consistency
+# PROBE -- design-willow chain-grid convergence ladder, and inter-chain piston consistency
 
 **2026-08-11.  Branch `main`, commit `755ad99` (`v5.34.0`), working tree
 unmodified under `lumenairy/**`.  No `git` or `gh` command was run;
 `CHANGELOG.md` was not touched.  Everything added by this probe is two runner
-scripts under `validation/repro_traced_carrier_121/` and this document.**
+scripts under `validation/repro_traced_carrier_willow/` and this document.**
 
-Two questions, both left open by `CAPSTONE_D121_2026_08_06.md`:
+Two questions, both left open by `CAPSTONE_D_WILLOW_2026_08_06.md`:
 
 1. **The chain has only ever been run at `N = 1024`, `dx0 = 2.0 um`.**  Nothing
    has ever varied it.  The capstone's own un-silenced warning surface says the
@@ -160,25 +160,25 @@ ray the envelope phase spans **2.4e-05 rad rms** after one group and
 ### 1.5 Reproducing
 
 ```
-validation/repro_traced_carrier_121/probe_ladder_run_121.py    one run
-validation/repro_traced_carrier_121/probe_ladder_score_121.py  all tables
+validation/repro_traced_carrier_willow/probe_ladder_run_willow.py    one run
+validation/repro_traced_carrier_willow/probe_ladder_score_willow.py  all tables
 ```
 
 Both are `__main__`-guarded.  Neither installs a blanket warning filter: every
 chain call runs inside `catch_warnings(record=True) + simplefilter('always')`,
 which REPLACES the filter list and therefore restores the three targeted
-`filterwarnings('ignore', message=...)` calls `_d121_common` installs at
+`filterwarnings('ignore', message=...)` calls `_d_willow_common` installs at
 import.  That is how the warning census below is un-suppressed without editing
 the shared harness.
 
 ```
-PL_N=1024 PL_DX0=2.0 PL_ORDER=-4,-2 PL_NW=1 python probe_ladder_run_121.py
+PL_N=1024 PL_DX0=2.0 PL_ORDER=-4,-2 PL_NW=1 python probe_ladder_run_willow.py
 PL_NGROUPS=1 ...      stop after k post-DOE groups (the localiser)
 PL_TSCALE=0.1 ...     scale the order's (L,M) -- the CONTINUOUS tilt axis
 PL_X0=1e-12 ...       force the on-axis order down the TILTED branch
 PL_PERTURB=field PL_SEED=2 ...   the 1e-12 lottery arm
 PL_TKW='{"fit_radius_beam_factor":1.5}'  ...  a traced-element lever
-python probe_ladder_score_121.py
+python probe_ladder_score_willow.py
 ```
 
 89 runs; artifacts in `_probe_ladder/` (`.json` per run plus the
@@ -557,7 +557,7 @@ Two further facts fix the class:
   and every residual above is unchanged to 9 digits whichever reference is
   used.  The error is genuinely TILT-dependent.
 * **The per-group leftovers do not cancel, and that is why the full chain is
-  so much worse than 4.78 %.**  Design 121 is an imaging relay, so its true
+  so much worse than 4.78 %.**  Design willow is an imaging relay, so its true
   field-dependent OPL from the DOE plane to the last exit vertex is nearly
   zero by construction -- the oracle reads `k0*dOPL` = -0.000875 rad for the
   (-1,0) order at 11.5 mrad, i.e. an integer number of waves to within 0.2 nm.
@@ -572,7 +572,7 @@ Two further facts fix the class:
 **Statement of the defect, for the owner:** *the tilted-congruence transport
 (`propagate_traced_carrier_chain` with `r_in=TiltedCarrier`) under-counts the
 tilt-quadratic (obliquity) component of the chief-ray optical path by a fixed
-4.78 % per group at design 121's first post-DOE group; because the surrounding
+4.78 % per group at design willow's first post-DOE group; because the surrounding
 system is an imaging relay whose own tilt-quadratic OPL cancels to sub-wave
 over the whole fan, the uncancelled leftovers dominate the inter-order piston
 by four orders of magnitude.*  The one-line reproducer is
@@ -583,7 +583,7 @@ chain's free-leg piston is `exp(i k z)` from the kernel times
 `exp(i k z (ob - 1))` with `ob = 1/cos(theta)`, i.e. `k z / cos(theta)` -- the
 geometric path along the tilted chief ray.  Driving
 `propagate_carrier_referenced(env, R_doe, 7.0 mm, lam, dx, tilt=(L, 0))`
-directly on the design-121 DOE-plane grid and reading the chief-ray phase
+directly on the design-willow DOE-plane grid and reading the chief-ray phase
 against the analytic value:
 
 | L (mrad) | analytic `k0 z (ob-1)` (rad, wrapped) | measured d piston (rad) | residual (rad) |
@@ -671,7 +671,7 @@ not in the transport between elements.
    `dx0 = 0.25 um`, against 5.50x / 2.75x / 1.37x at 2.0 / 1.0 / 0.5 um --
    with `P_doe/P_in` = **99.994616 %** continuing the 99.9207 / 99.9769 /
    99.9911 trend).  Chain B was still running at 26.5 GB RSS after 58 min,
-   against a shared box (another campaign's `sumap_probe_121.py` held 16.4 GB
+   against a shared box (another campaign's `sumap_probe_willow.py` held 16.4 GB
    concurrently).  The 1024/2048/4096 trend -- `dx^~1.85` on energy, 10x per
    octave on the piston-free rel L2, and a piston that does NOT shrink --
    settles every verdict above without it, and the WINDOW arm was carried to
@@ -686,7 +686,7 @@ not in the transport between elements.
    this probe, so the defect is characterised (fixed fraction, `theta^2`,
    per group, grid- and lattice-invariant, not the free legs, not the element
    fit) but not attributed to a specific term.  The reproducer is two runs.
-4. **Whether the deficit is design-121-specific.**  Every measurement here is
+4. **Whether the deficit is design-willow-specific.**  Every measurement here is
    on one prescription.  The `theta^2` signature is generic enough that it
    should be checked on a synthetic relay before the fraction is treated as a
    constant of the library.

@@ -188,7 +188,7 @@ def _reassoc_bar(st, n_layers, **solve_kw):
     amplified by its star denominator, whose worst measured norm on THIS fold
     is ``kappa``; ``1e4`` is the decade headroom.
 
-    Measured envelope 2026-08-17 (tesla-ryzen, py3.14.6, numpy 2.4.4,
+    Measured envelope 2026-08-17 (box-a, py3.14.6, numpy 2.4.4,
     scipy-openblas 0.3.31, BLAS pinned to 1) over layers {5, 10, 20, 40} x
     {normal, oblique, conical} x {all-distinct, graded taper}: worst
     observed/bar = **3.9e-3**, i.e. a 259x margin BELOW, and the smallest real
@@ -201,7 +201,7 @@ def _reassoc_bar(st, n_layers, **solve_kw):
 
 
 def _taper(nlay, base=8.0, span=0.20):
-    """A design-121-like eps staircase: ``span`` grade over the whole stack."""
+    """A design-willow-like eps staircase: ``span`` grade over the whole stack."""
     return [(0.16e-6, _cell(base * (1.0 + span * i / max(1, nlay - 1))))
             for i in range(nlay)]
 

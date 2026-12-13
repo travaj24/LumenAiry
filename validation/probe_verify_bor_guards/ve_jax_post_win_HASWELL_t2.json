@@ -12,7 +12,7 @@
   "loaded_kernel": "Haswell",
   "blas_threads": 2,
   "env_threads": "2",
-  "tree": "C:\\tmp\\lum_vbor"
+  "tree": "<scratch>\\lum_vbor"
  },
  "jax": "0.11.0",
  "twin": [

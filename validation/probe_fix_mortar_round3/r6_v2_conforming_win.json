@@ -1,6 +1,6 @@
 {
  "tag": "win",
- "lumenairy": "C:\\tmp\\lum_mortar3\\lumenairy\\__init__.py",
+ "lumenairy": "<scratch>\\lum_mortar3\\lumenairy\\__init__.py",
  "construction_sites": {
   "Basis1D": "ValueError: Basis1D: segment 1 of this NON-UNIFORM element grid is 0.000",
   "StagGridOps": "ValueError: Basis1D: segment 1 of this NON-UNIFORM element grid is 0.000",

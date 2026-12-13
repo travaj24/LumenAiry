@@ -12,9 +12,9 @@
   "loaded_kernel": "Haswell",
   "blas_threads": 1,
   "env_threads": "1",
-  "tree": "C:\\tmp\\lum_vbor"
+  "tree": "<scratch>\\lum_vbor"
  },
- "lumenairy_file": "C:\\tmp\\lum_vbor\\lumenairy\\__init__.py",
+ "lumenairy_file": "<scratch>\\lum_vbor\\lumenairy\\__init__.py",
  "layer_modes": [
   {
    "name": "theirs_full_im0",

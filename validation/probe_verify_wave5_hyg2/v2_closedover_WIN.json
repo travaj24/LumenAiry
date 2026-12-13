@@ -24,7 +24,7 @@
  "jit_closed_over": {
   "auto|ignore|closed_jax_const": {
    "is_designed_refusal": false,
-   "msg": "The numpy.ndarray conversion method __array__() was called on traced array with shape complex128[96,96]\nThe error occurred while tracing the function f at C:\\tmp\\lum_vhyg2\\validation\\probe_verify_wave",
+   "msg": "The numpy.ndarray conversion method __array__() was called on traced array with shape complex128[96,96]\nThe error occurred while tracing the function f at <scratch>\\lum_vhyg2\\validation\\probe_verify_wave",
    "ran": false,
    "type": "TracerArrayConversionError"
   },
@@ -34,7 +34,7 @@
   },
   "auto|warn|closed_jax_const": {
    "is_designed_refusal": false,
-   "msg": "The numpy.ndarray conversion method __array__() was called on traced array with shape complex128[96,96]\nThe error occurred while tracing the function f at C:\\tmp\\lum_vhyg2\\validation\\probe_verify_wave",
+   "msg": "The numpy.ndarray conversion method __array__() was called on traced array with shape complex128[96,96]\nThe error occurred while tracing the function f at <scratch>\\lum_vhyg2\\validation\\probe_verify_wave",
    "ran": false,
    "type": "TracerArrayConversionError"
   },
@@ -44,7 +44,7 @@
   },
   "fresnel|ignore|closed_jax_const": {
    "is_designed_refusal": false,
-   "msg": "The numpy.ndarray conversion method __array__() was called on traced array with shape complex128[96,96]\nThe error occurred while tracing the function f at C:\\tmp\\lum_vhyg2\\validation\\probe_verify_wave",
+   "msg": "The numpy.ndarray conversion method __array__() was called on traced array with shape complex128[96,96]\nThe error occurred while tracing the function f at <scratch>\\lum_vhyg2\\validation\\probe_verify_wave",
    "ran": false,
    "type": "TracerArrayConversionError"
   },
@@ -54,7 +54,7 @@
   },
   "fresnel|warn|closed_jax_const": {
    "is_designed_refusal": false,
-   "msg": "The numpy.ndarray conversion method __array__() was called on traced array with shape complex128[96,96]\nThe error occurred while tracing the function f at C:\\tmp\\lum_vhyg2\\validation\\probe_verify_wave",
+   "msg": "The numpy.ndarray conversion method __array__() was called on traced array with shape complex128[96,96]\nThe error occurred while tracing the function f at <scratch>\\lum_vhyg2\\validation\\probe_verify_wave",
    "ran": false,
    "type": "TracerArrayConversionError"
   },

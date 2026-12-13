@@ -1,4 +1,4 @@
-lumenairy: c:\tmp\lum_mortarp\lumenairy\__init__.py
+lumenairy: <scratch>\lum_mortarp\lumenairy\__init__.py
 
 === the wall-SEPARATION threshold, with the conditioning census ===
     2 slices; slice 2's walls offset by +/- delta * period.  The roadmap's
@@ -39,4 +39,4 @@ lumenairy: c:\tmp\lum_mortarp\lumenairy\__init__.py
   delta= 1.00e-05  snapped=True   err vs the TRUE (un-snapped) geometry  9.30e-01  closure  1.6e-08
   delta= 1.00e-06  snapped=True   err vs the TRUE (un-snapped) geometry  2.04e-04  closure  1.6e-08
 
-wrote C:\tmp\lum_mortarp\validation\probe_pmm2d_staggered_mortar\f5e_nearwall.json
+wrote <scratch>\lum_mortarp\validation\probe_pmm2d_staggered_mortar\f5e_nearwall.json

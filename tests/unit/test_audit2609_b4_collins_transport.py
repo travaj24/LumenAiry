@@ -210,7 +210,7 @@ class TestVocabulary:
 
         THE FIELD ARM RUNS ON A FIXTURE WHERE THE TWO ROUTES DIFFER (WP-C3
         round 2, VERIFY-WP-C3 section 7.1b).  As first written this test drove
-        only ``final_distance = 8e-3``, where K1 = 82.36 and the default takes
+        only ``final_distance = 8e-3``, where K1 = 80.51 and the default takes
         the Sziklas readout anyway -- so its ``array_equal`` arm could not
         fail, whatever the keys did.  The second fixture below is MEASURED to
         take the one-step route with no key named (K1 = 0.98606 at N = 1024,
@@ -218,6 +218,29 @@ class TestVocabulary:
         Sziklas-only key there really does flip the quadrature and the
         bit-identity assertion has something to say.  ``bandlimit`` joined the
         two stop-plane keys in round 2 (VERIFY-WP-C3 D4).
+
+        2026-12-08 (s1-lattice-amplitude): the field arm runs on a 3.0 mm
+        beam (K1 = 0.80979 at the same 46 mm, a 19 % margin), and the ORIGINAL
+        4.5 mm beam is kept below as its own recorded case -- it is the case
+        that exposed the lattice defect, so it is re-pinned, not dropped.  At
+        ``ray_subsample = 16`` the traced element used to form the entrance
+        stop on its coarse lattice (a dark rim band one 240 um cell wide),
+        and K1 is read off the exit support box, so the band moved K1:
+
+            4.5 mm beam, 46 mm      K1        route     support r (mm)  theta (rad)
+            07adce6c, rs 16        0.98802   collins    6.774          0.03316
+            this package, rs 16    1.00576   sziklas    6.832          0.03376
+            lattice-free (rs 1)    0.99762   collins    6.717          0.03349
+
+        (0.98606, quoted when this fixture was chosen, was measured on an
+        earlier tree.)  The lattice-free reading -- identical on both trees,
+        ``ray_subsample = 1`` having no lattice -- sits 0.24 % under the bar,
+        so on this beam the route is decided by the lattice's own error at
+        rs 16 (-0.96 % before, +0.81 % after).  The case is therefore pinned
+        on the LATTICE-FREE reading (rs 1: K1 0.99762, route 'collins'); the
+        rs-16 reading (1.00576, route 'sziklas', +0.81 %) is the measured
+        lattice deviation, recorded here and in the CHANGELOG's known
+        limitations, not pinned.
         """
         env, dx, r_in, groups = _chain_fixture()
         base = dict(r_in=r_in, ray_subsample=16, n_workers=1,
@@ -248,7 +271,7 @@ class TestVocabulary:
         # ... and again where the two routes genuinely disagree.
         n2, fd2 = 1024, 46e-3
         dx2 = dx * 256 / n2
-        env2 = _gauss_env(n2, dx2, 4.5e-3)
+        env2 = _gauss_env(n2, dx2, 3.0e-3)
         base2 = dict(base, final_distance=fd2)
         with warnings.catch_warnings():
             warnings.simplefilter('ignore')
@@ -284,6 +307,21 @@ class TestVocabulary:
                 f'naming {key!r} left the answer where the un-keyed default '
                 f'put it, so the key selected nothing')
 
+        # ... and the ORIGINAL 4.5 mm beam, pinned on its lattice-free
+        # reading (ray_subsample = 1; see the docstring's table): K1 0.99762,
+        # route 'collins'.  One quantum of the reading is 2/N.  At rs 16 the
+        # same call reads 1.00576 and takes 'sziklas' (measured, not pinned).
+        env3 = _gauss_env(n2, dx2, 4.5e-3)
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore')
+            old_beam = C.propagate_traced_carrier_chain(
+                env3, groups, 1.31e-6, dx2, transport='collins',
+                focus_readout=dict(fr0), **dict(base2, ray_subsample=1))
+        st3 = old_beam.stages[-1]
+        assert abs(st3['readout_route_k1'] - 0.99762) <= 2.0 / n2, (
+            st3['readout_route_k1'])
+        assert st3['readout_route'] == 'collins'
+
     def test_an_astigmatic_exact_kernel_is_refused_on_collins(self, env_conv):
         with pytest.raises(ValueError, match='ASTIGMATIC'):
             C.propagate_carrier_referenced(
@@ -310,12 +348,30 @@ def _singlet(R1, R2, d, glass, ap, name):
                  'aspheric_coeffs': None, 'aspheric_coeffs_y': None}]}
 
 
-_CHAIN_TKW = dict(on_undersample='silent', on_noncollimated='silent')
+# remap_interp='phasor' (2026-12-05): every K1 / readout number these tests
+# and ``carrier._collins_readout_k1``'s docstring quote was MEASURED on the
+# legacy remap transport (bilinear |E| x renormalised unit phasor).  The
+# default is now the linear complex-field transport, which hands the readout a
+# slightly different exit envelope -- K1 82.36 -> 74.96 (N=256, 8 mm) and
+# 0.986 -> 1.011 (N=1024, 46 mm, which tips that fixture over the bar) --
+# without changing anything these tests are about (the Collins/Sziklas
+# routing).  The fixture keeps the transport its numbers were measured on.
+# NEW DEFAULT NUMBERS (refactor rule; field transport, quintic resampler,
+# re-measured 2026-12-05): K1 = 74.96 on the N=256 / 8 mm fixture (route
+# Sziklas, as on the legacy transport) and K1 = 1.0112 on the N=1024 / 46 mm
+# fixture (route Sziklas -- the legacy 0.986 took Collins, which is the
+# routing the field arm of the stop-plane test needs, hence the pin).
+# validation/probe_fastpath_field_curvature/collins_k1_attribution.py.
+# RE-MEASURED 2026-12-12 (s1-lattice-amplitude, the stop read per pixel): the
+# N=256 / 8 mm fixture reads K1 = 80.51137 on this legacy transport and
+# 81.43592 on the linear field transport; route Sziklas on both.
+_CHAIN_TKW = dict(on_undersample='silent', on_noncollimated='silent',
+                  remap_interp='phasor')
 
 
 def _chain_fixture():
     """A two-group relay small enough to run twice per test.  Same shape as
-    the D2 K=1 fixture (which is the shipped design-121 acceptance's own
+    the D2 K=1 fixture (which is the shipped design-willow acceptance's own
     reduction), at a quarter of its grid."""
     n, dx, w, r_in = 256, 60e-6, 4.5e-3, 60e-3
     presc = _singlet(60e-3, -60e-3, 3e-3, 'N-BK7', 14e-3, 'p')
@@ -578,7 +634,7 @@ class TestDefaultIsByteIdentical:
         """This chain does NOT move under the flip, and the reason is
         measured rather than hoped: every free leg of it resolves to the
         transfer-function form and its readout resolves to the Sziklas
-        readout (K1 = 82.36 on the exit lattice), so the two spellings return
+        readout (K1 = 80.51 on the exit lattice), so the two spellings return
         the same array.
 
         The ONE thing that legitimately differs is the readout stage's new
@@ -605,7 +661,8 @@ class TestDefaultIsByteIdentical:
                 focus_readout=dict(dx_out=0.5e-6, N_out=64))
         assert np.array_equal(np.asarray(a.field), np.asarray(b.field))
         assert a.dx == b.dx and a.R == b.R
-        _route = ('readout_route', 'readout_route_k1', 'readout_route_reason')
+        _route = ('readout_route', 'readout_route_k1', 'readout_route_reason',
+                  'readout_route_angle_saturated')
         assert all(k in a.stages[-1] for k in _route)
         assert a.stages[-1]['readout_route'] == 'sziklas'
         assert a.stages[-1]['readout_route_k1'] > 1.0

@@ -2,7 +2,7 @@
 import json
 import pathlib
 
-TREE = pathlib.Path(r"C:/tmp/lum_vbor")
+TREE = pathlib.Path(r"<scratch>/lum_vbor")
 d = json.load(open(TREE / ".test_durations"))
 keys = list(d)
 print("entries:", len(keys), "sorted:", keys == sorted(keys), "json: OK")

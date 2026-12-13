@@ -7,7 +7,7 @@ set -e
 cd "$(dirname "$0")"
 tag="${1:-win}"; shift
 for o in "$@"; do
-  zs=$(PYTHONPATH=/c/tmp/lum_vmb3 python - "$o" <<'PY'
+  zs=$(PYTHONPATH=<scratch>/lum_vmb3 python - "$o" <<'PY'
 import json,glob,sys
 nm=sys.argv[1]; zs=set()
 for p in sorted(glob.glob('ladder_*_%s.json'%'win')):
@@ -23,7 +23,7 @@ PY
   if [ -z "$zs" ]; then echo "no near-bar planes for $o"; continue; fi
   echo "=== $o ($(echo $zs | tr ',' '\n' | wc -l) planes)"
   OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
-    PYTHONPATH=/c/tmp/lum_vmb3 python v3scan.py "$o" "$zs" "nearbar_${o}_${tag}.json" \
+    PYTHONPATH=<scratch>/lum_vmb3 python v3scan.py "$o" "$zs" "nearbar_${o}_${tag}.json" \
     > "log_nearbar_${o}_${tag}.txt" 2>&1
   echo "done $o"
 done

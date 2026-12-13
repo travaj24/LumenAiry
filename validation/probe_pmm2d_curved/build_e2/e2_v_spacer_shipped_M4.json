@@ -28,8 +28,8 @@
   "python": "3.14.6",
   "numpy": "2.4.4",
   "scipy": "1.17.1",
-  "tree": "c:\\tmp\\lum_curved_e2",
-  "lumenairy": "C:\\tmp\\lum_curved_e2\\lumenairy",
+  "tree": "<scratch>\\lum_curved_e2",
+  "lumenairy": "<scratch>\\lum_curved_e2\\lumenairy",
   "platform": "Windows-11-10.0.26200-SP0"
  }
 }

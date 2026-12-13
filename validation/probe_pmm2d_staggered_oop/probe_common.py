@@ -48,8 +48,8 @@ import lumenairy  # noqa: E402
 # The worktree this probe belongs to, DERIVED from this file's location
 # (validation/probe_pmm2d_staggered_oop/probe_common.py -> repo root) so the
 # guard keeps biting when the probe is run from a different worktree: the
-# hard-coded literal it replaces (C:/tmp/lum_aniso_oop) is a PREFIX of the
-# Stage-B integration worktree C:/tmp/lum_aniso_oopint, so it would have
+# hard-coded literal it replaces (<scratch>/lum_aniso_oop) is a PREFIX of the
+# Stage-B integration worktree <scratch>/lum_aniso_oopint, so it would have
 # passed there while asserting nothing.
 WORKTREE = os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))

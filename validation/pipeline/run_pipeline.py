@@ -34,8 +34,8 @@ for _p in (_ROOT, os.path.dirname(_HERE)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-# The two known-noisy, understood categories the design-121 runners silence --
-# and NOTHING else.  ``fan_multi_121.py``'s header records why a blanket
+# The two known-noisy, understood categories the design-willow runners silence --
+# and NOTHING else.  ``fan_multi_willow.py``'s header records why a blanket
 # filter is refused here: the first cut of that runner silenced everything and
 # hid the only signal that the readout window was in the periodic-replica
 # regime, which is the exact class of silent wrong answer these runs exist to
@@ -76,6 +76,12 @@ def main(argv=None):
     ap.add_argument('--only', default=None)
     ap.add_argument('--set', dest='sets', action='append', default=[])
     ap.add_argument('--print-spec', action='store_true')
+    ap.add_argument('--chain-workers', type=int, default=1,
+                    help='concurrent chain processes (scheduling only; '
+                         'artifacts are byte-identical to serial)')
+    ap.add_argument('--chain-subset', default=None,
+                    help='comma list of beam keys this process computes '
+                         '(mesh worker; requires --through chains)')
     a = ap.parse_args(argv)
 
     with open(a.spec, 'r', encoding='cp1252', errors='strict') as fh:
@@ -104,7 +110,10 @@ def main(argv=None):
         print(spec.to_json())
         return 0
     only = [s.strip() for s in a.only.split(',')] if a.only else None
-    run(spec, from_stage=a.from_stage, through=a.through, only=only)
+    run(spec, from_stage=a.from_stage, through=a.through, only=only,
+        chain_workers=a.chain_workers,
+        chain_subset=(a.chain_subset.split(',') if a.chain_subset
+                      else None))
     return 0
 
 

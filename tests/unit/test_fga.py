@@ -113,9 +113,14 @@ def test_fga_through_singlet_matches_gbd_and_asm():
     from lumenairy.elements import apply_real_lens, apply_real_lens_gbd
     presc = _singlet()
     u0, dx = _collimated_gaussian()
+    # on_uncalibrated_scale='ignore': this collimated beam into a lens takes FGA's
+    # content-sized momentum swarm, whose unscaled power is not calibrated, so
+    # normalize_output='none' is refused by default; this test compares
+    # normalised fidelities (scale-free), so the unscaled field serves.
+
     for zi in (25e-3,):
         fga = apply_real_lens_fga(u0, prescription=presc, wavelength=_WL, dx=dx,
-                                  output_plane_distance=zi)
+                                  output_plane_distance=zi, on_uncalibrated_scale='ignore')
         gbd = apply_real_lens_gbd(u0, prescription=presc, wavelength=_WL, dx=dx,
                                   output_plane_distance=zi,
                                   beamlets_per_aperture=40)
@@ -129,7 +134,9 @@ def test_fga_through_singlet_matches_gbd_and_asm():
 
 def test_fga_beats_gbd_at_spherical_aberration_caustic():
     """At a spherical-aberration caustic (aberrated field, free-space leg), FGA
-    renders the caustic peak far better than GBD.  Modeled as a lens+SA phase on
+    and GBD both render the caustic peak to a few percent (historically FGA
+    "beat" GBD here; that margin was a GBD launch-direction bug, fixed
+    2026-12-05 -- see the assertion comment).  Modeled as a lens+SA phase on
     the input propagated by a null (flat-window) prescription's image leg is
     awkward; instead compare against the exact ASM field for the aberrated input
     propagated in free space -- the canonical caustic test."""
@@ -170,8 +177,17 @@ def test_fga_beats_gbd_at_spherical_aberration_caustic():
         sg = np.vdot(asm, gbd) / np.vdot(gbd, gbd)
         ef = abs((np.abs(sf * fga).max() ** 2 - pk) / pk)
         eg = abs((np.abs(sg * gbd).max() ** 2 - pk) / pk)
-        assert ef < eg                       # FGA renders the caustic peak better
-        assert ef < 0.15                     # and to the documented ~few-% floor
+        # 2026-12-05: the "GBD ~0.13" this test was written against was the
+        # Husimi launch-direction bug (direction_sampling read the local
+        # wavevector as Im(grad E / E), i.e. sin(k L dx)/dx, under-reading
+        # every steep ray).  With the wrapping-safe phase increment GBD reads
+        # 0.0546 here and FGA 0.0784, so "FGA beats GBD" was a property of
+        # the bug, not of the methods.  What stays true and is asserted: both
+        # render the caustic peak to the documented few-% floor, and GBD
+        # no longer carries the ~0.13 under-read.
+        # (test name kept so the suite's id list stays comparable)
+        assert ef < 0.15                     # FGA: the documented ~few-% floor
+        assert eg < 0.08, eg                 # GBD: fixed launch directions
 
 
 def test_fga_diverging_beam_auto_sampling():
@@ -359,7 +375,11 @@ def test_fga_cache_trace_reuses_and_is_identical():
     # its own p_max, so differing fields make differing swarms and MISS the cache).
     kw = dict(prescription=_singlet(), wavelength=_WL, dx=dx, w0_factor=5.0,
               output_plane_distance=30e-3, p_max=0.08, n_p=11, dq_step=2,
-              prune_frac=0.0, coeff_frac=0.0, coarse_stride=4)
+              prune_frac=0.0, coeff_frac=0.0, coarse_stride=4,
+              # passivity guard off: with this explicit narrow swarm the
+              # tilted field b2 comes back with 1.0e3x the input power (refused
+              # by default); this test checks cache reuse / identity only.
+              on_power_gain='ignore')
     ref1 = apply_real_lens_fga(b1, cache_trace=False, **kw)
     ref2 = apply_real_lens_fga(b2, cache_trace=False, **kw)
     _F._COARSE_CACHE.clear()
@@ -464,7 +484,10 @@ def test_universal_dispatcher_multivalued_avoids_traced():
     assert _tilt_dispersion(two, dx, dx, _WL, na) > 0.06
     assert _tilt_dispersion(doe, dx, dx, _WL, na) > 0.06
 
-    fkw = {'fga': {'n_p': 7, 'w0_factor': 4.0}}
+    # passivity guard off on the FGA route: the multi-valued inputs come back
+    # with up to 85x the input power at this coarse n_p (refused by default);
+    # this test checks the ROUTING decision, not the answer.
+    fkw = {'fga': {'n_p': 7, 'w0_factor': 4.0, 'on_power_gain': 'ignore'}}
     far = 2e-3                             # a smooth plane, well before any focus
 
     def route(E, **kw):
@@ -841,7 +864,11 @@ def test_fga_vector_polarization():
             'surfaces': [{'radius': np.inf, 'conic': 0.0, 'glass_before': 'air',
                           'glass_after': 'air', 'semi_diameter': N * dx / 2}],
             'thicknesses': []}
-    KW = dict(w0_factor=5.0, p_max=0.06, n_p=13)
+    # on_uncalibrated_scale='ignore': p_max 0.06 is 0.69 of this grid's beamlet
+    # completeness floor, below the 0.75 at which the unscaled power reaches its
+    # plateau, so 'none' is refused by default; this test compares the vector and
+    # scalar propagators on the SAME swarm (scale cancels), not the power.
+    KW = dict(w0_factor=5.0, p_max=0.06, n_p=13, on_uncalibrated_scale='ignore')
     z = 300e-6
     sc = apply_real_lens_fga(u0, prescription=flat, wavelength=_WL, dx=dx,
                              output_plane_distance=z, **KW)

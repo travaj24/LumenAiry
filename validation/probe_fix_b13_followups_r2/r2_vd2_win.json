@@ -1,8 +1,8 @@
 {
  "python": "3.14.6 (tags/v3.14.6:c63aec6, Jun 10 2026, 10:26:10) [MSC v.1944 64 bit (AMD64)]",
  "platform": "win32",
- "lumenairy_file": "C:\\tmp\\lum_pool3\\lumenairy\\__init__.py",
- "verifier_probe": "C:\\tmp\\lum_pool3\\validation\\probe_verify_b13_followups\\vf2_d2_census.py",
+ "lumenairy_file": "<scratch>\\lum_pool3\\lumenairy\\__init__.py",
+ "verifier_probe": "<scratch>\\lum_pool3\\validation\\probe_verify_b13_followups\\vf2_d2_census.py",
  "reps": 8,
  "fail_before_copy_of_the_pre_vd2_ordering": {
   "reps": 6,

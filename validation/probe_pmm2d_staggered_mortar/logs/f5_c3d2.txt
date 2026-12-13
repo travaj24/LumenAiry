@@ -1,4 +1,4 @@
-lumenairy: c:\tmp\lum_mortarp\lumenairy\__init__.py
+lumenairy: <scratch>\lum_mortarp\lumenairy\__init__.py
 
 === GATE (c3) -- arbitrary walls, y-uniform: EXACT 1-D oracle ===
   1-D oracle deg12-vs-deg14 self-gap 4.87e-08

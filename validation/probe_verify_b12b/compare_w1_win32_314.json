@@ -1,7 +1,7 @@
 {
  "tag": "win32_314",
- "pre_file": "C:\\tmp\\lum_vgbd_pre\\lumenairy\\__init__.py",
- "post_file": "C:\\tmp\\lum_vgbd\\lumenairy\\__init__.py",
+ "pre_file": "<scratch>\\lum_vgbd_pre\\lumenairy\\__init__.py",
+ "post_file": "<scratch>\\lum_vgbd\\lumenairy\\__init__.py",
  "rows": [
   {
    "key": "conic",

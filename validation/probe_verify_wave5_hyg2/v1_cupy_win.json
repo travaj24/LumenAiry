@@ -52,5 +52,5 @@
  "sig_has_fft2": false,
  "sig_has_ifft2": false,
  "signature": "(E, alpha_x: 'float', alpha_y: 'float', N_out_y: 'int', N_out_x: 'int', *, sign: 'int', xp, target_cdtype=None, n_centre_in_x: 'float' = 0.0, n_centre_in_y: 'float' = 0.0, k_centre_out_x: 'float' = 0.0, k_centre_out_y: 'float' = 0.0)",
- "tree": "C:/tmp/vhyg2_arch/branch"
+ "tree": "<scratch>/vhyg2_arch/branch"
 }

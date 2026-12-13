@@ -356,11 +356,15 @@ def _em6_call(bound=True, band='warn'):
     try:
         with warnings.catch_warnings(record=True) as rec:
             warnings.simplefilter('always')
+            # on_poly_fit_residual='ignore' (refactor 1b poly-fit guard): the
+            # folding fixture misses by 5.39 waves rms with 524 of 961
+            # illuminated launch nodes vignetted, so 'auto' rightly refuses;
+            # the subject is the support-band check on the polynomial's output.
             E = la.apply_real_lens_traced(
                 E0, prescription=presc, wavelength=_WL, dx=dx,
                 amplitude_model='ray_density', ray_subsample=8, n_workers=1,
                 parallel_amp=False, on_undersample='silent',
-                on_aperture_beam='silent')
+                on_aperture_beam='silent', on_poly_fit_residual='ignore')
     finally:
         LT.REMAP_INVERSE_SUPPORT_BOUND, LT.SUPPORT_BAND_CHECK = old
     return np.asarray(E), [str(r.message) for r in rec]

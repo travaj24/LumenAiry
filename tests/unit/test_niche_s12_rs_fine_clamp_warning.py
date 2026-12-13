@@ -13,7 +13,7 @@ keeps the CHAIN's physical ray pitch ``ray_subsample * cur_dx``::
 When the memory/``n_fine_cap``-capped ``dx_fine`` is itself COARSER than that
 physical pitch, the round goes to 0, the ``max(1, ...)`` clamp binds, and the
 retrace's ray pitch becomes ``dx_fine`` -- coarser than the chain's (measured
-5.25x on the production design-121 chain at N=28672 / ``n_fine_cap=16384``:
+5.25x on the production design-willow chain at N=28672 / ``n_fine_cap=16384``:
 chain pitch 0.286 um vs ``dx_fine`` 1.5 um).  Nothing finer is representable
 on that grid, so the clamp is FORCED rather than wrong -- but the F-C
 contract does not hold there, the final leg's traced-OPL fit silently runs on
@@ -22,13 +22,20 @@ docstring paragraph plus the F-D warning (which names ``dx_fine`` vs the exit
 sphere's Nyquist pitch -- a different quantity, and it does not fire in every
 clamped case).
 
-These pins are self-contained (no Zemax, no design-121 assets): the same
+These pins are self-contained (no Zemax, no design-willow assets): the same
 synthetic strong singlet the F-C/F-D tests use, with a deliberately tiny
 ``n_fine_cap`` to force ``dx_fine`` above the chain's ray pitch.
 """
 from __future__ import annotations
 
 import warnings
+
+# refactor 1b: n_fine_cap=32 puts these retraces BELOW the exit sphere's
+# bare Nyquist, which now REFUSES by default (on_tilt_exact_grid, the
+# on-axis twin of the tilted refusal).  These tests study the cap / clamp
+# arithmetic on that deliberately under-sampled grid, so they accept it
+# explicitly with on_tilt_exact_grid='warn'.
+
 
 import numpy as np
 import pytest
@@ -97,7 +104,7 @@ def test_rs_fine_clamp_binding_warns(_setup):
         warnings.simplefilter('always')
         _, dx_fine = _fine_trace_group_exit(
             env, np.inf, cur_dx, presc, _WL, 4, 1, call_kw, R_out, na_exit,
-            window_factor=7.0, n_fine_cap=32)
+            window_factor=7.0, n_fine_cap=32, on_tilt_exact_grid='warn')
 
     # The trigger condition really is met by this setup (guard the fixture).
     assert round(4 * cur_dx / dx_fine) < 1, (
@@ -117,7 +124,7 @@ def test_rs_fine_clamp_warning_names_both_pitches_and_the_remedy(_setup):
         warnings.simplefilter('always')
         _, dx_fine = _fine_trace_group_exit(
             env, np.inf, cur_dx, presc, _WL, 4, 1, call_kw, R_out, na_exit,
-            window_factor=7.0, n_fine_cap=32)
+            window_factor=7.0, n_fine_cap=32, on_tilt_exact_grid='warn')
     msg = _s12_msgs(rec)[0]
 
     chain_pitch_um = 4 * cur_dx * 1e6
@@ -165,7 +172,7 @@ def test_rs_fine_clamp_actually_passes_ray_subsample_one(_setup, monkeypatch):
         warnings.simplefilter('always')
         _, dx_fine = _fine_trace_group_exit(
             env, np.inf, cur_dx, presc, _WL, 4, 1, call_kw, R_out, na_exit,
-            window_factor=7.0, n_fine_cap=32)
+            window_factor=7.0, n_fine_cap=32, on_tilt_exact_grid='warn')
 
     assert captured['ray_subsample'] == 1
     assert captured['dx'] == pytest.approx(dx_fine)
@@ -188,7 +195,7 @@ def test_rs_fine_clamp_warning_threshold_matches_the_clamp(
         warnings.simplefilter('always')
         _, dx_fine = _fine_trace_group_exit(
             env, np.inf, cur_dx, presc, _WL, ray_subsample, 1, call_kw,
-            R_out, na_exit, window_factor=7.0, n_fine_cap=32)
+            R_out, na_exit, window_factor=7.0, n_fine_cap=32, on_tilt_exact_grid='warn')
     expect_warn = round(ray_subsample * cur_dx / dx_fine) < 1
     assert bool(_s12_msgs(rec)) == expect_warn, (
         ray_subsample, dx_fine, _s12_msgs(rec))
@@ -202,12 +209,12 @@ def test_rs_fine_clamp_warning_does_not_change_the_result(_setup):
         warnings.simplefilter('ignore', RuntimeWarning)
         E_a, dx_a = _fine_trace_group_exit(
             env, np.inf, cur_dx, presc, _WL, 4, 1, call_kw, R_out, na_exit,
-            window_factor=7.0, n_fine_cap=32)
+            window_factor=7.0, n_fine_cap=32, on_tilt_exact_grid='warn')
     with warnings.catch_warnings(record=True):
         warnings.simplefilter('always')
         E_b, dx_b = _fine_trace_group_exit(
             env, np.inf, cur_dx, presc, _WL, 4, 1, call_kw, R_out, na_exit,
-            window_factor=7.0, n_fine_cap=32)
+            window_factor=7.0, n_fine_cap=32, on_tilt_exact_grid='warn')
     assert dx_a == dx_b
     assert np.array_equal(np.asarray(E_a), np.asarray(E_b))
 

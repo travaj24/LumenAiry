@@ -1,6 +1,6 @@
 {
  "build": "WSL-py3.12",
- "carrier_file": "/mnt/c/tmp/lum_c3/lumenairy/propagators/carrier.py",
+ "carrier_file": "<scratch>/lum_c3/lumenairy/propagators/carrier.py",
  "device_helpers": null,
  "premise": {
   "cupy_importable": false,
@@ -13,5 +13,5 @@
   "version": null
  },
  "public_leg": null,
- "tree": "/mnt/c/tmp/lum_c3"
+ "tree": "<scratch>/lum_c3"
 }

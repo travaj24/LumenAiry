@@ -1,4 +1,4 @@
-lumenairy: c:\tmp\lum_mortarp\lumenairy\__init__.py
+lumenairy: <scratch>\lum_mortarp\lumenairy\__init__.py
 
 === (i) one uniform slab, ISOLATED, vs the analytic Fresnel slab ===
     The exact answer is N-independent, so every entry is the BASIS's own Bloch-phase error.
@@ -44,4 +44,4 @@ lumenairy: c:\tmp\lum_mortarp\lumenairy\__init__.py
   theta=0.20  M=4 (q=18):  2.8e-02 [ 11.5s]   M=5 (q=24):  3.5e-03 [ 70.0s]
   theta=0.40  M=4 (q=18):  3.9e-02 [ 11.5s]   M=5 (q=24):  2.8e-03 [ 69.6s]
 
-wrote C:\tmp\lum_mortarp\validation\probe_pmm2d_staggered_mortar\f4_uniform_oblique.json
+wrote <scratch>\lum_mortarp\validation\probe_pmm2d_staggered_mortar\f4_uniform_oblique.json

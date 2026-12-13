@@ -14,8 +14,8 @@ The scratch rows run the eig both ways: QZ (what the shipped in-plane path
 pays) and Cholesky-whitened standard eig (the pencil's right-hand matrix -R is
 Hermitian positive definite in the mapped frame too).
 
-Run:  cd /c/tmp/lum_curved && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
-        MKL_NUM_THREADS=1 PYTHONPATH=C:/tmp/lum_curved \
+Run:  cd <scratch>/lum_curved && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+        MKL_NUM_THREADS=1 PYTHONPATH=<scratch>/lum_curved \
         python validation/probe_pmm2d_curved/p5_cost.py
 Output: p5_cost.json.  Numbers are UPPER BOUNDS when the box is loaded (the
 load average at run time is recorded).

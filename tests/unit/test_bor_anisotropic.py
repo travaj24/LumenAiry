@@ -21,7 +21,7 @@ from lumenairy.elements.bor.coupled_radial_eigensolver import (
 
 K0 = 2 * np.pi
 RBIG, NRAD, M = 8.0, 100, 0
-EO, EE = 2.25, 3.24            # the exp10/exp26 LC: n_o = 1.5, n_e = 1.8
+EO, EE = 2.25, 3.24            # the study95/study27 LC: n_o = 1.5, n_e = 1.8
 
 
 def _uniform(tri):

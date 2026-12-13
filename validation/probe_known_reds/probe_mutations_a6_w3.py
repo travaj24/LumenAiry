@@ -15,9 +15,9 @@ working tree); the recipe is at the bottom of this docstring.
   W3-M6   the LG-merit rescales the [1e8, 1e11] band must catch.
 
   C4-M1/M2 (archived tree required -- carrier.py is owned elsewhere):
-      D=/c/tmp/lum_mut; rm -rf $D; mkdir -p $D
-      git -C /c/tmp/lum_reds archive HEAD lumenairy | tar -x -C $D
-      cp -r /c/tmp/lum_reds/tests $D/
+      D=<scratch>/lum_mut; rm -rf $D; mkdir -p $D
+      git -C <scratch>/lum_reds archive HEAD lumenairy | tar -x -C $D
+      cp -r <scratch>/lum_reds/tests $D/
       # M1: in $D/lumenairy/propagators/carrier.py, replace the untilted
       #     fast path's three in-place lines
       #         phase -= root0 ; phase *= z_eff ; phase += k * z_eff

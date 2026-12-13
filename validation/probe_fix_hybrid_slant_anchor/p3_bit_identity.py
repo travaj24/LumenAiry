@@ -5,9 +5,9 @@ and must leave ``R``, ``T`` and the REFLECTION Jones alone even where it does.
 This probe hashes every returned array with sha256 so the claim is byte-level,
 never tolerance-level, and it runs against BOTH trees:
 
-  * the fix worktree ``C:/tmp/lum_hyb`` -- run it with ``FIXSTAGE=pre`` before
+  * the fix worktree ``<scratch>/lum_hyb`` -- run it with ``FIXSTAGE=pre`` before
     the library edit and ``FIXSTAGE=post`` after;
-  * the READ-ONLY main clone ``D:/Metacept/.../Lumenairy`` (``arm() == 'base'``)
+  * the READ-ONLY main clone ``<workspace>/.../Lumenairy`` (``arm() == 'base'``)
     -- the independent reference, which by construction cannot have the fix.
 
 ``p3_compare.py`` diffs the JSONs.  Row ``slanted_patterned_*`` is the one row

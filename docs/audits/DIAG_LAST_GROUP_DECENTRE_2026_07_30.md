@@ -1,5 +1,5 @@
 # DIAGNOSIS: which construction in `apply_real_lens_traced` carries design
-# 121's last-group loss -- and the answer is NONE of them
+# willow's last-group loss -- and the answer is NONE of them
 
 **2026-07-30.  Option C of `SCOPE_TILTED_COARSE_LEG_TRANSPORT_2026_07_30.md`
 section 6 (instrument the element).  DIAGNOSIS ONLY -- no library change is
@@ -7,8 +7,8 @@ proposed in code here, and the temporary instrumentation used to map the
 Newton failure is reverted (section 8).**
 
 Branch `fix/pmm-union-grid-conditioning` @ `7f45874`.  All scripts are
-`validation/repro_traced_carrier_121/wfe_probe_*.py` and are LOCAL-ONLY (they
-need the 121 `.zmx` and the design-study runner).
+`validation/repro_traced_carrier_willow/wfe_probe_*.py` and are LOCAL-ONLY (they
+need the willow `.zmx` and the design-study runner).
 
 ---
 
@@ -16,7 +16,7 @@ need the 121 `.zmx` and the design-study runner).
 
 1. **The element is not the defect.**  Measured against the exact skew ray
    trace on its own returned field, pixel by pixel, `apply_real_lens_traced`
-   reproduces design 121's last group to **0.011 waves rms on axis and 0.036
+   reproduces design willow's last group to **0.011 waves rms on axis and 0.036
    waves at order (-4,-2)** (Marechal Strehl 0.995 / 0.951).
 
 2. **The error is not decentre-driven.**  With the input residual held FIXED
@@ -122,7 +122,7 @@ licenses the unwrap.
 POSITIVE, so the carrier-de-chirped residual is identically 1 and the remap leg
 contributes EXACTLY 1 (bilinear interpolation of a constant unit phasor is that
 constant).  The arbiter is then complete and any difference is unambiguously
-the ray-map / fit / Newton / OPL-upsample construction.  Design 121's real last
+the ray-map / fit / Newton / OPL-upsample construction.  Design willow's real last
 group, real carrier, real tilt, real beam radius; ONLY the decentre moves.
 
 ```
@@ -180,7 +180,7 @@ opl_map`.  No library edit, no inference.
 
 ## 3. Which construction inside the element?  All of them, measured
 
-`wfe_probe_orders.py` runs design 121's real post-DOE chain per order and
+`wfe_probe_orders.py` runs design willow's real post-DOE chain per order and
 captures the REAL `apply_real_lens_traced` call the chain makes on the last
 group (input, carrier and returned field, by a script-side monkeypatch of
 `lumenairy.elements.apply_real_lens_traced`).  No synthetic stand-in anywhere.
@@ -248,7 +248,7 @@ ORD=-4,-2 HALF=110 DXFAC=0 NL=9999 NOUT=61 DXO=0.4 python wfe_probe_readout.py
 | ORACLE, EXACT exit direction cosines | 3.985 | 69.23 | 93.23 | 99.83 |
 | ORACLE, launched at the group ENTRANCE | 3.996 | 69.28 | 93.27 | 99.83 |
 
-* The ELEMENT row reproduces `hybrid_localize_121.py`'s `n = 6` (66.24) to 0.11
+* The ELEMENT row reproduces `hybrid_localize_willow.py`'s `n = 6` (66.24) to 0.11
   points, so this readout is a faithful stand-in for the chain's.
 * An **exact-ray field reads 69.2, not 89.8**.  The element costs 2.9 points
   against it; the amplitude/phase swap says essentially all of that is phase.
@@ -344,7 +344,7 @@ Post-DOE gaps (mm): `0:7.0000  1:5.0000  2:5.0000  3:32.4787  4:8.6779
 | **B** | groups 0..4 AND the gap | group 5 + trailing | **69.28** |
 | **C** | groups 0..4, the gap AND group 5 | trailing only | **66.24** |
 
-A reproduces `hybrid_localize_121.py`'s `n = 5` (90.00) to 0.02 points; C is
+A reproduces `hybrid_localize_willow.py`'s `n = 5` (90.00) to 0.02 points; C is
 its `n = 6` verbatim.  **A -> B = -20.70 (the leg).  B -> C = -3.04 (the
 element).**
 
@@ -425,7 +425,7 @@ separate them.  It is squarely in the chain's leg, not in the element.
    fine retrace re-runs the element from the group's ENTRANCE on a 1.508 um
    grid, so it inherits whatever the leg handed it.  Since the leg runs BEFORE
    the retrace, I expect it to, and the roadmap's recorded 65.26 for that path
-   is consistent -- but I did not run `fan_multi_121.py` end to end.
+   is consistent -- but I did not run `fan_multi_willow.py` end to end.
 4. **The on-axis 1.01-point leg cost and 1.17-point element cost.**  Both are
    real and both are small; I did not chase either.  Together they are the
    ~2-point gap between the shipped single-beam acceptance (88.8) and the ideal
@@ -454,14 +454,14 @@ separate them.  It is squarely in the chain's leg, not in the element.
    ambiguity is invisible by construction.
 3. **The Fourier upsample's zero-padding was off by one fine sample** whenever
    the crop size was ODD (the `fftshift`-then-centre-paste idiom that
-   `hybrid_localize_121._fourier_up` also uses).  Self-test 2.62 rad.  Replaced
+   `hybrid_localize_willow._fourier_up` also uses).  Self-test 2.62 rad.  Replaced
    by an unshifted quadrant copy, which is exact at the source nodes for any
    crop size.  **Self-test now 7e-14 rad.**  Every number in this document is
    from after that fix.
 4. **The `nn-step` sampling diagnostic was reported as a MAX** and read pi on
    configurations whose core was clean to 0.02 rad -- one skirt pixel sets it.
    Replaced by the power-weighted median and 99th percentile (both reported).
-   The same trap is in `exact_ray_oracle_121._phase_gradient`, whose "envelope
+   The same trap is in `exact_ray_oracle_willow._phase_gradient`, whose "envelope
    per-pixel phase step 3.14 rad -- ALIASED" banner on the `n = 6` hand-off is
    this artefact: the power-weighted median is 0.0155 rad and it falls exactly
    as 1/dx under refinement.
@@ -489,7 +489,7 @@ from the direct B -> C measurement (3.04 points), not from the Strehl.
 
 ## 9. Reproduction
 
-All commands from `validation/repro_traced_carrier_121/`.  Chain A
+All commands from `validation/repro_traced_carrier_willow/`.  Chain A
 (source -> DOE) and the per-order group-5 element calls are cached to
 `_chainA_*.npz` / `_wfe_probe_orders_*.npz` on first use; delete to force a
 re-run.
@@ -530,21 +530,21 @@ ORD=-4,-2 RN=2048 NOUT=61 DXO=0.4 python wfe_probe_gap.py
 ORD=-4,-2 ITERS=12,60 python wfe_probe_newton.py
 
 # reference points from the existing scripts:
-ORD="-4,-2" NMIN=5 NMAX=6 NOUT=61 DXO=0.4 NL=181 python hybrid_localize_121.py
+ORD="-4,-2" NMIN=5 NMAX=6 NOUT=61 DXO=0.4 NL=181 python hybrid_localize_willow.py
 ```
 
 ### Files added by this study (none are library code)
 
 ```
-validation/repro_traced_carrier_121/wfe_probe_common.py        exact-trace arbiter, estimators, chain capture
-validation/repro_traced_carrier_121/wfe_probe_recon.py         capture + describe the six real element calls
-validation/repro_traced_carrier_121/wfe_probe_decentre.py      decentre sweep, residual == 1
-validation/repro_traced_carrier_121/wfe_probe_remap.py         band-limited residual model + total-eikonal inverse
-validation/repro_traced_carrier_121/wfe_probe_residual_leg.py  ray-map leg vs residual leg vs oracle
-validation/repro_traced_carrier_121/wfe_probe_orders.py        the same three legs across the DOE fan
-validation/repro_traced_carrier_121/wfe_probe_readout.py       closure test on this study's own instrument
-validation/repro_traced_carrier_121/wfe_probe_gap.py           the coarse-leg / element-pass split
-validation/repro_traced_carrier_121/wfe_probe_newton.py        Newton non-convergence map (needs the temp sink)
+validation/repro_traced_carrier_willow/wfe_probe_common.py        exact-trace arbiter, estimators, chain capture
+validation/repro_traced_carrier_willow/wfe_probe_recon.py         capture + describe the six real element calls
+validation/repro_traced_carrier_willow/wfe_probe_decentre.py      decentre sweep, residual == 1
+validation/repro_traced_carrier_willow/wfe_probe_remap.py         band-limited residual model + total-eikonal inverse
+validation/repro_traced_carrier_willow/wfe_probe_residual_leg.py  ray-map leg vs residual leg vs oracle
+validation/repro_traced_carrier_willow/wfe_probe_orders.py        the same three legs across the DOE fan
+validation/repro_traced_carrier_willow/wfe_probe_readout.py       closure test on this study's own instrument
+validation/repro_traced_carrier_willow/wfe_probe_gap.py           the coarse-leg / element-pass split
+validation/repro_traced_carrier_willow/wfe_probe_newton.py        Newton non-convergence map (needs the temp sink)
 ```
 
 ### Temporary instrumentation -- REVERTED

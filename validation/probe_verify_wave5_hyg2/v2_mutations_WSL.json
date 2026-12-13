@@ -63,7 +63,7 @@
  },
  "build": "WSL-py3.12",
  "control_green": true,
- "mutant_root": "/mnt/c/Users/Tesla/AppData/Local/Temp/claude/C--Users-Tesla/372a2d1f-acbe-4b57-a148-eeae3fe1d729/scratchpad/v2mut",
+ "mutant_root": "<home>/AppData/Local/Temp/claude/C--Users-<user>/372a2d1f-acbe-4b57-a148-eeae3fe1d729/scratchpad/v2mut",
  "undetected_arms": [
   "m1",
   "m4"

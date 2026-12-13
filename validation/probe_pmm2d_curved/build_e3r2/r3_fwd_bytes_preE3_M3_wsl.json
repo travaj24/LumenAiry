@@ -215,7 +215,7 @@
   "python": "3.12.3",
   "numpy": "2.4.6",
   "jax": "0.10.2",
-  "lumenairy": "/mnt/c/tmp/e3r2_preE3/lumenairy/__init__.py",
+  "lumenairy": "<scratch>/e3r2_preE3/lumenairy/__init__.py",
   "platform": "linux",
   "build": "wsl"
  }

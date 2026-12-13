@@ -2,8 +2,8 @@
 for the whole session (the verifier's mutation matrix).  Select it with
 ``VE1_MUT``:
 
-  cd /c/tmp/lum_vcurved_e1 && VE1_MUT=tau_J OMP_NUM_THREADS=1 ... \
-    PYTHONPATH="C:/tmp/lum_vcurved_e1;C:/tmp/lum_vcurved_e1/validation/probe_pmm2d_curved/verify_e1" \
+  cd <scratch>/lum_vcurved_e1 && VE1_MUT=tau_J OMP_NUM_THREADS=1 ... \
+    PYTHONPATH="<scratch>/lum_vcurved_e1;<scratch>/lum_vcurved_e1/validation/probe_pmm2d_curved/verify_e1" \
     python -m pytest -p ve1_mutplugin tests/unit/test_pmm2d_staggered_curved_e1.py ...
 
 Kinds: every ``_ve1mut.KINDS`` defect, plus

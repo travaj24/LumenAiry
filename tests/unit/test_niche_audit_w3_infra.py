@@ -794,8 +794,12 @@ print(json.dumps(failed))
 def _measure_asm_first_call(n_grid, dtype):
     """Fresh-interpreter cold first-call peak, steady-state peak, estimate
     and the list of modules the first call imported."""
+    # the tree under test first on the child's path (not the cwd, not an
+    # installed package)
+    from tests.support.syspath_guard import tree_child_env
     proc = subprocess.run(
         [sys.executable, '-c', _A6_CHILD, str(n_grid), dtype],
+        env=tree_child_env(),
         # stdin named explicitly (WP-A15a section 2.10): under pytest's
         # default fd-capture a spawn that names SOME but not ALL of the
         # three stdio streams raises OSError [WinError 6] on Windows,
@@ -821,8 +825,12 @@ def _measure_first_call_import_bytes(n_grid, dtype, modules):
     up like ``_A6_CHILD``, and the names whose import raised (see
     ``_A6_IMPORT_CHILD``)."""
     import json
+
+    # the same tree as ``_measure_asm_first_call``'s child
+    from tests.support.syspath_guard import tree_child_env
     proc = subprocess.run(
         [sys.executable, '-c', _A6_IMPORT_CHILD, str(n_grid), dtype],
+        env=tree_child_env(),
         input=json.dumps(modules), capture_output=True, text=True,
         timeout=600)
     assert proc.returncode == 0, proc.stderr[-2000:]
@@ -1247,7 +1255,7 @@ class TestA6EstimateAsmMemory:
 
     def test_estimate_sim_memory_still_lens_driven(self):
         """The re-derivation must not flip the documented driving step of
-        the design-119 reference point."""
+        the design-maple reference point."""
         d = la.estimate_sim_memory(16384, 'complex64', ray_subsample=8,
                                    itemized=True)
         assert d['driving_step'] == 'lens'

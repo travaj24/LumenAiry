@@ -1,7 +1,7 @@
 <!-- lumenairy-history-doc
 module: lumenairy/propagators/carrier.py
-ast_sha256: b9dc42dbbbafc04330423e8de0238e723595c8fcb3240f25a41a5aba47759320
-token_sha256: ff94815b420fea7b3a2738ae2339b87595ac660b4b5a32a87fc0e46b6825ca1e
+ast_sha256: e8b85579d5741734f16108236850aa532d661484bc12b764bcc7b27dfa0c6ce0
+token_sha256: 2eae147c48a1256c592b7e9caebab7fc8a0dc377991fe6808dc12dbd28008a9c
 pre_relocation_lines: 11602
 recorded_by: WP-A17 (audit AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11, finding P2-4 / sec. 14 V6)
 checker: tests/unit/test_audit2609_a17_history_relocation.py
@@ -25,7 +25,85 @@ re_recorded: 2026-09-20 -- 5.49.0 integration merge: WP-C5 round 2 (replica_fill
 re_recorded: 2026-09-20 -- 5.49.0 integration merge: WP-C3 round 2 (transport='collins' default with the resolving readout, the flat-reference fallback, the stop-plane keys selecting the Sziklas readout, the standoff readout's transport= keyword) merged onto the C4 x C5 carrier.py; the merged module is the union of the three branches
 re_recorded: 2026-09-20 -- WP-C3 round 3 (maintainer decision 2026-09-20): carrier_referenced_focus_readout's transport default moves from 'sziklas' to 'collins', so its internal standoff leg takes the quadrature measured at relative L2 4.7340e-05 against a converged dense separable Fresnel oracle where the co-moving one reads 2.4049 (0 of 30 refusals against 7 of 30 over five geometries x six standoffs).  Five of the 103 archive-to-archive keys move, all five this readout's own, 0 ok->raise, and two that RAISED the containment refusal now return; the 192-cell ordinary-chain census is unchanged (192/0/0, both builds) because the chain names transport= on its readout at both call sites; transport='sziklas' reproduces the pre-flip bytes on 103 of 103 keys on both builds.  The round-2 transport paragraphs are also moved out of the mft_method entry they were indented under, and the in-code comment above the leg (VERIFY-WP-C3 ROUND 2 defect V2) now agrees with the shipped default
 re_recorded: 2026-09-21 -- 5.49.0 CI: the focus readout hands its mft_method to the Collins standoff leg it now takes by default, so a caller naming a route is answered by that route on the first transform too (test_c4_round2_mft_method caught the omission on the matrix)
+re_recorded: 2026-12-04 -- perf/traced-pipeline: readout prefix/zoom split + multi-window readout (code motion), threaded row-band evaluation of elementwise phase builders (bit-identical), narrowed two broad excepts
+re_recorded: 2026-12-05 -- refactor 1a: numerics fingerprint instrumentation (records_numerics decorator on public entry points, guard/substitution/resolution notes, FFT backend counters)
+re_recorded: 2026-12-05 -- refactor 1b: refusing guards (multi-congruence detector C at every group, stationary-phase launch refusal, source-window refusal, announced retrace cap / exact n_fine_retrace, on_aliased / on_aperture_beam fatal, real_lens element key validation, pyFFTW import fallback)
+re_recorded: 2026-12-05 -- refactor 1b audit: residual-spread and congruence detectors read y increments per dy (anamorphic leg)
+re_recorded: 2026-12-05 -- refactor 1b: detector D (spatially separated congruences) joins the multi-congruence verdict
+re_recorded: 2026-12-05 -- refactor 1a review fixes: guard verdicts recorded whatever the disposition, worker records adopted, pyFFTW probe cached, material tables readable in one place; no numerical change (bitwise identical on 11 cases)
+re_recorded: 2026-12-05 -- merge of the 1a review fixes into refactor 1b (union of both branches); 1b: multi-chain worker clamp prices the probe-measured fine grid, inverse-map probe Newton verdicts recorded separately, per-tile local de-chirp in the congruence detector, ray-fit residual record
+re_recorded: 2026-12-05 -- refactor 1b, conventions audit: field-kind guard on the two focus readouts (#4), odd-N refusal in the tangent-facet remap and one pixel-centre convention in the fga estimators (#11), dy honoured by the GBD sampling helpers (#16)
+re_recorded: 2026-12-05 -- refactor 1b, conventions audit #2: every chain / multi-chain result states grid_centre (lab position of its centre pixel) and frame, recorded in the fingerprint
+re_recorded: 2026-12-05 -- beam-position guard for decentred carriers (check_carrier_beam_position): chain entrance and every stage, on_carrier_frame default 'error', carrier_frame_frac 0.005
+re_recorded: 2026-12-05 -- merge of fix/fastpath-field-curvature (frame guard: refuse a field whose beam is not where its decentred carrier says) into the integration branch
+re_recorded: 2026-12-05 -- merge of the integration head (decentred-carrier frame guard) into refactor 1b; 1b: apply_real_lens_traced_multi checks each emitter field against its own carrier on both paths, prepare_real_lens_traced's probe field skips the frame check
+re_recorded: 2026-12-05 -- beam-position guard: signature bar 0.005 + gross bar 0.25; stage checks gross-only; chain elements skip the element check
+re_recorded: 2026-12-05 -- merge of fix/fastpath-field-curvature (D1 ring fill, D3 one complex resampler, D4 residual pre-upsample, refined frame guard) into refactor 1b; the fit-residual check stays the per-call guard on_poly_fit_residual
+re_recorded: 2026-12-05 -- refactor D8: propagate_traced_carrier_chain and _multi take a LaunchedBeam whole (envelope, pitch, carrier); dx optional, r_in default None (= inf); a bare LaunchedBeam envelope is refused; the 2-D field guard stays first and inspects the beam's envelope; no numerical change for bare-array calls
+re_recorded: 2026-12-05 -- beam-position guard helper made private (_check_carrier_beam_position)
+re_recorded: 2026-12-05 -- 2026-12-05 -- merge of fix/fastpath-field-curvature (audit D1 ring fill, field-independent quintic residual transport, displaced remap bilinear default, private beam-position helper) into the integration branch
+re_recorded: 2026-12-05 -- merge of the integration head (fixed-order quintic residual transport, private beam-position helper) into refactor 1b
+re_recorded: 2026-12-05 -- refactor 1b: field-kind guard decides by aliasing first (an aliased full field is not an envelope), curvature second
+re_recorded: 2026-12-05 -- focus readout carries the Collins standoff leg's per-axis pitch and radius (was [0] of both: elliptical-beam power error); chain re-references a per-axis (R_x, R_y) envelope to R_x exactly instead of dropping R_y
+re_recorded: 2026-12-05 -- chain plain final leg carried in the sphere frame (conversion to the parabola at the output, CHAIN_FINAL_LEG_SPHERE_FRAME), as the gap legs already were
+re_recorded: 2026-12-05 -- 2026-12-05 -- merge of fix/fastpath-field-curvature (per-axis Collins legs kept, chain final leg sphere-referenced, forward-Newton ring fill, residual-guard spline fallback from the full traced map) into the integration branch
+re_recorded: 2026-12-05 -- merge of the integration head (debug fallback / forward ring fill / final-leg sphere frame / per-axis Collins legs, invariants) into refactor 1b
+re_recorded: 2026-12-05 -- refactor 1b: on_final_leg_focus -- the plain final leg near / past a converging carrier's focus refuses where its predicted field error (empirical model in NA, distance to focus and fraction of the way) exceeds 3e-2
+re_recorded: 2026-12-05 -- restore the line break lost in _collapse_astigmatic_reference (no behaviour change)
+re_recorded: 2026-12-05 -- 2026-12-05 -- merge of fix/fastpath-field-curvature (stationary-phase launch slope samples span the step, beam fit disc; GPU ring on the host; switches registered; ring engagement recorded; screen-model chief-ray check) into the integration branch
+re_recorded: 2026-12-05 -- merge of the integration head (numerics record 1c, config-block order, stationary-phase launch slope span and beam fit disc, GPU ring on host) into refactor 1b
+re_recorded: 2026-12-06 -- refactor 1b: on_input_sampling -- an input whose phase its grid does not resolve (over 1 % of its power at phase advances >= 0.5 pi rad/px, the smaller of the phase-step and per-axis spectral readings of the residual with the carrier and global tilt removed) is refused at the traced element and chain entry points
+re_recorded: 2026-12-06 -- the chain hands its multi-congruence policy to its element calls (one-congruence check: 'error' -> 'error', 'warn'/'ignore' -> launch off, recorded)
+re_recorded: 2026-12-06 -- final_leg='auto' also routes exact when the paraxial read-out's dropped phase at the field's support radius exceeds 0.01 wave; the direct paraxial read-out refuses such a field
+re_recorded: 2026-12-06 -- paraxial read-out phase at the support radius measured, recorded and warned on every chain read-out and direct call; registered switch (default off) routes 'auto' exact on it
+re_recorded: 2026-12-06 -- paraxial read-out measurement from the field's angles: k z (theta^4/8 + theta^6/16) per sample (carrier slope + envelope direction), power-weighted, piston removed, rays outside the tile excluded; non-finite fields reported; strided (cost); route-decision numbers on their own keys
+re_recorded: 2026-12-06 -- paraxial read-out measure: step-spanning low-passed direction, tile landing flags (partial / not measurable), tilted-carrier cubic term in quadrature
+re_recorded: 2026-12-06 -- paraxial read-out: hard amplitude edge flagged (prediction a lower bound); unmeasurable stage values recorded as None
+re_recorded: 2026-12-06 -- merge of fix/fastpath-field-curvature (paraxial read-out phase measured, recorded and warned; FINAL_LEG_PARAXIAL_PHASE_ROUTE registered, default off; chain hands its multi-congruence policy to the one-congruence check) into the integration branch
+re_recorded: 2026-12-06 -- merge of the integration head (one-congruence check, paraxial read-out measurement) into refactor 1b: the chain hands the element its one-congruence policy and keeps the input-sampling hand-off; final-leg focus guard and paraxial read-out measurement both kept
+re_recorded: 2026-12-06 -- refactor 1b review condition 1c: congruence refusal messages state the measurement, then the readings (a second beam; a field damaged upstream, GAP-FOCUS), then the keyword
+re_recorded: 2026-12-06 -- refactor 1b review condition 6: non-finite input refused at the entry (count and first index); the multi element's per-emitter frame check reads y with dy
+re_recorded: 2026-12-07 -- refactor 1b: one explicit fit_route record per traced call (newton_fit states the forward fit built); the fine re-trace is labelled as such; record only, no numerical path
+re_recorded: 2026-12-07 -- refactor 1b review: a non-finite carrier (NaN radius, NaN / infinite tilt or offset) is refused at the element, multi element and chain entries, naming the carrier; chain docstring states what 'ignore' does to the elements' check
+re_recorded: 2026-12-07 -- merge of the debug branch: 05c10054 and e1054bdb add an exact sphere-frame leg for untilted sphere-frame gap and final legs, 5a95e9af adds a caustic-sized focus-crossing bridge; both sit behind module switches that default to False (CHAIN_EXACT_SPHERE_LEG, CHAIN_BRIDGE_FIX), so no default result changes; the same merge brings the screen-model chief-ray measurement in _screen_check.py
+re_recorded: 2026-12-07 -- s1-pool-start: the multi-chain worker pool uses the bounded-start spawn context (lumenairy._pool_start); a worker that never started falls back to the serial path (bit-identical) with one warning and one pool:congruence_workers record; a worker that died after starting raises as before with the death and exit code named; healthy pools unchanged
+re_recorded: 2026-12-07 -- s1-gap-guard (record only): per-leg gap record (Q_eff, walk number N_w, z, z_eff, gap-start pitch) on every inter-group gap and the final leg; spread measured on every gap; no guard, results unchanged
+re_recorded: 2026-12-08 -- s1-gap-guard: per-leg gap guards (envelope spread against F(N_w) = min(0.80, 0.65 N_w^-0.11) with warning at 0.85 F; Q_eff warn 0.05 / refuse 0.15; focus-in-gap W_rms 0.03 waves), knobs on_gap_spread / on_gap_q_eff / on_gap_focus, envelope rms-wavefront estimator
+re_recorded: 2026-12-08 -- s1-gap-guard review: a final leg past its carrier's focus is recorded and judged by the spread guard in full, Q_eff only warns there above 0.15 (upper estimate); Q_eff messages name the law as an upper estimate
+re_recorded: 2026-12-08 -- s1-gap-guard: a refused gap leg's record (reading, bounds, verdicts, refused_by, dispositions) is written to the numerics record before the exception is raised; no bound, message or decision order changed
+re_recorded: 2026-12-08 -- merge of the integration head (bounded worker start for the multi-chain pool) into the gap-guard package: the module holds both sides' code; no further change
+re_recorded: 2026-12-08 -- s1-gap-guard review: the Q_eff message states the law as a central estimate with its measured range; notes give the measured cases, the spread bound's guarantee (field and wing; intensity reported) and stage-4 notes
+re_recorded: 2026-12-08 -- gap guards review fixes: one envelope-spread estimator at every grid size (banded 99.9 % spectral radius, no size fallback); self-check forwards every argument; bounded W_rms fit; crossing inter-group gaps get the crossing Q_eff rule; non-finite Q_eff recorded as not judged
+re_recorded: 2026-12-09 -- final-leg focus guard models the route the leg takes: leg route decision moved into _collins_leg_plan (shared by the leg and the guard), per-route error models, route keys on the guard record and the last stage
+re_recorded: 2026-12-10 -- final-leg focus guard recalibrated: beam-fill tf past-focus model with floor, stated low-NA bridge hand-off rule, ends-on-focus reason, leg-plan identity check (radii compared as floats); one baseline move, recorded twice in that commit and merged here
+re_recorded: 2026-12-10 -- s1-readout-guards: an empty readout window is refused under replica_fill='zero' (all three readout callers); the single chain records and disposes its readout capture through the multi chain's shared verdict (on_readout_clip, readout_capture_tol); a stop-plane evanescent-power wrap witness withholds the containment reading and refuses a wrapped stop plane; record-and-warn unwrapped-centre arm and low-side window-energy check under their own fingerprint labels (knob unchanged: on_focus_containment); K1 route bar with 1e-9 relative slack; the paraxial estimate reports itself invalid past its wrapped-increment range; the fields of three full-size multi-congruence tiles bitwise unchanged
+re_recorded: 2026-12-10 -- s1-readout-guards r2: the one-step readout route takes an explicit saturation condition on the K1 angle term (_collins_readout_route, reason 'angle_saturated'; the 1e-9 tolerance is on the space term only) and the Kelly K1 sampling guard reports a saturated angle term at K1 <= 1 under its own label (collins_angle_saturated); both through _collins_angle_saturated
+re_recorded: 2026-12-10 -- s1-readout-guards r2: the readout's angle saturation is measured whenever K1 is read and recorded beside the route reason (readout_route_angle_saturated), also when the reason stays 'k1'
+re_recorded: 2026-12-10 -- s1-readout-guards r2: a readout refusal on transport collins names its route, reason, K1 and angle saturation in its message; the angle saturation is also measured when a Sziklas-only key chooses the route
+re_recorded: 2026-12-11 -- s1-readout-guards: one K1 predicate applied by the readout route and the Kelly guard (_collins_k1_over_bar, each to its own K1; the 1e-9 absorbs float rounding of BOTH K1 terms, which corrects the space-term-only wording of an earlier line); an out-of-range paraxial estimate is refused under error and routed exact; the phase-increment readings go through one kernel (_phase_increment_sums) and the spectral ones through one angular power spectrum (_angular_power_spectrum); the stop-plane witness is decided exactly without a transform on blind grids; one exit-box transform per route decision (_collins_box_memo); an empty readout window is refused under replica_fill='zero' whatever on_replica says, its message stating the window centre and half-width, the measured half-period, the predicted beam landing and that centre_out is absolute
+re_recorded: 2026-12-11 -- s1-readout-guards r4: one empty readout window no longer aborts a multi-chain or frames call (that congruence or frame is reported not measured, clipped 1, with the clip warning); a NaN K1 on either axis is over the bar at both sites; the wrap risk keeps the pair-minimum power weight; the empty-window message names the absolute centre, the residual and the prediction's validity; the stop-plane witness is taken under every on_focus_containment
+re_recorded: 2026-12-11 -- s1-readout-guards r5: the exact readout's empty-window refusal quotes centre_out and centre in the coordinates of the grid it was handed instead of calling them absolute (message text only)
 re_recorded: 2026-12-08 -- _is_traced reads sys.modules before importing jax: no tracer exists before jax is imported, so a NumPy field no longer makes the carrier propagators import jax
+re_recorded: 2026-12-11 -- merge of main into the integration line: _is_traced reads sys.modules before importing jax (main, 2026-12-08) joins the readout-guards and earlier refactor changes
+re_recorded: 2026-12-12 -- merge of the integration head into the gap-guard package: the gap legs' spread reads the one angular power spectrum (_angular_power_spectrum, one-array 2-D transform with a band form) at every grid size; the wrap witness keeps its 2-D size limit as _WRAP_WITNESS_SPECTRAL_MAX_N; _phase_increment_pairs is the one phase-increment primitive under _phase_increment_sums (options only the removed spread route used are gone) and _envelope_wrms_waves (lattice radius from _gap_amp_radius(step=k)); gap-leg records name the route each leg takes; one focus-landing remedy text.  Bitwise equal on every captured call of the changed kernels
+re_recorded: 2026-12-12 -- gap Q_eff message, docstring and calibration comment quote the measured hard-clipped range 0.115-0.219 x Q_eff (was 3-8x lower, a bilinear-upsample artefact); one comment on the sub-lattice radius call
+re_recorded: 2026-12-12 -- gap guards: a leg ending exactly on its carrier focus is scoped as a focus landing (spread bound F(N_w) is 0 at N_w = inf); the final-leg focus guard judges it
+re_recorded: 2026-12-12 -- s1-landing-frame: a sphere-frame leg landing within 3 zR of its carrier's focus is re-referenced to the beam's wavefront radius R_eff = R_out + zR^2/R_out before the exact-sphere conversion, which acted at R_out (up to 56 % field error near a focus); a tilted carrier inside that gate is refused by the new on_landing_frame_tilt knob
+re_recorded: 2026-12-12 -- s1-landing-frame: the landing-frame keys are planned on every leg record before the leg runs (_landing_frame_plan), so a record written before a refusal equals the record of the same leg run with the guard at 'warn'; the post-leg step only settles legs planned inside the gate
+re_recorded: 2026-12-12 -- merge of the gap-guard head into the landing-frame package: the gap guards' focus-landing scope (a leg ending exactly on its carrier focus) joins the landing-frame re-reference; no other code change
+re_recorded: 2026-12-12 -- s1-landing-frame: the landing-frame plan measures the entering beam radius itself (_envelope_amp_radius on the leg's input envelope) instead of reading the gap guards' record, so switching or neutralising a guard never changes a field; a leg ending exactly on its carrier focus (R_out = 0) records 'not applied: ends on the focus'
+re_recorded: 2026-12-12 -- s1-gap-guard R1: a leg ending exactly on its carrier focus is judged per axis and refused with its own reason (inter-group gap by on_gap_focus, final leg by on_final_leg_focus on every route and for a diverging carrier's virtual focus; the transfer-function step refuses it under any knob); the not-judged Q_eff verdict and the spread message's focus-landing remedy removed; the clipped-beam Q_eff ratio re-measured (0.20-0.32)
+re_recorded: 2026-12-12 -- merge of the gap-guard round-3 head into the landing-frame package: per-axis focus-landing scope (ends_on_focus) and its refusals join the landing-frame plan; one focus-landing remedy text; no other code change
+re_recorded: 2026-12-12 -- s1-landing-frame: the R_eff step, its zR estimate and zR gate are replaced by the exact-transfer output conversion (_exact_transfer_conversion: tan -> sin remap of the focal spectrum, its Jacobian and the exact transfer, through a Kaiser-Bessel type-2 NUFFT) on legs within CHAIN_LANDING_FRAME_GATE_WAVELENGTHS of the focus whose output is sampled and whose input lies 3x farther away; those legs run on the paraxial envelope kernel; tilted carriers keep the real-space conversion with an exact-transfer check judged by on_landing_frame_tilt; _BRIDGE_RAN thread-local
+re_recorded: 2026-12-12 -- s1-followup: the tf hard refusal of a leg ending on the focus is restricted to a scalar carrier and named in the gap record (refused_by); the final-leg focus guard flags a prediction outside the fitted beam-fill range and quotes no number above 1; condition texts re-measured (rule probe legs stored, the B1 gap measured on the relay)
+re_recorded: 2026-12-12 -- merge of the integration head ef4e6147 into the landing-frame package: the transfer-function on-focus refusal for scalar carriers only and the flagged extrapolated final-leg predictions join the exact-transfer conversion; no other code change
+re_recorded: 2026-12-12 -- landing frame: memory-bounded conversion, budget check, bridged legs, odd lattices, warning
+re_recorded: 2026-12-12 -- landing frame: warning stacklevel walks out of the package; hand-off comment
+re_recorded: 2026-12-12 -- s1-hygiene: the empty-window refusal's landing step catches only ValueError / TypeError / IndexError / ArithmeticError (was except Exception); one comment reworded so it is not read as a deferred fix
+re_recorded: 2026-12-12 -- merge of the hygiene head bea3c8be into the landing-frame package: the narrowed except in _fill_readout_replicas and the reworded comment join the exact-transfer conversion; no other code change
+re_recorded: 2026-12-12 -- landing frame: memory fallback through on_ram_cap, second run excluded from the record per thread, second-run refusals and declined hand-offs keep the base output, error estimate (not a bound), focal-field wrap check
+re_recorded: 2026-12-12 -- landing frame: one chain call site in the multi orchestrator's run helper (probe quieting as a context)
+re_recorded: 2026-12-13 -- project-wide name change: identifiers and string literals renamed, no logic change
 -->
 
 # Version history -- `lumenairy/propagators/carrier.py`
@@ -95,7 +173,7 @@ a condensed why-comment; those are noted per block below as *Left in the source*
 | L6162-6168 | `_group_chief_transfer` | what the lumped-ABCD predictor left on the D1 relay |
 | L6228-6241 | `_shift_envelope` | the raw-pocketfft site, and the lapsed numpy-1.x promotion premise |
 | L7079-7086 | `DOE chain entries (niche D4)` | the hand-split / hand-fold workflow a DOE entry replaced |
-| L7154-7161 | `DOE chain entries (niche D4)` | "an earlier revision of this note cited a 5.5x pitch split for design 121" |
+| L7154-7161 | `DOE chain entries (niche D4)` | "an earlier revision of this note cited a 5.5x pitch split for design willow" |
 | L8097-8104 | `propagate_traced_carrier_chain` | how the hand-written repro script relates to the orchestrator |
 | L8945-8962 | `propagate_traced_carrier_chain` | the v5.29 default flip and the P2 aperture:beam cliff guard |
 | L9732-9737 | `propagate_traced_carrier_chain_multi (niche D2)` | the v5.28 multiplexed-fan incident, again |
@@ -269,9 +347,9 @@ a condensed why-comment; those are noted per block below as *Left in the source*
 #: (its "window 77.5 % -> 7.1 %" is the spot walking out of a narrow readout,
 #: which the same paragraph says), and the conversion has been the shipped
 #: default since v5.29.  Re-derived in
-#: ``docs/audits/D121_FINAL_CLOSURE_2026_08_02.md`` S4.
+#: ``docs/audits/D_WILLOW_FINAL_CLOSURE_2026_08_02.md`` S4.
 #:
-#: Measured on design 121 (six post-DOE groups, ``ray_subsample=4``,
+#: Measured on design willow (six post-DOE groups, ``ray_subsample=4``,
 #: ``RN=1024``), EE3 against the exact-ray + Rayleigh-Sommerfeld oracle at the
 #: chain's group-5 exit, read out against the exact eikonal:
 #:
@@ -300,7 +378,7 @@ a condensed why-comment; those are noted per block below as *Left in the source*
     ``r_safe = (|R|^3 * lambda / dx)^(1/3)`` -- the radius beyond which the
     DIFFERENCE term itself exceeds the grid's Nyquist slope, so a whole-grid
     swap would scatter aliased guard-band junk into the beam (measured: the
-    tapered and whole-grid conversions agree to 4 digits on the design-121
+    tapered and whole-grid conversions agree to 4 digits on the design-willow
     stages, i.e. the guard band truly carries nothing, while the untapered
     swap breaks a coarse chain).  ``w_beam`` (optional) enables a warning when
     the taper reaches into the beam (``r_safe < 2*w_beam``), where the
@@ -312,7 +390,7 @@ a condensed why-comment; those are noted per block below as *Left in the source*
 *Left in the source:* the one fact a caller still needs -- the taper is off, and turning it back on costs a measured 1.41 EE3 points on a tilted congruence.
 
 ```text
-    **The taper's mixed-convention skirt is a MEASURED NULL on design-121
+    **The taper's mixed-convention skirt is a MEASURED NULL on design-willow
     ON AXIS -- and a measured 1.41 EE3 POINTS on a tilted congruence.**  Read
     the two paragraphs below together; the first was validated on axis only and
     said so nowhere until 2026-07-31.
@@ -321,7 +399,7 @@ a condensed why-comment; those are noted per block below as *Left in the source*
     attributed "the residual 9 % of Strehl beyond r > 1.5 w" partly to this
     skirt; direct measurement refutes that.  Scaling ``r_safe`` by 1.5 and by
     INFINITY (T == 1, i.e. the whole-grid swap with no taper at all)
-    reproduces the shipping design-121 result to the digit -- **at-plane
+    reproduces the shipping design-willow result to the digit -- **at-plane
     3.650 um / 87.3 / 99.3 and best focus 3.550 um / EE3 89.57 / EE6 99.26,
     all of them ON-AXIS metrics** -- in all three runs.  Two reasons: (i) the
     conversion and its inverse are POINTWISE, so ``env = E*exp(-ikS)`` is exact
@@ -336,7 +414,7 @@ a condensed why-comment; those are noted per block below as *Left in the source*
     ``apply_real_lens_traced``'s ``remap_sampling``).
 
     *Off axis (2026-07-31, docs/audits/APPROXIMATION_AUDIT_POST_C6_2026_07_31
-    S2).*  On design 121's WORST DOE order, (-4,-2) at 51.5 mrad, measured end
+    S2).*  On design willow's WORST DOE order, (-4,-2) at 51.5 mrad, measured end
     to end through the exact readout against the landed niche-C6 launch:
 
         r_safe x 0.5     dEE3  -41.62   (EE3 46.15 %, P_tile -23.06, 2 fold
@@ -383,7 +461,7 @@ a condensed why-comment; those are noted per block below as *Left in the source*
     8192-16384 square.  Every other transform in the library goes through the
     :func:`_fft2` / :func:`_ifft2` dispatcher (pyFFTW with a cached plan and
     ``FFTW_THREADS`` threads, scipy.fft next, numpy last), so this site was the
-    only large FFT paying a single core.  MEASURED on the design-121 fan order
+    only large FFT paying a single core.  MEASURED on the design-willow fan order
     at ``n_fine_cap=8192``: the raw-pocketfft leaves under this function were
     2.51 % of the order's wall and the whole function 3.69 %.
 ```
@@ -433,7 +511,7 @@ a condensed why-comment; those are noted per block below as *Left in the source*
 
 ```text
 # The failure this exists for is a PLAUSIBLE-LOOKING WRONG ANSWER.  At v5.28
-# the design-121 32-order Dammann fan was pushed through
+# the design-willow 32-order Dammann fan was pushed through
 # :func:`propagate_traced_carrier_chain` MULTIPLEXED and produced a populated,
 # credible-looking frame lattice whose per-frame power was scrambled
 # (0.47 +/- 0.51 % against a design 2.78 %/frame, uniformity ~0.996).  Nothing
@@ -447,7 +525,7 @@ a condensed why-comment; those are noted per block below as *Left in the source*
 *Left in the source:* nothing here: the sqrt(dx) law above and the canonical table below are the derivation, and they say why the raw reading cannot be used.
 
 ```text
-# The pre-canonical gate was therefore SILENT on design 121's own 32-order fan
+# The pre-canonical gate was therefore SILENT on design willow's own 32-order fan
 # at dx0 = 0.25 um / N = 8192 -- the exact production condition roadmap P4
 # names as the original F-B evidence matrix's worst row -- while the multiplexed
 # answer stays 36-86 % wrong by the linearity oracle at every pitch.  Detector A
@@ -480,7 +558,7 @@ a condensed why-comment; those are noted per block below as *Left in the source*
 # and was over-conservative rather than unsafe.  The two concrete verdicts it
 # reported still stand on the re-measurement: the 8x8 +-23 fan sits ON the
 # cutoff with no margin either way and is not reliably caught (though because
-# its SPAN lands there, not its spacing), while the design-121 8x4 fan at
+# its SPAN lands there, not its spacing), while the design-willow 8x4 fan at
 # +-46 / +-23 mrad reads 1.65e-2 / 1.82e-2 / 1.87e-2 and clears by ~2x at every
 # pitch.  That boundary is pinned by
 # ``test_the_documented_detection_floor_is_a_pinned_boundary`` so a future
@@ -498,7 +576,7 @@ a condensed why-comment; those are noted per block below as *Left in the source*
 # then the reconstructed field alongside the exact-sphere phasor, then the
 # Bluestein zoom's own workspace" -- and that model is 4.0x OPTIMISTIC.  The
 # leg does not hold four arrays.  MEASURED by a live big-ndarray census walked
-# from ``sys._current_frames()`` at the peak plateau of one design-121 order
+# from ``sys._current_frames()`` at the peak plateau of one design-willow order
 # (``RN=1024, RS=4, NFC=16384, WF=4.0, TILE=1024, DXO=0.2 um``, exact final
 # leg, serial Newton, ``set_max_ram(105)`` so the grid choice is
 # deterministic), at ``n_fine = 16384`` where one complex128 grid is 4.295 GB:
@@ -540,7 +618,7 @@ a condensed why-comment; those are noted per block below as *Left in the source*
 # v5.33.3 (docs/audits/FIX_PERF_PARALLEL_2026_08_10.md sec 3) -- 16 -> 20,
 # RE-DERIVED FROM A SCALING MEASUREMENT rather than from a census, because a
 # census counts arrays at ONE grid and cannot separate what scales from what
-# does not.  Peak RSS of a design-121 order was sampled at 1 Hz over the whole
+# does not.  Peak RSS of a design-willow order was sampled at 1 Hz over the whole
 # process at THREE fine grids on this branch, everything else pinned
 # (``RN=1024 RS=4 NW=1 DXO=0.2 um NOUT=8192 TILE=1024 WF=4.0 LEG=auto``,
 # ``ram_budget=inf`` so the grid choice is the one asked for):
@@ -652,11 +730,11 @@ a condensed why-comment; those are noted per block below as *Left in the source*
 
 ### L5128-5135 -- `_PARAXIAL_BASE_BYTES` -- the first cut that charged the exact leg's floor to a paraxial worker
 
-*Left in the source:* the reason a SECOND floor exists: the exact leg's is a design-121-class exact-leg figure, and a paraxial worker builds no fine grid.
+*Left in the source:* the reason a SECOND floor exists: the exact leg's is a design-willow-class exact-leg figure, and a paraxial worker builds no fine grid.
 
 ```text
 # ``_FINE_GRID_BASE_BYTES``'s envelope note says in as many words that it is a
-# design-121-class EXACT-leg figure.  The first cut charged it to every worker
+# design-willow-class EXACT-leg figure.  The first cut charged it to every worker
 # anyway, including ``final_leg='paraxial'`` workers, whose whole point is
 # that no fine grid is built: on a box with 16 GB free that took a paraxial
 # multi-congruence run from 21 approved workers to ONE, on the strength of a
@@ -674,7 +752,7 @@ a condensed why-comment; those are noted per block below as *Left in the source*
         audit's two UNSAFE rows.  This grid's size is quadratic in
         ``window_factor`` (its window is ``window_factor * w_exit``) and until
         now NOTHING bounded it but the RAM clamp, whose cost model was 4.0x
-        optimistic.  MEASURED on the design-121 production order: ``wf = 4``
+        optimistic.  MEASURED on the design-willow production order: ``wf = 4``
         gives ``N_fine`` 8192 (4.295 GB/array) and ``wf = 7`` gives 16384 --
         4x the memory for the same physics.  ``propagate_traced_carrier_chain``
         forwards its ``focus_readout['n_fine_cap']`` (default 16384) here, so
@@ -715,7 +793,7 @@ a condensed why-comment; those are noted per block below as *Left in the source*
     # ``window_factor`` (the window is ``window_factor * w_exit``), so the ONLY
     # thing between it and an OOM was the RAM clamp -- whose cost model was
     # itself 4.0x optimistic (see ``_FINE_GRID_WORK_ARRAYS``).  MEASURED on the
-    # design-121 production order: ``wf = 4`` lands N_fine = 8192 (4.295 GB per
+    # design-willow production order: ``wf = 4`` lands N_fine = 8192 (4.295 GB per
     # working array) and ``wf = 7`` lands 16384, i.e. 4x the readout's memory
     # for the same physics, with nothing bounding it.  The exposure was latent
     # rather than realised at the two configurations the audit measured, which
@@ -743,7 +821,7 @@ a condensed why-comment; those are noted per block below as *Left in the source*
     FFT BACKEND (FIX_PERF_ROUND2_2026_08_10 item 4a).  The transform pair was
     RAW ``np.fft``, i.e. single-threaded pocketfft, and it runs on the exact
     leg's FINE grid through :func:`_crop_about_centre` -- MEASURED at 1.37 % of
-    a design-121 fan order's wall at ``n_fine_cap=8192``, which made it the
+    a design-willow fan order's wall at ``n_fine_cap=8192``, which made it the
     second-largest raw-``np.fft`` site after
     :func:`_fourier_upsample_crop`.  Same dispatcher, same accuracy statement
     (bounded at FFT round-off, NOT bit-identical -- see that function's note
@@ -771,18 +849,18 @@ a condensed why-comment; those are noted per block below as *Left in the source*
 # the PRE-DOE angle.
 ```
 
-### L7154-7161 -- `DOE chain entries (niche D4)` -- "an earlier revision of this note cited a 5.5x pitch split for design 121"
+### L7154-7161 -- `DOE chain entries (niche D4)` -- "an earlier revision of this note cited a 5.5x pitch split for design willow"
 
-*Left in the source:* the corrected fact, stated once: design 121's DOE is in collimated space, so the near-focus corner does not apply to it.
+*Left in the source:* the corrected fact, stated once: design willow's DOE is in collimated space, so the near-focus corner does not apply to it.
 
 ```text
-# NOTE, corrected 2026-07-28: design 121 is NOT such a design.  Its DOE sits
+# NOTE, corrected 2026-07-28: design willow is NOT such a design.  Its DOE sits
 # in COLLIMATED space -- measured R = +703591.2 mm (703.6 m, diverging) at
 # the pre-DOE group exit -- so one 58.5393 mm step and a 51.5393 + 7.0000 mm
 # pair land on the SAME co-moving pitch (51.23386 um, ratio 1.000000) and
 # agree to max|dE|/max|E| = 2.1e-11.  An earlier revision of this note cited
-# a 5.5x pitch split for design 121's own leg; that number belongs to the
-# near-focus corner in (2), not to this design.  For the 121 the operative
+# a 5.5x pitch split for design willow's own leg; that number belongs to the
+# near-focus corner in (2), not to this design.  For the willow the operative
 # reason is (1).
 ```
 
@@ -791,14 +869,14 @@ a condensed why-comment; those are noted per block below as *Left in the source*
 *Left in the source:* the fact that the two are different models under the shipping defaults, and which options reproduce the script.
 
 ```text
-    ``validation/repro_traced_carrier_121/carrier_chain_121.py`` is the hand-
+    ``validation/repro_traced_carrier_willow/carrier_chain_willow.py`` is the hand-
     written form of that pattern.  NOTE (v5.29): the two agree only with the
     LEGACY options -- ``carrier_reference='parabola'`` plus
     ``traced_kwargs={'amplitude_model': 'screen', 'preserve_input_phase':
     True}`` -- because the chain's defaults have since flipped to the validated
     carrier-regime configuration (see ``carrier_reference``).  With the shipping
     defaults this orchestrator is a DIFFERENT (and much more accurate) model
-    than that script: design-121 best-focus EE6 79.7% -> 99.3%.
+    than that script: design-willow best-focus EE6 79.7% -> 99.3%.
 ```
 
 ### L8945-8962 -- `propagate_traced_carrier_chain` -- the v5.29 default flip and the P2 aperture:beam cliff guard
@@ -823,7 +901,7 @@ a condensed why-comment; those are noted per block below as *Left in the source*
     # 0.039 (10 mm) with no warning and no energy loss to show for it, recovered
     # to 0.9995 at every aperture by this default.  Fit-domain only: no field
     # energy is vignetted (measured identical exit power to 4 digits), and the
-    # design-121 acceptance is unchanged.
+    # design-willow acceptance is unchanged.
 ```
 
 ### L9732-9737 -- `propagate_traced_carrier_chain_multi (niche D2)` -- the v5.28 multiplexed-fan incident, again
@@ -848,7 +926,7 @@ a condensed why-comment; those are noted per block below as *Left in the source*
 #     adversarial pass forced, both about WHOSE window is at risk:
 #       - the shared 'auto' window is sized from min(period) over ALL K
 #         congruences (measured in a cheap 16-px probe pass), not from
-#         congruence 0.  Design-121's per-order periods span 1.8 %, so sizing
+#         congruence 0.  Design-willow's per-order periods span 1.8 %, so sizing
 #         from the first congruence made the DEFAULT raise on the acceptance
 #         config, and made "does it run at all" depend on list order.
 #       - the guard is a MULTIPLEXING guard: at K = 1 there is no neighbouring
@@ -866,7 +944,7 @@ a condensed why-comment; those are noted per block below as *Left in the source*
     # working set and live at the same time.  Sizing workers from the chain
     # alone is how 3 workers each correctly decided they could afford a
     # 16384^2 fine grid (17.2 GB) and then collectively asked for 123 GB of a
-    # 127 GB box -- MEASURED on design 121's fan, which died with 'Unable to
+    # 127 GB box -- MEASURED on design willow's fan, which died with 'Unable to
     # allocate 4.00 GiB for an array with shape (16384, 16384)' while 97 GB
     # still read free.
     #
@@ -878,8 +956,8 @@ a condensed why-comment; those are noted per block below as *Left in the source*
     # ``final_leg='paraxial'``, which builds no fine grid and is therefore
     # priced with the MEASURED paraxial floor rather than the exact leg's --
     # v5.33.3, VERIFY_PERF_BRANCH_2026_08_10 D5: charging the exact leg's
-    # design-121-class floor to a paraxial worker took a 16 GB-free box from
+    # design-willow-class floor to a paraxial worker took a 16 GB-free box from
     # 21 approved workers to one, against a paraxial worker MEASURED at
-    # 0.44-1.17 GB (1.17 being the design-121 fan's own, at k=2).
+    # 0.44-1.17 GB (1.17 being the design-willow fan's own, at k=2).
 ```
 

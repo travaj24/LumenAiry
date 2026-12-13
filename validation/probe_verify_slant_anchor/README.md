@@ -17,17 +17,17 @@ numpy, scipy, jax and thread caps into every JSON:
 
 | arm | tree | commit |
 |---|---|---|
-| `post` | `C:/tmp/lum_vslant` | `2ec4359` -- the wave2 tip, holds the fix |
-| `pre` | `C:/tmp/lum_vslant_pre` | `4a987e3` -- the fix's branch point |
-| `rev` | `C:/tmp/lum_vslant_rev` | `2ec4359` with ONLY `c8cb563`, `006c031`, `b678747` reverted |
+| `post` | `<scratch>/lum_vslant` | `2ec4359` -- the wave2 tip, holds the fix |
+| `pre` | `<scratch>/lum_vslant_pre` | `4a987e3` -- the fix's branch point |
+| `rev` | `<scratch>/lum_vslant_rev` | `2ec4359` with ONLY `c8cb563`, `006c031`, `b678747` reverted |
 
 `pre` alone cannot attribute a moved byte to this fix (wave2 moved for other
 reasons in between); `rev` is the surgical isolation.  Recreate them with:
 
 ```sh
-git -C C:/tmp/lum_vslant worktree add --detach C:/tmp/lum_vslant_pre 4a987e3
-git -C C:/tmp/lum_vslant worktree add --detach C:/tmp/lum_vslant_rev 2ec4359
-cd C:/tmp/lum_vslant_rev
+git -C <scratch>/lum_vslant worktree add --detach <scratch>/lum_vslant_pre 4a987e3
+git -C <scratch>/lum_vslant worktree add --detach <scratch>/lum_vslant_rev 2ec4359
+cd <scratch>/lum_vslant_rev
 git checkout 4a987e3 -- lumenairy/elements/rcwa/_core.py \
     lumenairy/elements/pmm/twod_jones.py \
     lumenairy/elements/pmm/_jax_twod_jones.py
@@ -53,7 +53,7 @@ git revert --no-commit --no-edit 006c031
 
 ```sh
 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
-  LUM_ARM_TREE=C:/tmp/lum_vslant python t1_identity.py
+  LUM_ARM_TREE=<scratch>/lum_vslant python t1_identity.py
 ```
 
 `LUM_ARM_TREE` is put ahead of the script's own directory on `sys.path`, so

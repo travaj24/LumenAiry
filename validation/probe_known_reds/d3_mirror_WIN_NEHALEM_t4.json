@@ -1,7 +1,7 @@
 {
  "python": "3.14.6",
  "numpy": "2.4.4",
- "lumenairy_file": "C:\\tmp\\lum_reds\\lumenairy\\__init__.py",
+ "lumenairy_file": "<scratch>\\lum_reds\\lumenairy\\__init__.py",
  "env": {
   "OPENBLAS_CORETYPE": "NEHALEM",
   "OMP_NUM_THREADS": "4",

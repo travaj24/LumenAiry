@@ -87,7 +87,7 @@
   }
  },
  "has_aperture_edge_kw": true,
- "lumenairy_file": "/mnt/c/tmp/lum_vc1b/lumenairy/__init__.py",
+ "lumenairy_file": "<scratch>/lum_vc1b/lumenairy/__init__.py",
  "numpy": "2.4.6",
  "python": "3.12.3",
  "stamping": {

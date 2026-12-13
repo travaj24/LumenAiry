@@ -1,10 +1,10 @@
-# SCOPE: where design 121's per-order image quality is lost
+# SCOPE: where design willow's per-order image quality is lost
 
 **2026-07-30.  Investigation + scoping only -- no library change is proposed in
 code here.**  Branch `fix/pmm-union-grid-conditioning` @ `1597a8c`.
 
-All scripts live in `validation/repro_traced_carrier_121/` and are LOCAL-ONLY
-(they need the 121 `.zmx` and the design-study runner).  Every number below has
+All scripts live in `validation/repro_traced_carrier_willow/` and are LOCAL-ONLY
+(they need the willow `.zmx` and the design-study runner).  Every number below has
 a command next to it.
 
 ---
@@ -13,7 +13,7 @@ a command next to it.
 
 **The loss is NUMERICAL, not physical, and it is NOT where the roadmap put it.**
 
-1. Design 121's post-DOE relay is **diffraction-limited at every DOE order**.
+1. Design willow's post-DOE relay is **diffraction-limited at every DOE order**.
    An exact skew ray trace plus an energy-conserving Rayleigh-Sommerfeld
    integral -- no propagator, no carrier, no FFT, no window factor -- reads
    **EE3 89.9 / 90.1 / 90.5 / 90.1 %** and **EE6 99.95 / 99.95 / 99.95 /
@@ -36,7 +36,7 @@ a command next to it.
 
 3. Therefore the roadmap's conclusion -- *"by elimination it lies in the
    chain's TILTED-CONGRUENCE TRANSPORT across the coarse legs"*
-   (`ROADMAP_DESIGN121_FULL_CONFIGURATION_2026_07_27.md`, ~line 255) -- **is
+   (`ROADMAP_DESIGN_WILLOW_FULL_CONFIGURATION_2026_07_27.md`, ~line 255) -- **is
    wrong.**  The coarse legs are innocent.  So is my own leading prior lead
    (paraxial envelope transport / `_tilt_obliquity`'s anisotropic effective
    distance): both live on the coarse legs, and the coarse legs are bounded
@@ -61,11 +61,11 @@ a command next to it.
 ### 1.1 Pure geometry and wavefront -- no diffraction integral at all
 
 ```
-cd validation/repro_traced_carrier_121
-NL=81,161,241 BACK=5.0 python geom_wfe_121.py
+cd validation/repro_traced_carrier_willow
+NL=81,161,241 BACK=5.0 python geom_wfe_willow.py
 ```
 
-`geom_wfe_121.py` launches a ray grid from the DOE plane with the exact local
+`geom_wfe_willow.py` launches a ray grid from the DOE plane with the exact local
 wavefront normal of the field that actually arrives there (chain-A envelope,
 exact sphere `R_doe`, plus the order's grating tilt), traces the post-DOE
 surfaces with `lumenairy.raytrace`, and reports the illumination-weighted
@@ -90,10 +90,10 @@ reference-plane-invariant by construction.
 ### 1.2 Exact-ray + Rayleigh-Sommerfeld PSF
 
 ```
-NL=161 NOUT=261 DXO=0.1 CLIP=3.0 BACK=5.0 python exact_ray_oracle_121.py
+NL=161 NOUT=261 DXO=0.1 CLIP=3.0 BACK=5.0 python exact_ray_oracle_willow.py
 ```
 
-`exact_ray_oracle_121.py` adds the first Rayleigh-Sommerfeld integral (exact
+`exact_ray_oracle_willow.py` adds the first Rayleigh-Sommerfeld integral (exact
 spherical-wave kernel, no Fresnel/Fraunhofer expansion) from a flat exit
 reference plane to the image plane, with an energy-conserving ray-density
 amplitude `|E_doe| sqrt(N0 |J| / N) h^2`, `J = |d(x_exit,y_exit)/d(x_launch,
@@ -106,7 +106,7 @@ y_launch)|` by central differences.
 | (-4,0)  | 3.297 | 90.47 | 99.95 | 100.00 |
 | (-4,-2) | 3.323 | 90.05 | 99.93 | 100.00 |
 
-Corroboration: `focus_scan_121.py`'s own printed ideal-field ceiling is
+Corroboration: `focus_scan_willow.py`'s own printed ideal-field ceiling is
 3.45-3.55 um / 90.3 / 99.8 on axis, and the shipped single-beam acceptance is
 3.450 um / 88.8 / 99.6.
 
@@ -134,10 +134,10 @@ simulator.**
 ## 2. Localisation
 
 ```
-ORD="-4,-2" NMIN=0 NMAX=6 NOUT=131 DXO=0.2 python hybrid_localize_121.py
+ORD="-4,-2" NMIN=0 NMAX=6 NOUT=131 DXO=0.2 python hybrid_localize_willow.py
 ```
 
-`hybrid_localize_121.py` runs `propagate_traced_carrier_chain` over the first
+`hybrid_localize_willow.py` runs `propagate_traced_carrier_chain` over the first
 `n` post-DOE groups (tilted congruence, shipped defaults), takes the field it
 hands out, and finishes with the exact-ray + RS oracle.  `n = 0` is the pure
 oracle; `n = 6` is the chain doing every group.  The EE is measured identically
@@ -212,7 +212,7 @@ for, measured.
 | 2 | Same element's field-angle-INDEPENDENT floor at high exit NA | 2.3 of 24 | HIGH | hybrid `n=5` vs `n=6`, order (0,0) (zero tilt, zero decentre) | 89.94 -> 87.60 |
 | 3 | Paraxial envelope transport on the coarse legs (the prior leading lead) | <= 0.31, no field-angle trend | HIGH (refuted) | hybrid `n=0..5` | 90.11 -> 89.80 over five legs |
 | 4 | `_tilt_obliquity` anisotropic effective distance (`z/(1-L^2)^{3/2}`) | ~0 | HIGH (refuted) | bounded by #3; direct estimate: +0.45 % of a 3.85 mm reduced distance = 17 um of extra propagation on a 3.6 mm beam | negligible by 4+ orders of magnitude |
-| 5 | Fold caustic / single-branch `ray_density` (coordinator's candidate) | 0 | HIGH (refuted) | warning capture at every group and every order; `caustic='multibranch'` attempt | the fold-caustic warning **never fires** on design 121; `caustic='multibranch'` is **REFUSED** by the library for an explicit `TiltedCarrier` |
+| 5 | Fold caustic / single-branch `ray_density` (coordinator's candidate) | 0 | HIGH (refuted) | warning capture at every group and every order; `caustic='multibranch'` attempt | the fold-caustic warning **never fires** on design willow; `caustic='multibranch'` is **REFUSED** by the library for an explicit `TiltedCarrier` |
 | 6 | Tilt-ramp aliasing on the co-moving grid (`\|k L dx\|/pi` = 2.8-4.0 at 5 of 6 groups) | 0 | MEDIUM-HIGH (refuted as cause) | `RN` 1024 -> 2048 halves the ratio; the exact final leg applies the ramp on the fine grid (ratio 0.13) | 66.24 -> 66.14; exact leg still 65.26 |
 | 7 | Exit ray-density AMPLITUDE at the last group | +0.05 | HIGH (refuted) | Gaussian-smooth the exit amplitude before transport (`AMPSM=3`) | 66.24 -> 66.29 |
 | 8 | Element ray lattice (`ray_subsample`) | 0.1 | HIGH (refuted) | rs 4 / 2 / 1 | 66.24 / 66.12 / 66.24 |
@@ -224,7 +224,7 @@ for, measured.
 
 ### 3.1 On the coordinator's fold-caustic candidate specifically
 
-Tested, and **refuted for design 121**:
+Tested, and **refuted for design willow**:
 
 * Warnings were captured at every group for orders (0,0) and (-4,-2) with
   `warnings.catch_warnings(record=True)`.  The fold-caustic warning
@@ -240,7 +240,7 @@ Tested, and **refuted for design 121**:
   is absent: silent everywhere.
 
 The candidate was a good one -- it predicted the right shape of failure -- but
-the ray map of design 121's relay simply does not fold.  That is consistent
+the ray map of design willow's relay simply does not fold.  That is consistent
 with section 1: a folded ray map cannot produce a 0.30 um geometric spot.
 
 ---
@@ -275,7 +275,7 @@ Neither condition alone reproduces the failure.
 ### 4.2 Decentre x tilt probe on the last group alone
 
 ```
-DEC=0,0.5,1.0,1.778 TILTS=0,1 NOUT=61 DXO=0.4 python last_group_probe_121.py
+DEC=0,0.5,1.0,1.778 TILTS=0,1 NOUT=61 DXO=0.4 python last_group_probe_willow.py
 ```
 
 Same synthetic input field (Gaussian, measured entrance radius, measured
@@ -382,7 +382,7 @@ the work is in the Newton domain and the launch geometry, not the fit.
 * Effort: **medium-large**, 3-6 days.  Touches `_lens_traced.py` in several
   places; needs a byte-identity proof on the on-axis path (the D7 pattern:
   21 configurations, max |dE| = 0.0) and a new decentre-swept regression.
-* Risk: the on-axis path must stay byte-identical or the whole 121 acceptance
+* Risk: the on-axis path must stay byte-identical or the whole willow acceptance
   re-baselines.
 
 **Option B (cheap, honest, not a fix).  Tighten the guard.**  Make
@@ -393,7 +393,7 @@ quoted, it does not recover it.
 
 **Option C (do this FIRST, before either).  Instrument the element.**  Add a
 diagnostic that reports the element's own exit wavefront error against the
-exact ray trace as a function of decentre, on the real design-121 last group.
+exact ray trace as a function of decentre, on the real design-willow last group.
 That is the measurement that would name the broken construction, which section
 4.2 could not.  Effort: **1-2 days**, and it de-risks Option A entirely.
 
@@ -426,7 +426,7 @@ That is the measurement that would name the broken construction, which section
    almost certainly a reference convention (fixed centroid vs best focus vs
    weighting).  Not reconciled -- the roadmap's script was not found in the
    tree.
-6. **I did not re-run the shipped `fan_multi_121.py` exact-final-leg path
+6. **I did not re-run the shipped `fan_multi_willow.py` exact-final-leg path
    end-to-end.**  Section 2.1's "shipped" column is the roadmap's recorded D7
    table.  My independent path reproduces it to 0.02 / 2.0 / 0.5 EE3 points.
 
@@ -473,45 +473,45 @@ that band.
 
 ## 9. Reproduction
 
-All commands from `validation/repro_traced_carrier_121/`.  Chain A
+All commands from `validation/repro_traced_carrier_willow/`.  Chain A
 (source -> DOE) is cached to `_chainA_<N>_<dx0>nm_rs<rs>.npz` on first use
 (~6 s at N=1024); delete to force a re-run.
 
 ```bash
 # 1. Is the loss physical?  Geometry + wavefront (no diffraction integral).
-NL=81,161,241 BACK=5.0 python geom_wfe_121.py
+NL=81,161,241 BACK=5.0 python geom_wfe_willow.py
 
 # 2. Exact-ray + Rayleigh-Sommerfeld PSF, all four orders (~3.5 min).
-NL=161 NOUT=261 DXO=0.1 CLIP=3.0 BACK=5.0 python exact_ray_oracle_121.py
+NL=161 NOUT=261 DXO=0.1 CLIP=3.0 BACK=5.0 python exact_ray_oracle_willow.py
 #    convergence sweeps (each ~1 min):
-ORD="-4,-2" NL=121 NOUT=261 DXO=0.1 python exact_ray_oracle_121.py
-ORD="-4,-2" NL=241 NOUT=261 DXO=0.1 python exact_ray_oracle_121.py
-ORD="-4,-2" CLIP=2.6 python exact_ray_oracle_121.py
-ORD="-4,-2" BACK=2.0 python exact_ray_oracle_121.py
-ORD="-4,-2" DXO=0.05 NOUT=521 python exact_ray_oracle_121.py
+ORD="-4,-2" NL=121 NOUT=261 DXO=0.1 python exact_ray_oracle_willow.py
+ORD="-4,-2" NL=241 NOUT=261 DXO=0.1 python exact_ray_oracle_willow.py
+ORD="-4,-2" CLIP=2.6 python exact_ray_oracle_willow.py
+ORD="-4,-2" BACK=2.0 python exact_ray_oracle_willow.py
+ORD="-4,-2" DXO=0.05 NOUT=521 python exact_ray_oracle_willow.py
 
 # 3. Localisation: n_chain = 0..6 (~5 min).
-ORD="-4,-2" NMIN=0 NMAX=6 NOUT=131 DXO=0.2 python hybrid_localize_121.py
+ORD="-4,-2" NMIN=0 NMAX=6 NOUT=131 DXO=0.2 python hybrid_localize_willow.py
 #    hand-off convergence:
-ORD="-4,-2" NMIN=5 NMAX=6 UP=2 NL=201 NOUT=131 DXO=0.2 python hybrid_localize_121.py
-ORD="-4,-2" NMIN=5 NMAX=6 UP=4 NL=201 NOUT=131 DXO=0.2 python hybrid_localize_121.py
+ORD="-4,-2" NMIN=5 NMAX=6 UP=2 NL=201 NOUT=131 DXO=0.2 python hybrid_localize_willow.py
+ORD="-4,-2" NMIN=5 NMAX=6 UP=4 NL=201 NOUT=131 DXO=0.2 python hybrid_localize_willow.py
 #    field-angle scan at n = 6:
 for o in 0,0 -1,0 -2,0 -3,0 -4,0 -4,-2; do \
-  ORD="$o" NMIN=6 NMAX=6 NOUT=61 DXO=0.4 NL=121 python hybrid_localize_121.py; done
+  ORD="$o" NMIN=6 NMAX=6 NOUT=61 DXO=0.4 NL=121 python hybrid_localize_willow.py; done
 
 # 4. Candidate knockouts (each ~30 s), order (-4,-2), n = 6:
-AMPSM=3 ORD="-4,-2" NMIN=6 NMAX=6 NOUT=61 DXO=0.4 NL=121 python hybrid_localize_121.py
-RS=1    ORD="-4,-2" NMIN=6 NMAX=6 NOUT=61 DXO=0.4 NL=121 python hybrid_localize_121.py
-RN=2048 ORD="-4,-2" NMIN=5 NMAX=6 NOUT=61 DXO=0.4 NL=121 python hybrid_localize_121.py
-TKW=newton_max_iters=60          ORD="-4,-2" NMIN=6 NMAX=6 NOUT=61 DXO=0.4 NL=121 python hybrid_localize_121.py
-TKW=decentred_fit_poly_order=14  ORD="-4,-2" NMIN=6 NMAX=6 NOUT=61 DXO=0.4 NL=121 python hybrid_localize_121.py
-TKW=newton_poly_order=12         ORD="-4,-2" NMIN=6 NMAX=6 NOUT=61 DXO=0.4 NL=121 python hybrid_localize_121.py
-TKW=fit_radius_beam_factor=3.0   ORD="-4,-2" NMIN=6 NMAX=6 NOUT=61 DXO=0.4 NL=121 python hybrid_localize_121.py
-TKW=remap_sampling=lattice       ORD="-4,-2" NMIN=6 NMAX=6 NOUT=61 DXO=0.4 NL=121 python hybrid_localize_121.py
-TKW=caustic=multibranch          ORD="-4,-2" NMIN=6 NMAX=6 NOUT=61 DXO=0.4 NL=121 python hybrid_localize_121.py   # raises
+AMPSM=3 ORD="-4,-2" NMIN=6 NMAX=6 NOUT=61 DXO=0.4 NL=121 python hybrid_localize_willow.py
+RS=1    ORD="-4,-2" NMIN=6 NMAX=6 NOUT=61 DXO=0.4 NL=121 python hybrid_localize_willow.py
+RN=2048 ORD="-4,-2" NMIN=5 NMAX=6 NOUT=61 DXO=0.4 NL=121 python hybrid_localize_willow.py
+TKW=newton_max_iters=60          ORD="-4,-2" NMIN=6 NMAX=6 NOUT=61 DXO=0.4 NL=121 python hybrid_localize_willow.py
+TKW=decentred_fit_poly_order=14  ORD="-4,-2" NMIN=6 NMAX=6 NOUT=61 DXO=0.4 NL=121 python hybrid_localize_willow.py
+TKW=newton_poly_order=12         ORD="-4,-2" NMIN=6 NMAX=6 NOUT=61 DXO=0.4 NL=121 python hybrid_localize_willow.py
+TKW=fit_radius_beam_factor=3.0   ORD="-4,-2" NMIN=6 NMAX=6 NOUT=61 DXO=0.4 NL=121 python hybrid_localize_willow.py
+TKW=remap_sampling=lattice       ORD="-4,-2" NMIN=6 NMAX=6 NOUT=61 DXO=0.4 NL=121 python hybrid_localize_willow.py
+TKW=caustic=multibranch          ORD="-4,-2" NMIN=6 NMAX=6 NOUT=61 DXO=0.4 NL=121 python hybrid_localize_willow.py   # raises
 
 # 5. Decentre x tilt probe on the last group (~5 min).
-DEC=0,0.5,1.0,1.778 TILTS=0,1 NOUT=61 DXO=0.4 python last_group_probe_121.py
+DEC=0,0.5,1.0,1.778 TILTS=0,1 NOUT=61 DXO=0.4 python last_group_probe_willow.py
 ```
 
 Stage table and decentre-guard numbers (section 4.1):
@@ -519,7 +519,7 @@ Stage table and decentre-guard numbers (section 4.1):
 ```python
 import warnings, numpy as np
 warnings.filterwarnings('ignore')
-import _d121_common as C
+import _d_willow_common as C
 pre, post, gap, period = C.geometry()
 env, R, dx, P = C.chain_a(n=1024)
 k = 2 * np.pi / C.LAM
@@ -548,9 +548,9 @@ for m, n in [(0, 0), (-4, 0), (-4, -2)]:
 ### Files added by this study (none are library code)
 
 ```
-validation/repro_traced_carrier_121/_d121_common.py          shared 121 setup + chain-A cache
-validation/repro_traced_carrier_121/geom_wfe_121.py          geometry + wavefront oracle
-validation/repro_traced_carrier_121/exact_ray_oracle_121.py  exact-ray + Rayleigh-Sommerfeld PSF
-validation/repro_traced_carrier_121/hybrid_localize_121.py   chain(0..n) + oracle(n..6) bisection
-validation/repro_traced_carrier_121/last_group_probe_121.py  decentre x tilt probe, fidelity metric
+validation/repro_traced_carrier_willow/_d_willow_common.py          shared willow setup + chain-A cache
+validation/repro_traced_carrier_willow/geom_wfe_willow.py          geometry + wavefront oracle
+validation/repro_traced_carrier_willow/exact_ray_oracle_willow.py  exact-ray + Rayleigh-Sommerfeld PSF
+validation/repro_traced_carrier_willow/hybrid_localize_willow.py   chain(0..n) + oracle(n..6) bisection
+validation/repro_traced_carrier_willow/last_group_probe_willow.py  decentre x tilt probe, fidelity metric
 ```

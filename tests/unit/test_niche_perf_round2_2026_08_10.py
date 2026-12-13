@@ -277,13 +277,15 @@ def test_the_element_builds_its_coords_without_np_indices():
     the (2, N, N) transient the change removes, so its absence from the
     upsample block is the pin."""
     src = inspect.getsource(la.apply_real_lens_traced)
-    head = src.split('_opl_up_order = ')[1]
+    # marker: the upsample block's NaN census (the ``_opl_up_order = `` marker
+    # went with the order-1 branch in s1-opl-upsample).
+    head = src.split('_opl_has_nan = ')[1]
     assert 'np.indices((N, N)' not in head, (
         'the wave-grid coordinate stack is materialising np.indices again')
 
 
 # ===========================================================================
-# 2.  the NaN-mask pass guard  (element-level, design-121-like)
+# 2.  the NaN-mask pass guard  (element-level, design-willow-like)
 # ===========================================================================
 _WL = 1.31e-6
 _N = 1024
@@ -374,7 +376,7 @@ class _CountingMapCoordinates:
 
 @pytest.mark.slow
 def test_nan_pass_guard_is_byte_identical_and_actually_fires():
-    """THE pin for item 2.  One design-121-like element call: the exit field
+    """THE pin for item 2.  One design-willow-like element call: the exit field
     with the guard ACTIVE must be byte-identical to the same call with the
     guard DEFEATED (which is the pre-change behaviour), and the guard must
     have saved calls -- otherwise the identity is vacuous.
@@ -433,7 +435,7 @@ def test_nan_pass_guard_is_byte_identical_and_actually_fires():
 def test_the_skipped_nan_pass_is_the_identity_by_construction():
     """The guard's whole argument, at the level it is made: interpolating an
     ALL-ZERO mask returns identically zero, so ``where(nan_full > 0.5, ...)``
-    cannot change a bit.  Pinned at the real coarse->fine ratio design 121's
+    cannot change a bit.  Pinned at the real coarse->fine ratio design willow's
     fine retrace uses (94^2 -> a wave grid, i.e. a NON-integer ``sub``)."""
     from scipy.ndimage import map_coordinates
     Nc, N = 94, 512
@@ -460,7 +462,32 @@ def test_the_guard_still_carries_a_real_nan_mask():
     src = inspect.getsource(la.apply_real_lens_traced)
     assert '_opl_has_nan = bool(np.isnan(opl_coarse).any())' in src
     assert 'if _opl_has_nan:' in src
-    assert '_rd_has_nan = bool(np.isnan(ard_coarse).any())' in src
+    # The ray-density half moved with s1-lattice-amplitude into the ONE
+    # lattice finisher: ``_rd_lattice_prepare`` returns no census for a
+    # NaN-free lattice (the pass is skipped) and a real one otherwise, and
+    # ``_rd_lattice_amplitude`` applies it.  Behaviour, not text.
+    jac = np.ones((6, 6))
+    assert LT._rd_lattice_prepare(jac)[1] is None
+    jac[2, 3] = np.nan
+    fill, census = LT._rd_lattice_prepare(jac)
+    assert census is not None and census[2, 3] == 1.0 and census.sum() == 1.0
+    assert np.isfinite(fill).all()
+    # ... and the finisher applies it: on the remap 'field' route (no
+    # ``|E_in|`` read) every wave pixel whose bilinear stencil touches the
+    # no-answer node is dark and no other pixel is; with no census, none is.
+    sub, n = 4, 24
+    Xc, Yc = np.meshgrid(np.arange(6) * float(sub), np.arange(6) * float(sub))
+    ax = np.arange(n, dtype=np.float64) / sub
+    co = np.empty((2, n, n))
+    co[0] = ax[:, None]
+    co[1] = ax[None, :]
+    kw = dict(absin=None, org_x=0.0, org_y=0.0, dx=1.0, dy=1.0, n=n,
+              aperture=None)
+    a, _, _ = LT._rd_lattice_amplitude(fill, Xc, Yc, co, nan_c=census, **kw)
+    touch = (np.abs(ax - 2.0)[:, None] < 1.0) & (np.abs(ax - 3.0)[None, :] < 1.0)
+    assert np.array_equal(~np.isfinite(a), touch)
+    a0, _, _ = LT._rd_lattice_amplitude(fill, Xc, Yc, co, nan_c=None, **kw)
+    assert np.isfinite(a0).all()
 
 
 # ===========================================================================
@@ -521,7 +548,7 @@ def _poly_no_elision(u, v, coef, terms, hess):
 def test_poly_exponent_elision_is_byte_identical(hess):
     """Multiplying by ``u ** 0`` (an array of ones) is exact, and ``u ** 1``
     is ``u``'s bits -- so eliding both cannot move a result.  Asserted against
-    a verbatim copy of the pre-elision loop, on the real design-121 term list
+    a verbatim copy of the pre-elision loop, on the real design-willow term list
     at the shipped degree, over a 2-D band and a scalar query."""
     rng = np.random.default_rng(4)
     coef = rng.normal(size=len(_TERMS)) * 1e-6

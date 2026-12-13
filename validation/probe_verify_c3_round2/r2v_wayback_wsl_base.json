@@ -108,7 +108,7 @@
   "build": "WSL-py3.12",
   "python": "3.12.3",
   "spelling": "default",
-  "tree": "/mnt/c/tmp/vc3b_base49"
+  "tree": "<scratch>/vc3b_base49"
  },
  "notes": {
   "C1-bare-final": {

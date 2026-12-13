@@ -461,10 +461,10 @@
   "python": "3.12.3",
   "numpy": "2.4.6",
   "scipy": "1.17.1",
-  "lumenairy": "/mnt/c/tmp/lum_vcurved_c/lumenairy/__init__.py",
+  "lumenairy": "<scratch>/lum_vcurved_c/lumenairy/__init__.py",
   "tree": "post",
   "build": "wsl",
-  "machine": "TeslaRyzen",
+  "machine": "Box-A",
   "threads": {
    "OMP_NUM_THREADS": "1",
    "OPENBLAS_NUM_THREADS": "1",

@@ -33,7 +33,7 @@ import numpy as np  # noqa: E402
 
 import lumenairy  # noqa: E402
 
-_ROOT = os.path.abspath("C:/tmp/lum_aniso")
+_ROOT = os.path.abspath("<scratch>/lum_aniso")
 assert os.path.abspath(lumenairy.__file__).startswith(_ROOT), lumenairy.__file__
 
 from lumenairy.elements.berreman import berreman_jones_1d  # noqa: E402
@@ -168,7 +168,7 @@ for th, ph in ((0.0, 0.0), (0.30, 0.70)):
                               for c in (0, 1)])
 OUT["D_jones_power_consistency"] = D
 
-fn = "C:/tmp/lum_aniso/validation/probe_verify_staggered_aniso/out_v3_jones.json"
+fn = "<scratch>/lum_aniso/validation/probe_verify_staggered_aniso/out_v3_jones.json"
 json.dump(OUT, open(fn, "w"), indent=1, default=str)
 print(json.dumps(OUT, indent=1, default=str))
 print("written", fn)

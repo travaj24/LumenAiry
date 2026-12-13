@@ -31,7 +31,7 @@ sys.path.insert(0, HERE)
 import numpy as np  # noqa: E402
 import vfix as F  # noqa: E402
 
-F.assert_arm("C:/tmp/lum_vacc")
+F.assert_arm("<scratch>/lum_vacc")
 
 from lumenairy.elements.pmm import twod_staggered as TS  # noqa: E402
 

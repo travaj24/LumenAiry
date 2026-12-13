@@ -539,8 +539,8 @@ SERIAL, which the audit calls a harmless false negative.
 
 **Calibration.**  The audit's suggested predicate ("imports / simple constant
 assignments / function+class definitions / `__future__`") refuses the two real
-drivers in this repository -- `validation/repro_traced_carrier_121/
-capstone_stageB.py` and `focus_scan_121.py` -- because both open with
+drivers in this repository -- `validation/repro_traced_carrier_willow/
+capstone_stageB.py` and `focus_scan_willow.py` -- because both open with
 `sys.path.insert`, an `os.environ.get` and the targeted `warnings.
 filterwarnings` calls a runner installs at module scope precisely so its own
 imports are covered.  Refusing there costs the 8-worker Newton pool on exactly

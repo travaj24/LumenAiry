@@ -1,9 +1,9 @@
 {
  "schema": 1,
- "what": "MEASURED inputs to the aggregate stage's band-aware Nyquist guard (lumenairy.propagators.carrier_field.carrier_difference_nyquist), one entry per design-121 order chain.  Everything here except env_band is read straight out of the run of record's own artifacts; env_band is recovered by inverting the guard at the pitch that run used, which is exact because it is the ONE free quantity in that arithmetic.  All 32 beams reproduce their recorded nyquist_margin to better than 1e-12 relative under lumenairy 5.38.1.",
+ "what": "MEASURED inputs to the aggregate stage's band-aware Nyquist guard (lumenairy.propagators.carrier_field.carrier_difference_nyquist), one entry per design-willow order chain.  Everything here except env_band is read straight out of the run of record's own artifacts; env_band is recovered by inverting the guard at the pitch that run used, which is exact because it is the ONE free quantity in that arithmetic.  All 32 beams reproduce their recorded nyquist_margin to better than 1e-12 relative under lumenairy 5.38.1.",
  "why": "So tests/unit/test_pipeline_spec_guard_validity.py can re-evaluate the LIVE guard against every shipped spec without the 6.7 GB of chain fields.  A future tightening of the guard's arithmetic then strands a spec in CI instead of at hour seven of a run -- which is the defect this file exists to prevent (audit S9.1 #2: the guard was tightened in 0f46efb and every shipped spec had been written before it).",
  "provenance": {
-  "run": "exp29_121_traced_pipeline_32order_v5.35.1_nfc8192_rs1_legfull",
+  "run": "study92_willow_traced_pipeline_32order_v5.35.1_nfc8192_rs1_legfull",
   "ledger": "aggregate/ledger.json",
   "ledger_written": "2026-08-13T16:52:41",
   "measured_with_lumenairy": "0aa741681384",

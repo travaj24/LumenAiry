@@ -4,7 +4,7 @@ given a fixed input?
     python v_k1_isolated.py <tree> <out.json>
 
 A deterministic field (no BLAS anywhere in its construction), the same
-(R, z, dx) the design-121 chain exits on, and the K1 the library computes --
+(R, z, dx) the design-willow chain exits on, and the K1 the library computes --
 printed to full precision together with the two pieces.  Run under several
 OPENBLAS_CORETYPE / thread settings the reading must not move: the only
 floating-point work inside is an FFT (pocketfft / pyFFTW, not BLAS), an

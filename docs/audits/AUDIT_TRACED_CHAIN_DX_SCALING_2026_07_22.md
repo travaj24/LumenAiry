@@ -3,7 +3,7 @@
 Addendum to `AUDIT_TRACED_CARRIER_CHAIN_2026_07_21.md`. Applies to the
 v5.28.0 R8/R9 stack (`propagate_traced_carrier_chain` +
 `carrier_referenced_exact_focus_readout`). All findings were produced on the
-design-121 8-group chain (Tx02-MSOP16, lam = 1.31 um, 4 um-waist launch,
+design-willow 8-group chain (module_a, lam = 1.31 um, 4 um-waist launch,
 exact final leg at NA ~ 0.46) by sweeping the launch grid at production
 scale (N = 28672 requested by the design study).
 
@@ -19,10 +19,10 @@ scale (N = 28672 requested by the design study).
 >   corruption, both reproduced in ONE group with no chain machinery) and §6.7
 >   (dx-flat by configuration), plus `0a743a6` (coarse->fine upsample lattice
 >   bug). Shipped as the v5.29 chain default flip (`455be4a`, `a9dc454`).
->   Design-121 acceptance is now EE6 99.6 / EE3 88.8 / FWHM 3.450 um at the SAME
+>   Design-willow acceptance is now EE6 99.6 / EE3 88.8 / FWHM 3.450 um at the SAME
 >   N=2048 / dx0=1.0 um where this audit measured 69.7%.
 > * ~~Caveats carried forward into
->   `ROADMAP_DESIGN121_FULL_CONFIGURATION_2026_07_27.md` §P4: dx-flatness is
+>   `ROADMAP_DESIGN_WILLOW_FULL_CONFIGURATION_2026_07_27.md` §P4: dx-flatness is
 >   published only over N=1024-4096, so the worst row of the matrix below
 >   (dx0=0.25 um / N=8192, EE6 46.5% pre-flip) has never been re-published under
 >   the shipped defaults.~~ **CLOSED (niche D5, 2026-07-29).** That row was
@@ -44,7 +44,7 @@ robustness items (F-C, F-D). Ray/OPL sampling density was explicitly CLEARED
 
 ## Evidence matrix
 
-Design-121 chain, `ray_subsample` chosen per row, exact final leg,
+Design-willow chain, `ray_subsample` chosen per row, exact final leg,
 readout 1024 x 0.05 um. "window" = total power inside the readout window /
 launch power (must be <= ~0.96 after stop losses; > 1.0 is impossible).
 
@@ -142,7 +142,7 @@ Localisation so far:
 Recommended library action: add a dx-convergence gate to the chain test
 suite (same chain at dx0 and dx0/2 must agree in EE6 to a tolerance);
 instrument the per-group phase residual vs the meridional oracle
-(`validation/repro_traced_carrier_121/traced_group_oracle.py`) as a function
+(`validation/repro_traced_carrier_willow/traced_group_oracle.py`) as a function
 of grid pitch to find which leg diverges; then fix the pixel-unit scaling.
 Until then, treat traced-chain ABSOLUTE EE/FWHM as carrying the ~15-pt/octave
 dx systematic, and only compare LIKE-dx runs.
@@ -159,7 +159,7 @@ point count independently.
 
 ## F-D (P2): n_fine cap under-samples the exit sphere even when it "works"
 
-For design-121-class exit NA (0.46), the target pitch is lam/(3 NA) =
+For design-willow-class exit NA (0.46), the target pitch is lam/(3 NA) =
 0.95 um but the cap delivers win/16384 ~ 1.50 um at EVERY chain N (window =
 7w with w ~ 3.5 mm). That is below even the 2-point Nyquist margin for the
 beam-edge sphere frequency (1.42 um). The runs "work" because `bandlimit=
@@ -170,7 +170,7 @@ default `window_factor` (7w spends most of n_fine on empty guard band -- 4w
 suffices for the envelope); or emit a warning when `dx_fine` lands above
 lam/(2 NA).
 
-## Validity map for existing design-121 results
+## Validity map for existing design-willow results
 
 * v5.28 traced Run A/B at N = 2048/4096 (2026-07-22 study): internally
   consistent, energy-conserving, and cross-validated per-group -- but their
@@ -187,8 +187,8 @@ lam/(2 NA).
 
 ## Repro
 
-Design-121 chain runner with env knobs
-(`validation/repro_traced_carrier_121/repro_dx_scaling.py`):
+Design-willow chain runner with env knobs
+(`validation/repro_traced_carrier_willow/repro_dx_scaling.py`):
 `RN` = chain N, `DX0` = launch pitch (omit for extent-preserving
 `1.0e-6 * 2048/RN`), `RS` = ray_subsample. The table above is
 `(RN, DX0, RS)` = (1024, 2e-6, 2), (2048, 1e-6, 4), (2048, 1e-6, 8),

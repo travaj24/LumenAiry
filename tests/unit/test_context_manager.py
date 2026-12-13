@@ -33,9 +33,15 @@ class TestSnapshotApplyRoundTrip:
 
     def test_snapshot_keys(self):
         snap = snapshot_globals()
+        # '_scipy_fft_workers' (numerics-fingerprint package): set_fft_threads
+        # pins BOTH pyFFTW and scipy.fft, so the pyFFTW count alone did not
+        # round-trip scipy.fft's shipped workers=-1 -- leaving a context left
+        # scipy.fft pinned (CHANGELOG [Unreleased], "fft_threads knob did not
+        # restore scipy.fft's worker count").  The snapshot is right; the
+        # leading underscore marks it as restore state, not a user knob.
         assert set(snap.keys()) == {
             'complex_dtype', 'pyfftw_planner', 'fft_threads',
-            'max_ram', 'asm_cache_size',
+            '_scipy_fft_workers', 'max_ram', 'asm_cache_size',
         }
 
     def test_round_trip_no_op(self):

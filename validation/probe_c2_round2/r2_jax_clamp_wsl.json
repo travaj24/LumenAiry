@@ -24,7 +24,7 @@
  "jax": "0.10.2",
  "jax_alive_past_the_clamp": 1962,
  "jax_keeps_all_past_the_clamp": true,
- "lumenairy_file": "/mnt/c/tmp/lum_c2b/lumenairy/__init__.py",
+ "lumenairy_file": "<scratch>/lum_c2b/lumenairy/__init__.py",
  "n_rays": 40000,
  "numpy": "2.4.6",
  "python": "3.12.3",

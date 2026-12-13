@@ -4,7 +4,7 @@
 integration branch `wave2/pmm2d` (`9203843` = 5.43.0 + the Wood-list
 unification + magnetic anisotropy + the out-of-plane parity accelerator;
 `wave2/pmm2d` merged back in at `99b4377`, which is what brought the prototype
-into the tree). **Worktree:** `C:/tmp/lum_slant`.
+into the tree). **Worktree:** `<scratch>/lum_slant`.
 **Spec:** `docs/audits/EXPERIMENT_PMM2D_STAGGERED_SLANT_2026_09_10.md`
 (the formulation, the GO decision, the integration route and its gates B1-B11).
 **Prototype:** `validation/probe_pmm2d_staggered_slant/`.
@@ -67,7 +67,7 @@ The prototype campaign was single-build and explicitly said so; every bar in
 
 | | **WIN** | **WSL** |
 |---|---|---|
-| OS | Windows 11, tesla-ryzen | Ubuntu (WSL2) on the same host |
+| OS | Windows 11, box-a | Ubuntu (WSL2) on the same host |
 | interpreter | CPython 3.14.6 | CPython 3.12.3 |
 | numpy / scipy | 2.4.4 / 1.17.1 | 2.4.6 / 1.17.1 |
 | BLAS | scipy-openblas | scipy-openblas 0.3.31.188.0, USE64BITINT, SkylakeX |

@@ -208,6 +208,11 @@ def test_chain_threads_ram_budget_into_the_focus_readout():
             env0, groups, _WL, dx, r_in=np.inf, ray_subsample=4, n_workers=1,
             traced_kwargs=dict(parallel_amp=False, on_undersample='silent'),
             final_distance=5.4e-3, final_leg='exact',
+            # refactor 1b: the 16 MB budget forces the retrace BELOW the
+            # exit sphere's bare Nyquist, which now refuses by default; this
+            # test is about the budget REACHING both grids, so it accepts
+            # the degraded grid explicitly.
+            on_tilt_exact_grid='warn',
             focus_readout=dict(dx_out=0.1e-6, N_out=256,
                                ram_budget=16 * 1024 ** 2))
     assert res.field.shape == (256, 256)

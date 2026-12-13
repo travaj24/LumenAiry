@@ -5,8 +5,8 @@ what the per-segment quadrature rule does to the numbers a user of
 ``layer_grids='per-layer'`` with NON-UNIFORM walls actually gets, at the
 DEFAULT ``n_orders``, on both arms.
 
-    V6_TAG=with PYTHONPATH=/c/tmp/lum_vmortar2 python v6_d3_impact.py
-    V6_TAG=pre  PYTHONPATH=/c/tmp/lum_prem2 V6_EXPECT_ROOT=/c/tmp/lum_prem2 \
+    V6_TAG=with PYTHONPATH=<scratch>/lum_vmortar2 python v6_d3_impact.py
+    V6_TAG=pre  PYTHONPATH=<scratch>/lum_prem2 V6_EXPECT_ROOT=<scratch>/lum_prem2 \
                 python v6_d3_impact.py
 """
 import os

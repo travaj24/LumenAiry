@@ -1,8 +1,8 @@
 # WAVE5-E -- the six leftovers the verifiers of items A (WP-B12) and D (WP-B14) recorded
 
-Branch `fix/wave5-item-e-leftovers`, worktree `C:/tmp/lum_e`, base
+Branch `fix/wave5-item-e-leftovers`, worktree `<scratch>/lum_e`, base
 `ede07f30` (`wave5/audit-leftovers`).  PRE trees for the re-measurements:
-`C:/tmp/lum_e_pre` at `96cb2096` (the WP-B14 base) and `C:/tmp/lum_e_b12pre` at
+`<scratch>/lum_e_pre` at `96cb2096` (the WP-B14 base) and `<scratch>/lum_e_b12pre` at
 `ede07f30`.
 
 Every number below was **measured on this tree**, on both builds, and every
@@ -678,7 +678,7 @@ The independent re-verification
 before the merge (D1, D3), one to FILE and not fix (D2, pre-existing), and six
 P3 corrections (D4-D9).  This section records what each edit was and how it was
 PROVED, on both builds.  Branch `fix/wave5-item-e-followups`, worktree
-`C:/tmp/lum_e2`; pinning as section 0 (`OMP_NUM_THREADS=OPENBLAS_NUM_THREADS=
+`<scratch>/lum_e2`; pinning as section 0 (`OMP_NUM_THREADS=OPENBLAS_NUM_THREADS=
 MKL_NUM_THREADS=1` on the command line, `PYTHONPATH` pinned to this tree,
 pytest `--capture=sys -p no:randomly`, every tail grepped).
 
@@ -967,9 +967,9 @@ paragraph, with the reproducer path.  Commit `55db416a`.
 
 ### 11.11 Runs (the follow-up pass)
 
-Branch `fix/wave5-item-e-followups`, worktree `C:/tmp/lum_e2`, base `b082ecd6`
+Branch `fix/wave5-item-e-followups`, worktree `<scratch>/lum_e2`, base `b082ecd6`
 (the verification commit on `verify/wave5-item-e`).  The mutant tree is a copy,
-`C:/tmp/lum_e2_mut`; `git status --porcelain lumenairy/` is empty.  Every
+`<scratch>/lum_e2_mut`; `git status --porcelain lumenairy/` is empty.  Every
 invocation carried `OMP_NUM_THREADS=OPENBLAS_NUM_THREADS=MKL_NUM_THREADS=1` on
 the command line, `PYTHONPATH` pinned to the tree under test, pytest
 `--capture=sys -p no:randomly`, and every tail grepped for
@@ -1006,13 +1006,13 @@ measured rather than assumed.**  Both are
     test_v5_2_3_walker_changelog_content.py::test_v16_synthetic_fabrication_is_caught
 
 and both reproduce, identically and in 0.42 s, when the SAME two ids are run
-from WSL against a different worktree at a different commit (`C:/tmp/lum_wave5`
+from WSL against a different worktree at a different commit (`<scratch>/lum_wave5`
 at `3d3ad1df`, which contains none of this work).  The causes:
 
 * WSL cannot resolve a Windows git WORKTREE's gitdir -- `.git` here is a file
   pointing at `D:/.../Lumenairy/.git/worktrees/lum_e2`, and every `git`
   invocation under WSL dies with `fatal: not a git repository:
-  /mnt/c/tmp/lum_e2/D:/...`.  The V16 walker therefore returns rc = 2 (git
+  <scratch>/lum_e2/D:/...`.  The V16 walker therefore returns rc = 2 (git
   plumbing failed) where the test wants rc = 1 (fabrication flagged), so the
   id fails on the plumbing and never reaches its claim.
 * `~/lumvenv` has lumenairy **5.11.0** installed while the source tree is

@@ -98,7 +98,7 @@ physical field.
   azimuthal content (auto m=+/-1 for a normal plane wave; explicit `m=` for beams).
 - Ring geometry builder: concentric `(r_inner, r_outer, material)` annuli per layer —
   the cylindrical analog of `SegmentStackGeometry` (reuse the conformal `coat`/`fill`
-   idioms; the exp10 Al2O3/Si3N4 conformal coats map to radial shells).
+   idioms; the study95 Al2O3/Si3N4 conformal coats map to radial shells).
 - Cylindrical far-field: asymptotic `H_m^(1)` -> angular `(theta)` distribution +
   total radiated/coupled power. `internal_field` in `(r, z)`.
 

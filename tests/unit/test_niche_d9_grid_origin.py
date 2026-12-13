@@ -5,7 +5,7 @@ wave grid, and the exact final leg that stops paying for the optical axis.
 ``apply_real_lens_traced`` built its grid symmetrically about the OPTICAL AXIS,
 so :func:`~lumenairy.propagators.carrier._fine_trace_group_exit` had to size ONE
 grid that spans both -- ``2*max(|x_c|,|y_c|) + window_factor*w`` where the beam
-alone needs ``window_factor*w``.  Measured on design 121's order (-4,-2): chief
+alone needs ``window_factor*w``.  Measured on design willow's order (-4,-2): chief
 ray 3.02 mm off axis against an entrance beam radius 3.12 mm, so the window grew
 12.50 -> 18.54 mm (1.48x linear, 2.2x memory), forcing ``n_fine`` 16384 (17.2 GB
 at four complex128 work arrays) where ~12288 would have done, AND forcing the
@@ -159,7 +159,14 @@ def test_origin_zero_is_byte_identical(n, extra):
     across the sampling / fit-domain / inversion-backend knobs that reach the
     coordinate sites the origin threads through."""
     E = _field(n, (0.0, 0.0), 0.10e-3)
-    kw = _carrier_kw(**extra)
+    # on_carrier_frame='ignore' (2026-12-05): at n = 160-192 the beam about
+    # the decentred chief ray (128, 76) px sits largely OFF this axis-centred
+    # grid, which the beam-position check rightly refuses; this test pins
+    # bits of the origin plumbing, not physics, so it opts out.  NEW DEFAULT
+    # (refactor rule): the default REFUSES these calls -- measured centroid
+    # 2.21 beam radii from the carrier's (x0, y0) at n = 192 -- which is the
+    # correct verdict for a beam that is mostly off its grid.
+    kw = _carrier_kw(on_carrier_frame='ignore', **extra)
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
         without = apply_real_lens_traced(E, **kw)
@@ -178,7 +185,8 @@ def test_origin_zero_is_byte_identical_on_the_screen_amplitude_path():
     kw = dict(prescription=_prescription(), wavelength=_WL, dx=_DX,
               ray_subsample=_SUB, n_workers=1, carrier=_CAR,
               on_undersample='silent', on_aperture_beam='silent',
-              on_noncollimated='off')
+              on_noncollimated='off',
+              on_carrier_frame='ignore')   # beam off-grid by construction
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
         without = apply_real_lens_traced(E, **kw)
@@ -244,10 +252,20 @@ def test_the_oracle_would_catch_a_missed_site():
     w, n_a, n_b = 0.10e-3, 512, 256
     Ea = _run(n_a, (0.0, 0.0), w)
     E_wrong = _field(n_b, (0.0, 0.0), w)       # <- the frame mix-up
+    # 2026-12-05: this frame mix-up is exactly what the element's
+    # beam-position check (on_carrier_frame, default 'error') now refuses.
+    with pytest.raises(ValueError, match='disagree about where the beam is'):
+        apply_real_lens_traced(E_wrong, origin=(_XC, _YC), **_carrier_kw())
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
+        # the mis-framed input, de-chirped by the carrier, carries most of its
+        # power far outside the one-congruence check's band (0.655 of the
+        # main lobe, 2026-12-06 band fix; plain sub-sampling had folded it in
+        # and passed it), so the check would refuse it; this control is about
+        # the origin oracle, so the check only records here
         Eb = apply_real_lens_traced(E_wrong, origin=(_XC, _YC),
-                                    **_carrier_kw())
+                                    _c6_congruence_policy='record',
+                                    **_carrier_kw(on_carrier_frame='ignore'))
     off_x = int(round(_XC / _DX)) + n_a // 2 - n_b // 2
     off_y = int(round(_YC / _DX)) + n_a // 2 - n_b // 2
     shared = Ea[off_y:off_y + n_b, off_x:off_x + n_b]

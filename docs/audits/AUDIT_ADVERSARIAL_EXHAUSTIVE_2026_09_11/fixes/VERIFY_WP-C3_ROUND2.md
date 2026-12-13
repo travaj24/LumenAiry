@@ -4,11 +4,11 @@ Branch under test: `feat/c3-collins-round2` @ `30a95553` (14 commits on
 `feat/c3-collins-default` @ `4d87ff48`).
 Chain: `4d87ff48` → `verify/c3-collins-default` @ `50ec3ea4`
 (`fixes/VERIFY_WP-C3.md`) → round 2.
-Verification branch/worktree: `verify/c3-collins-round2`, `C:/tmp/lum_vc3b`.
-PRE trees: `git archive 49ddf4bd` → `C:/tmp/vc3b_base49`,
-`git archive 4d87ff48` → `C:/tmp/vc3b_pre4d`,
-`git archive aa198ad0` → `C:/tmp/vc3b_one` (the one-line fix commit),
-`git archive 50ec3ea4` → `C:/tmp/vc3b_ver50`.
+Verification branch/worktree: `verify/c3-collins-round2`, `<scratch>/lum_vc3b`.
+PRE trees: `git archive 49ddf4bd` → `<scratch>/vc3b_base49`,
+`git archive 4d87ff48` → `<scratch>/vc3b_pre4d`,
+`git archive aa198ad0` → `<scratch>/vc3b_one` (the one-line fix commit),
+`git archive 50ec3ea4` → `<scratch>/vc3b_ver50`.
 Builds: **WIN-py3.14** (3.14.6, numpy 2.4.4) and **WSL-py3.12** (3.12.3,
 numpy 2.4.6, `~/lumvenv`).  Every probe pins `PYTHONPATH` and asserts
 `lumenairy.__file__` under the tree; every run carries
@@ -292,7 +292,7 @@ NEW:
 The round-2 report records the merge against `feat/c5-three-defaults-round2`
 @ `f1402bee`.  **That is not C5's final tip**; `575020c4` is, four commits
 later.  Rebuilt here against `575020c4`: `git archive feat/c3-collins-round2`
-into `C:/tmp/vc3b_merge`, then a per-path 3-way `git merge-file` over base
+into `<scratch>/vc3b_merge`, then a per-path 3-way `git merge-file` over base
 `49ddf4bd` for every path C5 touches.  (`f1402bee..575020c4` changes no
 `lumenairy/` file, so the merged library is the same one the report measured;
 what the four commits move is `.test_durations`, two C5-only test files and
@@ -561,7 +561,7 @@ the 4 / 5 skips are the platform ones the suite always carries.
   ~1e-3.
 * **Everything on the branch outside the five items**, including the D1/D2/D3/
   D4/D7/D9/D10/D11/D12 closures, the CuPy censuses, the mutation matrices and
-  the design-121 rows.  The scope was narrowed on purpose.
+  the design-willow rows.  The scope was narrowed on purpose.
 
 ---
 

@@ -7,10 +7,10 @@
 > the OpenBLAS kernel and thread ladders; nothing is read out of the
 > verification's report and repeated.
 >
-> Tree: `C:\tmp\lum_bor2`, branch `fix/bor-guards-round2`, forked from
+> Tree: `<scratch>\lum_bor2`, branch `fix/bor-guards-round2`, forked from
 > `verify/bor-multilayer-guards` (`f2d331c5`) so its four strict xfails are
 > inherited and must be flipped.
-> Pre-fix tree for the bit-identity leg: `C:\tmp\lum_bor2_pre`, detached at the
+> Pre-fix tree for the bit-identity leg: `<scratch>\lum_bor2_pre`, detached at the
 > same `f2d331c5`.
 > Probes and JSON: `validation/probe_fix_bor_round2/`.
 > Gates: `tests/unit/test_verify_bor_multilayer_guards.py` (the four flipped),
@@ -883,7 +883,7 @@ overrides `pyproject.toml`'s own `extend-exclude = ["validation/", ...]`, the
 reason the rest of `validation/` is not clean by design):
 
 ```
-wsl -e bash -lc 'cd /mnt/c/tmp/lum_bor2 && ~/lumvenv/bin/ruff check \
+wsl -e bash -lc 'cd <scratch>/lum_bor2 && ~/lumvenv/bin/ruff check \
                  lumenairy/ tests/ validation/probe_fix_bor_round2/'
 -> All checks passed!
 ```

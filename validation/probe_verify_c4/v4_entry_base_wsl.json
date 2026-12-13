@@ -42,12 +42,12 @@
   "resample_field/captured/nokw": "197c9205a1c71497d4d1bf896d36bfdce1e8ec9516097e9d8d5adaa5275a5940",
   "resample_field/refused/nokw": "5b1e8dea7b6dfe5a761342ed9309a8e279281fb8467f6fed4ad27cb0686a2ef8"
  },
- "lumenairy_file": "/mnt/c/Users/Tesla/AppData/Local/Temp/claude/C--Users-Tesla/372a2d1f-acbe-4b57-a148-eeae3fe1d729/scratchpad/base49/lumenairy/__init__.py",
+ "lumenairy_file": "<home>/AppData/Local/Temp/claude/C--Users-<user>/372a2d1f-acbe-4b57-a148-eeae3fe1d729/scratchpad/base49/lumenairy/__init__.py",
  "notes": {
   "propagate_through_system/fresnel_leg": "1 warning(s): propagate_through_system: the fresnel leg evaluated the integral on the chain window (N=128 at dx=4.0000e-06 m, extent 5.1200e-04 m) and only 92.20% of the inpu"
  },
  "ratio": NaN,
  "rule_says": {},
- "tree": "/mnt/c/Users/Tesla/AppData/Local/Temp/claude/C--Users-Tesla/372a2d1f-acbe-4b57-a148-eeae3fe1d729/scratchpad/base49",
+ "tree": "<home>/AppData/Local/Temp/claude/C--Users-<user>/372a2d1f-acbe-4b57-a148-eeae3fe1d729/scratchpad/base49",
  "version": "5.48.1"
 }

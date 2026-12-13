@@ -5,9 +5,9 @@ Pins ``lumenairy`` to the tree being measured (this worktree, or the tree
 named by ``LUM_TREE`` for a BEFORE arm) and ASSERTS it.  Run every probe with
 BLAS pinned on the command line:
 
-  cd /c/tmp/lum_vcurved_e1/validation/probe_pmm2d_curved/verify_e1 && \
+  cd <scratch>/lum_vcurved_e1/validation/probe_pmm2d_curved/verify_e1 && \
     OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
-    PYTHONPATH=C:/tmp/lum_vcurved_e1 python <probe>.py ...
+    PYTHONPATH=<scratch>/lum_vcurved_e1 python <probe>.py ...
 
 Everything here is the verifier's OWN, chosen independently of the builder's
 ``_e1common.py``:

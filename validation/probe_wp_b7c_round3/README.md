@@ -59,7 +59,7 @@ python r3control.py control_pre_win.json
 python r3oraclefloor.py oraclefloor_win.json
 python r3fallback.py fallback_win.json joined_post_win.json
 python r3bitid.py bitid_win.json <pre archive> <post archive>
-MUT_TREE=C:/tmp/lum_mb3_mut python r3mutate.py mutation_win.json
+MUT_TREE=<scratch>/lum_mb3_mut python r3mutate.py mutation_win.json
 ```
 
 The scans are the slow part (one angular-spectrum oracle per plane); every

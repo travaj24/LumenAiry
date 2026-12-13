@@ -4,7 +4,7 @@
 (C6+C7 committed) plus this study's uncommitted change to
 `lumenairy/elements/_lens_traced.py` - **Subject** the named structural fix for
 the defect `ENERGY_CONSERVATION_AUDIT_2026_07_31` and
-`C6_FIT_GUARD_DECISION_2026_07_31` left open: design 121's on-axis production
+`C6_FIT_GUARD_DECISION_2026_07_31` left open: design willow's on-axis production
 call manufactures **+0.486 % of the input power** and no EE-family metric can
 see it - **Question** can the Newton inverse be bounded to the region the
 traced rays actually reached, cleanly enough to ship as a default?
@@ -14,7 +14,7 @@ traced rays actually reached, cleanly enough to ship as a default?
 ## 0. Headline
 
 **Yes. It ships as `REMAP_INVERSE_SUPPORT_BOUND = True`, it repairs every order
-of design 121 on all six conservation bounds at both subsamples, it costs
+of design willow on all six conservation bounds at both subsamples, it costs
 0.003 EE3 points, and it fixes two defects the fit guard structurally could
 not.**
 
@@ -51,7 +51,7 @@ Five results the record did not have.
    and it makes the guard itself SAFE: the guard's two regressions
    (`P/Pin` 1.00697 with 3.598e-01 of peak beyond 3 w, and 4.593e-02 of peak)
    both vanish when the bound is on.
-4. **Independently corroborated on a fixture sharing no code with design 121.**
+4. **Independently corroborated on a fixture sharing no code with design willow.**
    The 0.641-of-peak lobe `ORACLE_ENERGY_AND_D6_HALO_2026_08_01` diagnosed in
    niche D6's decentred fixture is the same defect class, and the bound takes
    it to exactly zero. **100 % of the power the bound removes there lies
@@ -106,20 +106,20 @@ over-removal partition convicted.
 
 | instrument | what it measures | new? |
 |---|---|---|
-| `probe_c8_support_bound.py` | element-level halo family on design 121's own group-5 call, C6 off / C6 on / + fit guard / + C8 at six feathers / + both | **new** |
+| `probe_c8_support_bound.py` | element-level halo family on design willow's own group-5 call, C6 off / C6 on / + fit guard / + C8 at six feathers / + both | **new** |
 | `probe_c8_synthetic.py` | the SIX `probe_ghost_synthetic` fixtures verbatim, plus C8 and guard+C8 arms | **new** |
 | `probe_c8_d6_overremoval.py` | **the three-way partition of the removed power** against the call's own exact ray bundle, plus the edge-jump feather metric | **new** |
 | `probe_c8_byte_identity.py` | the fail-before contract against the `HEAD` shadow module, at the SHIPPED flag settings | **new** |
 | `c8_with_bound.py` | runs any existing runner with the bound forced on/off, without editing it | **new** |
-| `energy_stage_audit_121.py` | the six-bound per-stage table | reused, unedited |
-| `energy_ee_vs_conservation_121.py` | both currencies on ONE production field | reused, unedited |
-| `probe_c6_chain.py` / `hybrid_localize_121.py` | per-order EE3 against the exact-ray oracle | reused |
-| `focus_scan_121.py` | the single-beam at-plane acceptance | reused |
+| `energy_stage_audit_willow.py` | the six-bound per-stage table | reused, unedited |
+| `energy_ee_vs_conservation_willow.py` | both currencies on ONE production field | reused, unedited |
+| `probe_c6_chain.py` / `hybrid_localize_willow.py` | per-order EE3 against the exact-ray oracle | reused |
+| `focus_scan_willow.py` | the single-beam at-plane acceptance | reused |
 | `halo_calibration.py` | the v5.32 halo check over the P2 battery | reused |
 | `d6halo_controls.py` (another agent's) | niche D6's twelve dependent assertions | reused verbatim |
 
 **No existing runner was edited.** `c8_with_bound.py` exists precisely so that
-`energy_stage_audit_121.py`, `focus_scan_121.py` and the rest could be re-run
+`energy_stage_audit_willow.py`, `focus_scan_willow.py` and the rest could be re-run
 under the new flag without touching files another agent is working in.
 
 ### 1.3 Differential floors - bit-exact, established before any delta
@@ -128,7 +128,7 @@ under the new flag without touching files another agent is working in.
 |---|---|---|
 | `probe_c8_support_bound.py` | two identical shipped element runs, per order | **`array_equal=True`, `max\|dE\| = 0.000e+00`** on (0,0), (-2,0), (-4,-2) |
 | `probe_c8_synthetic.py` | two identical runs per fixture | `array_equal=True`, all six |
-| `energy_ee_vs_conservation_121.py` | two identical production runs | `array_equal=True`, `max\|dE\| = 0.000e+00` |
+| `energy_ee_vs_conservation_willow.py` | two identical production runs | `array_equal=True`, `max\|dE\| = 0.000e+00` |
 | `probe_c8_byte_identity.py` | the bound OFF against a SHADOW MODULE built from `git show HEAD:` | S7 |
 
 Every delta below is against a floor of exactly zero.
@@ -173,7 +173,7 @@ Two references, both unchanged by this study.
 
 * The **absolute** reference re-established by
   `ORACLE_ENERGY_AND_D6_HALO_2026_08_01`: the exact-ray + Rayleigh-Sommerfeld
-  oracle now answers an absolute energy question and says design 121 is
+  oracle now answers an absolute energy question and says design willow is
   **lossless**, converging monotonically to `P_out/P_in` = **100.000159 %** at
   (0,0) and 100.003218 % at (-4,-2), validated at **0.99999988** on a case with
   an analytic answer. **The physical reference for every ratio below is exactly
@@ -215,7 +215,7 @@ Three properties of that story decide what a fix must look like.
 3. **It is not confined to the fit-branch C6 exposed.** (-2,0) and (-3,0) make
    their lobe on the off-centre weighted branch; (-4,-2) at `rs=2` makes one
    with C6 entirely off; niche D6's fixture makes one on a plain paraxial leg
-   with no design-121 code in sight.
+   with no design-willow code in sight.
 
 So the fix must act on **what is claimed from the fit**, not on the fit. That
 is this bound.
@@ -269,7 +269,7 @@ attenuation to wave pixels up to one coarse cell inside it. `s` is
 1-Lipschitz, so a pixel with `s <= 0` interpolates only from nodes with
 `s <= sqrt(2) sub dx`; holding the taper at exactly 1 out to there makes that
 bleed **identically zero** rather than merely small. Its cost is that the bound
-sits `d0` further out - 188 um on design 121's last group, 3 % of its 6.3 mm
+sits `d0` further out - 188 um on design willow's last group, 3 % of its 6.3 mm
 hull - which is measured not to readmit any of the manufactured lobe there.
 
 **`f = _SUPPORT_BOUND_FEATHER_CELLS = 1.0` exit-lattice cell**, where the cell
@@ -301,7 +301,7 @@ is fitted to them. Pinned in S7.3.
 
 ### 4.1 Item 1 - the (0,0) production path
 
-`energy_ee_vs_conservation_121.py`, the production configuration (six post-DOE
+`energy_ee_vs_conservation_willow.py`, the production configuration (six post-DOE
 groups, the 7.7058 mm trailing leg, `final_leg='exact'`, exact Bluestein
 readout, `NOUT=192`, `dx_out=0.1 um`, `n_fine_cap=12288`, `window_factor=4.0`,
 fixed lattice on the chief ray). Both currencies from the same run. NULL floor
@@ -342,7 +342,7 @@ bound. `halo` counts firings of the v5.32 ray-density halo self-check.
 | | **C8 f1** | **0.99823** | **4.265e-08** | **1.594e-04** | **0** |
 | collimated (C6 inert) | mask | 0.99779 | 7.202e-09 | 8.557e-05 | 0 |
 | | **C8 f1** | **0.99779** | **7.202e-09** | **8.557e-05** | **0** |
-| DESIGN-121 SCALE | mask | 0.99828 | 0.000e+00 | 0.000e+00 | 0 |
+| DESIGN-WILLOW SCALE | mask | 0.99828 | 0.000e+00 | 0.000e+00 | 0 |
 | | *weighted (guard)* | ***1.00697*** | ***1.613e-03*** | ***3.598e-01*** | ***1*** |
 | | **C8 f1** | **0.99828** | **0.000e+00** | **0.000e+00** | **0** |
 
@@ -352,7 +352,7 @@ exactly as `C6_FIT_GUARD_DECISION` recorded them.
 
 **And the bound makes the guard safe.** With both on (`wght+C8`): 'medium,
 finer grid' goes 4.593e-02 -> **4.945e-08** of `P>3w` and halo 1 -> **0**; the
-design-121 stand-in goes `P/Pin` 1.00697 -> **0.99828** with `P>3w` and
+design-willow stand-in goes `P/Pin` 1.00697 -> **0.99828** with `P>3w` and
 `amax3w` **exactly 0**, halo 1 -> **0**. The reason the guard was kept opt-in
 is removed by this bound - which does not make the guard a good default, for
 the EE reason in S8.
@@ -378,7 +378,7 @@ likewise unchanged: 3.718 / 99.78, 3.674 / 99.57, 3.631 / 99.55.
 
 ### 4.4 Item 3 - the at-plane single-beam acceptance
 
-`focus_scan_121.py`, pure library defaults (`CREF`/`AM`/`PIP` unset), `N=2048`,
+`focus_scan_willow.py`, pure library defaults (`CREF`/`AM`/`PIP` unset), `N=2048`,
 `rs=4`, `NFC=8192`, `WF=4.0`, `NOUT=2048`, with the bound ON.
 
 | | recorded acceptance | **measured, C8 on** |
@@ -396,7 +396,7 @@ below the metric's own quoted precision.
 
 ### 4.5 The six-bound conservation table
 
-`energy_stage_audit_121.py` via `c8_with_bound.py`, `RN=1024`, six post-DOE
+`energy_stage_audit_willow.py` via `c8_with_bound.py`, `RN=1024`, six post-DOE
 groups, `final_distance=0`, `final_leg='paraxial'` - the diagnostic
 configuration, so nothing but the relay is scored. Bounds as proposed in
 `ENERGY_CONSERVATION_AUDIT` S6: **C1a** `P_out/P_ap` in [0.9900, 1.00020] -
@@ -444,7 +444,7 @@ evidence that this is not a C6 patch.**
 **Every measured order and configuration now scores 6 of 6, at both
 subsamples.** No bound is worsened anywhere.
 
-#### With C6 OFF, the bound is inert on design 121
+#### With C6 OFF, the bound is inert on design willow
 
 All six orders, `rs=4`, `noC6`: `elem(5)`, end to end, `g4`, `amax4` and
 `r_rms` reproduce the C8-off values to every printed digit ((0,0) 0.995901 /
@@ -502,7 +502,7 @@ returns more light than was launched into it - and with the bound on it is
 **0.998363**, back below unity and onto the documented `ray_subsample=4`
 discretisation deficit. The manufactured energy had been **masking the
 legitimate deficit**, which is the same C1b signature the energy audit found on
-design 121, on a second and entirely different fixture.
+design willow, on a second and entirely different fixture.
 
 ### 5.2 The defect that partition found in MY OWN fix
 
@@ -539,7 +539,7 @@ with `s <= 0` interpolates only from nodes with `s <= sqrt(2) sub dx`.
    asked for.** All twelve of D6's dependent assertions pass in both states;
    the largest movement in an asserted quantity is the exact leg's EE2 at
    **-0.283 points against 8 points of margin**.
-2. **It made the bound exactly inert on the C6-off design-121 calls.** The
+2. **It made the bound exactly inert on the C6-off design-willow calls.** The
    on-axis `noC6` element call's `g4` reads **3.606e-11**, identical to the
    unbounded value; pre-plateau it read 3.570e-11.
 
@@ -556,7 +556,7 @@ fix's *contract*.
 
 With the plateau in place the feather does not protect legitimate light: the
 (c) column of S5.1 is exactly zero at every feather **including 0**. And on
-design 121 it is measurably inert - every metric of every order is identical
+design willow it is measurably inert - every metric of every order is identical
 from 0.0 to 4.0 cells:
 
 | order | metric | f=0 | f=0.5 | f=1 | f=2 | f=4 |
@@ -590,7 +590,7 @@ that band is 1.366e-01 of peak**, so even a hard binary cut leaves an edge
 and does not arise here, because what the mask deletes is jagged manufactured
 light and what it leaves behind is smoother than the original.
 
-On design 121 the question does not arise at all: the bound first bites at
+On design willow the question does not arise at all: the bound first bites at
 **6.2975 mm**, which is the INNER EDGE of the manufactured annulus itself
 (6.298-7.216 mm, `REMAP_STATIONARY_PHASE_FIT_GUARD`'s own note). What is
 removed is the whole lobe; what is left inside the boundary is the beam's own
@@ -619,7 +619,7 @@ committed library ships that flag **True**. `probe_c6_byte_identity.py` says so
 itself on its own header line - `HEAD has REMAP_STATIONARY_PHASE_LAUNCH: True
 (must be False)` - and then measures the C6 delta rather than an identity
 (max `|dE|` up to 6.4e-01 of peak on the synthetic remap cases, 1.4e-01 on the
-design-121 chain). **They were left untouched.**
+design-willow chain). **They were left untouched.**
 
 The contract they used to state is restated for C8 on the same case matrix,
 against the same mechanism (`git show HEAD:lumenairy/elements/_lens_traced.py`
@@ -631,8 +631,8 @@ flag at its shipped default, which is `HEAD`'s default**:
 | arm | cases | bound OFF |
 |---|---|---|
 | (a) synthetic | 12: all `preserve_input_phase` x `amplitude_model` combinations + `'remap'` + lattice + no-carrier, at `rs` 1 and 4 | **`array_equal=True`, `max\|dE\| = 0.000e+00`, 12/12** |
-| (b) design 121 chain (0,0) | 7: two grids, two subsamples, 3- and 5-group runs, both readout paths, `final_leg='exact'` | **`array_equal=True`, `max\|dE\| = 0.000e+00`, 7/7** |
-| (c) design 121 chain (-4,-2) | the same 7 | **`array_equal=True`, `max\|dE\| = 0.000e+00`, 7/7** |
+| (b) design willow chain (0,0) | 7: two grids, two subsamples, 3- and 5-group runs, both readout paths, `final_leg='exact'` | **`array_equal=True`, `max\|dE\| = 0.000e+00`, 7/7** |
+| (c) design willow chain (-4,-2) | the same 7 | **`array_equal=True`, `max\|dE\| = 0.000e+00`, 7/7** |
 
 **26 of 26. With `REMAP_INVERSE_SUPPORT_BOUND = False` the working tree IS
 `HEAD`, bit for bit**, against a reference that is a separately-imported
@@ -680,7 +680,7 @@ Read it as a map of the defect rather than of the fix.
   carries is exactly the manufactured excess the energy audit measured.
 
 The complete accounting is: the bound removes manufactured light on
-design 121's (0,0), (-2,0) and (-3,0) relay exits, is inert on (-1,0),
+design willow's (0,0), (-2,0) and (-3,0) relay exits, is inert on (-1,0),
 (-4,0) and (-4,-2), is inert on every C6-off configuration, is inert on all six
 synthetic fixtures and on every P2 battery cell, and removes 2.5e-03 of the
 input power on niche D6's decentred fixture - 100 % of which is outside the
@@ -708,7 +708,7 @@ quieter under the bound in general: `amax_halo` is a max of `|E_out|` outside a
 radius the bound does not change, over a peak that lies in the core, and the
 bound only ever lowers `|E_out|`.
 
-Measured firings: design 121's on-axis element call **fires with the bound off
+Measured firings: design willow's on-axis element call **fires with the bound off
 and is silent with it on**; the two fit-guard regression fixtures fire without
 the bound and are silent with it; niche D6's fixture fires without and is
 silent with. **No new firing anywhere.**
@@ -873,8 +873,8 @@ test**. Both are recorded rather than quietly repaired.
    non-convex (an obscured or annular pupil, a strongly folded map) the bound
    is looser than the true support - never tighter, so never wrong, but weaker.
    No such prescription was measured.
-4. **`ray_subsample` was measured at 4 and 2 on design 121** and at 1, 4 and 8
-   on the P2 battery. The library's shipped default is 8; design 121 does not
+4. **`ray_subsample` was measured at 4 and 2 on design willow** and at 1, 4 and 8
+   on the P2 battery. The library's shipped default is 8; design willow does not
    use it.
 5. **The EE cost was priced on three orders**, (0,0), (-4,0) and (-4,-2), and
    the production configuration on (0,0) only (~6 min and ~50 GB per row).
@@ -958,29 +958,29 @@ test**. Both are recorded rather than quietly repaired.
 
 ## 12. Reproduction
 
-All commands from `validation/repro_traced_carrier_121/`. Every runner prints
+All commands from `validation/repro_traced_carrier_willow/`. Every runner prints
 the sha256 of the library file it imported.
 
 ```bash
 # S4.5 -- the six-bound table, bound ON (C8=0 gives the HEAD reference)
 C8=1 ORDERS='0,0 -1,0 -2,0 -3,0 -4,0 -4,-2' CONFIGS='ship,noC6' \
-    python c8_with_bound.py energy_stage_audit_121.py
+    python c8_with_bound.py energy_stage_audit_willow.py
 C8=1 RS=2 NULL=0 ORDERS='0,0 -2,0 -4,-2' CONFIGS='ship,noC6' \
-    python c8_with_bound.py energy_stage_audit_121.py
+    python c8_with_bound.py energy_stage_audit_willow.py
 
 # S4.1 -- both currencies on ONE production field.  ~6 min, ~50 GB per row:
 #         do NOT run concurrently with another chain batch.
 C8=0 LUMEN_PIN=0 NULL=1 ORDERS='0,0' CONFIGS='ship,noC6' \
-    python c8_with_bound.py energy_ee_vs_conservation_121.py
+    python c8_with_bound.py energy_ee_vs_conservation_willow.py
 C8=1 LUMEN_PIN=0 NULL=0 ORDERS='0,0' CONFIGS='ship,shipG' \
-    python c8_with_bound.py energy_ee_vs_conservation_121.py
+    python c8_with_bound.py energy_ee_vs_conservation_willow.py
 
 # S4.3 -- per-order EE3 against the exact-ray oracle
 C8=1 ORDERS='0,0 -4,0 -4,-2' CASES='oracle,deg4' \
     python c8_with_bound.py probe_c6_chain.py
 
 # S4.4 -- the single-beam at-plane acceptance
-C8=1 python c8_with_bound.py focus_scan_121.py
+C8=1 python c8_with_bound.py focus_scan_willow.py
 
 # S4.2 / S6.1 -- the six synthetic fixtures, and the element-level feather sweep
 python probe_c8_synthetic.py
@@ -1000,7 +1000,7 @@ python -m ruff check lumenairy/ tests/unit/
 
 ### Files added by this study
 
-`validation/repro_traced_carrier_121/probe_c8_support_bound.py`,
+`validation/repro_traced_carrier_willow/probe_c8_support_bound.py`,
 `probe_c8_synthetic.py`, `probe_c8_d6_overremoval.py`,
 `probe_c8_byte_identity.py`, `c8_with_bound.py`,
 `tests/unit/test_niche_c8_inverse_support_bound.py`, and this document.

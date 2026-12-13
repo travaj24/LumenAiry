@@ -789,7 +789,7 @@
   "jax": "0.10.2",
   "jax_x64": false,
   "lumenairy": "5.44.0",
-  "lumenairy_file": "/mnt/c/tmp/lum_vslant/lumenairy/__init__.py",
+  "lumenairy_file": "<scratch>/lum_vslant/lumenairy/__init__.py",
   "numpy": "2.4.6",
   "platform": "Linux-4.4.0-26100-Microsoft-x86_64-with-glibc2.39",
   "python": "3.12.3",
@@ -799,7 +799,7 @@
    "OMP_NUM_THREADS": "1",
    "OPENBLAS_NUM_THREADS": "1"
   },
-  "tree": "/mnt/c/tmp/lum_vslant",
+  "tree": "<scratch>/lum_vslant",
   "utc": "2026-09-10T10:31:34Z"
  },
  "total_secs": 2.7,

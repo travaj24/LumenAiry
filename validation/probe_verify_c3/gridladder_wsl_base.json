@@ -76,7 +76,7 @@
  },
  "_meta": {
   "build": "WSL-py3.12",
-  "tree": "/mnt/c/tmp/vc3_base",
+  "tree": "<scratch>/vc3_base",
   "window_mm": 10.24
  }
 }

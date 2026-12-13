@@ -31,6 +31,7 @@ from typing import Any, Dict, Optional, Tuple, Union
 
 import numpy as np
 
+from .. import _fingerprint as _fpr  # numerics fingerprint (review F11)
 from .._deprecation import _NO_DEFAULT
 
 VALID_METHODS = (
@@ -78,6 +79,7 @@ _GRID_CHANGING_METHODS = ('sas', 'fresnel', 'fraunhofer')
 # ---------------------------------------------------------------------------
 
 
+@_fpr.records_numerics
 def propagate(
     E_in: np.ndarray,
     *,
@@ -367,6 +369,10 @@ def propagate(
     # falsy, so ``if not return_result`` would silently restore the legacy
     # contract.
     wrap = True if return_result is _NO_DEFAULT else bool(return_result)
+    # Review F11: the method this call resolved (unset -> library default or
+    # 'auto'; 'auto' -> the selector's choice) and the return contract.
+    _fpr.note_resolved(method=method, auto_selected=auto_selected,
+                       return_contract='wrapper' if wrap else 'native')
 
     out = _dispatch_to_method(
         method, E_in,

@@ -12,7 +12,7 @@ numpy 2.4.4 / jax 0.11.0 / CuPy 14.0.1 on a device, and WSL py3.12 / numpy
 2.4.6 / jax 0.10.2, both scipy-openblas, both with
 `OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1` on the command
 line and `lumenairy.__file__` printed by every probe.  The PRE tree is this
-verification's own `git archive 49ddf4bd` extraction at `C:/tmp/lum_vc1_base`,
+verification's own `git archive 49ddf4bd` extraction at `<scratch>/lum_vc1_base`,
 built fresh; nothing is compared against a working copy.
 
 Probes and JSON: [`validation/probe_verify_c1/`](../../../../validation/probe_verify_c1/).

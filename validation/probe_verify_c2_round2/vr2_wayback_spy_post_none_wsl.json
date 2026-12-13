@@ -1586,13 +1586,13 @@
   "renormalize": null,
   "sphere_normal": null
  },
- "lumenairy_file": "/mnt/c/tmp/lum_vc2b/lumenairy/__init__.py",
+ "lumenairy_file": "<scratch>/lum_vc2b/lumenairy/__init__.py",
  "mode": "post_none",
  "n_arrays": 1506,
  "n_cases": 37,
  "numpy": "2.4.6",
  "python": "3.12.3",
- "root": "/mnt/c/tmp/lum_vc2b",
+ "root": "<scratch>/lum_vc2b",
  "spy": {
   "<patched attributes>": [
    {

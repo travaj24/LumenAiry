@@ -450,11 +450,13 @@ def test_auto_n_bins_helper_returns_at_least_one():
 
 
 def test_lumenairy_imports_clean():
-    """v4.15.5 -- ``import lumenairy`` is still side-effect-clean."""
-    import importlib
+    """v4.15.5 -- ``import lumenairy`` is still side-effect-clean.
 
-    import lumenairy
-    importlib.reload(lumenairy)
-    assert hasattr(lumenairy, 'plot_opd_fan')
-    assert hasattr(lumenairy, 'plot_opd_summary')
-    assert hasattr(lumenairy, 'opd_fan_data')
+    A FRESH import in a child interpreter (not ``importlib.reload`` in this
+    shared process, which rebinds the package every test holds; see
+    ``tests/support/syspath_guard.fresh_child_import``)."""
+    from tests.support.syspath_guard import TREE, fresh_child_import, inside
+    names = ('plot_opd_fan', 'plot_opd_summary', 'opd_fan_data')
+    rep = fresh_child_import(names)
+    assert inside(rep['file'], TREE), rep
+    assert all(rep['has'][n] for n in names), rep

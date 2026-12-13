@@ -1,7 +1,7 @@
 #!/bin/bash
 # WSL build: run probe scripts against TREE (a /mnt/c path) with tag TAG,
 # SERIALLY (jax 0.10.2 under WSL core-dumped under parallel load before).
-# usage: wsl -e bash /mnt/c/tmp/lum_symgrad/validation/probe_jax_symgrad/run_wsl.sh TREE TAG SCRIPT [SCRIPT ...]
+# usage: wsl -e bash <scratch>/lum_symgrad/validation/probe_jax_symgrad/run_wsl.sh TREE TAG SCRIPT [SCRIPT ...]
 TREE=$1; TAG=$2; shift 2
 cd "$(dirname "$0")"
 for s in "$@"; do

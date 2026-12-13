@@ -29,6 +29,28 @@ Two conventions worth knowing before the first call: `sum(|E|**2) * dx * dy`
 impedance factor), and lengths are **metres** everywhere -- wavelengths
 included.
 
+**Compiled kernels are cached per machine.**  `import lumenairy` points
+numba's on-disk compile cache at a per-user, machine-local directory --
+`%LOCALAPPDATA%\lumenairy\numba\<hash>` on Windows,
+`~/Library/Caches/lumenairy/numba/` on macOS, `~/.cache/lumenairy/numba/`
+(or `$XDG_CACHE_HOME`) elsewhere -- instead of numba's default, the
+`__pycache__` next to each source file.  Why: a source tree that a sync tool
+mirrors between machines would otherwise share compiled kernels between
+different CPUs, and numba runs a kernel built for another CPU as is (an
+illegal-instruction crash, or silently different numbers).  A
+`NUMBA_CACHE_DIR` you set is always respected; `LUMENAIRY_NUMBA_CACHE=package`
+restores numba's default.  The setting is process-wide: after `import
+lumenairy`, kernels decorated later by ANY package, and in every child
+process (even one that never imports lumenairy), cache in this folder;
+kernels decorated before keep theirs.  Settings made directly on
+`numba.config` are not touched.  If no machine-local folder is usable,
+lumenairy warns and its kernels compile without an on-disk cache rather
+than write into the source tree.  The folder in effect is recorded in every
+numerics record (`environment['numba_cache']`).  Kernels compiled into a
+tree's `__pycache__` before this change are left in place (they are used
+again under the opt-out); the CHANGELOG has a one-off cleanup note.
+Details: `lumenairy/_numba_cache.py`.
+
 ## Release notes
 
 See [`CHANGELOG.md`](CHANGELOG.md) for the full per-release
@@ -1805,7 +1827,7 @@ features that were missing from the public API up to now:
   Fresnel propagation); the two are connected by an exact
   ray-sphere intersection internally.  Validated against
   rayoptics + Optiland + OPDPy across 13 lens forms; see
-  `OPDPy_Lumenairy_Crosscheck/CROSS_CHECK_METHODOLOGY.md` in
+  `<crosscheck>/CROSS_CHECK_METHODOLOGY.md` in
   the companion repo.
 - **`lumenairy.remove_low_order_aberrations(opd_w, px, py,
   include_r4=True)`** — best-fit subtraction of piston + tilt +
@@ -1992,7 +2014,7 @@ seconds.  Builds on the 3.7.6 `trace_world` infrastructure.
 - `validation/gui/test_layout_shrink.py` runs offscreen and
   catches: layout-dock pinned-at-minimum regressions, splitter-
   won't-shrink regressions, layout-construction crashes, and
-  tx71 chief-ray world-position regressions.  14 assertions;
+  tx_cedar chief-ray world-position regressions.  14 assertions;
   picked up by `run_all.py`.  Suite total now 26 files.
 
 See [CHANGELOG.md](CHANGELOG.md) and [GUI_CHANGELOG.md](GUI_CHANGELOG.md)
@@ -2025,7 +2047,7 @@ introduced for any element following a tilted mirror.
 **GUI changes — folded designs**
 
 - `SystemModel.run_trace` now uses the world-coord trace path.
-  Verified on `tx4designstudy71.zmx` (a 1× telecentric design
+  Verified on `cedar.zmx` (a 1× telecentric design
   with a 45° fold mirror): the chief ray's world positions
   after the fold now land at each subsequent lens centre to
   floating-point precision (`SpatialFilter`, `Lens 10`,
@@ -2885,7 +2907,7 @@ mode, etc.).  Core API unchanged.
   propagate their source field by this distance before invoking the
   first lens operator; failing to do so collapses the obj-space
   geometry and produces a defocus-like blur at the image plane
-  proportional to the dropped distance (observed on the Design 51
+  proportional to the dropped distance (observed on the Design hazel
   .zmx: 96.67 mm of dropped air gap → ~235 µm defocus blur at the
   metasurface plane when the distance was not re-injected).
 

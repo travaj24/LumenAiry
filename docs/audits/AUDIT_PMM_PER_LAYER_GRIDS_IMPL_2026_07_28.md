@@ -50,7 +50,7 @@ shared-grid alternative named (`test_unsupported_combinations_raise`). The defau
 ---
 
 ## 2. Validation gates (all numbers measured; `perlayer_gates.py` in
-`Metasurface_QWP/experiments/exp21/`)
+`Metasurface_QWP/experiments/study97/`)
 
 | gate | test | result |
 |---|---|---|
@@ -127,7 +127,7 @@ spectral decay, but **not** the shared path's ~1e-14 closure. Consequences, stat
 | `elements/pmm/_core.py` | `_lagrange_eval`, `_sem_mass_exact`, `_sem_cross_mass`, `_interface_smatrix_mortar`, `_redheffer_star_rect` (new section after `_pmm_union_grid`) |
 | `elements/pmm/stack.py` | `layer_grids=` constructor param + validation; dispatch + `_solve_vertical_perlayer`; guards on conical/JAX/covariant/prepare/sweep; clones carry the flag |
 | `tests/unit/test_pmm_per_layer_grids.py` | 6 pins: bit-exact parity ×2, mortar-reduction identity, spectral energy decay, guard raises, constructor validation |
-| `Metasurface_QWP/experiments/exp21/perlayer_gates.py` | the gate script (experiment side, reproduction) |
+| `Metasurface_QWP/experiments/study97/perlayer_gates.py` | the gate script (experiment side, reproduction) |
 
 ## 5. Follow-on results (same day)
 

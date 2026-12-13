@@ -30,7 +30,7 @@ from lumenairy.elements.pmm.twod_staggered import (
 )
 from lumenairy.elements.rcwa._core import _grazing_safe_wavelength
 
-assert lumenairy.__file__.startswith("C:\\tmp\\lum_vmag"), lumenairy.__file__
+assert lumenairy.__file__.startswith("<scratch>\\lum_vmag"), lumenairy.__file__
 
 # NORMAL incidence, px = py: kt^2(m, n) = (m^2 + n^2) (wl/px)^2.  With
 # wl = px sqrt(EPS_L * MU_L) the (+/-1, 0) and (0, +/-1) orders sit EXACTLY on

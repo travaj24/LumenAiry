@@ -38,10 +38,10 @@ one `PYTHONPATH` names -- each prints `lumenairy.__file__` first.
 
 ```
 python validation/probe_wp_b7c_round2/scan.py F_alt --out head_F_alt_win.json 1069 1072 1074 1076 1080
-PYTHONPATH=/c/tmp/lum_mb2_pre python validation/probe_wp_b7c_round2/arbiter.py F_alt band_F_alt_pre_win.json --noexternal 1069 1072 1074 1076 1080
+PYTHONPATH=<scratch>/lum_mb2_pre python validation/probe_wp_b7c_round2/arbiter.py F_alt band_F_alt_pre_win.json --noexternal 1069 1072 1074 1076 1080
 python validation/probe_wp_b7c_round2/summarise.py joined_head_win.json head_*.json band_*_pre_win.json
 python validation/probe_wp_b7c_round2/oraclefloor.py oraclefloor_win.json S:3214.78 G:950 P:888
-python validation/probe_wp_b7c_round2/bitid.py C:/tmp/lum_mb2 bitid_head_win.json
+python validation/probe_wp_b7c_round2/bitid.py <scratch>/lum_mb2 bitid_head_win.json
 ```
 
 `--phi exact` on `arbiter.py` scores against the exact azimuthal quadrature

@@ -71,7 +71,7 @@ FIXTURES = {
     'biconcave': dict(N=384, dx=10e-6, presc=_biconcave(), R_in=-35e-3,
                       w_frac=0.26, kw=dict(carrier=-35e-3,
                                            on_noncollimated='ignore')),
-    # design-121-LIKE: a fast lens, a DECENTRED illuminated patch and a tilted
+    # design-willow-LIKE: a fast lens, a DECENTRED illuminated patch and a tilted
     # carrier -- the shape that puts the fit disc off the basis centre and so
     # engages the weighted (two-scale) rows C13 was written for.
     'fast_decentred': dict(N=512, dx=20e-6, presc=_singlet(semi=5e-3,

@@ -1,9 +1,9 @@
-# Energy-conservation audit of the shipped traced-carrier path (design 121)
+# Energy-conservation audit of the shipped traced-carrier path (design willow)
 
 **Date** 2026-07-31 - **Scope** the working tree of
 `fix/pmm-union-grid-conditioning` @ `d2e60ca` plus the uncommitted niche C6 and
 post-C6 audit work, i.e. **C4 + C5 + C6 as they currently sit** -
-**Subject** design 121's post-DOE chain, orders (0,0), (-1,0), (-2,0), (-4,0),
+**Subject** design willow's post-DOE chain, orders (0,0), (-1,0), (-2,0), (-4,0),
 (-4,-2) - **Question** is this path fit to be a production ORACLE *on
 conservation grounds*, and what acceptance bar should replace the EE-only one?
 
@@ -17,7 +17,7 @@ ray-density energy self-check - reports it.**
 
 In the **production configuration** (the complete shipped path the campaign's
 EE numbers come from: six post-DOE groups, the 7.7058 mm trailing leg,
-`final_leg='exact'`, the Bluestein readout) design 121's last group at order
+`final_leg='exact'`, the Bluestein readout) design willow's last group at order
 (0,0) returns `P_out / P_ap` = **1.000741**. Against the same chain with niche
 C6 disabled (0.995883) the flag's on-axis cost is **+0.486 % of the last
 group's input power**, and it deposits **4.715e-03 of the input power beyond
@@ -139,20 +139,20 @@ energy self-check can be attributed to a stage.
 | instrument | what it measures | cost |
 |---|---|---|
 | `energy_recon.py` | library identity, group apertures, the guard's denominator vs the raw grid | 30 s |
-| `energy_stage_audit_121.py` | the per-stage chain energy budget + halo, per order x {ship, noC6, noC5, noC56} | 8-40 s per run |
+| `energy_stage_audit_willow.py` | the per-stage chain energy budget + halo, per order x {ship, noC6, noC5, noC56} | 8-40 s per run |
 | `energy_guard_probe.py` | element-level conservation + halo + **whether the guard fired** | 2-4 s per case |
-| `energy_hull_121.py` | the exact traced exit hull, the exact-ray halo ceiling and the exact-ray second moment | 40 s per order |
+| `energy_hull_willow.py` | the exact traced exit hull, the exact-ray halo ceiling and the exact-ray second moment | 40 s per order |
 | `energy_sampling_check.py` | sampling adequacy of the fields the audit touches | 60 s |
-| `energy_ee_vs_conservation_121.py` | both currencies on ONE field, complete shipped path | 4-8 min per run |
-| `exact_ray_oracle_121.py` (existing, reused verbatim) | the conservation reference | 3 s per order |
+| `energy_ee_vs_conservation_willow.py` | both currencies on ONE field, complete shipped path | 4-8 min per run |
+| `exact_ray_oracle_willow.py` (existing, reused verbatim) | the conservation reference | 3 s per order |
 
 ### 1.3 Differential floors - established, bit-exact, before any delta
 
 | instrument | null intervention | reading |
 |---|---|---|
-| `energy_stage_audit_121.py` | two identical shipped chain runs | **all six stages `array_equal = True`, `max\|dE\| = 0.000e+00`**, on all five orders |
+| `energy_stage_audit_willow.py` | two identical shipped chain runs | **all six stages `array_equal = True`, `max\|dE\| = 0.000e+00`**, on all five orders |
 | `energy_guard_probe.py` | two identical shipped element runs | `array_equal = True`, `max\|dE\| = 0.000e+00`, on all orders, both library states |
-| `energy_ee_vs_conservation_121.py` | two identical baseline runs | `array_equal = True`, `max\|dE\| = 0.000e+00` |
+| `energy_ee_vs_conservation_willow.py` | two identical baseline runs | `array_equal = True`, `max\|dE\| = 0.000e+00` |
 
 Every delta quoted below is against a floor of exactly zero.
 
@@ -199,7 +199,7 @@ exactly unitary on the grid. It means only that an aliased annulus is not
 
 ### 1.5 The conservation reference
 
-`exact_ray_oracle_121.py`, `ORD='0,0;-1,0;-4,0;-4,-2' NL=161 NOUT=61 DXO=0.2
+`exact_ray_oracle_willow.py`, `ORD='0,0;-1,0;-4,0;-4,-2' NL=161 NOUT=61 DXO=0.2
 CLIP=3.0`. Rays launched from the DOE plane on the exact carrier sphere plus
 the order's grating tilt, traced through all six post-DOE groups with the
 Zemax-validated skew trace, then a first Rayleigh-Sommerfeld integral with an
@@ -226,7 +226,7 @@ no field-angle penalty.
 
 ## 2. The per-order conservation table
 
-`energy_stage_audit_121.py`, library **L2**, `RN=1024`, `ray_subsample=4`, six
+`energy_stage_audit_willow.py`, library **L2**, `RN=1024`, `ray_subsample=4`, six
 post-DOE groups, `final_distance=0`, `final_leg='paraxial'` - the *diagnostic*
 configuration, chosen so nothing but the relay is scored. (The *production*
 configuration, with the trailing leg and the exact readout, is S4.1.) Powers
@@ -328,7 +328,7 @@ is discretisation and shrinks as `ray_subsample -> 1`; this tests it.
 | **C6's on-axis GAIN** (ship - noC6, `elem(5)`) | (0,0) | +3.470e-03 | **+4.507e-03** | **1.3x** |
 
 **The deficit falls 4.3-5.1x for a 2x reduction in `ray_subsample`** - steeper
-than linear, confirming for design 121 what the library documents only for the
+than linear, confirming for design willow what the library documents only for the
 P2 design battery, and consistent with the oracle's 100.0000 % live power.
 
 **C6's on-axis gain does not converge - it grows slightly.** The consequence is
@@ -401,7 +401,7 @@ Three things follow.
 
 ### 3.1 Choosing the radius - derived, not picked
 
-`energy_hull_121.py` traces the last group's launch plane exactly, with the
+`energy_hull_willow.py` traces the last group's launch plane exactly, with the
 element's own carrier and input amplitude, on an 801x801 lattice over the full
 co-moving grid, and asks how far out the illuminated pupil can land.
 
@@ -534,7 +534,7 @@ chain-level cost has never been measured (S7.4).
 
 ### 4.1 The trade, priced in both currencies on ONE field
 
-`energy_ee_vs_conservation_121.py`, order (0,0), the **production
+`energy_ee_vs_conservation_willow.py`, order (0,0), the **production
 configuration** - the same `approx_common.run_chain` the campaign's EE numbers
 came from: exact Bluestein readout, `NOUT=192`, `dx_out=0.1 um`,
 `n_fine_cap=12288`, `window_factor=4.0`, `final_leg='exact'`, fixed lattice on
@@ -607,7 +607,7 @@ peak** and a second moment at 1.73x. Across both states the guard produced
 warned, every in-band ratio did not. **The guard is not broken. Its band is
 the problem.**
 
-### 5.2 Does it fire anywhere in the shipped 121 configuration? No
+### 5.2 Does it fire anywhere in the shipped willow configuration? No
 
 Across all 20 L2 chain runs x 6 groups = 120 element calls, the energy
 self-check fired **zero times** - including on (-4,0) `noC5` at ratio 1.011233
@@ -653,15 +653,15 @@ above-unity signature entirely while leaving the lobe in place.
    and still never warn.
 2. **Its denominator excludes aperture-clipped power** (correctly, to avoid
    flagging legitimate vignetting) - so **vignetting is invisible to it by
-   construction**. Harmless on design 121, where clipping is <= 1.13e-05, but
+   construction**. Harmless on design willow, where clipping is <= 1.13e-05, but
    it means the guard cannot be read as a statement about throughput.
 3. **The deficit side is ~300x looser than this design needs.** The band allows
-   0.890; design 121's clean per-element envelope is [0.995901, 0.999988] and
+   0.890; design willow's clean per-element envelope is [0.995901, 0.999988] and
    its clean end-to-end envelope is [0.993918, 0.994281], width 3.6e-04. The
    wide band is justified in the source by the P2 design battery (worst cell
    0.9535, a genuinely diverging exit fan leaving the window). That
    justification is sound **for a library default**; it is not a reason for a
-   design-121 oracle to accept 0.890.
+   design-willow oracle to accept 0.890.
 
 **Assessment: the guard is correctly implemented, correctly documented, and
 appropriate as a library-wide default that must not warn spuriously on any
@@ -853,7 +853,7 @@ on axis and is the only reason (-4,-2) passes C3 and C4.**
    `grad(W + a_fit)`; `wfe_probe_remap` already does this and it was not run.
 3. **`ray_subsample` was measured at 2 and 4 only**, and at `rs=2` only on
    (0,0) and (-4,-2). `rs=8` - the *library's* shipped default, though not
-   design 121's configuration - is not measured and would need a fresh chain A.
+   design willow's configuration - is not measured and would need a fresh chain A.
    The (-4,-2) halo inversion at `rs=2` is therefore not known to generalise
    across the fan.
 4. **The chain-level cost of `REMAP_STATIONARY_PHASE_FIT_GUARD = True` is
@@ -937,7 +937,7 @@ Recorded because this project has now had ~25 artefacts pass as findings.
 
 ## 9. Reproduction
 
-All commands from `validation/repro_traced_carrier_121/`. Every runner prints
+All commands from `validation/repro_traced_carrier_willow/`. Every runner prints
 the sha256 of the library file it imported - **check it against S1.1 before
 comparing any number below to this document.** Total wall time ~25 min.
 
@@ -948,13 +948,13 @@ ORDERS='0,0 -4,0 -4,-2' python energy_recon.py
 # S2 / S3.2 -- the per-stage conservation table + halo, all configs.
 #              ~8-40 s per run; each run holds well under 10 GB.
 ORDERS='0,0 -1,0 -2,0 -4,0 -4,-2' CONFIGS='ship,noC6,noC5,noC56' \
-    python energy_stage_audit_121.py
+    python energy_stage_audit_willow.py
 
 # S2.3 -- the ray_subsample convergence control (chain A is cached at rs=2)
-RS=2 NULL=0 ORDERS='0,0 -4,-2' CONFIGS='ship,noC6' python energy_stage_audit_121.py
+RS=2 NULL=0 ORDERS='0,0 -4,-2' CONFIGS='ship,noC6' python energy_stage_audit_willow.py
 
 # S3.1 / S3.3 -- the exact traced exit hull, the halo ceiling, the r2m reference
-ORDERS='0,0 -1,0 -2,0 -4,0 -4,-2' NL=801 python energy_hull_121.py
+ORDERS='0,0 -1,0 -2,0 -4,0 -4,-2' NL=801 python energy_hull_willow.py
 
 # S5 -- element-level conservation + halo + DID THE GUARD FIRE
 ORDERS='0,0 -4,0 -4,-2' python energy_guard_probe.py
@@ -963,19 +963,19 @@ ORDERS='0,0 -4,0 -4,-2' python energy_guard_probe.py
 ORDERS='0,0 -4,-2' python energy_sampling_check.py
 
 # S1.5 -- the conservation reference (existing script, reused verbatim)
-ORD='0,0;-1,0;-4,0;-4,-2' NL=161 NOUT=61 DXO=0.2 CLIP=3.0 python exact_ray_oracle_121.py
+ORD='0,0;-1,0;-4,0;-4,-2' NL=161 NOUT=61 DXO=0.2 CLIP=3.0 python exact_ray_oracle_willow.py
 
 # S4.1 -- both currencies on one field, PRODUCTION path.  ~4-8 min per run,
 #         ~48 GB resident: do NOT run concurrently with another chain batch.
 LUMEN_PIN=0 NULL=0 ORDERS='0,0' CONFIGS='ship,noC6' PYTHONUNBUFFERED=1 \
-    python energy_ee_vs_conservation_121.py
+    python energy_ee_vs_conservation_willow.py
 ```
 
 ### Files added by this study (none are library code)
 
-`energy_recon.py`, `energy_stage_audit_121.py`, `energy_guard_probe.py`,
-`energy_hull_121.py`, `energy_sampling_check.py`,
-`energy_ee_vs_conservation_121.py`, and this document.
+`energy_recon.py`, `energy_stage_audit_willow.py`, `energy_guard_probe.py`,
+`energy_hull_willow.py`, `energy_sampling_check.py`,
+`energy_ee_vs_conservation_willow.py`, and this document.
 
 Raw logs: `_energy_stage_v2.txt` (L2, primary), `_energy_stage_A.txt` /
 `_energy_stage_B.txt` (L1, S2.4 comparison), `_energy_rs2_v2.txt` /

@@ -1,6 +1,6 @@
 """E1-1 (Phase E1 copy of build_d/d1_bytes.py, itself build_c/c1_bytes.py,
 build_b/b2_bytes.py and build_a/a1_bytes.py; output e1_bytes_<label>.json;
-PRE tree = git archive eae470d9 in C:/tmp/curved_pre_e1).
+PRE tree = git archive eae470d9 in <scratch>/curved_pre_e1).
 
 NO MAP = TODAY'S BYTES, and the shipped Phase A-D mapped solves too.  SHA-256
 of every operator block and of every R / T / Jones / absorption output on the
@@ -16,14 +16,14 @@ the frame-anchor phase; an OOP mixed stack with absorption) and the Phase D
 MAPPED TENSOR and MAPPED MAGNETIC solves (the permeability blocks were
 factored into _chi_R / _chi_Gw / _chi_Ktz, which the in-plane path now calls).
 
-  cd /c/tmp/curved_pre_e1 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
-    MKL_NUM_THREADS=1 PYTHONPATH=C:/tmp/curved_pre_e1 \
-    python C:/tmp/lum_curved_e1/validation/probe_pmm2d_curved/build_e1/e1_bytes.py \
-    C:/tmp/curved_pre_e1 pre
-  cd /c/tmp/lum_curved_e1 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
-    MKL_NUM_THREADS=1 PYTHONPATH=C:/tmp/lum_curved_e1 \
+  cd <scratch>/curved_pre_e1 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+    MKL_NUM_THREADS=1 PYTHONPATH=<scratch>/curved_pre_e1 \
+    python <scratch>/lum_curved_e1/validation/probe_pmm2d_curved/build_e1/e1_bytes.py \
+    <scratch>/curved_pre_e1 pre
+  cd <scratch>/lum_curved_e1 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+    MKL_NUM_THREADS=1 PYTHONPATH=<scratch>/lum_curved_e1 \
     python validation/probe_pmm2d_curved/build_e1/e1_bytes.py \
-    C:/tmp/lum_curved_e1 post idmap
+    <scratch>/lum_curved_e1 post idmap
 
 Arg 3 'idmap' (post tree only) adds the IDENTITY map through the quadrature
 path as the fail-before arm (keys suffixed '@idmap'), for the in-plane

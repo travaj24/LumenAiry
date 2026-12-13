@@ -142,6 +142,12 @@ def _call(fn, e_in, base, **extra):
         # the fixture is deliberately non-collimated, off-centre and clipped,
         # so several arms emit the library's (correct) advisories.
         warnings.simplefilter('ignore')
+        if fn is apply_real_lens_fga:
+            # The passivity guard (on_power_gain, default 'error') refuses FGA
+            # on this off-centre diverging anamorphic fixture (unscaled
+            # P_out/P_in up to 885x).  This file tests config/keyword identity,
+            # not the answer, so the guard records only here.
+            extra = dict(extra, on_power_gain='ignore')
         return _field(fn(e_in, **base, **extra))
 
 
@@ -290,7 +296,18 @@ def test_the_config_block_runs_before_any_parameter_is_rebound():
                     targets = sub.targets
                 elif isinstance(sub, (ast.AugAssign, ast.AnnAssign)):
                     targets = [sub.target]
-                for t in targets:
+                # unpack tuple / list / starred targets too: ``E_in, dx, carrier
+                # = resolve(...)`` rebinds three parameters at once
+                flat = []
+                while targets:
+                    t = targets.pop()
+                    if isinstance(t, (ast.Tuple, ast.List)):
+                        targets.extend(t.elts)
+                    elif isinstance(t, ast.Starred):
+                        targets.append(t.value)
+                    else:
+                        flat.append(t)
+                for t in flat:
                     if isinstance(t, ast.Name) and t.id in params:
                         offenders.append(f'{ep}: {t.id} is rebound at body '
                                          f'statement {body.body.index(node)}, '

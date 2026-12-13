@@ -13,24 +13,24 @@ which `lumenairy.__file__` it loaded.
 Windows (this tree = the fix + the merged per-layer/mortar work):
 
 ```
-cd /c/tmp/lum_vsliver
-PYTHONPATH=/c/tmp/lum_vsliver OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+cd <scratch>/lum_vsliver
+PYTHONPATH=<scratch>/lum_vsliver OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
   MKL_NUM_THREADS=1 python validation/probe_verify_sliver/v2_mech.py
 ```
 
 WSL:
 
 ```
-wsl.exe -e bash -lc "cd /mnt/c/tmp/lum_vsliver && \
-  PYTHONPATH=/mnt/c/tmp/lum_vsliver OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+wsl.exe -e bash -lc "cd <scratch>/lum_vsliver && \
+  PYTHONPATH=<scratch>/lum_vsliver OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
   ~/lumvenv/bin/python validation/probe_verify_sliver/v2_mech.py <out_wsl.json>"
 ```
 
 The PRE-FIX arm is the READ-ONLY main clone; run the same script with
 
 ```
-cd /c/tmp && PYTHONPATH="<workspace>/Python_Test_Scripts/Free_Space_Optics/Lumenairy" \
-  python /c/tmp/lum_vsliver/validation/probe_verify_sliver/v1_bitid.py <out.json> "D:/Metacept"
+cd <scratch> && PYTHONPATH="<repo>" \
+  python <scratch>/lum_vsliver/validation/probe_verify_sliver/v1_bitid.py <out.json> "<workspace>"
 ```
 
 (the second argument is the root the script asserts `lumenairy.__file__` starts
@@ -73,6 +73,6 @@ with — never let a two-arm comparison run twice against the same tree).
   4.59e-06 on the same rows.
 * **`PMM2DStackHybrid.solve()` takes no `jones=` keyword** (it always returns
   four values); `PMM2DStackPure.solve(jones=False)` returns three.
-* **The main clone is READ-ONLY.** Run pre-fix arms with `cd /c/tmp` (or
+* **The main clone is READ-ONLY.** Run pre-fix arms with `cd <scratch>` (or
   `/tmp` under WSL) so nothing is written into it, and always pass the
   `expect_root` argument.

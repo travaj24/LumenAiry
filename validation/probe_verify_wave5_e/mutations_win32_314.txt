@@ -1,4 +1,4 @@
-### mutation matrix  (win32_314)  root=C:/tmp/lum_ve_mut
+### mutation matrix  (win32_314)  root=<scratch>/lum_ve_mut
 == identity
 44 passed, 1 skipped in 63.61s (0:01:03)
 == e5_unfreeze [tests/unit/test_wave5_e_exit_vertex_dead_rays.py]

@@ -499,9 +499,9 @@ instead of 4 of 5, at every order below the crossover, with the answer unchanged
    `fit_radius_beam_factor = 1.5` and about `-3` at `0.6` (sec. 8).  A default change needs that margin
    positive with room on every design in the validation set, measured, not extrapolated from the law.
 3. **The exit slope at the crossover order, on both bases, at several decentres** -- i.e. sec. 4.1 repeated
-   on design 121's chain.  My table says the answer does not move; the point of repeating it is that a
-   default change must show the answer not moving on the designs that matter, and 121's chain is
-   local-only (`validation/repro_traced_carrier_121/`), so I could not run it.
+   on design willow's chain.  My table says the answer does not move; the point of repeating it is that a
+   default change must show the answer not moving on the designs that matter, and willow's chain is
+   local-only (`validation/repro_traced_carrier_willow/`), so I could not run it.
 4. **The rank margin.**  Above the crossover the opt-in design is rank-deficient in float64 (sec. 3); any
    default change must carry a bar on `sigma_min/sigma_max` of the WEIGHTED design at the shipped order,
    with decades between it and `eps`, not merely a Gram rcond above `1e-8`.

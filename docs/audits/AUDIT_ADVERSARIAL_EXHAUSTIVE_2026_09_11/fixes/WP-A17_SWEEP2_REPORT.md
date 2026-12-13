@@ -455,7 +455,7 @@ document.  Listed so the orchestrator can see the partition is complete:
    ```
 
    so the comparison value is
-   `<workspace>.Python_Test_Scripts.Free_Space_Optics.Lumenairy.lumenairy.elements.pmm.stack`.
+   `<workspace>.<workspace>.<workspace>.Lumenairy.lumenairy.elements.pmm.stack`.
    The fix is to derive it from the RELATIVE path in the header:
 
    ```python

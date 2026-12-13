@@ -318,10 +318,10 @@ every arm:
 
 | mount | interpreter / numpy | BLAS threads | result |
 |---|---|---|---|
-| Windows `C:\tmp\lum_hy` | py3.14.6 / numpy 2.4.4 | 1 | 34 passed (18.2 s) |
-| Windows `C:\tmp\lum_hy` | py3.14.6 / numpy 2.4.4 | 2 | 34 passed (16.4 s) |
-| WSL `/mnt/c/tmp/lum_hy` | py3.12.3 / numpy 2.5.1 | 1 | 34 passed (21.3 s) |
-| WSL `/mnt/c/tmp/lum_hy` | py3.12.3 / numpy 2.5.1 | 2 | 34 passed (14.8 s) |
+| Windows `<scratch>\lum_hy` | py3.14.6 / numpy 2.4.4 | 1 | 34 passed (18.2 s) |
+| Windows `<scratch>\lum_hy` | py3.14.6 / numpy 2.4.4 | 2 | 34 passed (16.4 s) |
+| WSL `<scratch>/lum_hy` | py3.12.3 / numpy 2.5.1 | 1 | 34 passed (21.3 s) |
+| WSL `<scratch>/lum_hy` | py3.12.3 / numpy 2.5.1 | 2 | 34 passed (14.8 s) |
 | WSL floor venv | py3.12.3 / numpy 1.26.4, openblas64 0.3.23 | 1 | 34 passed (18.5 s) |
 
 Three distinct LAPACK builds; the bit-for-bit arms hold on all of them.

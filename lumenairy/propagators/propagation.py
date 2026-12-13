@@ -262,6 +262,10 @@ _LIVE_FORWARD_NAMES = frozenset({
     'DEFAULT_DY',
     'FFTW_THREADS',
     'USE_PYFFTW',
+    # refactor 1b (census H9): a failed pyFFTW import turns it False and
+    # records the error.
+    'PYFFTW_AVAILABLE',
+    '_PYFFTW_IMPORT_ERROR',
     'USE_SCIPY_FFT',
     'SCIPY_FFT_WORKERS',
     'FFTW_MIN_SIZE',
@@ -288,6 +292,8 @@ _LIVE_FORWARD_NAMES = frozenset({
     '_PYFFTW_SHARED_BUFFERS_UNSAFE',
     '_PYFFTW_PLAN_MAX_BYTES_PER_BUFFER',
     '_PYFFTW_BAD_SHAPES',
+    # the import probe's cached verdict (refactor 1a, review F8)
+    '_PYFFTW_PROBE',
     '_H_CACHE_SIZE',
     '_FREQ_GRID_CACHE_SIZE',
     '_BANDLIMIT_CACHE_SIZE',

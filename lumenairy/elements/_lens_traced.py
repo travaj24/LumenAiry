@@ -20,9 +20,13 @@ from __future__ import annotations
 
 import threading
 import time as _time
-from typing import Any, Dict, NamedTuple, Optional, Tuple
+from typing import Any, Dict, NamedTuple, Optional, Tuple, Union
 
 import numpy as np
+
+from .. import _fingerprint as _fpr  # numerics fingerprint (census H1/H6)
+from .._guards import guard_policy as _guard_policy
+from .._numba_cache import kernel_cache as _kernel_cache
 
 # Optional CuPy backend (lazy).  The availability probe, the first-use import
 # and the isinstance test live in ONE place for the whole library
@@ -270,6 +274,25 @@ _RAY_DENSITY_CAUSTIC_MAXMIN = 30.0
 #     to 0.9569 (sub=1): its diverging exit fan genuinely leaves the output
 #     window, so that power is not "lost" by the model, it is off-grid.
 #
+# THE DISCRETISATION TERM IS GONE (s1-lattice-amplitude, 2026-12-08).  Both
+# halves of it were two lattice defects, not an interpolation limit: the
+# entrance stop formed on the coarse lattice (a dark rim band one coarse cell
+# wide) and ``|E_in|`` re-interpolated bilinearly from the lattice (a uniform
+# ``O(h^2)`` loss under a concave core).  Both are now evaluated per wave-grid
+# pixel.  The SAME 28-cell sweep (every battery group x w0 {0.6, 1.2} mm x
+# aperture:beam {1.2, 2.5}, N = 512, 1310 nm, ``inverse_map=False``) re-run:
+#
+#     ray_subsample = 1 : 0.95685 .. 1.00004   (bit-identical to before)
+#     ray_subsample = 2 : 0.95685 .. 1.00004
+#     ray_subsample = 4 : 0.95685 .. 1.00004
+#     ray_subsample = 8 : 0.95684 .. 1.00001
+#
+# (the largest per-cell change from rs 1 to rs 8 is 5e-05; before, 0.0147 on
+# the relay's first group at 1.2x).  What is left of the band's lower edge is
+# the subsample-independent physical floor below.  The band itself is NOT
+# tightened here (see the gain-side note: a scalar power sum is exhausted as
+# a defect detector on this library).
+#
 # So: a sub-aware deficit tolerance ``BASE + SLOPE * (sub - 1)`` = 0.080 /
 # 0.090 / 0.110 / 0.150 at sub = 1 / 2 / 4 / 8, i.e. lower bounds 0.920 /
 # 0.910 / 0.890 / 0.850 against measured worst cells 0.9569 / 0.9567 / 0.9560 /
@@ -299,6 +322,11 @@ _RAY_DENSITY_CAUSTIC_MAXMIN = 30.0
 #       ray_subsample = 2                            0.99984  1.00069  1.00793
 #       ray_subsample = 1                            0.99996  0.99996  0.99998
 #
+# (Re-measured 2026-12-08 on the chain's current defaults, at 07adce6c and
+# after s1-lattice-amplitude alike: 1.00000 on all three groups at every
+# subsample -- the fold this table records no longer occurs there.  The
+# argument below is about the observable and stands.)
+#
 # So a currently-GREEN battery cell reads **1.04374** at the subsample CI uses,
 # and 0.005 -- or any tolerance below 0.044 -- would warn on it.  That ratio is
 # a real defect (it converges to 1.00000 as ray_subsample -> 1, and the
@@ -327,7 +355,7 @@ _RD_ENERGY_GAIN_TOL = 0.050
 # map is Newton-inverted far outside its own data support, the inversion finds
 # a SPURIOUS root, and ``ray_density`` hands that root real amplitude.  That
 # deposits a lobe at a radius no traced ray can reach.  Measured on design
-# 121's last group (docs/audits/ENERGY_CONSERVATION_AUDIT_2026_07_31.md S2.4):
+# willow's last group (docs/audits/ENERGY_CONSERVATION_AUDIT_2026_07_31.md S2.4):
 # a library change moved the total-power signature from 1.001058 (visibly
 # wrong) to 0.999371 (inside every absolute band) while the lobe stayed put at
 # 3.4e-03 of the input power at 77 % of peak.  A criterion on total power alone
@@ -357,12 +385,12 @@ _RD_ENERGY_GAIN_TOL = 0.050
 #
 # AMPLITUDE, NOT POWER, IS THE BOUND.  A power fraction is only as sensitive as
 # the ghost is large; the amplitude ratio is what separates a LOBE from the
-# ray-model's legitimate skirt.  The lobe this catches on design 121 carries
+# ray-model's legitimate skirt.  The lobe this catches on design willow carries
 # 0.34 % of the power but stands at 77 % of the peak.  ``g_halo`` (the power
 # fraction beyond the same radius) is reported in the message for context and
 # is deliberately NOT part of the bar.
 #
-# CALIBRATION -- ``validation/repro_traced_carrier_121/halo_calibration.py``,
+# CALIBRATION -- ``validation/repro_traced_carrier_willow/halo_calibration.py``,
 # which forces the tolerance negative so every call prints its own reading and
 # then re-scores the captured field at every radius factor from ONE pass.  The
 # populations are 180 element calls, 177 of which produce a reading (the other
@@ -373,10 +401,10 @@ _RD_ENERGY_GAIN_TOL = 0.050
 #             x two aperture:beam ratios, every group, at ray_subsample 1, 4
 #             and 8 -- gated in CI against an exact meridional ray oracle), the
 #             synthetic C6 ghost fixtures on their clean branches, and every
-#             design-121 element call whose halo is under its own exact-ray
+#             design-willow element call whose halo is under its own exact-ray
 #             ceiling (six DOE orders x six groups x three flag configurations).
 #   DEFECTIVE lobes CONFIRMED manufactured against an exact ray trace: design
-#             121's on-axis C6 call (77 % of peak), its (-2,0) and (-3,0) C6
+#             willow's on-axis C6 call (77 % of peak), its (-2,0) and (-3,0) C6
 #             calls (both above the exact-ray g4 ceiling, and both exactly zero
 #             with C6 off), and the fit guard's own regression on two synthetic
 #             fixtures (4.6e-02 and 8.8e-01 of peak).
@@ -406,7 +434,7 @@ _RD_ENERGY_GAIN_TOL = 0.050
 #
 # WHAT IT FIRES ON TODAY, stated so nobody is surprised.
 #
-#   * design 121's post-DOE RELAY, on the last group of orders (0,0), (-2,0)
+#   * design willow's post-DOE RELAY, on the last group of orders (0,0), (-2,0)
 #     and (-3,0) -- 3 of 36 shipped element calls.  All three are true
 #     positives: each carries a lobe above that order's exact-ray halo ceiling
 #     and each is exactly zero with ``REMAP_STATIONARY_PHASE_LAUNCH = False``.
@@ -446,7 +474,7 @@ _RD_ENERGY_GAIN_TOL = 0.050
 #     sliver of corners, and the statistic measured there is unreliable in
 #     BOTH directions.  That is measured, not assumed:
 #
-#       * design 121, PRODUCTION readout leg (the last group re-run on the
+#       * design willow, PRODUCTION readout leg (the last group re-run on the
 #         ``n_fine_cap = 12288`` fine grid): at (0,0) the grid half-width is
 #         6.277 mm and ``r_hull`` is 7.136 mm -- there is no annulus at all;
 #         at (-2,0) it is 7.771 vs 7.827 mm, and the corners-only reading says
@@ -459,7 +487,7 @@ _RD_ENERGY_GAIN_TOL = 0.050
 #         corners-only reading is 0.841 of peak at the grid corner diagonally
 #         opposite the beam, with ``P/Pin`` = 1.00057.
 #
-#     The SAME design-121 groups in the RELAY configuration (the co-moving
+#     The SAME design-willow groups in the RELAY configuration (the co-moving
 #     1024 grid, ``dx`` 33.2 um, supports 2.993 / 4.817 mm against a 17.0 mm
 #     half-width) give a full annulus and read 0.770 and 5.7e-03 of peak.  So
 #     the check covers the relay and declines on the readout leg, and the D6
@@ -648,7 +676,7 @@ def _prescription_has_field_frame(prescription) -> bool:
 # puts ``_spline_data`` -- the five ray-fit grids plus the pinned backend and
 # the built Chebyshev coefficients -- inside EVERY one of them.  The executor
 # therefore pickles the same payload once per chunk.  MEASURED (audit sec 6.2,
-# design 121's largest fit grid, 531^2 = 11.28 MB): a bare 8-worker round trip
+# design willow's largest fit grid, 531^2 = 11.28 MB): a bare 8-worker round trip
 # is 1.5 ms and the same round trip WITH the payload is 173.1 ms, i.e. the
 # payload is 99.2 % of the dispatch constant -- and ``FIX_D1_POOL``'s ~0.22 s
 # constant is now identified rather than merely observed.
@@ -681,7 +709,7 @@ def _prescription_has_field_frame(prescription) -> bool:
 #
 # MEMORY.  A worker holds at most ONE payload: the registry is cleared before
 # every insert, so the per-worker resident cost is bounded by the largest
-# payload (11.28 MB on design 121), which is what a chunk held for its own
+# payload (11.28 MB on design willow), which is what a chunk held for its own
 # duration anyway.  The pool initializer clears it at worker start.
 _WORKER_PAYLOADS: dict = {}
 
@@ -990,7 +1018,7 @@ _POOL_MIN_PIXELS = 200_000
 # lowering it outright would make one-shot runs SLOWER -- 16k cold is 1.62x
 # worse pooled).  Warm, the pool wins at every size measured down to 1k.  A
 # multi-group chain calls apply_real_lens_traced once per group, so with a
-# single threshold every group of a design-121-class chain at ray_subsample=4
+# single threshold every group of a design-willow-class chain at ray_subsample=4
 # (65k points) runs serial forever, even though only the FIRST one is cold.
 _POOL_MIN_PIXELS_WARM = 8_000
 
@@ -1000,7 +1028,7 @@ _POOL_MIN_PIXELS_WARM = 8_000
 # exactly one site -- ``_get_persistent_worker_pool``, called DOWNSTREAM of the
 # gate that consults it -- so only a call that had already cleared the 200k
 # COLD bar could ever warm the process.  A process whose calls all sit in the
-# 8k-200k band therefore never warmed, and every group of the design-121 chain
+# 8k-200k band therefore never warmed, and every group of the design-willow chain
 # the split was written for (65 536 Newton points/group at ray_subsample=4)
 # still ran serial.  Measured on a fresh process, N=512/rs=2/3 groups, 4
 # workers: pool created False, pool-dispatch events 0.  The mechanism was
@@ -1032,7 +1060,7 @@ _POOL_MIN_PIXELS_WARM = 8_000
 #
 # Against that, the measured per-DISPATCH pool overhead is ~0.22 s at 8
 # workers (payload pickling + IPC round trip), so pooling the DEFAULT path at
-# this size is a ~5x net LOSS per call.  End-to-end, 121-shape chain (N=1024,
+# this size is a ~5x net LOSS per call.  End-to-end, willow-shape chain (N=1024,
 # ray_subsample=4, polynomial, 8 workers, 3 interleaved reps, quiet box,
 # min wall):
 #
@@ -1070,7 +1098,7 @@ _POOL_PROMOTE_MIN_SECONDS = 0.35
 # (numba compiles / loads the cached ``prange`` kernel on first call), which
 # is exactly 13x the recurring cost the pool would actually be competing
 # against.  Deciding on that sample promotes on an artifact -- measured: it
-# pooled all 5 remaining groups of a 6-group 121-shape chain and cost 6.8%.
+# pooled all 5 remaining groups of a 6-group willow-shape chain and cost 6.8%.
 # So the estimator is the MINIMUM over at least TWO deferred inversions: the
 # warm-up sample is outvoted by the first steady-state one, and taking the min
 # (rather than the mean) keeps the rule conservative -- it under-promotes on a
@@ -1560,7 +1588,22 @@ def _get_persistent_worker_pool(n_workers):
         # Linux + macOS + Windows.
         import multiprocessing as _mp
         from concurrent.futures import ProcessPoolExecutor
-        _spawn_ctx = _mp.get_context('spawn')
+
+        from .. import _pool_start as _ps
+        # BOUNDED START (s1-pool-start): the spawn context supervises every
+        # worker start -- a worker that dies before reading its spawn payload
+        # is detected within 0.05 s, one alive that has not read it is
+        # terminated after ``_pool_start.WORKER_START_TIMEOUT_S`` -- so the
+        # pool breaks promptly and the dispatcher's serial fallback below is
+        # reached and recorded with the child's exit code.  This pool's
+        # payload (~2.4 KB) fits Windows' ~4 KB spawn pipe, so it already
+        # broke rather than hung.  Being under the child's 8 KB first read,
+        # it is read whole BEFORE spawn imports the child's ``__main__``: the
+        # limit covers interpreter start-up and that read only.  A death in
+        # the ``__main__`` import or the unpickling is still caught by the
+        # executor (BrokenProcessPool -> the same fallback); a worker that
+        # hangs ALIVE there is not bounded by the limit.
+        _spawn_ctx = _ps.guarded_context(_mp.get_context('spawn'))
         _PERSISTENT_POOL = ProcessPoolExecutor(
             max_workers=int(n_workers),
             mp_context=_spawn_ctx,
@@ -1795,7 +1838,7 @@ def close_worker_pool() -> None:
 # MEASURED on this box (Ryzen 9 5950X, 137.4 GB, python 3.14.6, numpy 2.4.4,
 # numba present) by running ``_newton_invert_chunk`` in a FRESH interpreter --
 # exactly what a spawn worker is -- and reading ``psutil`` ``peak_pagefile``
-# (Windows peak commit charge).  Fit-grid edge 531 (design 121's own), chunk
+# (Windows peak commit charge).  Fit-grid edge 531 (design willow's own), chunk
 # swept 4x:
 #
 #     chunk points     peak commit        marginal
@@ -2231,8 +2274,8 @@ def _newton_resolve_workers(requested, n_total, fit_points,
     1. **The caller's ``__main__`` must not be re-executed.**  ``spawn``
        workers re-run an unguarded ``__main__`` module body IN FULL before
        serving their chunk, so each worker pays the caller's WHOLE program, not
-       a 1/K slice of a Newton grid.  MEASURED on design 121's acceptance
-       (``validation/repro_traced_carrier_121/focus_scan_121.py``, which has no
+       a 1/K slice of a Newton grid.  MEASURED on design willow's acceptance
+       (``validation/repro_traced_carrier_willow/focus_scan_willow.py``, which has no
        guard): 22.1 GB committed per worker x 8 = ~177 GB, taking a
        227.5 GB-commit box to 205.7 GB and 0.0 GB free, against an intrinsic
        1.9 GB/worker for the chunk it was actually given -- an 11.5x overhead
@@ -2293,7 +2336,7 @@ def _newton_resolve_workers(requested, n_total, fit_points,
                 f"'__main__':` guard.  multiprocessing's spawn workers "
                 f"RE-EXECUTE the whole __main__ module body before serving "
                 f"their chunk, so each worker would re-run your entire "
-                f"program: MEASURED on design 121, 22.1 GB committed per "
+                f"program: MEASURED on design willow, 22.1 GB committed per "
                 f"worker (~177 GB across 8) against 1.9 GB of actual chunk, "
                 f"which took a 227.5 GB-commit box to 0.0 GB free.  Wrap the "
                 f"top-level code of that file in the guard to get the pool "
@@ -2391,7 +2434,7 @@ def _get_cheb2d_val_grad_numba():
         _NUMBA_KERNELS["cheb2d"] = None
         return None
 
-    @_njit(cache=True, parallel=True, fastmath=True)
+    @_njit(cache=_kernel_cache(), parallel=True, fastmath=True)
     def _cheb2d_val_grad_numba(coeffs, K1, K2, u_flat, v_flat, max_order):
         """Combined Chebyshev value + gradient via in-place recurrence.
 
@@ -2771,8 +2814,8 @@ LSTSQ_CONDITIONING_STEPDOWN = True
 #: 2.8e18 -- thirteen orders of separation, with the screen in the middle of
 #: it.
 #:
-#: It is NOT true that design 121's production route escapes this.  Measured
-#: (``c13_solver_census.py focus_scan_121.py``): 32 solves, **24 screen in and
+#: It is NOT true that design willow's production route escapes this.  Measured
+#: (``c13_solver_census.py focus_scan_willow.py``): 32 solves, **24 screen in and
 #: 6 REROUTE**, with normal-equations-to-QR fit-residual ratios up to **1072x**
 #: on the 28-term coordinate fits.  The production ACCEPTANCE is nevertheless
 #: unchanged to every printed digit including the peak (S6.3 of the audit) --
@@ -3609,6 +3652,105 @@ def _solve_lstsq_thread_safe(A, b, deterministic=False, score_domain=None):
     return x
 
 
+#: Fraction of the RAM budget one ray-fit design matrix may take.
+_CHEB_DESIGN_RAM_FRAC = 0.5
+#: Fraction of the RAM budget the PREDICTED PEAK of one ray-fit construction
+#: (:func:`_cheb_fit_peak_bytes`) may take.  Both limits apply.
+_CHEB_FIT_PEAK_RAM_FRAC = 1.0
+
+
+def _cheb_fit_peak_bytes(n_samples, n_terms, n_kept=None, order=None):
+    """Predicted peak bytes of one ``_Cheb2DEvaluator`` construction.
+
+    The design matrix alone (``n_samples x n_terms`` float64) is NOT the peak.
+    MEASURED (tracemalloc, the b5411554 reviewer's decentred case: N-BK7
+    f ~ 10 mm, beam at x0 1.2 mm, -35 mrad, 5 mm span), the order-16 weighted
+    fit peaks at 4.81-4.82x its design matrix (N 128 / 512: 0.293 / 4.658 GiB
+    for 0.061 / 0.967 GiB), in the solve:
+
+    * the full-lattice design matrix ``A_full`` (kept for ``score_domain``);
+    * its retained-row copy ``A_full[keep]`` when any row is dropped (NaN
+      value or zero weight; scaled in place when every row is kept);
+    * the C13 step-down to :func:`_solve_lstsq_qr` -- the DEFAULT on the
+      traced chain, every non-carrier fit there screens singular: the
+      ``[A | b]`` scratch, LAPACK's working copy of it (``geqrf`` without
+      ``overwrite_a``) and ``scipy.linalg.qr(mode='r')``'s full-height
+      ``triu`` result plus its boolean mask -- three float64 copies and one
+      byte array of ``n_kept x (n_terms + 1)``.  The fourth of these is the
+      allocation that failed on the reviewer's box at N 1536: 8.00 GiB for
+      (6969755, 154).
+
+    The build phase (``A_full`` beside the two Chebyshev Vandermondes, the
+    coordinate lattices and their temporaries, and the two row-block gathers
+    of at most ``_CHEB_FIT_CHUNK_ENTRIES`` entries each) is priced too and the
+    larger of the two returned; measured on the same case, the order-6
+    unweighted fit peaks in the build at 0.0407 / 0.4100 GiB (N 128 / 512),
+    priced 0.0430 / 0.448.  ``n_kept`` is the number of retained rows
+    (``n_samples`` when unknown).
+    """
+    n = float(n_samples)
+    t = float(n_terms)
+    nk = n if n_kept is None else float(min(max(int(n_kept), 0), n_samples))
+    design = 8.0 * n * t
+    vand = 8.0 * n * (2.0 * (float(order) + 1.0) if order is not None else t)
+    gathers = 2.0 * 8.0 * min(n * t, float(_CHEB_FIT_CHUNK_ENTRIES))
+    # X, Y, u, v, values, mask + the coordinate / recurrence temporaries
+    build = design + vand + gathers + 8.0 * n * 10.0
+    copy = 8.0 * nk * t if nk < n else 0.0
+    solve = design + copy + nk * (t + 1.0) * (3.0 * 8.0 + 1.0) + 8.0 * n * 8.0
+    return max(build, solve)
+
+
+def _cheb_design_memory_check(n_samples, n_terms, n_kept=None, order=None):
+    """Refuse a ray fit that cannot fit the RAM budget (refactor 1b).  Raises
+    ``MemoryError`` naming the sizes and the remedy BEFORE anything is
+    allocated, instead of letting the allocation kill the process.
+
+    Two limits: the design matrix may take at most ``_CHEB_DESIGN_RAM_FRAC``
+    of the budget, and the construction's predicted peak
+    (:func:`_cheb_fit_peak_bytes`, ~4.8x the design matrix on a weighted
+    decentred fit) at most ``_CHEB_FIT_PEAK_RAM_FRAC`` of it.
+
+    The decentred-fit scorer's dense evaluation over the same launch lattice
+    and its materialised meshgrid (``_decentred_fit_score``) run AFTER the
+    construction has released its peak and are O(n_samples), not
+    O(n_samples x n_terms): measured +11.7 float64 per point for ``ev`` and
+    2 for the meshgrid (88 MiB at 848241 points against the construction's
+    4.66 GiB), so the construction's limit covers them."""
+    need = float(n_samples) * float(n_terms) * 8.0
+    peak = _cheb_fit_peak_bytes(n_samples, n_terms, n_kept=n_kept,
+                                order=order)
+    try:
+        from ..memory import get_ram_budget
+        budget = float(get_ram_budget())
+    except (ImportError, OSError, RuntimeError):
+        return
+    if not np.isfinite(budget) or (
+            need <= _CHEB_DESIGN_RAM_FRAC * budget
+            and peak <= _CHEB_FIT_PEAK_RAM_FRAC * budget):
+        return          # (built many times per call: recorded only on refusal)
+    _fpr.note_guard('traced:fit_design_memory', fired=True,
+                    disposition='error', value=need,
+                    threshold=_CHEB_DESIGN_RAM_FRAC * budget,
+                    peak_bytes=peak,
+                    peak_threshold=_CHEB_FIT_PEAK_RAM_FRAC * budget,
+                    n_samples=int(n_samples), n_terms=int(n_terms),
+                    n_kept=(None if n_kept is None else int(n_kept)))
+    side = int(round(np.sqrt(n_samples)))
+    raise MemoryError(
+        f"apply_real_lens_traced: the polynomial ray fit needs a "
+        f"{side}^2-sample x {n_terms}-term design matrix of "
+        f"{need / 2**30:.3g} GiB and a predicted peak of "
+        f"{peak / 2**30:.3g} GiB while it is solved (the matrix, its "
+        f"retained-row copy and the QR step-down's working copies), against "
+        f"a {budget / 2**30:.3g} GiB RAM budget (limits: matrix "
+        f"{_CHEB_DESIGN_RAM_FRAC:.0%}, peak {_CHEB_FIT_PEAK_RAM_FRAC:.0%} of "
+        f"it) -- the allocation would end the process.  The launch lattice is "
+        f"(aperture / (ray_subsample * dx))^2 samples: raise ray_subsample, "
+        f"lower the polynomial order, or raise the budget "
+        f"(lumenairy.set_max_ram) on a larger box.")
+
+
 class _Cheb2DEvaluator:
     """2-D Chebyshev tensor-product polynomial fit with an API compatible
     with a SciPy ``RectBivariateSpline`` for the subset used by
@@ -3714,6 +3856,30 @@ class _Cheb2DEvaluator:
                      for kx in range(order + 1)
                      for ky in range(order + 1 - kx)])
         n_terms = len(self._mi)
+        # Refactor 1b (resource defect, audit plate study): the design matrix
+        # is ``n_samples x n_terms`` float64 and nothing bounded it -- a
+        # decentred carrier with a 25.4 mm aperture at N = 4096 asked for
+        # 48.2 GiB (6503^2 launch samples x 153 terms) in the decentred-fit
+        # arbiter, which on these machines ends as a SILENT process death.
+        # Refuse with the size and the remedy when it exceeds half the RAM
+        # budget, or when the construction's PREDICTED PEAK -- measured ~4.8x
+        # the matrix on a weighted decentred fit (retained-row copy + the QR
+        # step-down's working copies; see ``_cheb_fit_peak_bytes``) -- exceeds
+        # the budget.  The retained-row count is read here, before anything
+        # large is allocated.
+        _vals_chk = vals_np.ravel()
+        _keep_chk = np.isfinite(_vals_chk)
+        if weights is not None:
+            _w_chk = np.asarray(
+                xp.asnumpy(weights) if xp is not np else weights,
+                dtype=np.float64).ravel()
+            if _w_chk.shape == _vals_chk.shape:
+                _keep_chk &= np.isfinite(_w_chk) & (_w_chk > 0.0)
+            del _w_chk
+        _cheb_design_memory_check(int(xs_np.size) * int(ys_np.size), n_terms,
+                                  n_kept=int(np.count_nonzero(_keep_chk)),
+                                  order=order)
+        del _vals_chk, _keep_chk
         # Fit on CPU using NumPy
         X_np, Y_np = np.meshgrid(xs_np, ys_np, indexing='ij')
         K1_np = np.asarray([m[0] for m in self._mi], dtype=np.int64)
@@ -4482,7 +4648,7 @@ _F3_GUARD_TILTAWARE_EXPLICIT_CARRIER = True
 # sampled spherical input -- exactly the input class it exists for.  Root cause:
 # the nearest-neighbour phase-increment ``angle(E[i+1] conj(E[i]))`` tilt reading
 # ALIASES (wraps past +-pi) at radii where the local carrier tilt exceeds the
-# grid Nyquist tilt ``lambda/(2 dx)``.  On the 121's S5-S7 group (R_in=+153 mm,
+# grid Nyquist tilt ``lambda/(2 dx)``.  On the willow's S5-S7 group (R_in=+153 mm,
 # w=6 mm, dx=24.6 um) that boundary sits at r ~ 4 mm, well inside the beam, so
 # MOST of the bright support fed the fit wrapped (near-zero-mean) tilt samples
 # that pulled the fitted 1/R toward 0.  Fix: restrict the fit to the CONNECTED
@@ -4519,7 +4685,7 @@ _AUTO_CARRIER_ALIAS_FRAC = 0.05
 # aberrated / near-vignetting marginal rays, whose out-of-basis high order
 # (r^8+) ALIASES into the low-order (defocus / r^4) coefficients of the GLOBAL
 # order-6 tensor-Chebyshev least-squares fit.  On a strongly-focusing thick
-# group (the 121 triplets) that spurious defocus is the dominant per-group
+# group (the willow triplets) that spurious defocus is the dominant per-group
 # exit-wavefront error (audit F2: 122% of 1/R_out on S18-S20, curvature-
 # dominated, hf~0, ray_subsample-invariant -- a fit artefact, NOT undersampling;
 # the local bicubic spline is immune).  Restricting the fit to r <= FRAC*
@@ -4531,7 +4697,7 @@ _AUTO_CARRIER_ALIAS_FRAC = 0.05
 # prepared-screen reuse path (return_screen / apply_real_lens_traced_multi)
 # stays valid.  Gated on a carrier being set, so the carrier=None default path
 # is byte-identical.  0.5 (= 0.75x the aperture radius) recovers per-group rms
-# well under 0.1 rad across the 121's 8 groups including the steepest triplet
+# well under 0.1 rad across the willow's 8 groups including the steepest triplet
 # (S25-S27 0.100 rad at FRAC=0.6 -> ~0.03 at 0.5); the recovery is insensitive
 # over ~0.45-0.6 (looser leaves the steep converging groups near the 0.1 gate;
 # tighter over-trims the diverging groups' exit-ray coverage).
@@ -4617,11 +4783,11 @@ _APERTURE_BEAM_WARN_RATIO = 1.5
 # ENVELOPE OF THAT SWEEP -- narrower than it reads (niche C2, 2026-07-30).
 # Every number above comes from ONE regime: the 80/-80 N-BK7 singlet, a 1 mm
 # beam in a 30 mm aperture, i.e. aperture:beam = 30:1 and a low exit NA.  It is
-# NOT established for a beam that FILLS its aperture at design-121-class NA
+# NOT established for a beam that FILLS its aperture at design-willow-class NA
 # (20.397 mm aperture / 6.251 mm beam = 3.26:1, exit NA 0.405), and an attempt
 # to extend it there does not merely give a different answer -- it cannot be
 # run at all by this method, because the oracle the sweep is scored against
-# stops working first.  On design 121's last group at N=1024 / dx = 33.211 um
+# stops working first.  On design willow's last group at N=1024 / dx = 33.211 um
 # the exit NA is 0.356 against a grid Nyquist direction cosine of 0.0197 (18x
 # short), and ``newton_fit='spline'`` -- the fit-domain-free reference this
 # note and D7's leans on -- fails to converge for 100.0 % of 65536 pixels and
@@ -4632,7 +4798,7 @@ _APERTURE_BEAM_WARN_RATIO = 1.5
 #
 # So: treat 1e-14..1e-8 as a plateau MEASURED AT LOW NA with a small beam, and
 # 1e-8 as a defensible default rather than a value centred on evidence that
-# spans the library's regimes.  Nothing here affects the shipped design-121
+# spans the library's regimes.  Nothing here affects the shipped design-willow
 # chain, which never reads this element at 33 um: it re-traces the final leg on
 # a fine grid (``n_fine_cap`` 12288) and its acceptance is unchanged.  Widening
 # the evidence needs an oracle that survives high exit NA on a coarse grid,
@@ -4654,7 +4820,7 @@ _FIT_DISC_OUTSIDE_WEIGHT_REL = 1e-8
 # ONLY thing that measurably limits that fit.  A disc of radius ``r`` about a
 # chief ray ``|c|`` off axis reaches ``|c| + r`` into the aperture instead of
 # ``r``, i.e. into strictly more aberrated marginal territory, so the SAME
-# total-degree budget buys a worse approximation.  Measured on design 121's
+# total-degree budget buys a worse approximation.  Measured on design willow's
 # last group (20.397 mm aperture, w = 3.1255 mm beam,
 # ``fit_radius_beam_factor=2``, weighted fit, OPL residual rms over ``r <= w``
 # about the beam):
@@ -4740,7 +4906,7 @@ _FIT_DISC_OUTSIDE_WEIGHT_REL = 1e-8
 # and a uniformly smaller one costs niche D1's tilted relay its on-axis
 # diffraction limit.
 #
-# CONDITIONING, re-measured here rather than inherited from the design-121
+# CONDITIONING, re-measured here rather than inherited from the design-willow
 # sweep above, which predates niche C13's ``LSTSQ_CONDITIONING_STEPDOWN``
 # (shipped ``True``): the census the C13 tests use reads IDENTICALLY at order 10
 # and at 14 / 16 / 18 / 20 on both fixtures in the tree -- Fermat singlet Gram rcond
@@ -4751,8 +4917,8 @@ _FIT_DISC_OUTSIDE_WEIGHT_REL = 1e-8
 # adversarial ghost geometry is likewise untouched across the whole table: 0
 # fold-caustic warnings, 0 sign changes of ``d(x_out)/dx`` over the launch
 # square and an off-beam amplitude of 1.76e-04 of peak at every order from 10
-# to 24.  Design 121's own fixture is local-only
-# (``validation/repro_traced_carrier_121/decentred_fit_defect.py``) and is not
+# to 24.  Design willow's own fixture is local-only
+# (``validation/repro_traced_carrier_willow/decentred_fit_defect.py``) and is not
 # re-measured here.
 #
 # Engaged ONLY on the off-centre branch (the concentric / on-axis path keeps
@@ -4820,7 +4986,7 @@ _DECENTRED_FIT_POLY_ORDER = 16
 # 3x below the measured departure (concentric error 1.04x its floor at 0.05 w
 # against 3.3x at 0.2 w) and the ``0.5 * dx`` term covers the degenerate corner
 # where the beam is sampled so coarsely that 0.05 w is itself sub-pixel.
-# Design 121 is nowhere near it: its final-group chief ray is 3.373 mm against
+# Design willow is nowhere near it: its final-group chief ray is 3.373 mm against
 # an entrance beam radius 3.126 mm, i.e. **1.08 w = 21x** the gate.
 #
 # Setting BOTH constants to 0.0 restores the pre-C1 ``bool(_bcx or _bcy)``
@@ -4834,8 +5000,8 @@ _DECENTRE_GATE_W_FRAC = 0.05
 #:
 #: WHY NOT THE GATE.  ``_DECENTRE_GATE_W_FRAC`` above is a floor set to kill a
 #: discontinuity at NULL decentre (a branch flip at 1e-9 px), and the note that
-#: sets it says so.  It was never the crossover.  Measured on design 121 at the
-#: shipped ``_REMAP_RESID_EIKONAL_DEGREE = 6`` (`rc_gate_121.py`, EE3
+#: sets it says so.  It was never the crossover.  Measured on design willow at the
+#: shipped ``_REMAP_RESID_EIKONAL_DEGREE = 6`` (`rc_gate_willow.py`, EE3
 #: area-exact against the exact-ray CARRY=1 ceiling, per-order residual):
 #:
 #:     last-group |c|/w   0.000   0.241   0.481   0.723   0.965   1.079
@@ -4845,7 +5011,7 @@ _DECENTRE_GATE_W_FRAC = 0.05
 #: -- i.e. the branches cross between **0.48 and 0.72 w** on that design, and
 #: 0.05 w is 10-14x below it.  On a synthetic f/3 N-BK7 singlet scored against
 #: the fit-domain-free ``newton_fit='spline'`` oracle the same crossover is at
-#: **0.55 w**, on an f/6 one it is at **0 w**, and on design 121's own six
+#: **0.55 w**, on an f/6 one it is at **0 w**, and on design willow's own six
 #: groups it lands anywhere in **0.46-0.69 w**.  A single constant cannot be
 #: right for all of them, because the crossover is not a property of the
 #: decentre at all -- it is where two DIFFERENT approximations of the same
@@ -4856,7 +5022,7 @@ _DECENTRE_GATE_W_FRAC = 0.05
 #: * the OFF-CENTRE fit's error is FLAT in decentre (its disc is beam-sized and
 #:   beam-centred at every offset; measured 6.2e-7 waves across 0-1.5 w on the
 #:   f/3 singlet, 1.8e-9 on the f/6 one, and monotone 0.028 -> 0.152 EE3 points
-#:   across design 121's fan);
+#:   across design willow's fan);
 #: * the CONCENTRIC fit's error GROWS with decentre, because its disc is sized
 #:   from the ORIGIN-referenced second moment ``sqrt(2 c^2 + w^2)`` -- an
 #:   artefact of measuring about the wrong point, not a physical radius -- so
@@ -4879,13 +5045,13 @@ _DECENTRE_GATE_W_FRAC = 0.05
 #: VALIDATED.  On three synthetic geometries (f/6 and f/3 N-BK7 singlets at
 #: two beam radii) the arbiter's pick agrees with the spline oracle's verdict
 #: on **42 of 42** sweep points, including both sides of the f/3 crossover; on
-#: design 121 it flips group by group at 0.46-0.69 w, reproducing the band the
+#: design willow it flips group by group at 0.46-0.69 w, reproducing the band the
 #: chain-level arms bracket, and at (-4,0) group 4 it sees the catastrophe
 #: coming as a **18x** margin in the fit residual (0.122 waves concentric
 #: against 0.0068 off-centre) before any field is reconstructed.
 #:
 #: SHIPPED ON by an EXPLICIT DECISION, and the trade it takes is stated
-#: rather than buried.  On design 121 the arbiter improves four of the five
+#: rather than buried.  On design willow the arbiter improves four of the five
 #: tilted orders (by 0.017 / 0.052 / 0.110 / 0.082 points), takes the
 #: worst-case residual from 0.152 to 0.069 and removes the residual's
 #: growth with field angle -- and makes ONE order, (-1,0), worse by 0.026
@@ -4952,9 +5118,9 @@ def _decentred_fit_restriction(disc, weighted, base_order, dec_order):
     # This cap is SILENT and it can zero the raise out entirely: the disc
     # holds ~pi (frbf w / (dx rs))^2 samples, so the full order survives only
     # while frbf*w/(dx*rs) >~ 12.1 coarse pixels.  At the DEFAULT
-    # ray_subsample=8 design 121's last group clears it 3.8x (1735 samples
+    # ray_subsample=8 design willow's last group clears it 3.8x (1735 samples
     # against 459) while the synthetic f/6 example holds 223 and takes order
-    # 10; the f/6 example reverts to order 6 at ray_subsample=16, and design 121
+    # 10; the f/6 example reverts to order 6 at ray_subsample=16, and design willow
     # takes order 15 at 16 and order 7 at 32.  The walk is one degree at a time, so a thin disc gets the highest
     # order it can constrain rather than a jump back to ``base_order``.
     # See ``decentred_fit_poly_order``.
@@ -5021,7 +5187,7 @@ def _decentred_fit_score(xs_in, opl_grid, weight, disc, weights, order,
 #: ``F`` the weight becomes ``max(exp(-2 r^2 / w^2), F)``.
 #:
 #: SHIPPED 0.0 -- INERT, and the reason is a measurement, not caution.  Swept
-#: on design 121's own captured arbiter inputs (26 arbitrated element calls
+#: on design willow's own captured arbiter inputs (26 arbitrated element calls
 #: across five diffraction orders, ``c12_scorer_sweep.py``):
 #:
 #:   * ``F >= 1e-8`` flips EVERY call to the off-centre branch, on every order.
@@ -5231,10 +5397,10 @@ def _decentred_fit_crossover(u, e_conc, e_off, m_eff):
 #: ``K = 0.61-1.00`` on the two geometries where the residual is truncation- or
 #: leak-limited, with no constant.  ``m_eff`` reads 8.000 on all three (the
 #: first even shell a degree-6 fit cannot reach), and 7.14-8.04 on all 26 of
-#: design 121's arbitrated element calls.
+#: design willow's arbitrated element calls.
 #:
 #: WHERE THE SPECTRAL HALF FAILS, measured and stated.  The model needs the
-#: traced map to be spectrally RESOLVED on the launch box.  Design 121's groups
+#: traced map to be spectrally RESOLVED on the launch box.  Design willow's groups
 #: are not: their launch square is 47 mm against a 6.3 mm beam (7.5:1) with
 #: ~0.5 % of it carrying no ray at all, and the box expansion does not converge
 #: -- the shells sit flat at ~1e-3 out to degree 20 and the order-14 box fit's
@@ -5250,7 +5416,7 @@ def _decentred_fit_crossover(u, e_conc, e_off, m_eff):
 #: naming both score pairs, ``u`` and ``u*``.  It is never silent.
 #:
 #: SHIPPED ON since 5.32.1 (2026-08-03).  C12 shipped it OFF, and the reason
-#: is in S5 of that audit and still stands as a STATEMENT: on design 121 no
+#: is in S5 of that audit and still stands as a STATEMENT: on design willow no
 #: per-call selector can meet a per-order "improve or hold" bar.  Group 2 is
 #: preferred CONCENTRIC by 4.77x at (-1,0) (``u`` = 0.062) and by 4.24x at
 #: (-2,0) (``u`` = 0.125), and the chain wants OFF-CENTRE at the first and
@@ -5291,17 +5457,17 @@ def _decentred_fit_crossover(u, e_conc, e_off, m_eff):
 #: the model does not generalise to it.  Three designs is not enough for a
 #: closed form that ships as a default.
 #:
-#: AND IT BUYS NOTHING ON DESIGN 121.  S3.4 already says the launch-box
+#: AND IT BUYS NOTHING ON DESIGN WILLOW.  S3.4 already says the launch-box
 #: spectrum there is UNRESOLVED, so the predictor falls back to the measured
 #: pair and is algebraically the arbiter.  Measured, not inferred: across four
-#: design-121 runs with the flag ON (both builds, ``rc_resdeg_121``,
-#: ``focus_scan_121``, ``energy_stage_audit_121``) the predictor/arbiter
+#: design-willow runs with the flag ON (both builds, ``rc_resdeg_willow``,
+#: ``focus_scan_willow``, ``energy_stage_audit_willow``) the predictor/arbiter
 #: disagreement warning fires **zero times**, and the per-order table
 #: reproduces C11's arbiter column to all four decimals at all six orders.
 #: The flag is inert where it was wanted and harmful where it is live.
 #:
 #: The original argument for shipping it OFF (S5 of the C12 audit) is
-#: unchanged and still stands: on design 121 no per-call selector can meet a
+#: unchanged and still stands: on design willow no per-call selector can meet a
 #: per-order "improve or hold" bar.  Group 2 is preferred CONCENTRIC by 4.77x
 #: at (-1,0) (``u`` = 0.062) and by 4.24x at (-2,0) (``u`` = 0.125), and the
 #: chain wants OFF-CENTRE at the first and CONCENTRIC at the second.
@@ -5380,7 +5546,7 @@ def _input_beam_amp_radius(E_in, dx, dy=None, centre=None,
     return float(np.sqrt(2.0 * r2))
 
 
-def _carrier_residual_rms(E_in, W_full, wavelength, dx):
+def _carrier_residual_rms(E_in, W_full, wavelength, dx, dy=None):
     """RMS transverse angular spread (radians) of ``E_in`` AFTER removing
     the carrier wavefront ``W_full`` (length units; ``None`` -> no carrier).
 
@@ -5407,7 +5573,10 @@ def _carrier_residual_rms(E_in, W_full, wavelength, dx):
     lx = (np.angle(gx) / (k0 * dx))[mask[:, 1:] & mask[:, :-1]]
     del gx
     gy = E[1:, :] * np.conj(E[:-1, :])
-    my = (np.angle(gy) / (k0 * dx))[mask[1:, :] & mask[:-1, :]]
+    # refactor 1b audit: the y increments are per ``dy``, not ``dx`` (the
+    # two differ after an anamorphic chain leg).
+    my = (np.angle(gy) / (k0 * (dx if dy is None else dy)))[
+        mask[1:, :] & mask[:-1, :]]
     del gy
     if lx.size == 0 or my.size == 0:
         return 0.0
@@ -5471,7 +5640,7 @@ TILTED_CARRIER_EXACT_EIKONAL = True
 class TiltedCarrier(NamedTuple):
     """The exact reference congruence of a POINT SOURCE whose chief ray passes
     through ``(x0, y0)`` with direction cosines ``(L, M)`` (niche D1, roadmap
-    ROADMAP_DESIGN121_FULL_CONFIGURATION_2026_07_27 P1a; eikonal corrected in
+    ROADMAP_DESIGN_WILLOW_FULL_CONFIGURATION_2026_07_27 P1a; eikonal corrected in
     niche C5, 2026-07-30).
 
     The eikonal (metres; reference phase ``k0 * W``) is
@@ -5503,7 +5672,7 @@ class TiltedCarrier(NamedTuple):
         -(L u + M v)(u^2 + v^2)/(2 R^2)  -  (L u + M v)^2/(2 R)  +  ...
 
     i.e. COMA linear in the field angle plus ASTIGMATISM quadratic in it.  On
-    design 121's last coarse leg (R = -24.46 mm, tilt 54.9 mrad, beam radius
+    design willow's last coarse leg (R = -24.46 mm, tilt 54.9 mrad, beam radius
     3.63 mm, lambda 1.31 um) that reaches 2.5 waves within one beam radius and
     2.0 mrad of launch-direction error.
 
@@ -5512,7 +5681,7 @@ class TiltedCarrier(NamedTuple):
     Sziklas-Siegman step: a reference that is not a wavefront dumps the term
     above into the "envelope", where a plain dilation ``du -> m du`` cannot
     carry it.  Measured in closed form
-    (``validation/repro_traced_carrier_121/probe_leg_exactness.py``): leg
+    (``validation/repro_traced_carrier_willow/probe_leg_exactness.py``): leg
     error **0.136 waves rms** before, **1e-5** after, against an untilted
     control of 1e-5.  End to end that one leg was worth **20.7 EE3 points** at
     DOE order (-4,-2).
@@ -5882,7 +6051,7 @@ def _compute_carrier(carrier, E_in, wavelength, dx, X, Y, auto_degree=2,
         rhs = np.concatenate([Lv, Mv])
         w = np.concatenate([wL, wM])
         # v5.40: weight IN PLACE.  ``A`` is the largest array in the fit --
-        # ``(2 * n_bright, n_terms)`` float64, which on a design-121 group at
+        # ``(2 * n_bright, n_terms)`` float64, which on a design-willow group at
         # N = 4096 with 21% bright support is 2.1 float64 grids -- and
         # ``A = A * w[:, None]`` doubled it for the duration of the multiply.
         # ``np.multiply(A, w[:, None], out=A)`` is the same elementwise
@@ -5938,7 +6107,7 @@ def _compute_carrier(carrier, E_in, wavelength, dx, X, Y, auto_degree=2,
     # ``r^2/(2s)``.  The exact sphere is what an on-axis point source physically
     # radiates and what the meridional-oracle input eikonal is; the paraxial form
     # drops an ``-r^4/(8 s^3)`` term that, on a STEEP conjugate (``r/|s|`` not
-    # small -- e.g. the 121's S25-S27, ``w/R = 0.15``), leaves several radians of
+    # small -- e.g. the willow's S25-S27, ``w/R = 0.15``), leaves several radians of
     # spurious r^4 in the exit wavefront because the carrier eikonal (H6), the
     # reference leg ``exp(i k0 W)`` and the ray-launch cosines ``grad W`` no
     # longer match the true diverging/converging sphere the wave model carries.
@@ -6033,7 +6202,7 @@ def _compute_carrier(carrier, E_in, wavelength, dx, X, Y, auto_degree=2,
 #:     H = Hess_x (W + V) ,
 #:
 #: i.e. a second-order term QUADRATIC in the input residual's own ray slope.
-#: That is the whole of the element's residual model error: on design 121's
+#: That is the whole of the element's residual model error: on design willow's
 #: last group it scales as measured (``grad a`` rms 1.46 -> 2.30 mrad across the
 #: niche-C5 fix, exit wavefront error 0.036 -> 0.089 waves, ratio 2.48 against
 #: the predicted ``(2.30/1.46)^2 = 2.48``).
@@ -6046,8 +6215,8 @@ def _compute_carrier(carrier, E_in, wavelength, dx, X, Y, auto_degree=2,
 #: amplitude, so phase and amplitude stay consistent by construction, and the
 #: transported residual phasor becomes the LEFTOVER ``exp(i k0 (a - a_fit))``.
 #:
-#: MEASURED.  Design 121's post-DOE chain, EE3 % at the group-5 exit against
-#: the exact-ray oracle's ceiling (validation/repro_traced_carrier_121/
+#: MEASURED.  Design willow's post-DOE chain, EE3 % at the group-5 exit against
+#: the exact-ray oracle's ceiling (validation/repro_traced_carrier_willow/
 #: probe_c6_chain.py, the instrument the niche-C5 table used):
 #:
 #:   order      ceiling   C5 (this OFF)   C6 ON      recovered
@@ -6064,10 +6233,33 @@ def _compute_carrier(carrier, E_in, wavelength, dx, X, Y, auto_degree=2,
 #: model's own remainder, not the plumbing.
 #:
 #: NOT BYTE-IDENTICAL, and deliberately so: the on-axis input residual of a
-#: real relay is not zero (``grad a`` rms 0.66 mrad on design 121's last
+#: real relay is not zero (``grad a`` rms 0.66 mrad on design willow's last
 #: group), so an UNTILTED chain moves too -- that is the whole point, and it is
 #: why this ships behind its own switch rather than silently.
 REMAP_STATIONARY_PHASE_LAUNCH = True
+
+#: 2026-12-05: when the stationary-phase launch engages and the caller set no
+#: ``fit_radius_beam_factor``, the ray fit gets the beam-relative disc
+#: (``_FIT_RADIUS_BEAM_FACTOR_DEFAULT`` = 2.0, the chain's value).  True
+#: (default); False restores the whole-aperture fit (fail-before).
+#:
+#: THE DEFECT.  The launch's radial freeze puts a curvature kink in the
+#: launched congruence at ``r_freeze`` (capped at
+#: ``_REMAP_RESID_FREEZE_MAX_W`` = 3 w), and ``_REMAP_RESID_FREEZE_MARGIN``
+#: requires that circle to sit OUTSIDE the ray-fit disc -- impossible when the
+#: fit spans the whole aperture.  The smooth forward-map models then fit
+#: across the kink.  Measured on design larch's last group, corner order
+#: (-2,-4), exact incoming field, against the exact exit oracle (element called
+#: with remap / ray_density / rs 4 and NO fit_radius_beam_factor -- ray-fit
+#: disc 6.57 mm = 15 w): field 2.6e-2, focal intensity 3.4e-2, focus -12.9 um,
+#: pointing 54 urad with the inverse map; 1.33e-1 / 1.76e-1 / 291 urad on the
+#: polynomial forward path; worse with the degree (8: 7.4e-2, 10: 4.1e-1) and
+#: with the freeze moved further out (5 w: 1.35e-1).  The launch itself is
+#: right: the spline of the full traced map reads 1.2e-4 / 9.2e-5.  With the
+#: beam disc: 3.3e-4 field, 8.7e-5 focal intensity, EE1 0.8543 (oracle
+#: 0.8543), pointing 0.06 urad.  The carrier chain always passes 2.0, so its
+#: legs are unchanged.
+C6_BEAM_FIT_DISC = True
 
 #: Total polynomial degree of the residual-eikonal potential ``a_fit``.  A
 #: SCALAR POTENTIAL is fitted (by matching its gradient to the measured local
@@ -6088,8 +6280,8 @@ REMAP_STATIONARY_PHASE_LAUNCH = True
 #: self-caustics in the 2-3 w skirt and then CLAIMS amplitude outside the
 #: traced ray support; ``REMAP_INVERSE_SUPPORT_BOUND`` (niche C8) is what
 #: stops the library doing that, and it is what makes degree 6 safe.
-#: Measured on the post-C9 tree through ``energy_stage_audit_121.py``
-#: (unedited), design 121 order (-4,-2), ``RN=1024``, ``rs=4``, six
+#: Measured on the post-C9 tree through ``energy_stage_audit_willow.py``
+#: (unedited), design willow order (-4,-2), ``RN=1024``, ``rs=4``, six
 #: post-DOE groups:
 #:
 #:   degree  C8   P_out/P_in   g4          amax4      r_rms (mm)
@@ -6109,7 +6301,7 @@ REMAP_STATIONARY_PHASE_LAUNCH = True
 #: A carrier-referenced relay's residual eikonal is r^4-DOMINANT with an r^6
 #: next term; degree 4 spans the first and degree 6 the second, while degree 5
 #: adds only ODD terms a near-radial residual has no use for.  If that is the
-#: mechanism the response must read 4 ~ 5 << 6, and it does.  Design 121, EE3
+#: mechanism the response must read 4 ~ 5 << 6, and it does.  Design willow, EE3
 #: (area-exact) against the exact-ray oracle's true ceiling, chain readout
 #: split against the exact eikonal -- the residual left, in points:
 #:
@@ -6131,7 +6323,7 @@ REMAP_STATIONARY_PHASE_LAUNCH = True
 #: change that were merely "more resolution" would improve through degree 5;
 #: this does not.
 #:
-#: PRODUCTION ACCEPTANCE IS UNCHANGED.  ``focus_scan_121.py`` (unedited, pure
+#: PRODUCTION ACCEPTANCE IS UNCHANGED.  ``focus_scan_willow.py`` (unedited, pure
 #: library defaults, N=2048/NFC=8192/WF=4.0), run with the degree pinned both
 #: ways in the same session: BEST-FOCUS[peak] ``dz = 0``,
 #: **3.350 um / EE3 90.3 / EE6 99.7 / EE12 99.8** in BOTH, with the peak
@@ -6144,7 +6336,7 @@ REMAP_STATIONARY_PHASE_LAUNCH = True
 #: wavelength.  What is NOT design-specific is the argument: the ghost that
 #: kept the degree at 4 is bounded by a shipped guard, and the term degree 6
 #: adds is the next RADIAL order of a residual whose form is set by the
-#: carrier reference, not by design 121.  The synthetic r^4 fixture quoted
+#: carrier reference, not by design willow.  The synthetic r^4 fixture quoted
 #: above is unaffected (degrees 4, 5 and 6 all read 2.344e-05 on it).
 _REMAP_RESID_EIKONAL_DEGREE = 6
 #: Amplitude floor (fraction of peak) for a sample to enter the residual fit.
@@ -6153,6 +6345,30 @@ _REMAP_RESID_BRIGHT_FRAC = 0.05
 #: sample is REJECTED as (approaching) aliased.  ``pi`` is the fold point; half
 #: of it is the usual safe working limit.
 _REMAP_RESID_MAX_STEP_RAD = 0.5 * np.pi
+
+#: 2026-12-05: each residual-slope sample spans the WHOLE decimation step
+#: (``stride`` = ``ray_subsample`` pixels), as the sum of the adjacent wrapped
+#: increments across it, instead of one pixel pair taken every ``stride``
+#: pixels.  True (default); False restores the one-pixel reading (fail-before).
+#:
+#: THE DEFECT.  A traced element run at ``ray_subsample = s`` leaves a small
+#: ripple of period ``s`` pixels in its output (its coarse-to-fine upsample).
+#: Phase-wise it is tiny, but its PIXEL-SCALE slope is not, and a one-pixel
+#: difference sampled every ``s`` pixels sees the SAME phase of that ripple
+#: every time: the ripple aliases to a constant and biases the low-order terms
+#: of ``a_fit``.  Measured on the two-group f/5 chain's plate (the chain's own
+#: input, s = 4): input phase within 4.2e-3 rad of exact, but 31 % of the
+#: difference at 0.5 Nyquist; the fitted ``a_fit`` acquired a spurious tilt
+#: (c(1,0) = +1.6e-7, moving to +6.4e-8 / -6.8e-8 when the decimation is
+#: shifted by 1 / 2 px), the launch leftover was 0.16 wave across the beam at
+#: degree 4, 6, 8 and 10 alike, and the plate missed the exact slab of its own
+#: input by 2.47e-2 (field) / 6.5e-3 (intensity).  The step-spanning sample is
+#: a fixed box filter that cancels a period-``s`` ripple exactly: grad
+#: residual 205 -> 3.4 urad, plate 4.47e-3 / 3.0e-3 -- the same as sampling
+#: every pixel (stride 1, 14x the fit cost) and as a Gaussian low-pass; the
+#: exact input is unchanged (2.71e-3).  At ``stride = 1`` (``ray_subsample =
+#: 1``) the two readings are the same code path, bit for bit.
+RESID_SLOPE_SPAN_STRIDE = True
 #: Minimum kept gradient samples per polynomial term.
 _REMAP_RESID_MIN_SAMPLES_PER_TERM = 8
 #: Radius of the residual-eikonal FIT disc, in units of the measured beam
@@ -6160,7 +6376,7 @@ _REMAP_RESID_MIN_SAMPLES_PER_TERM = 8
 #: :class:`_ResidualEikonal`), i.e. the boundary between where the model
 #: interpolates its data and where it is continued.
 #:
-#: It must COVER the beam.  Shrinking it to 1.5 w on design 121's last group
+#: It must COVER the beam.  Shrinking it to 1.5 w on design willow's last group
 #: takes the exit wavefront error from 0.0141 to 0.313 waves -- WORSE than not
 #: correcting at all -- because the 1.5-2 w annulus, where the residual's own
 #: slope is largest (it grows as r^3), is then extrapolated rather than fitted.
@@ -6169,7 +6385,7 @@ _REMAP_RESID_MIN_SAMPLES_PER_TERM = 8
 #: milder but the reason is the same and the setting is not worth revisiting.)
 #: 2.0 w holds 99.97 % of a Gaussian's power and matches the ray-fit disc the
 #: chain already uses (``fit_radius_beam_factor=2.0``); widening it to 2.5 w
-#: moves the design-121 result by 0.00001 waves.
+#: moves the design-willow result by 0.00001 waves.
 #:
 #: SAMPLE DISC ONLY (2026-07-31).  This constant used to set the RADIAL FREEZE
 #: circle as well.  It no longer does -- see ``_REMAP_RESID_FREEZE_MARGIN`` for
@@ -6265,7 +6481,7 @@ _REMAP_RESID_DEGREE_CAP = 6
 #: every launch direction by ``grad(a_fit)`` of a general (non-radial)
 #: polynomial fitted to the measured input residual, so it DESTROYS that
 #: precondition, and the D1 failure mode returns on the one branch D1 left
-#: alone: design 121's ON-AXIS last-group call (the only CONCENTRIC one in the
+#: alone: design willow's ON-AXIS last-group call (the only CONCENTRIC one in the
 #: fan) returns a spurious ANNULUS at 6.298-7.216 mm exit radius, peaking at
 #: 6.675 mm and 33 % of peak amplitude, carrying 1.03e-03 of the input power --
 #: while the traced congruence puts the whole ILLUMINATED pupil (launch
@@ -6273,9 +6489,9 @@ _REMAP_RESID_DEGREE_CAP = 6
 #: 19.2 um readout tile cannot see it, so it is invisible to every encircled-
 #: energy metric; it needs a halo / second-moment metric.
 #:
-#: MEASURED, design 121's last group, on-axis call, residual degree 4,
+#: MEASURED, design willow's last group, on-axis call, residual degree 4,
 #: ``ray_subsample=4``, ``fit_radius_beam_factor=2``
-#: (validation/repro_traced_carrier_121/probe_ghost_c6.py + _locate.py).
+#: (validation/repro_traced_carrier_willow/probe_ghost_c6.py + _locate.py).
 #: ``g4`` = returned power beyond 4 mm from the traced exit chief ray over
 #: input power; ``amax4`` = largest |E| there over the peak:
 #:
@@ -6299,10 +6515,10 @@ _REMAP_RESID_DEGREE_CAP = 6
 #: settings with no monotone structure, and the DIRECTION REVERSES between
 #: fixtures.  Measured:
 #:
-#:   * design 121, on axis: weighted+10 is clean (0.00e+00), mask+6 ghosts;
-#:   * design 121, tilted orders: already weighted, so this flag is inert and
+#:   * design willow, on axis: weighted+10 is clean (0.00e+00), mask+6 ghosts;
+#:   * design willow, tilted orders: already weighted, so this flag is inert and
 #:     the field is BYTE-IDENTICAL either way -- the C6 recovery cannot move;
-#:   * design 121, on axis, ``fit_radius_beam_factor`` 1.5 / 2.0 ghost, 2.5+
+#:   * design willow, on axis, ``fit_radius_beam_factor`` 1.5 / 2.0 ghost, 2.5+
 #:     are clean; on the TILTED order 2.0 is clean and 2.5+ ghost at 1.0e-02;
 #:   * ``_FIT_DISC_OUTSIDE_WEIGHT_REL`` on the tilted order: 1e-8 (shipped)
 #:     reads 2.1e-08, but 1e-10 reads 2.1e-04 and 1e-6 reads 1.7e-03 -- a
@@ -6310,19 +6526,19 @@ _REMAP_RESID_DEGREE_CAP = 6
 #:     claims from its low-NA fixture;
 #:   * residual degree through this flag: clean at 2, 3, 4, 5; degree 6 (the
 #:     ``_REMAP_RESID_DEGREE_CAP``) still reads 9.78e-03;
-#:   * and on a SYNTHETIC singlet built at design 121's own scale (N=1024,
+#:   * and on a SYNTHETIC singlet built at design willow's own scale (N=1024,
 #:     dx=33 um, w=3.1 mm, R_c=-21 mm, 20 mm aperture) the hard mask is EXACTLY
 #:     clean and this flag INTRODUCES a 4.5e-03 lobe at 61 % of peak
-#:     (validation/repro_traced_carrier_121/probe_ghost_synthetic.py).
+#:     (validation/repro_traced_carrier_willow/probe_ghost_synthetic.py).
 #:
 #: So this is a conditioning lottery, not a mechanism-level cure, and turning
-#: it on by default would trade design 121's on-axis ghost for someone else's.
+#: it on by default would trade design willow's on-axis ghost for someone else's.
 #: It also costs accuracy where the hard-mask fit was exact: on the free-leg
 #: fixture of tests/unit/test_niche_c6_stationary_phase_launch.py the C6 exit
 #: error goes 2.34e-05 -> 6.93e-04 waves (the residual model's RADIAL FREEZE
 #: continues ``a`` linearly in r outside the fit disc, so weighting those
 #: samples imports a shape the Chebyshev basis cannot represent).  On design
-#: 121's real on-axis call that cost is 0.01574 -> 0.01629 waves (3.5 %).
+#: willow's real on-axis call that cost is 0.01574 -> 0.01629 waves (3.5 %).
 #:
 #: THE STRUCTURAL FIX is not on this axis at all: bound the Newton inverse
 #: to the traced samples' own support, or use a caustic-faithful
@@ -6340,8 +6556,8 @@ _REMAP_RESID_DEGREE_CAP = 6
 #:
 #: (1) REACH.  The guard acts on a group whose beam decentre is <= the
 #: ``_DECENTRE_GATE_W_FRAC`` gate (0.05 w), NOT on "the on-axis order".
-#: Replaying every group of design 121's post-DOE chain on its own captured
-#: input, guard off vs on (validation/repro_traced_carrier_121/
+#: Replaying every group of design willow's post-DOE chain on its own captured
+#: input, guard off vs on (validation/repro_traced_carrier_willow/
 #: fitguard_branch_map.py), the decentre in beam radii and the groups the guard
 #: MOVES are:
 #:
@@ -6381,7 +6597,7 @@ _REMAP_RESID_DEGREE_CAP = 6
 #: both orders are clean (``g4`` 7.75e-09 / 1.92e-08, 0.25x / 0.32x of their
 #: ceilings), so the lobe is C6's and it is made on the WEIGHTED branch.
 #:
-#: (3) WHERE IT DOES WORK IT IS DECISIVE, at both subsamples.  Design 121's
+#: (3) WHERE IT DOES WORK IT IS DECISIVE, at both subsamples.  Design willow's
 #: on-axis order, last group, ``P_out/P_ap`` and the halo:
 #:
 #:            rs   guard OFF                    guard ON            C6 OFF
@@ -6399,16 +6615,16 @@ _REMAP_RESID_DEGREE_CAP = 6
 #:
 #: (4) WHY IT IS STILL NOT THE DEFAULT.  The synthetic counter-example this
 #: note already records was RE-MEASURED and it stands, on the current tree:
-#: probe_ghost_synthetic.py's design-121-scale stand-in singlet goes from a
+#: probe_ghost_synthetic.py's design-willow-scale stand-in singlet goes from a
 #: hard-mask field that is EXACTLY clean to a weighted one carrying
 #: ``P/Pin`` = 1.00697 with 8.7e-03 of the input power beyond the exact-ray
 #: exit support at 88 % of peak; the 'medium, finer grid' fixture goes from
 #: 6.9e-06 to 4.6e-02 of peak.  Two of six fixtures regress, and neither is
-#: exotic.  Design 121 itself shows no such regression anywhere -- but a
+#: exotic.  Design willow itself shows no such regression anywhere -- but a
 #: library default is not answerable to one design.  A caller who has MEASURED
 #: a halo on their own design should turn this on and re-measure; the v5.32
 #: halo self-check (``_RD_HALO_AMAX_TOL``) reports both directions of the trade
-#: automatically, and it fires on design 121's on-axis last group with this
+#: automatically, and it fires on design willow's on-axis last group with this
 #: flag off and is silent with it on.
 #:
 #: ---------------------------------------------------------------------------
@@ -6416,7 +6632,7 @@ _REMAP_RESID_DEGREE_CAP = 6
 #: ``REMAP_INVERSE_SUPPORT_BOUND`` (niche C8) reaches the same defect
 #: structurally, and on every case measured it dominates this flag:
 #:
-#:   * design 121 on axis -- C8 matches this guard's conservation result to
+#:   * design willow on axis -- C8 matches this guard's conservation result to
 #:     five decimals (``elem(5)`` 0.995971 vs 0.995976, ``g4`` and ``amax4``
 #:     exactly zero on both) while COSTING NO EE, where the guard costs 0.96
 #:     EE3 points and 0.59 EE6 points in the production configuration;
@@ -6451,7 +6667,7 @@ REMAP_STATIONARY_PHASE_FIT_GUARD = False
 #:
 #: ``REMAP_STATIONARY_PHASE_LAUNCH`` (niche C6) is what destroys the symmetry
 #: -- it augments every launch direction by ``grad(a_fit)`` of a non-radial
-#: polynomial -- so C6 is where the defect became visible, on design 121's
+#: polynomial -- so C6 is where the defect became visible, on design willow's
 #: on-axis last group: ``P_out/P_ap`` = 1.000741 in the production path against
 #: C6-off's 0.995883, i.e. **+0.486 % of the input power created**, deposited
 #: at 4-8 mm at 83 % of peak where the exact ray trace permits 3.6e-10.  But
@@ -6491,7 +6707,7 @@ REMAP_STATIONARY_PHASE_FIT_GUARD = False
 #: unobservable, and NaN-ing the OPL would hard-cut a mask that is deliberately
 #: smooth.
 #:
-#: MEASURED -- design 121, the diagnostic per-stage chain (``RN=1024``, six
+#: MEASURED -- design willow, the diagnostic per-stage chain (``RN=1024``, six
 #: post-DOE groups, ``final_distance=0``, ``final_leg='paraxial'``), last group,
 #: against the exact-ray ceilings of ``ENERGY_CONSERVATION_AUDIT_2026_07_31``:
 #:
@@ -6525,7 +6741,7 @@ REMAP_STATIONARY_PHASE_FIT_GUARD = False
 #:     regresses two (one to ``P/Pin`` = 1.00697 with 3.6e-01 of peak beyond
 #:     3 w) and this bound regresses NONE -- every fixture reproduces the hard-
 #:     mask branch to all printed digits.
-#: (3) It costs no EE.  Design 121 per-order EE3 against the exact-ray oracle
+#: (3) It costs no EE.  Design willow per-order EE3 against the exact-ray oracle
 #:     at the chain's group-5 exit is UNCHANGED to 0.01 points on all three
 #:     scored orders: (0,0) 89.20, (-4,0) 88.98, (-4,-2) 88.53.
 #: (4) It fixes what the fit guard STRUCTURALLY COULD NOT.  (-2,0) and (-3,0)
@@ -6557,7 +6773,7 @@ REMAP_INVERSE_SUPPORT_BOUND = True
 #: PLATEAU's job (see :func:`_support_taper`), and the plateau does it exactly:
 #: the power the bound removes from inside its own support is 0.000e+00 at
 #: EVERY feather including 0.  So the feather is not a safety margin on the
-#: sampling; with the plateau in place it is measurably inert on design 121 --
+#: sampling; with the plateau in place it is measurably inert on design willow --
 #: every metric of every order is identical from 0.0 to 4.0 cells.
 #:
 #: WHAT IT IS FOR: the sharpness of what is left.  On the one fixture measured
@@ -6583,7 +6799,7 @@ REMAP_INVERSE_SUPPORT_BOUND = True
 #: get it.  Wider is a straight trade against the fix: 4.0 cells buys another
 #: 2x of edge for 21 % less manufactured light removed.
 #:
-#: IT DOES NOT WEAKEN THE FIX.  On design 121's on-axis order the manufactured
+#: IT DOES NOT WEAKEN THE FIX.  On design willow's on-axis order the manufactured
 #: lobe is removed IDENTICALLY at every feather from 0.0 to 4.0: ``g4`` and
 #: ``amax4`` exactly zero, ``P_out/P_ap`` 0.995976, and the same -1.034e-03 of
 #: input power removed.  The lobe lies wholly outside the hull, so no width of
@@ -6661,7 +6877,7 @@ _SUPPORT_BOUND_FEATHER_CELLS = 1.0
 #:
 #: IT INHERITS C7's DECLINATION and that is deliberate.  The check runs inside
 #: the same block as the halo check and behind the same grid-fit test, so on a
-#: grid whose extent is comparable to its own exit fan -- design 121's
+#: grid whose extent is comparable to its own exit fan -- design willow's
 #: production readout leg -- it declines for the same measured reason C7 does
 #: (see SCOPE (d) at ``_RD_HALO_AMAX_TOL``): a statistic read on a sliver of
 #: corners is unreliable in BOTH directions.  Closing the blind spot on the
@@ -6834,8 +7050,8 @@ class _TracedExitSupport(object):
                 # stop (the launch square reaches 1.5x the aperture RADIUS)
                 # land further out but are blocked, so including them would
                 # inflate the support with territory no light can reach.
-                _sup_ok &= ((xs_in[:, None] ** 2 + xs_in[None, :] ** 2)
-                            <= (0.5 * aperture) ** 2)
+                _sup_ok &= _rd_stop_passes(xs_in[None, :], xs_in[:, None],
+                                           aperture)
             if int(_sup_ok.sum()) >= 3:
                 _px = x_out_grid[_sup_ok]
                 _py = y_out_grid[_sup_ok]
@@ -6907,10 +7123,19 @@ class _TracedExitSupport(object):
         i.e. 1.1 % of what the bound removes on that fixture was legitimate
         skirt lost to interpolation, and it is now exactly none.  The cost is
         that the bound sits ``sqrt(2) sub dx`` further out (188 um on design
-        121's last group, 3 % of its 6.3 mm hull), which is measured not to
+        willow's last group, 3 % of its 6.3 mm hull), which is measured not to
         readmit any of the manufactured lobe there -- and it is that same
         deliberately-retained band the niche-C14 check now watches, because
         nothing watched it before (see ``SUPPORT_BAND_CHECK``).
+
+        SINCE s1-lattice-amplitude (2026-12-08) the coarse-lattice route
+        evaluates this taper on the WAVE grid and multiplies it in per pixel,
+        as the inverse-map route always did -- except where a pixel's stencil
+        touches a no-answer node on the plain path (``|E_in|`` read by the
+        amplitude), which keeps the node-level interpolation and takes the
+        taper AT THE NODES, as the lattice did before.  The plateau is kept
+        at the same width so the bound, the retained band the C14 check
+        watches and the inverse-map ring relaxation stay one rule.
         """
         _A, _b, _f = self.bound
         _s = self.signed_distance(_A, _b, Xg, Yg) - float(plateau)
@@ -6934,7 +7159,7 @@ class _TracedExitSupport(object):
         between them reaches the exact half-plane reduction.
 
         WHY IT EXISTS.  The taper's natural home is the COARSE Newton lattice
-        (9 025 points at design 121's retrace), where ``O(pixels x facets)`` is
+        (9 025 points at design willow's retrace), where ``O(pixels x facets)`` is
         free.  The inverse-characteristic path has no coarse lattice, so it
         asks for the taper on the WAVE grid -- 6.71e+07 pixels x ~150 facets is
         a 10^10-MAC BLAS pass, MEASURED at 5.9 s per call on a 1.7e+07-pixel
@@ -7071,7 +7296,7 @@ class _ResidualEikonal(object):
     the circle ``r = r1`` -- i.e. by quantities the data constrains.
 
     The first implementation used a ``cos^2`` window to zero instead.  It was
-    MEASURED and rejected: on design 121's last group the window's own radial
+    MEASURED and rejected: on design willow's last group the window's own radial
     curvature focused the 2-3 w annulus into a ring caustic whose ray-density
     amplitude reached 87 % of the beam peak, worth 4.8 % of the input power
     (and the failure MOVED WITH the window -- placing it at 3-4 w or 3.5-4.5 w
@@ -7101,7 +7326,7 @@ class _ResidualEikonal(object):
 
         PERFORMANCE (AUDIT_TRACED_SPEED_2026_08_09 sec 2, item 1;
         FIX_PERF_POLY_LOCALS_2026_08_09).  This method was MEASURED at 57.8 %
-        of one design-121 fan order's wall (py-spy cross-check 59.1 %), all of
+        of one design-willow fan order's wall (py-spy cross-check 59.1 %), all of
         it reached through ``_pip_residual_ri -> value -> _eval``.  The cost
         was structural, not algorithmic: the loop recomputed ``u ** i`` and
         ``v ** j`` FROM SCRATCH for every one of the six accumulators of every
@@ -7118,7 +7343,7 @@ class _ResidualEikonal(object):
         identically to ``x = x + y``.  Pinned by
         ``test_niche_perf_poly_locals.py``, which keeps a verbatim copy of the
         pre-change implementation as its reference and asserts
-        ``np.array_equal`` on the real design-121 term list at degree 6.
+        ``np.array_equal`` on the real design-willow term list at degree 6.
 
         The power table costs ``degree + 1`` arrays per axis where the old
         loop held six accumulators; on the shipped consumer that is a wash,
@@ -7263,7 +7488,7 @@ class _ResidualEikonal(object):
         return a, ax, ay
 
     def value(self, xq, yq):
-        # HOT PATH (57.8 % of a design-121 fan order -- see ``_poly``).  The
+        # HOT PATH (57.8 % of a design-willow fan order -- see ``_poly``).  The
         # value needs ``P`` and, outside the radial freeze, ``dP/dr`` on the
         # circle; it never reads the frozen GRADIENT, so it never needs the
         # Hessian that gradient is built from.  Bit-identical to taking [0] of
@@ -7274,6 +7499,322 @@ class _ResidualEikonal(object):
     def grad(self, xq, yq):
         _a, gx, gy = self._eval(xq, yq)
         return gx, gy
+
+    def value_grid(self, xax, yax, n_theta=8192):
+        """The value on the regular grid ``xax`` x ``yax`` (shape
+        ``(len(yax), len(xax))``) at a cost of O(N^2 d) instead of O(N^2 d^2):
+        inside the freeze circle the polynomial is separable, ``V C U^T``;
+        outside, ``P(r1, th) + (r - r1) dP/dr(r1, th)`` depends on the angle
+        only through two functions on the circle, tabulated at ``n_theta``
+        angles and interpolated linearly (periodic).  NOT bit-identical to
+        :meth:`value` (summation order; the angular table): measured within
+        3e-7 of the value's own scale (3e-5 wave on a 106-wave residual,
+        7e-7 wave on a 1.5-wave one) -- for consumers that read a VERDICT from
+        it (the one-congruence check), never for the transport."""
+        xax = np.asarray(xax, dtype=np.float64)
+        yax = np.asarray(yax, dtype=np.float64)
+        s = self.scale
+        u = (xax - self.cx) / s
+        v = (yax - self.cy) / s
+        nz = [(c, i, j) for c, (i, j) in zip(self.coef, self.terms) if c != 0.0]
+        if not nz:
+            return np.zeros((yax.size, xax.size))
+        du = max(i for _c, i, _j in nz)
+        dv = max(j for _c, _i, j in nz)
+        Up = u[:, None] ** np.arange(du + 1)[None, :]
+        Vp = v[:, None] ** np.arange(dv + 1)[None, :]
+        Cm = np.zeros((dv + 1, du + 1))
+        for c, i, j in nz:
+            Cm[j, i] += c
+        a = (Vp @ Cm) @ Up.T
+        ex = xax[None, :] - self.cx
+        ey = yax[:, None] - self.cy
+        r = np.hypot(ex, ey)
+        r1 = self.r_fit
+        out = r > r1
+        if np.any(out):
+            th = np.linspace(-np.pi, np.pi, int(n_theta) + 1)
+            P1, gx, gy, _h1, _h2, _h3 = self._poly(r1 * np.cos(th), r1 * np.sin(th), hess=False)
+            b1 = gx * np.cos(th) + gy * np.sin(th)
+            tq = np.arctan2(ey, ex)[out]
+            a[out] = (np.interp(tq, th, P1, period=2.0 * np.pi)
+                      + (r[out] - r1) * np.interp(tq, th, b1, period=2.0 * np.pi))
+        return a
+
+
+#: D3 (2026-12-05): is the input ONE congruence before the stationary-phase
+#: (niche C6) launch is used?  The launch steers every ray by one fitted
+#: residual direction field, which is wrong for every beam of a field holding
+#: several (measured on two-beam fields behind an f = 10 mm singlet: C6-on up
+#: to 3.2x worse than C6-off from 2 mrad up), and the fit does not reliably
+#: decline on such a field.  Measured by :func:`_congruence_spectrum_check`
+#: whenever the fit engages; the measured quantity and the outcome are recorded
+#: on the call (``c6_congruence``) whatever the policy.
+#:
+#: * ``'error'`` (default): a multi-congruence input raises ``ValueError``
+#:   before any ray is traced;
+#: * ``'c6_off'``: the call runs with the launch OFF (and warns).  The ray-fit
+#:   disc the open gate already chose (``C6_BEAM_FIT_DISC``, 2 beam radii when
+#:   the caller gave none) is kept -- it is decided before the fit; on a chain
+#:   leg, which always passes 2.0, this is exactly the launch-off call;
+#: * ``'record'``: measure and record only (the launch is used);
+#: * ``'off'``: not measured (the behaviour before the check existed).
+#:
+#: A SAFETY NET, NOT A DETECTOR OF EVERY MULTI-CONGRUENCE INPUT.  It measures
+#: displaced LOBES in the de-chirped angular spectrum, so it does NOT catch
+#: (review of 2026-12-06, f = 10 mm singlet + 5 mm plate fixture, C6-on vs
+#: C6-off field error): a second congruence differing in CURVATURE rather than
+#: direction (a defocused ghost of ~12 % power reads 0.004 while C6-on is
+#: 2.2x worse, a second beam converging to R +200 mm reads 0.000, 1.5x worse);
+#: second beams below about 2-3 % power (1 % beams at 2 and 8 mrad, 1.35-1.40x
+#: worse; a 2.25 % beam at 3.7 theta_d reads 0.0175, 2.3x worse); pairs closer
+#: than ~1.5-2.6 theta_d (the stated band, 1.4x worse inside it).  It does
+#: catch resolved beams of >= ~3 % power, arrays, two decentred beams, a
+#: tilted ghost.  A ring spectrum (an LG01 vortex) is one beam and passes.
+#: Strongly aberrated single beams whose residual the fit cannot follow can
+#: trip it; there C6 is usually worse too (a decentred beam with 3 rad of
+#: (r/w)^4: 2.5x).  The structural answer is a launch that does not read the
+#: field (see the optics-derived launch prototype).
+C6_CONGRUENCE_CHECK = 'error'
+_C6_CONGRUENCE_POLICIES = ('error', 'c6_off', 'record', 'off')
+#: Exclusion radius about the main spectral lobe, in diffraction widths
+#: ``theta_d = lambda / (pi w)`` -- a secondary lobe closer than this is not
+#: resolved from the main one.  Two equal Gaussian lobes, each of intensity
+#: standard deviation theta_d / 2, smoothed by sigma = theta_d / 2, show two
+#: maxima only beyond sqrt(2) theta_d; 1.5 sits just outside that.
+C6_SECOND_LOBE_EXCL_THD = 1.5
+#: Refusal level: power within one theta_d of a resolved secondary spectral
+#: maximum, as a fraction of the power within one theta_d of the main one
+#: (relative to the main lobe, so that N equal beams -- each holding only 1/N
+#: of the total -- are caught however large N is).
+C6_SECOND_LOBE_FRAC_MAX = 0.02
+#: Width (in theta_d) of the window a spectral sample must be the maximum of
+#: to count as a lobe.  2.0 missed a 0.09-power second beam 2.6 theta_d away
+#: (the main lobe's flank inside the window out-tops it); 1.0 catches it and
+#: still finds no lobe on any of the legitimate single beams.
+_C6_LOBE_FOOT_THD = 1.0
+#: Memory budget of the check's padded spectrum (bytes, ~40 B per padded
+#: pixel).  Above it the padding is reduced; if the unpadded grid alone does
+#: not fit, the check is recorded as 'not checked'.  Cost measured on the
+#: review fixture: 10-25 % of the element call (2.5-16 s of 17-75 s, N 1536).
+C6_CHECK_RAM_BYTES = 1.5e9
+#: Half-range of directions (in theta_d, about the carrier) the check's
+#: spectrum covers: the field is decimated by the largest integer that keeps
+#: it (see ``_congruence_spectrum_check``).  128 theta_d: the review's
+#: farthest resolved lobe is at 44 theta_d (a phase-mask side order), and at
+#: 64 the broad spectrum of a beam truncated by the grid edge folded back
+#: enough to move it from 0.016 to 0.025 (refused; C6 is no better there:
+#: both arms ~1.0 off); at 128 it reads 0.0155, as undecimated.
+C6_CHECK_RANGE_THD = 128.0
+#: Below this many spectrum bins per diffraction width (when the memory
+#: budget has forced the padding down) the check is reported 'under-resolved'
+#: and warns instead of passing.
+C6_MIN_BINS_PER_THETA_D = 3.0
+#: A candidate is a second LOBE, not a point on a RING, when the smoothed
+#: spectrum's median over the circle through it and the main maximum (centred
+#: on their midpoint) is below this fraction of the larger maximum.  For two
+#: equal lobes separated by d (each smoothed to intensity variance
+#: theta_d^2 / 2) the median sample sits ~45 deg from a lobe, at 0.383 d, so the
+#: ring ratio is ~exp(-0.147 d^2 / theta_d^2): measured 0.34 / 0.17 / 0.07 at
+#: 2.66 / 3.56 / 4.14 theta_d.  It crosses 0.5 at d = 2.17 theta_d: AN EQUAL
+#: PAIR CLOSER THAN ~2.2 theta_d READS AS A RING AND PASSES (on the review's
+#: cases those are pairs where the launch still helps: 1.3 theta_d, C6-on
+#: 0.63x of C6-off).  The bar is 0.5 rather than ~0.8 (which would move that
+#: floor to ~1.2 theta_d) because single beams with structured spectra read
+#: between the two: LG charge 2 0.77, LG charge 3 0.61, HG10 0.62 -- all
+#: refused at 0.8 although the launch is 2.7-6x better on them (trial
+#: 2026-12-06, the review's 40 cases plus the ring attacks: no other verdict
+#: moves).  A charge-1 vortex reads ~1.
+C6_RING_RATIO_MAX = 0.5
+#: How many of the strongest field-spectrum candidates are ring-tested.
+_C6_RING_MAX_CANDIDATES = 8
+
+
+def _congruence_spectrum_check(E_in, W_grid, resid_eik, wavelength, dx, dy,
+                               origin, w_beam):
+    """D3 detector: does the input hold more than one congruence?
+
+    The input is de-chirped by the carrier AND the fitted residual potential,
+    which collapses ONE congruence to a single compact angular-spectrum lobe
+    about one diffraction width ``theta_d = lambda / (pi w)`` wide -- whatever
+    its amplitude structure.  A second congruence appears as a second compact
+    lobe, displaced by its direction difference.  Measured: the largest power
+    fraction within ``theta_d`` of a local spectral maximum farther than
+    ``C6_SECOND_LOBE_EXCL_THD`` theta_d from the main peak (rings from a
+    flat-top, a clip or an annulus spread their power round a circle, so a
+    theta_d-sized blob holds little of it).  One padded FFT of the field
+    DECIMATED to see directions within C6_CHECK_RANGE_THD theta_d of the
+    carrier (``decimation`` in the result); reads only the field and fixed
+    parameters."""
+    from scipy.ndimage import gaussian_filter, maximum_filter
+    E = np.asarray(E_in)
+    ny, nx = E.shape[-2], E.shape[-1]
+    _dy = float(dy) if dy else float(dx)
+    dx = float(dx)
+    k0 = 2.0 * np.pi / wavelength
+    xax = (np.arange(nx) - nx / 2) * dx + float(origin[0])
+    yax = (np.arange(ny) - ny / 2) * _dy + float(origin[1])
+    W_ = np.asarray(W_grid)
+    theta_d = wavelength / (np.pi * float(w_beam))
+    # COST (re-review, 2026-12-06: 8 % of a design-larch chain undecimated, 70 %
+    # of it the residual potential evaluated on every pixel).  The spectrum is
+    # taken from the de-chirped field LOW-PASSED to +-C6_CHECK_RANGE_THD
+    # theta_d by cropping its own (unpadded) FFT -- a brick wall, so nothing
+    # outside the band can fold into it (review of 17c3b1e6: plain
+    # sub-sampling folded a second beam at twice the band edge onto the main
+    # lobe and passed it) -- and resampled at the matching pitch: the padded
+    # span -- hence the bins per theta_d, the smoothing and the lobe windows
+    # -- is unchanged.  The power OUTSIDE the band (the field's power minus
+    # the band's, Parseval) is measured; above C6_SECOND_LOBE_FRAC_MAX of the
+    # main lobe it is a second congruence BEYOND THE CHECKED BAND (refused;
+    # no angle reported -- none is known).  ``dec`` = 1 whenever the grid's
+    # own range is smaller.
+    dec = int(max(1, np.floor(wavelength / (2.0 * float(C6_CHECK_RANGE_THD) * theta_d
+                                            * max(dx, _dy)))))
+    zdec = None
+    p_full = 0.0
+    p_band = 0.0
+    if dec > 1:
+        my_, mx_ = 2 * max(1, ny // (2 * dec)), 2 * max(1, nx // (2 * dec))
+        big = ny * nx > 16777216
+        if (16.0 if not big else 8.0) * 2.5 * ny * nx > 2.0 * float(C6_CHECK_RAM_BYTES):
+            return {'not_checked': 'memory', 'ram_needed_bytes': 40.0 * ny * nx,
+                    'ram_budget_bytes': float(C6_CHECK_RAM_BYTES), 'decimation': dec}
+        zf = np.empty((ny, nx), dtype=(np.complex64 if big else np.complex128))
+        rows = max(1, int(4194304 // max(nx, 1)))
+        for r0 in range(0, ny, rows):
+            r1 = min(ny, r0 + rows)
+            ph_b = np.asarray(W_[r0:r1], float)
+            if resid_eik is not None:
+                ph_b = ph_b + resid_eik.value_grid(xax, yax[r0:r1])
+            zf[r0:r1] = E[r0:r1] * np.exp(-1j * k0 * ph_b)
+        import scipy.fft as _sfft0
+        Zf = _sfft0.fft2(zf, workers=-1)
+        del zf
+        p_full = float(np.sum(np.abs(Zf) ** 2, dtype=np.float64)) / (ny * nx)
+        iy_ = np.r_[0:my_ // 2, ny - my_ // 2:ny]
+        ix_ = np.r_[0:mx_ // 2, nx - mx_ // 2:nx]
+        Zc = Zf[np.ix_(iy_, ix_)].astype(np.complex128)
+        del Zf
+        p_band = float(np.sum(np.abs(Zc) ** 2)) / (ny * nx)
+        zdec = _sfft0.ifft2(Zc, workers=-1)
+        dx, _dy = dx * nx / mx_, _dy * ny / my_
+        ny, nx = my_, mx_
+    span = min(nx * dx, ny * _dy)
+    pad = int(min(4, max(1, np.ceil(4.0 * np.pi * float(w_beam) / span))))
+    # MEMORY (review B5): one complex (pad N)^2 FFT plus three float maps of
+    # that size, ~40 B per padded pixel; estimated BEFORE allocating.  Above
+    # C6_CHECK_RAM_BYTES the padding is reduced, and if even the unpadded
+    # grid does not fit the check is not run (recorded as 'not checked').
+    while pad > 1 and 40.0 * (pad * ny) * (pad * nx) > float(C6_CHECK_RAM_BYTES):
+        pad -= 1
+    if 40.0 * ny * nx > float(C6_CHECK_RAM_BYTES):
+        return {'not_checked': 'memory', 'ram_needed_bytes': 40.0 * ny * nx,
+                'ram_budget_bytes': float(C6_CHECK_RAM_BYTES), 'decimation': dec}
+    if zdec is None:
+        ph = np.asarray(W_, float)
+        if resid_eik is not None:
+            # separable evaluation (a verdict, not a transport: within 3e-7 of
+            # the value's scale)
+            ph = ph + resid_eik.value_grid(xax, yax)
+        z = E * np.exp(-1j * k0 * ph)
+    else:
+        z = zdec
+    M = (pad * ny, pad * nx)
+    import scipy.fft as _sfft
+    P = np.abs(_sfft.fftshift(_sfft.fft2(z, s=M, workers=-1))) ** 2
+    tot = float(P.sum())
+    if not (tot > 0.0):
+        return None
+    dthx = wavelength / (M[1] * dx)        # direction step per bin
+    dthy = wavelength / (M[0] * _dy)
+    sig = (0.5 * theta_d / dthy, 0.5 * theta_d / dthx)
+    Ps = gaussian_filter(P, sig)
+    j0, i0 = np.unravel_index(int(np.argmax(Ps)), Ps.shape)
+    _ft = float(_C6_LOBE_FOOT_THD)
+    foot = (max(3, int(_ft * theta_d / dthy) | 1), max(3, int(_ft * theta_d / dthx) | 1))
+    peaks = (maximum_filter(Ps, size=foot) == Ps) & (Ps > 1e-4 * Ps.max())
+    jj, ii = np.nonzero(peaks)
+    sep = np.hypot((jj - j0) * dthy, (ii - i0) * dthx) / theta_d
+    cand = sep > float(C6_SECOND_LOBE_EXCL_THD)
+    out_core = 0.0
+    JJ, II = np.ogrid[:M[0], :M[1]]
+    d0 = np.hypot((JJ - j0) * dthy, (II - i0) * dthx) / theta_d
+    out_core = float(P[d0 > float(C6_SECOND_LOBE_EXCL_THD)].sum() / tot)
+    rb = max(1, int(np.ceil(theta_d / min(dthx, dthy))))
+
+    def _blob(j, i, Q=None, Qtot=None):
+        Q = P if Q is None else Q
+        Qtot = tot if Qtot is None else Qtot
+        j1, j2 = max(0, j - rb), min(M[0], j + rb + 1)
+        i1, i2 = max(0, i - rb), min(M[1], i + rb + 1)
+        sub = Q[j1:j2, i1:i2]
+        dj = (np.arange(j1, j2) - j)[:, None] * dthy
+        di = (np.arange(i1, i2) - i)[None, :] * dthx
+        return float(sub[np.hypot(dj, di) <= theta_d].sum() / Qtot)
+    main = _blob(int(j0), int(i0))
+    # RING versus LOBES (2026-12-06, review B2): a single beam whose angular
+    # spectrum is a RING (an LG01 vortex: r e^{i phi}) has its strongest
+    # "secondary maximum" across the ring from the main one, and was read as
+    # two equal lobes and refused although the launch is 5.7x better on it.
+    # A ring has power all round the circle through the two maxima (centred
+    # on their midpoint); two separated lobes have it only at the two ends.
+    # A candidate counts as a second lobe only when the median of the smoothed
+    # spectrum over 24 azimuths on that circle is below C6_RING_RATIO_MAX of
+    # the larger of the two maxima.
+    order_ = np.argsort([-_blob(int(j), int(i)) for j, i in zip(jj[cand], ii[cand])])
+    best, best_sep, n_lobes, best_ring = 0.0, float('nan'), 0, float('nan')
+    ringed, ringed_sep = 0.0, float('nan')
+    _az = np.linspace(0.0, 2.0 * np.pi, 24, endpoint=False)
+    for q_ in order_[:int(_C6_RING_MAX_CANDIDATES)]:
+        j, i, sp = int(jj[cand][q_]), int(ii[cand][q_]), float(sep[cand][q_])
+        frac = _blob(j, i)
+        cj, ci = 0.5 * (j + j0), 0.5 * (i + i0)
+        ry, rx = 0.5 * (j - j0) * dthy, 0.5 * (i - i0) * dthx   # half-separation, angle units
+        rho = float(np.hypot(ry, rx))
+        _vals = []
+        for ang in _az:
+            vj = int(round(cj + rho * np.sin(ang) / dthy))
+            vi = int(round(ci + rho * np.cos(ang) / dthx))
+            if 0 <= vj < M[0] and 0 <= vi < M[1]:
+                _vals.append(float(Ps[vj, vi]))
+        _pk = max(float(Ps[j, i]), float(Ps[j0, i0]))
+        ring = (float(np.median(_vals)) / _pk) if (_vals and _pk > 0.0) else 0.0
+        if ring < float(C6_RING_RATIO_MAX):
+            if main > 0.0 and frac > float(C6_SECOND_LOBE_FRAC_MAX) * main:
+                n_lobes += 1
+            if frac > best:
+                best, best_sep, best_ring = frac, sp, ring
+        elif frac > ringed:
+            ringed, ringed_sep = frac, sp
+    # power the band does not hold (dec > 1 only), relative to the main lobe
+    # (whole out-of-band power against the main lobe's theta_d blob, so it
+    # reads ~1.4x a resolved lobe of the same beam: conservative)
+    beyond = 0.0
+    if dec > 1 and main > 0.0 and p_band > 0.0:
+        beyond = max(p_full - p_band, 0.0) / (main * p_band)
+    s2m = (best / main if main > 0.0 else float('inf'))
+    beyond_hit = beyond > float(C6_SECOND_LOBE_FRAC_MAX)
+    return {'second_lobe_frac': best,
+            'second_to_main': max(s2m, beyond) if beyond_hit else s2m,
+            'beyond_band_to_main': beyond,
+            'second_lobe_beyond_band': bool(beyond_hit),
+            'checked_band_thd': (float(C6_CHECK_RANGE_THD) if dec > 1 else
+                                 float(wavelength / (2.0 * max(dx, _dy) * theta_d))),
+            'ring_ratio': best_ring,
+            'ring_to_main': (ringed / main if main > 0.0 else 0.0),
+            'ring_sep_thd': ringed_sep,
+            'main_lobe_frac': main, 'n_resolved_lobes': n_lobes,
+            'second_lobe_sep_thd': best_sep,
+            'theta_d': float(theta_d), 'out_of_core_frac': out_core,
+            # the fit-quality number the check rests on: "the launch fit does
+            # not describe this field" is the real condition, multi-congruence
+            # one cause of it
+            'residual_power_outside_main_lobe': out_core,
+            'pad': pad, 'excl_thd': float(C6_SECOND_LOBE_EXCL_THD),
+            'bins_per_theta_d': float(theta_d / max(dthx, dthy)),
+            'decimation': dec,
+            'frac_max': float(C6_SECOND_LOBE_FRAC_MAX)}
 
 
 def _fit_residual_eikonal(E_in, W_grid, wavelength, dx, dy, centre, w_beam,
@@ -7348,49 +7889,66 @@ def _fit_residual_eikonal(E_in, W_grid, wavelength, dx, dy, centre, w_beam,
     thr = _REMAP_RESID_BRIGHT_FRAC * mag_pk
     _W = None if W_grid is None else np.asarray(W_grid, dtype=np.float64)
 
-    def _pairs(axis):
-        """Adjacent-pixel wrapped residual slope samples along ``axis``.
+    # SPAN of each slope sample along the differencing axis: the whole
+    # decimation step ``s`` (``RESID_SLOPE_SPAN_STRIDE``), or one pixel (the
+    # historical reading).  See that flag for why a one-pixel difference
+    # decimated by ``s`` is wrong.
+    span = s if RESID_SLOPE_SPAN_STRIDE else 1
 
-        DECIMATED by ``s`` in both directions but the differenced pixels are
-        always ADJACENT, so the wrapped increment can never alias for a reason
-        the full-resolution reading would not also have.
+    def _pairs(axis):
+        """Wrapped residual slope samples along ``axis``.
+
+        DECIMATED by ``s`` in both directions.  Each sample is the SUM of the
+        ``span`` adjacent-pixel wrapped increments across one decimation step
+        (each increment wrapped on its own, so the sum can never alias for a
+        reason the full-resolution reading would not also have), i.e. the
+        mean slope over the step -- a fixed box filter of width ``span``.
         """
         n_along = nx if axis == 1 else ny
-        idx = np.arange(0, n_along - 1, s)
+        idx = np.arange(0, n_along - span, s)
         if idx.size < 2:
             return None
         if axis == 1:
-            Ea = E[::s, :][:, idx]
-            Eb = E[::s, :][:, idx + 1]
-            Wa = None if _W is None else _W[::s, :][:, idx]
-            Wb = None if _W is None else _W[::s, :][:, idx + 1]
-            xs = 0.5 * (xax[idx] + xax[idx + 1])
+            rows = E[::s, :]
+            Wr = None if _W is None else _W[::s, :]
+
+            def _px(m):
+                return (rows[:, idx + m],
+                        None if Wr is None else Wr[:, idx + m])
+            xs = 0.5 * (xax[idx] + xax[idx + span])
             ys = yax[::s]
-            Xs = np.broadcast_to(xs[None, :], Ea.shape)
-            Ys = np.broadcast_to(ys[:, None], Ea.shape)
             h = dx
         else:
-            Ea = E[idx, :][:, ::s]
-            Eb = E[idx + 1, :][:, ::s]
-            Wa = None if _W is None else _W[idx, :][:, ::s]
-            Wb = None if _W is None else _W[idx + 1, :][:, ::s]
-            ys = 0.5 * (yax[idx] + yax[idx + 1])
+            cols = E[:, ::s]
+            Wc = None if _W is None else _W[:, ::s]
+
+            def _px(m):
+                return (cols[idx + m, :],
+                        None if Wc is None else Wc[idx + m, :])
+            ys = 0.5 * (yax[idx] + yax[idx + span])
             xs = xax[::s]
-            Xs = np.broadcast_to(xs[None, :], Ea.shape)
-            Ys = np.broadcast_to(ys[:, None], Ea.shape)
             h = _dy
-        z = Eb * np.conj(Ea)
-        if Wa is not None:
-            z = z * np.exp(-1j * k0 * (Wb - Wa))
-        d = np.angle(z)
+        Ea, Wa = _px(0)
+        Xs = np.broadcast_to(xs[None, :], Ea.shape)
+        Ys = np.broadcast_to(ys[:, None], Ea.shape)
         aa = np.abs(Ea)
-        ab = np.abs(Eb)
-        keep = ((aa > thr) & (ab > thr) & np.isfinite(d)
-                & (np.abs(d) <= _REMAP_RESID_MAX_STEP_RAD)
-                & (((Xs - cx) ** 2 + (Ys - cy) ** 2) <= r_fit * r_fit))
+        d = np.zeros(Ea.shape, dtype=np.float64)
+        keep = (aa > thr) & (((Xs - cx) ** 2 + (Ys - cy) ** 2)
+                             <= r_fit * r_fit)
+        for m in range(span):
+            Eb, Wb = _px(m + 1)
+            z = Eb * np.conj(Ea)
+            if Wa is not None:
+                z = z * np.exp(-1j * k0 * (Wb - Wa))
+            dm = np.angle(z)
+            keep &= ((np.abs(Eb) > thr) & np.isfinite(dm)
+                     & (np.abs(dm) <= _REMAP_RESID_MAX_STEP_RAD))
+            d = d + dm
+            Ea, Wa = Eb, Wb
+        ab = np.abs(Ea)
         if not keep.any():
             return None
-        return (Xs[keep], Ys[keep], (d[keep] / (k0 * h)),
+        return (Xs[keep], Ys[keep], (d[keep] / (k0 * h * span)),
                 (aa[keep] * ab[keep]))
 
     px = _pairs(1)
@@ -7439,7 +7997,7 @@ def _fit_residual_eikonal(E_in, W_grid, wavelength, dx, dy, centre, w_beam,
             diag={'degree': deg, 'n_terms': len(terms), 'n_samples': n_samp,
                   'grad_a_rms': g_rms, 'grad_a_residual_rms': g_res,
                   'w_beam': float(w_beam), 'centre': (cx, cy),
-                  'stride': s, 'r_fit': float(r_fit),
+                  'stride': s, 'slope_span': int(span), 'r_fit': float(r_fit),
                   'r_freeze': float(r_freeze),
                   'ray_fit_radius': (None if ray_fit_radius is None
                                      else float(ray_fit_radius))})
@@ -7886,6 +8444,588 @@ def _reverse_prescription(prescription):
     return rev
 
 
+#: The fills :func:`_opl_upsample_prepare` can take, highest order first.
+#: ``'quadratic'`` is the route; the others are what the data still supports
+#: when the finite support is too small or too degenerate for a quadratic.
+_OPL_FILLS = ('quadratic', 'plane', 'constant', 'none')
+
+#: Edge padding of the residual before its ONE spline prefilter, and the
+#: matching coordinate offset at evaluation.  It reproduces what
+#: ``scipy.ndimage.map_coordinates(..., mode='nearest', prefilter=True)``
+#: does on every call (``_prepad_for_spline_filter``: 12 edge-replicated
+#: cells, then ``spline_filter(order, float64, mode)``, then the coordinate
+#: shifted by the pad), so prefiltering once per call and evaluating with
+#: ``prefilter=False`` returns the SAME BITS as the per-call prefilter --
+#: ``test_s1_opl_upsample_single_route`` compares the bytes, so a SciPy that
+#: changed its pre-pad would fail there rather than move a result.
+_OPL_SPLINE_PAD = 12
+
+
+def _opl_upsample_prepare(opl_coarse):
+    """``(coef, ref, fill)`` for :func:`_opl_upsample`.
+
+    ``ref`` is the least-squares REFERENCE of the coarse OPL over its finite
+    samples -- the paraxial QUADRATIC, in coarse index units about the finite
+    support's own centre -- and ``coef`` the cubic B-spline coefficients
+    (``mode='nearest'``) of the residual OPL minus ``ref``, in which every NaN
+    cell takes the residual of the NEAREST finite cell (a C0 continuation;
+    the full OPL there is the reference plus that residual).  The spline
+    prefilter runs HERE, once per call: the row-band assembly interpolates
+    the same coefficients band by band, so it must not re-filter the whole
+    lattice for every band (``map_coordinates(prefilter=True)`` does exactly
+    ``spline_filter(order=3, mode, float64)`` first, so the bits are the
+    same).
+
+    ``fill`` names the reference the data supported, the lowest order being
+    taken only when the higher one is not determined: ``'quadratic'`` (at
+    least 12 finite cells, two per term, and a Gram matrix that passes the
+    traced fits' conditioning screen ``_LSTSQ_GRAM_RCOND_MIN``); else
+    ``'plane'`` (at least 3 non-collinear cells); else ``'constant'`` (the
+    mean of the finite cells); else ``'none'`` (no finite cell: nothing is
+    lit, ``ref`` is ``None`` and ``coef`` is 0).  The fill used is recorded
+    in the numerics fingerprint (guard ``traced:opl_upsample_fill``).  A
+    lower-order reference still leaves NO jump at the NaN edge -- the
+    residual is continued, not zeroed -- only a larger residual to
+    interpolate.
+
+    The least-squares solve is :func:`_solve_lstsq_thread_safe` with
+    ``deterministic=DETERMINISTIC_TRACED_FIT`` like every other fit on the
+    traced chain: ``np.linalg.lstsq`` (gelsd) is banned in this module (B7)
+    and the exit field is promised thread-invariant (D15).
+
+    Why the NaN fill matters: the cubic prefilter is an IIR filter, so the
+    value placed in a NaN cell steers the interpolant up to several coarse
+    cells into the lit support (transient decaying 3.73x per cell).  Filled
+    with 0 (the first form of this route, 38d36696) the jump was the WHOLE
+    OPL -- hundreds of radians on a fast lens -- and its transient reached
+    1.3 rad in the lit rim of a clipped beam at rs 8.  The quadratic removes
+    the paraxial part, and the nearest-residual fill removes the remaining
+    jump, leaving only a slope kink of the small residual."""
+    from scipy.ndimage import distance_transform_edt, spline_filter
+    opl_coarse = np.asarray(opl_coarse, dtype=np.float64)
+    fin = np.isfinite(opl_coarse)
+    nr, nc = opl_coarse.shape
+    n_fin = int(fin.sum())
+    ref, fill = None, 'none'
+    if n_fin:
+        uu, vv = np.nonzero(fin)
+        # Centred and scaled on the FINITE SUPPORT, not the lattice: a beam
+        # occupying a corner or a small part of the lattice keeps the design
+        # matrix's columns O(1), so the conditioning screen below judges the
+        # geometry and not where the support happens to sit.
+        cu = 0.5 * float(uu.min() + uu.max())
+        cv = 0.5 * float(vv.min() + vv.max())
+        s = max(1.0, 0.5 * float(max(uu.max() - uu.min(), vv.max() - vv.min())))
+        u = (uu - cu) / s
+        v = (vv - cv) / s
+        b = opl_coarse[fin]
+        cols = [np.ones_like(u), u, v, u * u, u * v, v * v]
+        for name, m, n_min in (('quadratic', 6, 12), ('plane', 3, 3)):
+            if n_fin < n_min:
+                continue
+            A = np.stack(cols[:m], axis=1)
+            G = (_det_normal_equations(A, b)[0] if DETERMINISTIC_TRACED_FIT
+                 else A.T @ A)
+            if _gram_rcond(G) < _LSTSQ_GRAM_RCOND_MIN:
+                continue
+            c = np.zeros(6)
+            c[:m] = _solve_lstsq_thread_safe(
+                A, b, deterministic=DETERMINISTIC_TRACED_FIT)
+            ref, fill = (c, cu, cv, s), name
+            break
+        if ref is None:
+            c = np.zeros(6)
+            c[0] = float(np.sum(b)) / n_fin       # pairwise: thread-invariant
+            ref, fill = (c, cu, cv, s), 'constant'
+        q = _opl_quadratic_eval(ref, np.arange(nr, dtype=np.float64)[:, None],
+                                np.arange(nc, dtype=np.float64)[None, :])
+        res = np.where(fin, opl_coarse - q, 0.0)
+        if not fin.all():
+            idx = distance_transform_edt(~fin, return_distances=False,
+                                         return_indices=True)
+            res = res[tuple(idx)]
+    else:
+        res = np.zeros_like(opl_coarse)
+    _fpr.note_guard('traced:opl_upsample_fill', fired=fill != 'quadratic',
+                    disposition='record', value=fill, threshold='quadratic',
+                    n_finite=n_fin, n_cells=int(opl_coarse.size))
+    coef = spline_filter(np.pad(res, _OPL_SPLINE_PAD, mode='edge'), order=3,
+                         output=np.float64, mode='nearest')
+    return coef, ref, fill
+
+
+def _opl_quadratic_eval(ref, u, v):
+    """The quadratic reference of :func:`_opl_upsample_prepare` at coarse
+    index coordinates ``(u, v)`` (row, column), broadcast."""
+    c, cu, cv, s = ref
+    u = (np.asarray(u, dtype=np.float64) - cu) / s
+    v = (np.asarray(v, dtype=np.float64) - cv) / s
+    return c[0] + u * (c[1] + c[3] * u + c[4] * v) + v * (c[2] + c[5] * v)
+
+
+def _opl_upsample(prepared, coords):
+    """THE coarse-lattice -> wave-grid OPL upsample: one route for every input.
+
+    ``prepared`` is ``_opl_upsample_prepare(opl_coarse)`` (callers carry the
+    NaN mask separately with an order-1 pass) and ``coords`` the fine pixels
+    in coarse index units, shape ``(2, ...)``.  Prefiltered cubic B-spline,
+    ``mode='nearest'``, of the RESIDUAL after the quadratic reference; the
+    reference is added back analytically at every fine pixel.
+
+    WHY CUBIC FOR EVERY INPUT (s1-opl-upsample, 2026-12-08).  Until then a
+    plane-wave / collimated input (no engaged carrier) took ORDER 1 here,
+    kept for byte-identity.  Bilinear interpolation of a curved OPL leaves
+    ``h^2 OPL'' t (1 - t) / 2`` per axis (``h`` = lattice spacing,
+    ``t`` = fractional position in the cell): a PHASE ripple with a period
+    of ``ray_subsample`` pixels, i.e. spectral lines at ``m / (rs dx)``.
+    Measured: 0.041 rad rms at rs 4, 0.140 at rs 8 on an f/5 singlet;
+    field error after a 2 mm leg 0.141 / 0.041 / 0.014 at rs 8 / 4 / 2
+    against the exact composition, 0.0033 / 0.0029 / 0.0028 with this
+    route (the rs-1 floor is 0.0027).  The cubic residual is
+    ``O(h^4 OPL'''')`` in the interior (measured order 3.5-4.4 on the
+    exit phase against rs 1).
+
+    WHY THE REFERENCE IS SUBTRACTED.  In the interior a cubic spline
+    reproduces a quadratic exactly, so there plain cubic and this route
+    agree (field differences <= 1.3e-4 at rs 8 on the evaluation fixtures).
+    At a LIT support edge they do not: the prefilter's transient starts from
+    whatever the NaN cells hold, and plain cubic held 0 there, a jump the
+    size of the whole OPL.  Measured on an f = 8 mm N-BK7 singlet, 4 mm
+    aperture, clipped beam w = 1.6 mm, field against rs 1: plain cubic
+    0.0518 / 3.3e-5 at rs 8 / 4, 90-100 % of it in 0.8-1.0 of the aperture
+    radius, phase error up to 1.34 rad where |E| is 0.1-0.2 of peak; this
+    route 3.96e-4 / 2.7e-6, rim-band phase 1.0e-2 rad max (bilinear, the
+    route before s1-opl-upsample: 0.543 / 0.170).  The first form of this
+    change took plain cubic on a profile metric that excluded that band;
+    review caught it.  Evidence: CHANGELOG (s1-opl-upsample).
+
+    What remains at the edge is the slope kink of the residual at the
+    nearest-fill boundary, read through the same transient: at rs 8 it is
+    the LIMITING term at a lit, clipped edge (rim band 3.9e-4 of the 3.96e-4
+    above -- an accepted, recorded limitation); at rs 4 it is not (rim phase
+    5.7e-6 against interior 2.2e-6 rad rms).  Within ~2 coarse cells of the
+    LATTICE edge (``mode='nearest'``) the same transient applies; on shipped
+    configurations that band is outside the aperture.
+
+    The coefficients are prefiltered once, in
+    :func:`_opl_upsample_prepare`; this evaluates them with
+    ``prefilter=False`` at ``coords + _OPL_SPLINE_PAD``, in row blocks of at
+    most 2^22 output points so the shifted-coordinate and quadratic
+    temporaries stay at 2^22 float64 (32 MiB) each whatever N.  The output is
+    pointwise in the coordinates, so the blocks, like the row bands, give the
+    bits of one whole-grid call."""
+    from scipy.ndimage import map_coordinates
+    coef, ref = prepared[0], prepared[1]
+    coords = np.asarray(coords)
+    out_shape = coords.shape[1:]
+    c2 = coords.reshape(2, out_shape[0] if len(out_shape) else 1, -1)
+    out = np.empty(c2.shape[1:], dtype=np.float64)
+    step = max(1, int(4194304 // max(c2.shape[2], 1)))
+    for r0 in range(0, c2.shape[1], step):
+        cb = c2[:, r0:r0 + step]
+        map_coordinates(coef, cb + float(_OPL_SPLINE_PAD), output=out[r0:r0 + step],
+                        order=3, mode='nearest', prefilter=False)
+        if ref is not None:
+            out[r0:r0 + step] += _opl_quadratic_eval(ref, cb[0], cb[1])
+    return out.reshape(out_shape)
+
+
+def _rd_entrance_sample(xe, ye, absin, org_x, org_y, dx, dy, n, aperture):
+    """THE two things the ray-density amplitude reads at the ENTRANCE point.
+
+    ``(xe, ye)`` are absolute entrance positions (any common shape), one per
+    exit pixel.  Returns ``(a_in, passed)``:
+
+    * ``a_in`` -- ``|E_in|`` bilinearly sampled at the entrance from ``absin``
+      (``|E_in|`` on the INPUT grid, ``n x n``, pitch ``dx`` / ``dy`` about
+      ``(org_x, org_y)``); 0 outside the input grid.  ``None`` when ``absin``
+      is ``None`` (``remap_interp='field'``: the residual FIELD carries
+      ``|E_in|`` itself, so the amplitude is the Jacobian alone).
+    * ``passed`` -- the ENTRANCE STOP, ``xe^2 + ye^2 <= (aperture / 2)^2``, as
+      a boolean mask (``None`` without an aperture).  A ray whose entrance
+      falls outside the stop is blocked and carries no energy.
+
+    ONE implementation for every route (s1-lattice-amplitude, 2026-12-08).
+    The per-pixel routes (``ray_subsample == 1``, the inverse characteristic,
+    whole-grid and banded) pass the exact per-pixel entrance; the
+    coarse-lattice routes pass the entrance pullback UPSAMPLED to the wave
+    grid (:func:`_rd_lattice_amplitude`).  Until this package the lattice
+    routes evaluated both quantities on the coarse lattice and interpolated
+    the product, which is how two defects survived:
+
+    * the stop became a NaN on whole coarse cells, darkening a rim band one
+      coarse cell wide (power deficit 0.8-1.2 % at ``ray_subsample = 8``);
+    * ``|E_in|`` -- known EXACTLY on the wave grid -- was bilinearly
+      re-interpolated from the lattice, which sits below a concave Gaussian
+      core and lost power uniformly there (``O(h^2)``).
+
+    Index convention (niche D9): ``col`` from x, ``row`` from y, consumed in
+    the ``(row, col)`` order ``map_coordinates`` wants."""
+    a_in = None
+    if absin is not None:
+        from scipy.ndimage import map_coordinates
+        sh = np.shape(xe)
+        xef = np.asarray(xe, dtype=np.float64).ravel()
+        yef = np.asarray(ye, dtype=np.float64).ravel()
+        _col = (xef - org_x) / dx + n / 2.0
+        _row = (yef - org_y) / dy + n / 2.0
+        a_in = map_coordinates(absin, np.vstack([_row, _col]), order=1,
+                               mode='constant', cval=0.0).reshape(sh)
+    passed = None
+    if aperture is not None:
+        passed = _rd_stop_passes(xe, ye, aperture)
+    return a_in, passed
+
+
+#: s1-lattice-amplitude.  The entrance stop is the CLOSED disc, compared
+#: exactly: ``xe^2 + ye^2 <= (aperture / 2)^2``, through one helper.  A
+#: relative tie tolerance (1e-9 on ``R^2``) was carried for a while, from a
+#: filled-cubic pullback (measured and withdrawn, see the CHANGELOG) that put
+#: pixel centres lying ON the stop at -2.3e-13 .. +4.5e-13 px^2 and passed
+#: seven of twelve.  On the bilinear pullback no fixture needed it: the
+#: identity-map fixture's twelve on-stop centres at pitch 1, 1e-5, 2.5e-5,
+#: 1.7e-5 and 3.1e-6 land within 2.0e-16 of ``R^2`` (relative), on the passing
+#: side, and the exact comparison passes all twelve on every one -- so it
+#: was removed rather than kept untested.
+
+
+def _rd_stop_passes(xe, ye, aperture):
+    """THE entrance-stop test (any common shape): ``xe^2 + ye^2 <=
+    (aperture / 2)^2``, the closed disc, compared exactly.  Used by every
+    stop decision this module takes on a ray's ENTRANCE point -- at a
+    computed pullback (the ray-density amplitude, :func:`_rd_entrance_sample`;
+    the lattice continuity census; the forward-ring placement; the
+    inverse-map OPL) and on the launch grid (the C8 support hull, the full
+    traced hull, the forward-ring hull centroid and the ring-fill seeds) --
+    so they agree ray by ray.  The grid masks on EXIT positions (the input
+    power reference, the exit masks) are a different quantity and stay where
+    they are."""
+    xe = np.asarray(xe, dtype=np.float64)
+    ye = np.asarray(ye, dtype=np.float64)
+    return (xe * xe + ye * ye) <= (0.5 * aperture) ** 2
+
+
+#: s1-lattice-amplitude.  A coarse node BEYOND the entrance stop stays support
+#: for the bilinear pullback of the rim pixels next to it only while its
+#: entrance point CONTINUES the ray map: its distance (in the entrance plane)
+#: to the MAJORITY of its finite 4-neighbours must stay within this many
+#: times the median neighbour spacing of the nodes inside the stop.  Beyond the stop the Newton
+#: answer can come from an extrapolated fit and need not be a continuation at
+#: all -- measured on the C8 ``_GHOST`` fixture (order-10 decentred fit
+#: restricted to 2 beam radii): adjacent exit nodes with entrances at -7.32 and
+#: +10.89 mm against a median spacing of ~0.08 mm, whose bilinear midpoint
+#: reads the bright beam centre and manufactured a lobe at the peak amplitude.
+#: Such a node is a NO-ANSWER node (the genuine-NaN kind, stencil darkened),
+#: which is exactly what the old stop-on-the-lattice did for EVERY node beyond
+#: the stop.  A smooth map across the stop varies its spacing by the local
+#: magnification ratio, O(1); the garbage measured is 30-225x.  4 is the margin
+#: between the two populations, not a fit to either.
+_RD_STOP_CONTINUITY_RATIO = 4.0
+
+
+def _rd_lattice_prepare(jac_c, xe_c=None, ye_c=None, aperture=None):
+    """Coarse ray-density lattice -> the two inputs :func:`_rd_lattice_amplitude`
+    interpolates from.
+
+    ``jac_c`` is the coarse Jacobian factor ``1 / sqrt(|det J|)`` with NaN
+    where the ray map has NO ANSWER (a genuine Newton failure: out of the
+    launch domain, a dead / vignetted launch node, an unplaced forward-ring
+    pixel, a non-finite Jacobian).  The ENTRANCE STOP is never one of those:
+    a node beyond the stop is a valid point of the map, and the stop is
+    applied per wave-grid pixel downstream -- UNLESS its entrance point does
+    not continue the map (``_RD_STOP_CONTINUITY_RATIO``; needs ``xe_c`` /
+    ``ye_c`` and ``aperture``), in which case it joins the no-answer census.
+
+    Returns ``(jac_fill, nan_c)``: ``jac_fill`` is NaN-free (every no-answer
+    node takes the value of the NEAREST remaining node; the pixels that could
+    read it are darkened through ``nan_c`` anyway, so the fill only keeps the
+    arithmetic finite).  ``nan_c`` is the float 0/1 census of the no-answer
+    nodes (``None`` when there are none)."""
+    jac_c = np.asarray(jac_c, dtype=np.float64)
+    bad = ~np.isfinite(jac_c)
+    if aperture is not None and xe_c is not None and ye_c is not None:
+        xe_c = np.asarray(xe_c, dtype=np.float64)
+        ye_c = np.asarray(ye_c, dtype=np.float64)
+        ok = ~bad & np.isfinite(xe_c) & np.isfinite(ye_c)
+        beyond = ok & ~_rd_stop_passes(xe_c, ye_c, aperture)
+        if bool(beyond.any()):
+            inside = ok & ~beyond
+            # entrance distance between horizontal / vertical neighbours
+            dh = np.hypot(xe_c[:, 1:] - xe_c[:, :-1], ye_c[:, 1:] - ye_c[:, :-1])
+            dv = np.hypot(xe_c[1:, :] - xe_c[:-1, :], ye_c[1:, :] - ye_c[:-1, :])
+            okh = ok[:, 1:] & ok[:, :-1]
+            okv = ok[1:, :] & ok[:-1, :]
+            ref = np.concatenate([dh[inside[:, 1:] & inside[:, :-1]],
+                                  dv[inside[1:, :] & inside[:-1, :]]])
+            if ref.size:
+                lim = _RD_STOP_CONTINUITY_RATIO * float(np.median(ref))
+                # per node: how many finite 4-neighbours it is far from, out
+                # of how many it has.  A node is DISCONTINUOUS when it is far
+                # from the majority of them -- one garbage node must not
+                # condemn its sane neighbours, whose only long edge is the
+                # one to it.
+                n_far = np.zeros(ok.shape, dtype=np.int16)
+                n_nb = np.zeros(ok.shape, dtype=np.int16)
+                for d, okd, sl_a, sl_b in (
+                        (dh, okh, np.s_[:, 1:], np.s_[:, :-1]),
+                        (dv, okv, np.s_[1:, :], np.s_[:-1, :])):
+                    fd = okd & (d > lim)
+                    n_far[sl_a] += fd
+                    n_far[sl_b] += fd
+                    n_nb[sl_a] += okd
+                    n_nb[sl_b] += okd
+                bad = bad | (beyond & (2 * n_far > n_nb))
+            else:
+                # no node inside the stop to calibrate against: every node
+                # beyond it is treated as the historical lattice did.
+                bad = bad | beyond
+    if not bool(bad.any()):
+        return jac_c, None
+    nan_c = bad.astype(np.float64)
+    if bool(bad.all()):
+        return np.zeros_like(jac_c), nan_c
+    from scipy.ndimage import distance_transform_edt
+    _i = distance_transform_edt(bad, return_distances=False,
+                                return_indices=True)
+    return jac_c[tuple(_i)], nan_c
+
+
+def _rd_lattice_amplitude(jac_fill, xe_c, ye_c, coords, *, absin, org_x, org_y,
+                          dx, dy, n, aperture, nan_c=None, taper=None,
+                          taper_c=None, stats=None):
+    """THE coarse-lattice -> wave-grid ray-density amplitude, one route for the
+    whole-grid and the row-band assemblies (s1-lattice-amplitude).
+
+    Only the two SMOOTH quantities come off the lattice:
+
+    * the Jacobian factor ``jac_fill`` (from :func:`_rd_lattice_prepare`);
+    * the entrance pullback ``(xe_c, ye_c)`` -- a geometric ray map,
+      accurate to ``O(h^2 |x_e''|)``.
+
+    Both BILINEARLY, deliberately -- while the OPL (``_opl_upsample``) is
+    CUBIC.  The two quantities fail differently.  The OPL is a PHASE: its
+    bilinear residual ``h^2 OPL'' t(1-t)/2`` is multiplied by ``k0`` and comes
+    back as a lattice-periodic ripple of ~0.1 rad (s1-opl-upsample), so the
+    phase needs the order.  The amplitude factor enters linearly, its
+    bilinear residual is ``O(h^2)`` relative, and it is NEVER the limiting
+    term next to that phase -- measured on a fast, strongly aberrated element
+    (the battery's f/4.5 biconvex singlet followed by a 5 mm air leg inside
+    the prescription, 1/sqrt|det J| varying 1.28x across the beam; interior
+    amplitude-profile error against rs 1 at rs 2 / 4 / 8):
+
+        bilinear (shipped)               6.6e-05 / 2.8e-04 / 1.17e-03  (order 2.1, 2.0)
+        cubic factor                     1.4e-04 / 6.5e-04 / 8.9e-03
+        cubic, beyond-stop continued     1.4e-04 / 6.5e-04 / 3.5e-03
+        cubic factor AND cubic pullback  6.6e-07 / 6.7e-04 / 1.5e-02
+        exit PHASE (the OPL route)       1.4e-04 / 0.18 / 1.00 rad rms
+
+    and with a 6.5 mm leg (factor varying 2.0x, beam 3-6 lattice cells
+    across) bilinear 6.7e-04 / 1.3e-02 / 4.8e-02 against cubic 1.1e-02 /
+    8.7e-02 / 9.7e-02 and a phase of 0.54 / 1.44 / 1.64 rad.  The cubic loses
+    because its IIR prefilter has unbounded support: a node beyond the stop
+    or the traced support holds an extrapolated factor (10x its in-stop
+    neighbour on the C8 ``_GHOST`` fixture) that the cubic carries inward,
+    decaying only 3.73x per cell, and on an under-resolved beam it rings.
+    Bilinear keeps every node's reach to its own cell, which is also what the
+    stencil census below and the C8 plateau rest on.
+
+    The FILLED cubic -- the OPL's own route, paraxial quadratic subtracted
+    and no-answer nodes continued by the nearest residual -- was measured as
+    well and withdrawn (CHANGELOG, s1-lattice-amplitude).  It wins in the
+    beam core (5 mm leg, rs 2: 3.8e-07 against 6.6e-05) and loses within
+    4-6 lattice cells of the traced-support edge, where the map steepens
+    over the last answered nodes (the factor reaches 4.3x / 2.4x its centre
+    value over the last three cells on the 5 / 6.5 mm legs): 6.5e-03
+    against 1.17e-03 at rs 8, and 2.3e-02 against 6.7e-04 at rs 2 with the
+    6.5 mm leg.  Changing the fill did not move that loss -- it sits with
+    the answered edge nodes themselves.  Mixing
+    the orders (one quantity cubic, the other bilinear) was measured worse
+    than bilinear on every fixture and ``ray_subsample`` tried.
+
+    Everything else is evaluated per wave-grid pixel at the upsampled
+    pullback by :func:`_rd_entrance_sample` -- ``|E_in|`` (known exactly on
+    the wave grid) and the entrance stop -- and the C8 exit-support ``taper``
+    (the caller's wave-grid evaluation, or ``None``) multiplies in.
+    ``taper_c`` is the same taper on the coarse NODES (``None`` without the
+    bound); only the plain-path no-answer edge below reads it.
+
+    THE TWO KINDS OF NaN, kept apart on purpose.  A STOPPED pixel (entrance
+    beyond the aperture) is NaN in the returned amplitude, pixel by pixel.  A
+    pixel whose bilinear stencil touches a NO-ANSWER coarse node (``nan_c``)
+    does not use the pullback at all: that node's entrance coordinate is a
+    parked, unconverged or discontinuous Newton value, so the pullback
+    interpolated toward it -- and ``|E_in|`` read there -- is not a ray.  On
+    the remap 'field' path (``absin is None``) such a pixel is NaN; on the
+    plain path it keeps the pre-package node-level interpolation, the C8
+    taper included at the nodes (see the code).  Merging the two (NaN-ing coarse
+    nodes for the stop, as the lattice routes did until this package) darkens
+    every pixel whose stencil touches a node beyond the stop: a rim band one
+    coarse cell wide.
+
+    NOTHING SILENT.  ``stats`` (a dict, optional) accumulates under
+    ``'n_px'`` the number of output pixels whose stencil touches a no-answer
+    node AND a valid node inside the stop (aperture ``None``: any valid
+    node) -- the pixels that could carry light but are formed on the lattice
+    rather than per pixel -- and leaves this call's own counted pixels under
+    ``'px_block'`` (flat indices into the ``coords`` block).  The caller
+    records the count on every call and measures the finished field at those
+    pixels (:func:`_rd_edge_level`); it warns only when that edge carries
+    light above ``_RD_HALO_AMAX_TOL`` of the peak.
+
+    A NODE WITHOUT A FINITE ENTRANCE.  The pullback reads ``xe_c`` / ``ye_c``
+    through ``nan_to_num``, so such a node would drag every pullback in its
+    stencil toward ``(0, 0)`` -- and the caller samples the 'full' residual
+    at that pullback, on the plain path too.  No pixel whose stencil touches
+    one is lit: its amplitude is NaN (dark), on both paths.  Measured: no
+    such node on the C8 ``_GHOST`` fixture, the vignetted battery triplet or
+    the forward-ring plate (rs 2 / 4 / 8; the Newton answer is clipped, the
+    forward ring parks an unplaced pixel at its own exit point), so this is
+    a guard that changes nothing there.
+
+    ``coords`` are the output pixels in coarse index units, shape
+    ``(2, rows, cols)``; the result is pointwise in the output pixel, so a
+    row band of ``coords`` returns exactly that band of the whole-grid
+    answer.  Returns
+    ``(a, xe_f, ye_f)``."""
+    from scipy.ndimage import map_coordinates
+    a = map_coordinates(jac_fill, coords, order=1, mode='nearest')
+    xe_f = map_coordinates(np.nan_to_num(xe_c), coords, order=1,
+                           mode='nearest')
+    ye_f = map_coordinates(np.nan_to_num(ye_c), coords, order=1,
+                           mode='nearest')
+    a_in, passed = _rd_entrance_sample(xe_f, ye_f, absin, org_x, org_y,
+                                       dx, dy, n, aperture)
+    if a_in is not None:
+        a *= a_in
+        del a_in
+    if taper is not None:
+        a *= taper
+    if passed is not None:
+        a = np.where(passed, a, np.nan)
+        del passed
+    if nan_c is not None:
+        w_bad = map_coordinates(nan_c, coords, order=1, mode='nearest')
+        if stats is not None:
+            live = nan_c <= 0.0
+            if aperture is not None:
+                live = live & _rd_stop_passes(np.nan_to_num(xe_c),
+                                              np.nan_to_num(ye_c), aperture)
+            w_live = map_coordinates(live.astype(np.float64), coords,
+                                     order=1, mode='nearest')
+            counted = (w_bad > 0.0) & (w_live > 0.0)
+            stats['n_px'] = int(stats.get('n_px', 0)) + int(
+                np.count_nonzero(counted))
+            # this call's counted pixels, flat in the (rows, cols) block of
+            # ``coords``: the caller places them on the grid and reads the
+            # finished field next to them (the edge level it warns on)
+            stats['px_block'] = np.flatnonzero(counted)
+            del live, w_live, counted
+        if absin is None:
+            # remap 'field': the residual FIELD read at a contaminated
+            # pullback would carry the bright beam -- no light (as before).
+            a = np.where(w_bad > 0.0, np.nan, a)
+        else:
+            # The plain path keeps its PRE-PACKAGE treatment of a pixel whose
+            # stencil touches a no-answer node: the node-level product
+            # ``|E_in(x_e)| / sqrt|det J|`` (times the C8 taper at the node)
+            # interpolated, with every no-answer node AND every node beyond
+            # the stop at 0, cut where the weight of those two kinds together
+            # passes one half -- the pre-package lattice at such an edge
+            # (``test_the_c8_taper_is_taken_at_the_nodes_on_a_plain_no_answer_edge``).  Two
+            # alternatives were measured and rejected: darkening the whole
+            # stencil loses up to a cell of real light at a vignetting edge
+            # (E-M6 fixture: in-support power 0.819 -> 0.801 of P_ap at rs 8,
+            # ray ceiling 0.826), and cutting on the no-answer weight alone
+            # lets the interpolation SPILL past the ray-mapped image of the
+            # stop where a no-answer node sits just beyond it (the forward
+            # ring's unplaced nodes beyond the hull plateau: light out to the
+            # exit mask, 0.21 mm past the true edge at rs 16).  A per-pixel
+            # treatment of these edges is open: it belongs with the
+            # follow-up the CHANGELOG names (s1-lattice-amplitude: the order
+            # chosen by distance to the no-answer boundary).
+            edge = w_bad > 0.0
+            if bool(edge.any()):
+                ai_c, ps_c = _rd_entrance_sample(xe_c, ye_c, absin, org_x,
+                                                 org_y, dx, dy, n, aperture)
+                off_c = nan_c > 0.0
+                if ps_c is not None:
+                    off_c = off_c | ~ps_c
+                leg_c = jac_fill * ai_c
+                if taper_c is not None:
+                    # the C8 taper AT THE NODES, as the pre-package lattice
+                    # applied it.  Multiplied per pixel AFTER the
+                    # interpolation instead, a node beyond the traced support
+                    # keeps its extrapolated factor and lights the taper's
+                    # plateau cells next to it (C8 ``_GHOST``, phasor, rs 4:
+                    # 64 pixels at r 8.54-8.59 mm up to 1.21e-02 of the peak,
+                    # where the rs-1 field is below 4.3e-08).
+                    leg_c = leg_c * taper_c
+                leg_c[off_c] = 0.0
+                leg = map_coordinates(leg_c, coords, order=1, mode='nearest')
+                w_off = map_coordinates(off_c.astype(np.float64), coords,
+                                        order=1, mode='nearest')
+                a = np.where(edge, np.where(w_off > 0.5, np.nan, leg), a)
+                del leg, leg_c, ai_c, ps_c, off_c, w_off
+            del edge
+        del w_bad
+    _nf_c = ~(np.isfinite(xe_c) & np.isfinite(ye_c))
+    if bool(_nf_c.any()):
+        # a pullback interpolated toward a node with no finite entrance (read
+        # as 0 above) is not a ray: nothing it reaches is lit (docstring)
+        _w_nf = map_coordinates(_nf_c.astype(np.float64), coords, order=1,
+                                mode='nearest')
+        a = np.where(_w_nf > 0.0, np.nan, a)
+        del _w_nf
+    del _nf_c
+    return a, xe_f, ye_f
+
+
+def _rd_edge_level(E_out, px, include_counted):
+    """The light at the edge the lattice finisher could not form per pixel.
+
+    ``px`` holds the flat indices (into ``E_out``) of the pixels
+    :func:`_rd_lattice_amplitude` counted (stencil touching a no-answer node).
+    Returns ``(level, (row, col))``: the largest ``|E_out|`` on the pixels
+    8-adjacent to them -- and, when ``include_counted`` (the plain path, which
+    keeps the node-level interpolation there), on the counted pixels
+    themselves -- divided by the peak ``|E_out|`` of the call, with the pixel
+    that sets it.  A RELATIVE AMPLITUDE, not a power.  ``(0.0, None)`` with no
+    counted pixel or a dark field.
+
+    The count alone is geometric: it is positive on any coarse lattice whose
+    no-answer nodes border live ones, lit or not (measured on the d1 relay and
+    zero-tilt fixtures: counted pixels carrying exactly 0 of the rs-1 power).
+    This level is what ties the warning to light."""
+    px = np.asarray(px, dtype=np.int64)
+    if px.size == 0:
+        return 0.0, None
+    n_r, n_c = E_out.shape
+    r, c = np.divmod(px, n_c)
+    nb = []
+    for di in (-1, 0, 1):
+        for dj in (-1, 0, 1):
+            if di == 0 and dj == 0 and not include_counted:
+                continue
+            rr, cc = r + di, c + dj
+            ok = (rr >= 0) & (rr < n_r) & (cc >= 0) & (cc < n_c)
+            nb.append(rr[ok] * n_c + cc[ok])
+    nb = np.unique(np.concatenate(nb))
+    if not include_counted:
+        nb = np.setdiff1d(nb, px)
+    if nb.size == 0:
+        return 0.0, None
+    v = np.abs(E_out.reshape(-1)[nb])
+    # the peak in row blocks: no full-grid |E| temporary
+    blk = max(1, int(4194304 // max(n_c, 1)))
+    pk = 0.0
+    for r0 in range(0, n_r, blk):
+        pk = max(pk, float(np.abs(E_out[r0:r0 + blk]).max()))
+    if not pk > 0.0:
+        return 0.0, None
+    k = int(np.argmax(v))
+    return float(v[k]) / pk, (int(nb[k] // n_c), int(nb[k] % n_c))
+
+
 def _opl_by_backward_trace(E_analytic, lens_prescription, wavelength, dx,
                            N_grid, ray_subsample,
                            tilt_smooth_sigma_px=4.0):
@@ -8061,9 +9201,14 @@ def _opl_by_backward_trace(E_analytic, lens_prescription, wavelength, dx,
     # ii/jj are folded into coords -- free them before interpolating, and
     # free coords before the final mask combine.  Byte-identical.
     del ii, jj
-    opl_map = map_coordinates(
-        np.where(np.isnan(opl_coarse), 0.0, opl_coarse),
-        coords, order=1, mode='nearest')
+    # s1-opl-upsample: the module's ONE coarse->fine OPL route (cubic), not
+    # the order-1 interpolation this path used to run on its own -- the same
+    # ``h^2 OPL''`` lattice ripple as the Newton path's old collimated branch.
+    # At sub = 1 there is no coarse lattice: the samples ARE the wave grid.
+    if sub > 1:
+        opl_map = _opl_upsample(_opl_upsample_prepare(opl_coarse), coords)
+    else:
+        opl_map = np.where(np.isnan(opl_coarse), 0.0, opl_coarse)
     nan_coarse = np.isnan(opl_coarse).astype(np.float64)
     nan_full = map_coordinates(
         nan_coarse, coords, order=1, mode='nearest')
@@ -8127,6 +9272,214 @@ def _form_error_phase_screen(lens_prescription, wavelength, shape, fn_name):
     return phi
 
 
+#: 2026-12-04 (fix/fastpath-field-curvature), made a per-call guard in
+#: refactor 1b (``apply_real_lens_traced(on_poly_fit_residual=)``).  The
+#: element measures how well its POLYNOMIAL ray-map fit reproduces the traced
+#: rays where the beam is (see :func:`_poly_fit_residual`) and, when it misses
+#: (tolerances below), acts per the policy: ``'auto'`` (default) rebuilds the
+#: map with the local bicubic SPLINE for that call where the spline is valid,
+#: and REFUSES where it is not; ``'spline'`` the same fallback, also refusing
+#: where invalid; ``'error'`` refuses; ``'warn'`` keeps the polynomial and
+#: warns; ``'ignore'`` only records.  The residual and the action taken are
+#: in the numerics fingerprint (``traced:poly_fit_residual``) and in
+#: ``_remap_launch_out['poly_fit_residual']``.
+#:
+#: WHERE THE SPLINE IS NOT VALID.  The spline interpolates the launch lattice
+#: exactly, so it is valid wherever the lattice holds TRACED values under the
+#: beam; where an illuminated node is dead (vignetted / TIR'd) or masked by
+#: the fit disc it would interpolate a fill, and the call refuses instead.
+#: The aperture:beam cliff is NOT such a case once dead nodes are filled
+#: rather than NaN-masked (the historical all-zero spline came from NaN
+#: data): measured on the b4 fixture with the aperture 1.56x-6.3x the beam,
+#: the spline sits at field relative L2 5.9e-5 down to 1.3e-7 of the
+#: beam-restricted order-14 fit while the unrestricted polynomial is at 1.4.
+#:
+#: WHY NOT A WARNING BY DEFAULT.  The residual predicts the error of the
+#: returned field: on a relay's last flat window (a tilted order converging
+#: 2 mm off axis) 0.0277 waves came with focal wings 6.7 dB high and field
+#: relative L2 0.165, the spline giving 0.0225 waves (the floor); on a
+#: singlet 0.099 waves -> relative L2 0.33, 0.011 -> 0.056, 8e-4 -> 4.7e-3.
+#: A condition that means "this answer is wrong" does not default to a
+#: warning (refactor rule).
+
+#: 2026-12-05 (audit D1).  The inverse-characteristic model's domain is the
+#: hull of its RESTRICTED fit samples; with a carrier or fit_radius_beam_factor
+#: that ended the output at ~2 beam radii (wings up to 18.5 dB high).  True
+#: (default) fills the pixels inside the TRACED landing hull but outside the
+#: model's domain with the element's own Newton inversion; False restores the
+#: earlier truncation at the model's domain (kept for comparison only).
+REMAP_RING_FILL = True
+
+#: 2026-12-05.  The same fill on the FORWARD Newton path (``ray_subsample=1``,
+#: ``inverse_map=False`` -- the carrier chain's ordinary legs): exit pixels
+#: inside the traced landing hull but outside the hull of a hard-masked fit
+#: disc's own samples take entrance, OPL and det J from the traced map, and
+#: pixels beyond the traced hull's plateau get no light.  True (default);
+#: False restores the extrapolated forward Newton (comparison only).  See the
+#: forward-ring block in ``apply_real_lens_traced`` for the measurements.
+REMAP_FORWARD_RING_FILL = True
+
+#: 2026-12-05 (audit D3).  True (default): under remap_interp='field' the
+#: 'lattice' residual sampling is carried out at wave-grid resolution
+#: ('full'), because a fast residual resampled off the coarse ray lattice is
+#: the bug-3 class.  False restores the coarse-lattice path (comparison only).
+REMAP_LATTICE_AS_FULL = True
+
+#: 2026-12-05 (audit D4).  True (default): the transported residual field is
+#: resampled with the shared QUINTIC B-spline (lumenairy._math.complex_resample
+#: .SPLINE_ORDER) instead of the cubic -- a fixed, field-independent choice, so
+#: the transport stays exactly linear.  The cubic's near-Nyquist attenuation
+#: cost 0.16-1.6 % of power and a profile error above the legacy phasor's at
+#: 30-50 mrad on a 5.8-8.1 um grid.  False = the cubic (comparison only).
+REMAP_RESIDUAL_QUINTIC = True
+#: Tolerances of that check: intensity-weighted rms over the illuminated
+#: launch samples.  0.01 wave of OPL is lambda/100; 0.1 px of exit position
+#: is a tenth of the wave grid's own pitch.
+POLY_FIT_OPL_TOL_WAVES = 0.01
+POLY_FIT_POS_TOL_PX = 0.1
+
+
+def _illuminated_launch_nodes(xs_in, E_in, dx, dy, N, org_x, org_y,
+                              rel_floor=1e-3):
+    """``(mask, intensity)`` on the launch lattice: the nodes where the INPUT
+    beam's intensity at the launch position exceeds ``rel_floor`` of its
+    peak.  One definition for the fit-residual measurement and for the
+    spline-fallback validity check."""
+    Xs, Ys = np.meshgrid(xs_in, xs_in, indexing='ij')
+    col = np.rint((Xs - org_x) / dx + N / 2.0).astype(np.int64)
+    row = np.rint((Ys - org_y) / (dy if dy else dx) + N / 2.0).astype(np.int64)
+    inside = (col >= 0) & (col < N) & (row >= 0) & (row < N)
+    I = np.zeros(Xs.shape)
+    I[inside] = np.abs(np.asarray(E_in)[row[inside], col[inside]]) ** 2
+    pk = float(I.max()) if I.size else 0.0
+    m = inside & (I > rel_floor * pk) if pk > 0 else np.zeros_like(inside)
+    return m, I
+
+
+def _note_resolved(**values):
+    """Record internal resolutions on the call's numerics record (the
+    ``lumenairy._fingerprint`` per-call record of the stage-1 refactor) when
+    that module is present; a no-op on a tree without it.  The same facts are
+    also published in ``_remap_launch_out`` for the in-tree tests."""
+    try:
+        from .. import _fingerprint as _fp
+    except ImportError:
+        return
+    _fp.note_resolved(**values)
+
+
+def _note_guard(guard, **kw):
+    """Record one guard verdict on the call's numerics record when the
+    stage-1 ``lumenairy._fingerprint`` module is present; a no-op without."""
+    try:
+        from .. import _fingerprint as _fp
+    except ImportError:
+        return
+    _fp.note_guard(guard, **kw)
+
+
+def _hull_within(hull, xq, yq, t):
+    """``signed_distance <= t`` for the convex hull ``(A, b, (cx, cy))``
+    (unit outward normals ``A`` (2, F), offsets ``b``, an interior point),
+    EXACTLY -- the facet product runs only on the points two radial
+    certificates about the interior point cannot decide:
+
+    * ``s(p) <= rho - r_i`` (``r_i`` = the nearest facet's distance), so
+      ``rho <= t + r_i`` is inside;
+    * ``s(p) >= rho cos(g/2) - R_f`` (``g`` = the widest angular gap between
+      consecutive normals, ``R_f`` = the farthest facet's distance), so
+      ``rho cos(g/2) - R_f > t`` is outside.
+
+    Both carry a 1e-9 R_f margin, so a point the bounds decide is never one
+    whose exact value sits within rounding of ``t``."""
+    A, b, c = hull
+    xq = np.asarray(xq, dtype=np.float64).ravel()
+    yq = np.asarray(yq, dtype=np.float64).ravel()
+    h = A[0] * float(c[0]) + A[1] * float(c[1]) + b
+    if not bool(np.all(h < 0.0)):
+        return _TracedExitSupport.signed_distance(A, b, xq, yq) <= t
+    r_i = float(-h.max())
+    R_f = float(-h.min())
+    ang = np.sort(np.arctan2(A[1], A[0]))
+    gap = float(np.max(np.diff(np.concatenate([ang, ang[:1] + 2.0 * np.pi]))))
+    cosg = float(np.cos(0.5 * gap)) if gap < np.pi else 0.0
+    eps = 1e-9 * R_f
+    rho = np.hypot(xq - float(c[0]), yq - float(c[1]))
+    out = np.empty(xq.shape, dtype=bool)
+    sure_in = rho <= t + r_i - eps
+    sure_out = (rho * cosg - R_f > t + eps) if cosg > 0.0 else np.zeros_like(
+        sure_in)
+    out[sure_in] = True
+    out[sure_out] = False
+    rest = ~(sure_in | sure_out)
+    if rest.any():
+        out[rest] = _TracedExitSupport.signed_distance(
+            A, b, xq[rest], yq[rest]) <= t
+    return out
+
+
+def _poly_fit_residual(Sx, Sy, So, xs_in, x_out_grid, y_out_grid, opl_grid,
+                       E_in, dx, dy, N, org_x, org_y, wavelength,
+                       rel_floor=1e-3):
+    """Intensity-weighted rms residual of the forward-map fits against the
+    traced samples, over the launch samples the INPUT BEAM illuminates
+    (|E_in|^2 above ``rel_floor`` of its peak at the launch position).
+
+    Returns ``{'opl_rms_waves', 'pos_rms_px', 'n_samples'}`` or ``None`` when
+    fewer than 16 illuminated live samples exist.  Pure measurement: it reads
+    the fits and the samples and changes neither."""
+    Xs, Ys = np.meshgrid(xs_in, xs_in, indexing='ij')
+    live = (np.isfinite(x_out_grid) & np.isfinite(y_out_grid)
+            & np.isfinite(opl_grid))
+    illum, I = _illuminated_launch_nodes(xs_in, E_in, dx, dy, N, org_x,
+                                         org_y, rel_floor)
+    m = live & illum
+    if int(m.sum()) < 16:
+        return None
+    w = I[m] / I[m].sum()
+    xs, ys = Xs[m], Ys[m]
+    fo = np.asarray(So.ev(xs, ys)) - opl_grid[m]
+    fo = fo - np.sum(w * fo)                  # piston is not a fit error
+    fx = np.asarray(Sx.ev(xs, ys)) - x_out_grid[m]
+    fy = np.asarray(Sy.ev(xs, ys)) - y_out_grid[m]
+    return {'opl_rms_waves': float(np.sqrt(np.sum(w * fo * fo)) / wavelength),
+            'pos_rms_px': float(np.sqrt(np.sum(w * (fx * fx + fy * fy))) / dx),
+            'n_samples': int(m.sum())}
+
+
+def _inverse_map_fit_residual(probe_err, E_in, dx, dy, N, org_x, org_y,
+                              wavelength, rel_floor=1e-3):
+    """The fit-residual statistic of :func:`_poly_fit_residual`, for the
+    INVERSE map: its signed errors against the element's own trace at G8's
+    off-lattice probes (``probe_err``, entrance coordinates), weighted by the
+    input intensity at each probe's entrance point and restricted to probes
+    above ``rel_floor`` of the input peak; OPL piston removed.  Position is
+    the ENTRANCE-point error (the inverse map's own output), in wave-grid
+    pixels.  ``None`` when fewer than 16 illuminated probes exist."""
+    if not probe_err:
+        return None
+    px = np.asarray(probe_err['x_in'], dtype=np.float64)
+    py = np.asarray(probe_err['y_in'], dtype=np.float64)
+    a = np.abs(np.asarray(E_in))
+    col = np.rint((px - org_x) / dx + N / 2.0).astype(np.int64)
+    row = np.rint((py - org_y) / (dy if dy else dx) + N / 2.0).astype(np.int64)
+    inside = (col >= 0) & (col < a.shape[-1]) & (row >= 0) & (row < a.shape[-2])
+    I = np.zeros(px.shape)
+    I[inside] = a[row[inside], col[inside]] ** 2
+    pk = float((a * a).max()) if a.size else 0.0
+    m = inside & (I > rel_floor * pk) if pk > 0 else np.zeros_like(inside)
+    if int(m.sum()) < 16:
+        return None
+    w = I[m] / I[m].sum()
+    fo = np.asarray(probe_err['opl_m'], dtype=np.float64)[m]
+    fo = fo - np.sum(w * fo)                    # piston is not a fit error
+    fx = np.asarray(probe_err['dx_m'], dtype=np.float64)[m]
+    fy = np.asarray(probe_err['dy_m'], dtype=np.float64)[m]
+    return {'opl_rms_waves': float(np.sqrt(np.sum(w * fo * fo)) / wavelength),
+            'pos_rms_px': float(np.sqrt(np.sum(w * (fx * fx + fy * fy))) / dx),
+            'n_samples': int(m.sum())}
+
+
 def _fill_dead_launch_nodes(x_out_grid, y_out_grid, opl_grid, alive_grid):
     """Extend the three forward-map lattices over their DEAD nodes.
 
@@ -8177,12 +9530,13 @@ def _fill_dead_launch_nodes(x_out_grid, y_out_grid, opl_grid, alive_grid):
     return out[0], out[1], out[2], dead
 
 
+@_fpr.records_numerics
 def apply_real_lens_traced(
     E_in: np.ndarray,
     *,
     prescription: Dict[str, Any],
     wavelength: float,
-    dx: float,
+    dx: Optional[float] = None,
     dy: Optional[float] = None,
     bandlimit: bool = True,
     ray_subsample: int = 8,
@@ -8190,8 +9544,13 @@ def apply_real_lens_traced(
     progress: Optional[Any] = None,
     min_coarse_samples_per_aperture: int = 32,
     on_undersample: str = 'error',
-    preserve_input_phase: bool = True,
+    preserve_input_phase: Union[bool, str] = True,
     remap_sampling: str = 'lattice',
+    remap_interp: str = 'field',
+    stationary_phase_launch: Optional[bool] = None,
+    on_multi_congruence: str = 'error',
+    on_poly_fit_residual: str = 'auto',
+    on_input_sampling: str = 'error',
     tilt_aware_rays: bool = False,
     carrier: Optional[Any] = None,
     on_noncollimated: str = 'warn',
@@ -8199,6 +9558,8 @@ def apply_real_lens_traced(
     on_aperture_beam: str = 'warn',
     on_fit_domain_basis: str = 'warn',
     on_pool_memory: str = 'warn',
+    on_carrier_frame: str = 'error',
+    carrier_frame_frac: Optional[float] = None,
     beam_centre: Optional[Any] = None,
     decentred_fit_poly_order: Optional[int] = None,
     parallel_amp: Optional[bool] = None,
@@ -8228,6 +9589,8 @@ def apply_real_lens_traced(
     _exit_na_out: Optional[dict] = None,
     _remap_launch_out: Optional[dict] = None,
     _imap_out: Optional[dict] = None,
+    _c6_congruence_policy: Optional[str] = None,
+    _c6_call_label: Optional[str] = None,
     geometry: Optional['LensGeometry'] = None,
     numerics: Optional['LensNumerics'] = None,
     resources: Optional['LensResources'] = None,
@@ -8357,12 +9720,21 @@ def apply_real_lens_traced(
 
     Parameters
     ----------
-    E_in : ndarray, complex, shape (N, N)
+    E_in : ndarray, complex, shape (N, N), or LaunchedBeam
+        The FULL field (carrier phase included) on a grid centred on the
+        optical axis (or on ``origin``), the beam at its real position.  A
+        :class:`~lumenairy.LaunchedBeam` may be passed instead: the element
+        evaluates its lab field on that grid (``grid_n x grid_n`` at the
+        beam's pitch) and takes the carrier from it -- then omit ``dx``,
+        ``carrier`` and ``beam_centre``.  The beam's bare ``envelope`` (a
+        :class:`~lumenairy.TrackingFrameEnvelope`, in the CHAIN's
+        chief-ray-tracking frame) is refused.
     lens_prescription : dict
         Same format as :func:`apply_real_lens`.
     wavelength : float
     dx : float
         Grid spacing [m] (square pixels assumed for the traced model).
+        Required with a bare array; taken from a LaunchedBeam.
     dy : float, optional
         Grid spacing in y [m].  Defaults to ``dx``.  Accepted for API
         symmetry with the rest of the lens family; the traced ray-
@@ -8386,19 +9758,32 @@ def apply_real_lens_traced(
           (< 5e-17 m) against an independent exact-sphere oracle on an f/7.5
           biconvex singlet (R = +-60 mm, t = 4 mm, ap 8 mm, N = 768,
           dx = 13.54 um) at ``sub`` = 4, 8 and 16 alike;
-        - the incumbent order-1 coarse->fine OPL upsample, whose error is
-          ``(sub*dx)^2 * f'' / 8`` and therefore grows as ``sub^2``: on the
-          same fixture **3.40 / 11.63 / 44.18 nm rms** (12.90 / 51.58 /
-          206.3 nm max) at ``sub`` = 4 / 8 / 16, against 0.00035 nm at
-          ``sub = 1``.
+        - the incumbent coarse->fine OPL upsample, CUBIC for every input since
+          s1-opl-upsample (2026-12-08; it was order 1 whenever no input
+          carrier engaged, i.e. for every collimated / plane-wave input).
+          Its interior error is ``O((sub*dx)^4 f'''')``; it interpolates the
+          residual after the paraxial quadratic, with NaN cells continued by
+          the nearest residual, so the support edge does not inject a
+          transient.  Measured on the same singlet (collimated Gaussian
+          w = 2.5 mm, ``inverse_map=False``, exit OPL against ``sub = 1``
+          where ``|E| > 1e-2`` max): **0.0031 / 0.0071 / 0.015 nm rms**
+          (0.0052 / 0.012 / 0.042 nm max) at ``sub`` = 4 / 8 / 16, the
+          coarser two dominated by the residual's slope kink at the support
+          edge.  (A plain cubic with 0-filled NaN cells, briefly in this
+          release line, read 0.043 / 4.4 nm rms and 1.08 / 96.6 nm max at
+          8 / 16 there -- its edge transient.)
+          The order-1 route it replaced measured 3.32 / 11.33 / 43.0 nm rms
+          (7.8 / 32.8 / 132.7 nm max) there, growing as ``sub^2`` -- and
+          because it is lattice-periodic it is a PHASE RIPPLE with a period of
+          ``sub`` pixels, i.e. spectral lines at ``m / (sub dx)``.
 
         The evaluator is OFF -- so the second row applies -- for
         ``use_gpu=True``, ``inversion_method != 'newton'``,
-        ``inverse_map=False``, ``sag_chunk_rows`` banding, and whenever one of
-        its internal guards refuses (each refusal names its guard letter in a
-        ``RuntimeWarning``).  The historical "< 1 nm at 4 or 8" claim
-        described the evaluator's numbers as if they were the upsample's; use
-        ``(sub*dx)^2/(8*f_exit)`` as the bound whenever it is off.
+        ``inverse_map=False``, and whenever one of its internal guards
+        refuses (each refusal names its guard letter in a
+        ``RuntimeWarning``).  ``sag_chunk_rows`` banding does NOT gate it off
+        (since v5.44 the band path evaluates the model per band).  The historical "< 1 nm at 4 or 8" claim
+        described the evaluator's numbers as if they were the upsample's.
     min_coarse_samples_per_aperture : int, default 32
         Guardrail against undersampled Newton inversion.  After
         ``ray_subsample`` is applied, the coarse output grid must have
@@ -8470,7 +9855,7 @@ def apply_real_lens_traced(
            therefore runs its first ``_POOL_PROMOTE_MIN_SAMPLES`` groups
            serial and pools every group after them; before the promotion
            existed the warm bar was unreachable from a cold process and
-           every group of a design-121-class chain (65 536 points/group at
+           every group of a design-willow-class chain (65 536 points/group at
            ``ray_subsample=4``) ran serial.  Coarse ``ray_subsample`` below
            the warm bar stays serial by design.
 
@@ -8566,7 +9951,7 @@ def apply_real_lens_traced(
         removal is small.  It is INSUFFICIENT for genuinely multi-congruence
         fields -- an emitter array whose per-source residual (source spread
         / throw) is not small (e.g. the no-MLA TX imaging case; measured
-        design-119 per-lens residual ~0.02-0.04 rad even with
+        design-maple per-lens residual ~0.02-0.04 rad even with
         ``carrier='auto'``, so the ``on_noncollimated`` guard keeps firing
         and the spots stay soft), comparable-power beams at well-separated
         angles (post-DOE at large split), or planes at/near an intermediate
@@ -8613,7 +9998,7 @@ def apply_real_lens_traced(
         amplitude, its NaN mask, and the ``remap_sampling='full'`` entrance
         pull-back.  With the map engaged, an exit-coordinate Chebyshev model
         fitted from the landings THIS call already traced supplies all of them
-        EXACTLY, per pixel, in one pass.  MEASURED on design 121's last group
+        EXACTLY, per pixel, in one pass.  MEASURED on design willow's last group
         at ``n_fine = 8192``: those six full-grid ``map_coordinates`` calls are
         14.767 s of a 96.9 s element; the map's evaluation is 1.910 s and its
         build ~0.2 s, and it needs no extra rays.
@@ -8626,7 +10011,7 @@ def apply_real_lens_traced(
         shipped path unchanged and reports why (``INVERSE_MAP_GUARD``).
         ``False`` is the FAIL-BEFORE, and it is byte-identical to the
         pre-feature library; see that flag's own note for the exact-trace
-        oracle and the design-121 banner measurement that decided the
+        oracle and the design-willow banner measurement that decided the
         default.  Ignored at ``ray_subsample == 1`` (there is no coarse lattice
         to replace), with ``inversion_method != 'newton'`` and with
         ``use_gpu=True``.  Since v5.44 the row-band assembly path
@@ -8697,7 +10082,7 @@ def apply_real_lens_traced(
 
         **NOT a soft knob on a real carrier chain (2026-07-31).**  The
         "flat for 1.5-2.5" reading above is an E4 Strehl on a low-NA singlet.
-        Measured END TO END on design 121's post-DOE chain at order (-4,-2)
+        Measured END TO END on design willow's post-DOE chain at order (-4,-2)
         against the landed niche-C6 launch, raising it 2.0 -> 3.0 costs
         **-77.5 EE3 points** (87.771 -> 10.290 %, ``P_tile`` -22.2 points) and
         is the only configuration in that study to raise a fold-caustic
@@ -8707,6 +10092,21 @@ def apply_real_lens_traced(
         points**, so this knob's sign is not stable across that fix.  Treat
         2.0 as load-bearing on a carrier chain and re-measure before moving it.
         See docs/audits/APPROXIMATION_AUDIT_POST_C6_2026_07_31.md S1.
+    on_carrier_frame : {'error', 'warn', 'ignore'}, default 'error'
+        With a DECENTRED ``carrier=TiltedCarrier(R, L, M, x0, y0)`` the
+        carrier names one beam's chief ray, and on THIS function's grid
+        (centred on the optical axis, or on ``origin``) the field's beam must
+        therefore sit at ``(x0, y0)``.  The field's intensity centroid is
+        compared with that point in beam amplitude radii and the call is
+        refused above ``carrier_frame_frac``, with the likely cause named --
+        typically a field built centred on the grid, the convention of
+        :func:`~lumenairy.propagate_traced_carrier_chain`, whose grid IS the
+        chief-ray frame.  Scalar and undecentred carriers (the multi-beam
+        cases) are not checked.  See
+        :func:`lumenairy.propagators.carrier._check_carrier_beam_position`.
+    carrier_frame_frac : float, optional
+        Bar for ``on_carrier_frame`` in beam radii (default 0.005; a correct
+        call agrees to ~2.3e-4; the classic mistake reads >= 0.024).
     beam_centre : (float, float), optional
         Transverse position ``(x0, y0)`` (metres) of the input beam on the
         wave grid.  ``None`` (default) means: take it from ``carrier`` when
@@ -8745,8 +10145,11 @@ def apply_real_lens_traced(
         branch -- measured, it moved the returned field by 8.3e-6 of peak at
         1e-9 pixels of decentre).  See ``_DECENTRE_GATE_W_FRAC`` for the sweep
         that set both floors.
-    on_aperture_beam : {'warn', 'silent'}, default 'warn'
-        Policy for the warn-only half of the cliff guard: emit a
+    on_aperture_beam : {'error', 'warn', 'ignore'}, default 'warn'
+        (Refactor 1b: ``'error'`` added -- it could not be made fatal before
+        -- and ``'silent'`` / ``'off'`` are aliases of ``'ignore'``.  The
+        default stays ``'warn'``: the cliff is POSSIBLE, not certain, above
+        the ratio.)  Policy for the possible-cliff half of the guard: emit a
         ``RuntimeWarning`` when the physical aperture diameter exceeds
         ``1.5x`` the beam 1/e^2 diameter (the last measured-clean ratio) and no
         ``fit_radius_beam_factor`` restriction is active -- i.e. the call is in
@@ -8847,7 +10250,7 @@ def apply_real_lens_traced(
         off-centre disc of radius ``r`` about a chief ray ``|c|`` off axis
         covers the aperture out to ``|c| + r`` instead of ``r``, so the same
         degree buys a worse fit over strictly more aberrated territory --
-        measured on design 121's last group at 0.97 beam radii of decentre, the
+        measured on design willow's last group at 0.97 beam radii of decentre, the
         OPL residual over the beam is **14x** the on-axis one at order 6
         (2.508 nm vs 0.177 nm) and recovers 20x at order 10 (0.121 nm).  And
         the off-centre disc is restricted by WEIGHTS rather than by a hard
@@ -8883,7 +10286,7 @@ def apply_real_lens_traced(
             ``fit_radius_beam_factor=2``) holds 223 samples, which supports
             order 10; at ``ray_subsample=16`` it holds 56 and the order falls
             back to 6, i.e. D7 is fully inert.
-          * design 121's last group (N=1024, dx=33.211 um, w=3.1255 mm) holds
+          * design willow's last group (N=1024, dx=33.211 um, w=3.1255 mm) holds
             1735 -- clearing 459 by 3.8x -- and 432 at 16, which supports
             order 15.  At 32 it holds 108 and takes order 7.
 
@@ -8974,7 +10377,7 @@ def apply_real_lens_traced(
         onto the ``k0*OPL_traced`` exit phase.  Unlike ``True`` it
         never touches the analytic wave pair (whose phase corrupts
         with grid refinement on a carrier-referenced input: 0.015 ->
-        0.243 rad/group as dx 20 -> 5 um on the 121 front group), so
+        0.243 rad/group as dx 20 -> 5 um on the willow front group), so
         it is dx-independent by construction; unlike ``False`` it
         does not discard the input's genuine residual (a corrected
         relay's inter-group pre-shaping).  For a pure carrier-sphere
@@ -8988,7 +10391,7 @@ def apply_real_lens_traced(
         ``grad(W)`` alone, so the entrance pullback lands on the
         STATIONARY point of ``W + a + V(., X)`` and the second-order
         term ``1/2 grad a^T H^-1 grad a`` this mode used to drop is
-        carried.  Worth 14.8 EE3 points on design 121's worst DOE
+        carried.  Worth 14.8 EE3 points on design willow's worst DOE
         order.  See :data:`REMAP_STATIONARY_PHASE_LAUNCH` for the
         derivation, the measurements and the fail-before switch.
 
@@ -9010,6 +10413,84 @@ def apply_real_lens_traced(
         dominates) or when pool spawn fails.  Measured speedup on
         large grids: ~8x on 16 cores.
 
+    remap_interp : {'field', 'phasor'}, default 'field'
+        WHAT ``preserve_input_phase='remap'`` transports, and how it is
+        interpolated at the entrance pullback points.  Ignored unless
+        ``'remap'`` is in force.
+
+        ``'field'`` (default since 2026-12-04; effective only where the
+        residual is sampled at wave-grid resolution, i.e. with
+        ``remap_sampling='full'`` -- the chain default -- or
+        ``ray_subsample=1``; the coarse ``'lattice'`` path keeps the
+        historical arithmetic): the carrier-de-chirped input
+        residual FIELD ``r = E_in exp(-i k0 W)`` -- amplitude AND phase
+        together -- sampled with a cubic B-spline (prefiltered once per call)
+        and NOT renormalised; the ray-density amplitude then supplies only
+        ``1/sqrt|det J|``.  This is LINEAR in ``E_in``.
+
+        ``'phasor'`` (the historical arithmetic): ``|E_in|`` and the residual
+        UNIT PHASOR are sampled separately, both bilinearly.  That split is
+        not linear in the field, and the bilinear phasor sample has modulus
+        ``|cos(phi/2)|`` midway between nodes for a residual phase step
+        ``phi`` per pixel, so any residual tilt left by the carrier is
+        attenuated.  Measured on one element (f = 200 mm singlet, chain
+        settings, two beams +-2.85 mrad about the carrier): power kept
+        0.743 / 0.922 / 0.980 of the input at 4.5 / 9 / 18 samples per
+        residual fringe, and ``T(E1+E2)`` differed from ``T(E1)+T(E2)`` by
+        16.7 / 6.9 / 1.5 % relative L2.  A chain carrying several beams in
+        different directions (an emitter array against one carrier) lost
+        power group by group this way.
+    stationary_phase_launch : bool or None, default None
+        The niche-C6 stationary-phase launch (see
+        :data:`REMAP_STATIONARY_PHASE_LAUNCH`): with ``'remap'`` and an engaged
+        carrier, launch the rays along ``grad(W + a_fit)`` where ``a_fit`` is a
+        smooth fit of the input RESIDUAL phase.  ``None`` follows the module
+        flag (shipped ``True``); ``True`` / ``False`` force it for this call.
+        Either way the value used is recorded in the numerics fingerprint.
+        Validated for ONE congruence (design willow/larch single-emitter chains; with
+        it off a tilted-order spot lands 0.3-0.6 um off the Zemax PSF).  On a
+        multi-congruence residual it refuses -- see ``on_multi_congruence``.
+    on_multi_congruence : {'error', 'warn', 'ignore'}, default 'error'
+        What to do when the stationary-phase launch would engage on an input
+        that is not ONE congruence, as measured by the one-congruence check
+        (``_congruence_spectrum_check``: a resolved second lobe in the angular
+        spectrum with the carrier and the fitted residual removed holding more
+        than ``C6_SECOND_LOBE_FRAC_MAX`` of the main lobe's power; see
+        :data:`C6_CONGRUENCE_CHECK` for what it does and does not catch).  The
+        launch fits ONE potential to the residual, and on two emitters sharing
+        a carrier it was measured to CREATE power at the fine retrace (+0.8 % /
+        +5.4 % at relay grids 1024 / 2048).  ``'error'`` follows the module
+        policy ``C6_CONGRUENCE_CHECK`` (shipped ``'error'``: raises
+        ``ValueError``); ``'warn'`` runs WITHOUT the launch, warns and records
+        it (policy ``'c6_off'``); ``'ignore'`` skips the measurement (policy
+        ``'off'``; ``'silent'`` / ``'off'`` are aliases).  Inside a chain the
+        chain's own policy is passed instead.  Decision D3 of the stage-1
+        refactor.  A refusal does not prove a second beam: the message gives
+        the measurement and then two readings, a second beam or a field
+        damaged upstream (in a chain, in particular a focus inside the
+        preceding gap with an aberrated beam -- open defect GAP-FOCUS, where
+        one beam arrived 0.22-0.88 off and read as a second lobe).
+    on_input_sampling : {'error', 'warn', 'ignore'}, default 'error'
+        What to do when the grid does not resolve the input's own phase: more
+        than ``carrier._INPUT_SAMPLING_POWER_FRAC`` of the input power at
+        phase advances of ``carrier._INPUT_SAMPLING_STEP_FRAC * pi`` rad/px
+        or more (phase steps and 1-D spectra), read on ``E_in exp(-i k0 W)``
+        (the carrier divided out), global tilt removed.  The element reads the
+        input phase off its samples, so such an input is propagated as a
+        different field (the thresholds are calibrated against the same input
+        on a finer grid).  ``'error'`` raises ``ValueError``; ``'warn'`` runs
+        and records; ``'ignore'`` skips the measurement.  Refactor 1b.
+    on_poly_fit_residual : {'auto', 'spline', 'error', 'warn', 'ignore'}, default 'auto'
+        What to do when the polynomial ray-map fit misses the traced rays
+        where the beam is (intensity-weighted rms above
+        ``POLY_FIT_OPL_TOL_WAVES`` of OPL or ``POLY_FIT_POS_TOL_PX`` of exit
+        position; CPU path).  ``'auto'`` / ``'spline'`` rebuild the map with
+        the bicubic spline for this call, and raise ``ValueError`` where the
+        spline is not valid (an illuminated launch node without a traced
+        value); ``'error'``
+        raises; ``'warn'`` keeps the polynomial and warns; ``'ignore'``
+        records only.  The residual and the action are recorded in the
+        numerics fingerprint.
     remap_sampling : {'lattice', 'full'}, default 'lattice'
         Resolution at which ``preserve_input_phase='remap'`` samples the
         transported residual phasor.  Ignored unless ``'remap'`` is in
@@ -9029,20 +10510,20 @@ def apply_real_lens_traced(
         the residual map is built (~3 GiB at the N = 8192 fine retrace leg),
         released immediately afterwards.
 
-        Why it matters (audit S12, measured on design-121): the residual a
+        Why it matters (audit S12, measured on design-willow): the residual a
         carrier-regime chain carries is the design's own correction, which is
         r^4-dominant, so its phase GRADIENT grows as r^3.  On a lattice of
         pitch ``h = ray_subsample*dx`` the phasor therefore exceeds Nyquist
         beyond a finite radius ``r_alias = (pi w^4 / (4 A h))^(1/3)`` (with
         ``A`` the r^4 residual in rad at ``r = w``), and outside that radius
         the transported residual is ALIASED -- the beam skirt receives
-        scrambled phase.  On the design-121 final leg (``A = 9.2`` rad,
+        scrambled phase.  On the design-willow final leg (``A = 9.2`` rad,
         ``w = 3.124`` mm, ``h = 50 * 1.524`` um) the prediction is
         ``r_alias = 1.52 w``, and the measured exit residual rms jumps from
         0.052 rad (r < w) and 0.139 rad (1-1.5 w) to 0.971 rad (1.5-2 w) --
         95 % of the whole Strehl-loss variance, from 1.2 % of the power.
 
-        Measured effect of ``'full'`` (design-121, pure chain defaults
+        Measured effect of ``'full'`` (design-willow, pure chain defaults
         otherwise, N = 2048 / NFC = 8192 / WF = 4.0, through-focus scanned at
         1 um, on-axis): exit-wavefront 1.5-2 w annulus rms **0.971 -> 0.486
         rad**, amplitude-weighted pupil Strehl **0.910 -> 0.931**,
@@ -9068,7 +10549,7 @@ def apply_real_lens_traced(
         recommended setting for any carrier-regime chain.
 
         **Do NOT expect ``'full'`` to buy EE points on a post-C6 chain.**
-        On the worst tilted order of design 121, `(-4,-2)`, end to end
+        On the worst tilted order of design willow, `(-4,-2)`, end to end
         against the C6 launch, ``'lattice'`` measures **+0.0988 EE3
         points** -- i.e. marginally BETTER than ``'full'``, against
         **-17.73 points** for the same substitution with the C6 defect
@@ -9141,6 +10622,22 @@ def apply_real_lens_traced(
           (generally aberrated) element the induced-coma SPOT is
           amplitude-limited (it does not broaden -- P9 / N10a).  Good for
           wavefront / pointing / on-axis work.
+
+          **It applies the aperture TWICE** on a beam the aperture clips:
+          the analytic leg stops the input at the entrance, and this function
+          masks the exit plane at the same radius again.  The analytic leg's
+          exit field still carries the entrance stop's diffraction skirt past
+          that radius, and the second mask removes it: measured on the design
+          battery's 633 nm triplet group 1 at a 1.2x aperture:beam ratio,
+          exit power / aperture-transmitted input power 0.99602 at every
+          ``ray_subsample`` (0.398 % lost, nearly all within 1.02 R), against
+          0.99996 for ``'ray_density'`` and 0.99995 for the exact-ray
+          (ray-tube) reference; the screen PROFILE also differs from that
+          reference (amplitude relative L2 0.18, against 0.03 for
+          ``'ray_density'``), since it carries no ray redistribution even on
+          axis.  The second mask removes nothing only while the exit field
+          sits inside the aperture radius; a diverging input's can sit
+          outside it, for either model (see the exit-mask note).
         * ``'ray_density'`` (opt-in, niche N12) -- geometric ray-tube energy
           conservation: with ``J = d(x_out,y_out)/d(x_in,y_in)`` the ray-map
           Jacobian (from the analytic gradient of the entrance->exit fit),
@@ -9152,32 +10649,36 @@ def apply_real_lens_traced(
           limit (no silent renormalisation).
 
           **What "in the geometric limit" costs at finite sampling**
-          (v5.30, audit E-M6).  The Jacobian is evaluated on the COARSE Newton
-          lattice and the resulting magnitude is bilinearly upsampled, so the
-          exit power falls short of the aperture-transmitted input power by an
-          amount that shrinks monotonically as ``ray_subsample`` approaches 1.
-          Measured on a well-conditioned battery cell (2.5x aperture:beam),
-          exit power / aperture-transmitted input power::
+          (v5.30, audit E-M6; re-measured for s1-lattice-amplitude,
+          2026-12-08).  Without the inverse map the Jacobian and the entrance
+          pullback are evaluated on the COARSE Newton lattice and upsampled
+          bilinearly; ``|E_in|`` and the entrance stop are then read per
+          wave-grid pixel at the upsampled pullback.  Exit power /
+          aperture-transmitted input power on the well-conditioned battery
+          cells (2.5x aperture:beam, N = 512, ``inverse_map=False``)::
 
-              ray_subsample = 1 : 0.99981 .. 1.00003
-              ray_subsample = 2 : 0.99921 .. 0.99944
-              ray_subsample = 4 : 0.99664 .. 0.99794
-              ray_subsample = 8 : 0.98664 .. 0.99200   (shipped default)
+              ray_subsample = 1 : 0.99984 .. 0.99985
+              ray_subsample = 2 : 0.99984 .. 0.99985
+              ray_subsample = 4 : 0.99984 .. 0.99985
+              ray_subsample = 8 : 0.99984 .. 0.99985
 
-          i.e. **the shipped default loses about 1% of the power** (up to ~2%
-          on faster elements).  That is a sampling artefact, not a physical
-          loss -- if absolute throughput matters, drop ``ray_subsample`` and
-          watch the ratio converge rather than renormalising.  Separately,
-          a *subsample-independent* deficit is physical: on a strongly
+          Until that package the stop and ``|E_in|`` were formed ON the
+          lattice and the same cells read 0.99927-0.99941 / 0.99696-0.99766 /
+          0.98782-0.99073 at rs 2 / 4 / 8 -- the "about 1 % at rs 8" this
+          paragraph used to document was those two lattice defects (a dark rim
+          band one coarse cell wide, and a bilinear re-interpolation of
+          ``|E_in|`` below a concave core), not a property of the model.  A
+          *subsample-independent* deficit is physical: on a strongly
           diverging element at a tight aperture:beam the exit fan leaves the
-          output window (the battery's negative corrector sits at 0.9535-0.9569
-          at every subsample).
+          output window (the battery's negative corrector sits at
+          0.9569-0.9579 at every subsample).
 
           The function runs this ratio as a cheap post-hoc **energy
           self-check** and emits a ``RuntimeWarning`` when it leaves a
           ``ray_subsample``-aware band (deficit tolerance
           ``0.080 + 0.010 * (ray_subsample - 1)``, gain tolerance ``0.050``).
-          The band is set from the full 24-cell battery sweep above, so
+          The band was set from the 24-cell battery sweep of the pre-package
+          lattice (it is left as it was; see the module note), so
           correct runs at the shipped defaults stay silent; what speaks up is
           the order-of-magnitude class -- a fold caustic inflating the capped
           ``1/sqrt(|det J|)`` (measured ratio 1.10 at sub=8 / 1.33 at sub=4 on
@@ -9319,7 +10820,7 @@ def apply_real_lens_traced(
         **Why.**  A tilted congruence's beam sits at its chief ray, not on the
         axis, so an axis-centred grid has to span BOTH -- a window of
         ``2*max(|x_c|,|y_c|) + window_factor*w`` where the beam itself needs
-        only ``window_factor*w``.  On design 121's order (-4,-2) that is
+        only ``window_factor*w``.  On design willow's order (-4,-2) that is
         12.50 -> 18.54 mm, i.e. 1.48x the linear size and 2.2x the memory, on a
         leg already at 17 GB.  Centring the grid on the chief ray collapses the
         first term entirely.  :func:`~lumenairy.propagators.carrier._fine_trace_group_exit`
@@ -9422,17 +10923,43 @@ def apply_real_lens_traced(
     # ``_check_2d_scalar_field`` helper -- siblings missed by the
     # v4.15.2 closure now share the same first-line guard.
     from .._validation import _check_2d_scalar_field
-    _check_2d_scalar_field(E_in, 'apply_real_lens_traced', input_kind='field')
+    from ..sources.launch import field_array_of, resolve_element_input
+    _check_2d_scalar_field(field_array_of(E_in), 'apply_real_lens_traced',
+                           input_kind='field')
+    # refactor 1b review condition 6: NaN / inf refused before any guard
+    # reads the field (a NaN sum reads as "no power" and passes them).
+    from .._guards import refuse_non_finite
+    refuse_non_finite(field_array_of(E_in), 'apply_real_lens_traced')
     # Config objects, if any, are merged into the keywords and the call is
     # re-entered with them -- so the configured path is the SAME code as the
     # equivalent keyword call, by construction rather than by review.  It runs
     # BEFORE the ``caustic='wave'`` snapshot below so that snapshot sees the
     # resolved keywords (and four ``None`` config parameters, which the
-    # recursion then carries harmlessly).
+    # recursion then carries harmlessly), and BEFORE the LaunchedBeam
+    # resolution, which rebinds ``E_in`` / ``dx`` / ``carrier`` /
+    # ``on_carrier_frame``: the resolver reads ``locals()`` and must see what
+    # the caller passed (a beam's own ``dx`` would otherwise read as a
+    # requested keyword and collide with a config that sets it).  The
+    # re-entered call resolves the beam itself.
     if _wants_config(geometry, numerics, resources, config):
         return apply_real_lens_traced(E_in, **_resolve_lens_config(
             apply_real_lens_traced, locals(), geometry=geometry,
             numerics=numerics, resources=resources, config=config))
+    # Refactor D8: a LaunchedBeam is evaluated as its FULL lab field on this
+    # element's grid (centred on ``origin``, the optical axis by default) with
+    # the beam at its real position, and handed over with its own carrier.  A
+    # bare LaunchedBeam envelope is refused; a bare array needs ``dx``.
+    E_in, dx, carrier, _lb_multi = resolve_element_input(
+        E_in, dx, dy, carrier, origin, beam_centre, wavelength,
+        'apply_real_lens_traced')
+    # refactor 1b review: a NaN radius / non-finite tilt or offset was taken
+    # for a plane wave in silence
+    from .._guards import refuse_non_finite_carrier
+    refuse_non_finite_carrier(carrier, 'apply_real_lens_traced')
+    if _lb_multi:
+        # several registered emitters on one carrier: several beams in one
+        # array, so the single-beam position check does not apply
+        on_carrier_frame = 'ignore'
     # ``caustic='wave'`` recurses into this function with the caustic mode off
     # and the output plane at the exit vertex, so it needs every OTHER keyword
     # exactly as the caller gave it.  Snapshot them from ``locals()`` HERE --
@@ -9463,7 +10990,7 @@ def apply_real_lens_traced(
     # (1.29-1.31x at 8 workers vs 1.10-1.13x).  REVERTED: the spline path gates
     # OFF the ray-fit-radius restriction (see the ``newton_fit != 'spline'``
     # guards below), i.e. ``fit_radius_beam_factor`` silently stops applying.
-    # That restriction is not optional for real designs: design 121's post-DOE
+    # That restriction is not optional for real designs: design willow's post-DOE
     # groups carry 20-32 mm apertures against a sub-mm beam (~75x), far past the
     # 1.5x aperture:beam cliff at which the traced OPL fit is corrupted by
     # marginal rays the beam never occupies -- measured to return a NON-FINITE
@@ -9574,6 +11101,32 @@ def apply_real_lens_traced(
     # on one box and not the other.
     on_pool_memory = _pool_memory_policy(on_pool_memory)
 
+    # refactor 1b: one guard vocabulary ('error' / 'warn' / 'ignore'); the
+    # sibling spellings of "suppress" are accepted as aliases.
+    on_multi_congruence = _guard_policy('on_multi_congruence',
+                                        on_multi_congruence,
+                                        'apply_real_lens_traced')
+    on_poly_fit_residual = _guard_policy('on_poly_fit_residual',
+                                         on_poly_fit_residual,
+                                         'apply_real_lens_traced',
+                                         extra=('auto', 'spline'))
+    on_input_sampling = _guard_policy('on_input_sampling', on_input_sampling,
+                                      'apply_real_lens_traced')
+    # ``on_undersample`` gated HERE too (it used to be validated only inside
+    # the branch that runs when the undersampling trips -- the D5
+    # ``_KNOWN_UNGATED`` ledger), and 'ignore' / 'off' accepted; the body
+    # keeps comparing against its historical internal spelling 'silent'.
+    on_undersample = _guard_policy('on_undersample', on_undersample,
+                                   'apply_real_lens_traced')
+    if on_undersample == 'ignore':
+        on_undersample = 'silent'
+    if stationary_phase_launch is not None and not isinstance(
+            stationary_phase_launch, (bool, np.bool_)):
+        raise ValueError(
+            f"apply_real_lens_traced: stationary_phase_launch="
+            f"{stationary_phase_launch!r} must be None (follow "
+            f"REMAP_STATIONARY_PHASE_LAUNCH), True or False.")
+
     # ``fit_basis`` (WP-B10, audit sec. 15.9).  Gated here with its siblings,
     # and gated for EVERY call rather than only for the calls that build a
     # polynomial fit: the two combinations below have no meaning at all, and a
@@ -9640,7 +11193,33 @@ def apply_real_lens_traced(
     # S12: sample the transported residual PHASOR at full wave-grid resolution
     # (upsample the SMOOTH entrance pullback, not the fast phasor).  Only
     # meaningful when there is a coarse ray lattice to begin with.
+    if remap_interp not in ('field', 'phasor'):
+        raise ValueError(
+            "apply_real_lens_traced: remap_interp must be 'field' or "
+            f"'phasor', got {remap_interp!r}.")
+    # 2026-12-05 (audit D3): 'lattice' samples the residual at the COARSE
+    # ray lattice (``ray_subsample * dx`` pitch) and upsamples it -- a fast
+    # residual phase resampled off a coarse lattice, which no interpolation
+    # can make faithful (measured: power 0.54-0.89, EE1 0.40-0.76 against
+    # 0.85 at 30-50 mrad; a flat plate's profile destroyed at >= 15 mrad
+    # with power ~1).  Under the linear field transport (the default) the
+    # residual is therefore always sampled at WAVE-GRID resolution ('full':
+    # the smooth entrance pullback is what gets upsampled).  The historical
+    # lattice arithmetic stays reachable with remap_interp='phasor'.
+    if (_pip_remap and remap_interp == 'field' and remap_sampling == 'lattice'
+            and int(ray_subsample) > 1 and REMAP_LATTICE_AS_FULL):
+        remap_sampling = 'full'
     _pip_full = _pip_remap and remap_sampling == 'full'
+    # 2026-12-04: transport the complex residual FIELD (linear in E_in, cubic
+    # B-spline) instead of |E_in| x unit phasor (bilinear, renormalised) --
+    # see the ``remap_interp`` docstring for the measured defect.
+    # Only where the residual is sampled at WAVE-GRID resolution: 'full', or a
+    # unit ray lattice.  On the coarse 'lattice' path the residual is sampled
+    # at ``ray_subsample*dx`` pitch and upsampled, which no interpolation
+    # order can make faithful for a fast residual; that path keeps the
+    # historical arithmetic (and remains the standalone element default).
+    _remap_field = (_pip_remap and remap_interp == 'field'
+                    and (remap_sampling == 'full' or int(ray_subsample) == 1))
     _rd_resid_coarse = [None]
     _rd_entrance_coarse = [None]
     _rd_resid_map = None
@@ -9863,6 +11442,32 @@ def apply_real_lens_traced(
         dy = get_default_dy()
         if dy is None:
             dy = dx
+    # Numerics fingerprint (census H1/H6): what the keywords RESOLVED to.
+    if _fpr.current_record() is not None:
+        from . import _lens_imap as _imap_mod
+        _fpr.note_resolved(
+            newton_fit=newton_fit, newton_fit_requested=_newton_fit_requested,
+            on_noncollimated=on_noncollimated,
+            on_fit_domain_basis=on_fit_domain_basis,
+            preserve_input_phase=('remap' if _pip_remap
+                                  else bool(preserve_input_phase)),
+            remap_transport=('complex_field_spline' if _remap_field
+                             else ('phasor_full' if _pip_full
+                                   else ('phasor_lattice' if _pip_remap
+                                         else None))),
+            newton_amp_mask_rel=newton_amp_mask_rel,
+            inverse_map=(bool(_imap_mod.TRACED_INVERSE_MAP)
+                         if inverse_map is None else bool(inverse_map)),
+            wave_propagator=wave_propagator, dy=dy,
+            stationary_phase_launch=(bool(REMAP_STATIONARY_PHASE_LAUNCH)
+                                     if stationary_phase_launch is None
+                                     else bool(stationary_phase_launch)),
+            stationary_phase_launch_source=(
+                'REMAP_STATIONARY_PHASE_LAUNCH' if stationary_phase_launch
+                is None else 'keyword'),
+            on_multi_congruence=on_multi_congruence,
+            stationary_phase_fit_guard=bool(REMAP_STATIONARY_PHASE_FIT_GUARD),
+            inverse_support_bound=bool(REMAP_INVERSE_SUPPORT_BOUND))
 
     # 4.12.0 (B2-5): explicit mirror-in-surfaces guard.  The shared
     # ``_check_no_silent_fold_drop`` only looks at the prescription's
@@ -10193,7 +11798,7 @@ def apply_real_lens_traced(
     # float64 stack (ii/jj indices, the (2,N,N) map_coordinates input,
     # opl_map, nan_full, delta_phase, the complex128-first phase_exp) never
     # materialises -- only (chunk_rows x N) bands.  Values are byte-identical
-    # to the whole-grid path (map_coordinates order-1 is pointwise in the
+    # to the whole-grid path (map_coordinates at any order is pointwise in the
     # output; the phase/mask algebra is elementwise) -- pinned by
     # test_chunked_assembly_byte_identical.  v5.35: that identity is against
     # the whole-grid path AT THE SAME INVERSION.  ``_imap_domain_gate`` below
@@ -10251,11 +11856,6 @@ def apply_real_lens_traced(
         # this change.
         X = np.broadcast_to(x[None, :], (N, N))
         Y = np.broadcast_to(_y_ax[:, None], (N, N))
-    # OPL coarse->fine spline order; resolved for real once the carrier engage
-    # test has run (see the R7 note at its assignment).  Initialised here so
-    # the row-band assembly can never read it unbound.
-    _opl_up_order = 1
-
     # ----- Carrier-referenced correction (audit S5.1) -------------------
     # Traced's default correction is referenced to a PLANE WAVE (unit input
     # for phase_analytic_lens; rays launched parallel to z), valid only when
@@ -10315,8 +11915,9 @@ def apply_real_lens_traced(
         # ``tilt_aware_rays`` auto-carrier -- fits an eikonal below this floor,
         # so it keeps the byte-identical plane-wave-reference path (pin:
         # ``carrier='auto'`` == ``carrier=None`` on a collimated input; R7 also
-        # relies on this so its reference-taper / fit-restriction / cubic-upsample
-        # never perturb a W~0 carrier).  A carrier that actually shifts the focus
+        # relies on this so its reference-taper / fit-restriction never
+        # perturb a W~0 carrier; the cubic OPL upsample is no longer gated --
+        # s1-opl-upsample made it the one route for every input).  A carrier that actually shifts the focus
         # is tens+ of radians over the beam, far above the 1e-2-rad floor.
         _mag0 = np.abs(E_in)
         _pk0 = float(_mag0.max()) if _mag0.size else 0.0
@@ -10356,15 +11957,30 @@ def apply_real_lens_traced(
             if fast_analytic_phase:
                 fast_analytic_phase = False
 
+    # Refactor 1b: the grid must resolve the input's own phase.  Read on the
+    # residual the element actually consumes -- the engaged carrier divided
+    # out (block by block inside the measurement, no full-grid copy), the
+    # global tilt removed -- so a steep but smooth carrier is not mistaken
+    # for an unresolved input, and an unresolved residual is refused before
+    # it is propagated as a different field.
+    if on_input_sampling != 'ignore':
+        from ..propagators.carrier import _check_input_sampling
+        _check_input_sampling(
+            E_in, 'apply_real_lens_traced', on_input_sampling,
+            where=('input (carrier divided out)' if _carrier_W is not None
+                   else 'input'),
+            phase=(None if _carrier_W is None else _k0 * _carrier_W))
+
     # R7 / audit F2 (2026-07-21): the R7 intra-group fidelity fixes (reference
-    # taper to |E_in|, carrier-gated fit-domain restriction, cubic OPL upsample)
-    # apply to the CARRIER-REFERENCED path -- rays launched along the carrier
-    # normals grad(W).
+    # taper to |E_in|, carrier-gated fit-domain restriction) apply to the
+    # CARRIER-REFERENCED path -- rays launched along the carrier normals
+    # grad(W).  (The third R7 fix, the cubic OPL upsample, applies to every
+    # input since s1-opl-upsample.)
     #
     # F3 (audit 2026-07-21): ``tilt_aware_rays=True`` DEGRADES a steep explicit
     # carrier.  The per-pixel tilt launch (below) is redundant with -- and far
     # less accurate than -- the carrier-gradient launch on a steeply-curved
-    # spherical input: measured on the 121 S5-S7 triplet the tilt_aware path
+    # spherical input: measured on the willow S5-S7 triplet the tilt_aware path
     # reads 1.72 rad rms / ~185% exit-curvature error vs 0.008 rad / <1% for the
     # ``carrier=R`` default, because the smooth carrier already carries the input
     # congruence exactly while the per-pixel tilt reading is noisy AND the R7 fit
@@ -10406,7 +12022,7 @@ def apply_real_lens_traced(
     # pullback should carry there (a collimated beam's phase structure IS its
     # residual).  So 'remap' degrades gracefully to a W=0 de-chirp instead of
     # raising: required for the chain default, whose hand-off carriers pass
-    # through near-collimated values (design-121 mid-chain R ~ +7e5 mm).
+    # through near-collimated values (design-willow mid-chain R ~ +7e5 mm).
     _pip_remap_W = _carrier_W if (_pip_remap and _carrier_W is not None) \
         else (0.0 if _pip_remap else None)
     # niche C6: the smooth part of the input residual eikonal, ``a_fit``.  Built
@@ -10449,11 +12065,34 @@ def apply_real_lens_traced(
                     _ax = _ax + _org_x
                     _ay = _ay + _org_y
                 _bd = max(1, int(4194304 // max(N, 1)))
-                for _b0 in range(0, N, _bd):
+
+                def _pip_band(_b0):
                     _b1 = min(N, _b0 + _bd)
                     _r[_b0:_b1] *= np.exp(-1j * _k * _resid_eik.value(
                         np.broadcast_to(_ax[None, :], (_b1 - _b0, N)),
                         np.broadcast_to(_ay[_b0:_b1, None], (_b1 - _b0, N))))
+                # perf/traced-pipeline: the bands are independent and
+                # elementwise (the residual-eikonal value is a per-point
+                # polynomial), so running them in threads leaves every bit
+                # where the serial loop put it.  Capped at 4: each band's
+                # power table and accumulators are ~0.7 GB.
+                from ..propagators.carrier import _rows_map
+                _rows_map(_pip_band, range(0, N, _bd), max_threads=4)
+            if _remap_field:
+                # The complex residual FIELD, not normalised, held as cubic
+                # B-spline coefficients so every sampler below interpolates it
+                # linearly in E_in -- the library's ONE complex resampler
+                # (lumenairy._math.complex_resample), shared with the
+                # analytic displaced remap.
+                # Audit D4: the shared resampler's quintic B-spline (a FIXED
+                # order -- nothing here reads the field, so the transport is
+                # exactly linear), whose near-Nyquist attenuation is ~10x
+                # below the cubic's.
+                from .._math import complex_resample as _CR
+                _pip_res_ri[0] = _CR.complex_spline_coeffs(
+                    _r, None if REMAP_RESIDUAL_QUINTIC else 3)
+                del _r
+                return _pip_res_ri[0]
             _a = np.abs(_r)
             with np.errstate(divide='ignore', invalid='ignore'):
                 _r = np.where(_a > 0.0, _r / np.maximum(_a, 1e-300),
@@ -10471,8 +12110,13 @@ def apply_real_lens_traced(
         renormalise where they historically did, so the legacy sampling path
         stays byte-identical."""
         from scipy.ndimage import map_coordinates as _mc_r
-        _rr, _ri = _pip_residual_ri()
+        _co = _pip_residual_ri()
         _c = np.vstack([np.asarray(row).ravel(), np.asarray(col).ravel()])
+        if _remap_field:
+            from .._math.complex_resample import complex_spline_sample
+            _z = complex_spline_sample(_co, _c[0], _c[1])
+            return _z if sh is None else _z.reshape(sh)
+        _rr, _ri = _co[0], _co[1]
         _sr = _mc_r(_rr, _c, order=1, mode='constant', cval=1.0)
         _si = _mc_r(_ri, _c, order=1, mode='constant', cval=0.0)
         _z = _sr + 1j * _si
@@ -10490,7 +12134,14 @@ def apply_real_lens_traced(
     # one full-grid phase-increment + np.angle pass, ~9.5% of runtime at N=4k).
     # None until computed; the launch-warning block computes it if we skipped.
     _input_tilt = None
-    if on_noncollimated != 'off':
+    if on_noncollimated == 'off':
+        # 'off' skips the MEASUREMENT (a full-grid phase pass, ~9.5 % of the
+        # runtime at N = 4096), so the record says so instead of a value.
+        _fpr.note_guard('traced:noncollimated', fired=None,
+                        disposition='off',
+                        threshold=_NONCOLLIMATED_RESID_THRESH,
+                        message='not measured: on_noncollimated=off')
+    else:
         try:
             if _carrier_W is None:
                 _input_tilt = _input_tilt_stats(E_in, wavelength, dx)
@@ -10499,6 +12150,10 @@ def apply_real_lens_traced(
                 _resid = _carrier_residual_rms(E_in, _carrier_W, wavelength, dx)
         except (ValueError, RuntimeError, FloatingPointError):
             _resid = 0.0
+        _fpr.note_guard('traced:noncollimated',
+                        fired=bool(_resid > _NONCOLLIMATED_RESID_THRESH),
+                        disposition=on_noncollimated, value=float(_resid),
+                        threshold=_NONCOLLIMATED_RESID_THRESH)
         if _resid > _NONCOLLIMATED_RESID_THRESH:
             if on_noncollimated == 'delegate':
                 # The model swap DROPS every
@@ -10614,6 +12269,10 @@ def apply_real_lens_traced(
                     f"honoured, or call apply_real_lens directly to "
                     f"make the model choice explicit.",
                     RuntimeWarning, _caller_stacklevel())
+                # census H14: the MODEL that ran is part of the record.
+                _fpr.note_resolved(model_delegated_to='apply_real_lens',
+                                   delegation_dropped=list(_dropped),
+                                   delegation_resid_rad=float(_resid))
                 # Forward the RAW ``sag_chunk_rows``,
                 # matching the four sibling amp-leg call sites -- the
                 # resolver maps the documented force-whole-grid sentinel 0 to
@@ -10860,7 +12519,7 @@ def apply_real_lens_traced(
             if fast_analytic_phase:
                 # Analytic geometric phase: per-surface sag phase
                 # screens summed locally, no ASM through glass.  On
-                # Design 51 lenses this introduces at most ~10 nm OPL
+                # Design hazel lenses this introduces at most ~10 nm OPL
                 # error (L4, F/6.8 doublet) and essentially none on
                 # slower singlets -- below the numerical noise floor
                 # of the rest of the pipeline.
@@ -10971,10 +12630,9 @@ def apply_real_lens_traced(
     # and the out-of-domain NaN threshold all stay aperture-derived, so no
     # field energy is clipped by this guard.  See
     # ``_FIT_RADIUS_BEAM_FACTOR_DEFAULT`` for the mechanism + measurements.
-    if on_aperture_beam not in ('warn', 'silent'):
-        raise ValueError(
-            "apply_real_lens_traced: on_aperture_beam must be 'warn' or "
-            f"'silent' (got {on_aperture_beam!r})")
+    # refactor 1b (census H13): can now be made FATAL; one vocabulary.
+    on_aperture_beam = _guard_policy('on_aperture_beam', on_aperture_beam,
+                                     'apply_real_lens_traced')
     _frbf = None
     if fit_radius_beam_factor is not None:
         _frbf = float(fit_radius_beam_factor)
@@ -10983,6 +12641,23 @@ def apply_real_lens_traced(
                 "apply_real_lens_traced: fit_radius_beam_factor must be a "
                 f"finite positive number or None (got "
                 f"{fit_radius_beam_factor!r})")
+    # C6_BEAM_FIT_DISC: the stationary-phase launch needs a beam-relative ray
+    # fit (its freeze kink must clear the fit disc).  Same gate as the launch
+    # itself, evaluated here because the disc is resolved below.
+    _frbf_c6 = False
+    if (_frbf is None and C6_BEAM_FIT_DISC and _pip_remap
+            and REMAP_STATIONARY_PHASE_LAUNCH and _r7_carrier_path
+            and _carrier_grad is not None and _carrier_W_fn is not None):
+        _frbf = float(_FIT_RADIUS_BEAM_FACTOR_DEFAULT)
+        _frbf_c6 = True
+    # recorded after the stationary-phase outcome is known (below): the disc
+    # is decided HERE, from the launch's gate, but the fit may then decline or
+    # be refused, and the record must say what actually happened.
+    _ray_fit_disc_rec = {
+        'factor': _frbf,
+        'source': ('C6_BEAM_FIT_DISC (stationary-phase launch gate open, no '
+                   'fit_radius_beam_factor given)' if _frbf_c6
+                   else ('caller' if _frbf is not None else None))}
     # niche D1: the beam is not always on the grid centre.  Both halves of the
     # guard (the measured radius AND the disc it sizes) are second moments /
     # discs about a POINT; referencing them to the origin makes the guard read
@@ -11020,6 +12695,25 @@ def apply_real_lens_traced(
                 f"{beam_centre!r})")
     elif isinstance(carrier, TiltedCarrier):
         _bcx, _bcy = float(carrier.x0), float(carrier.y0)
+    if on_carrier_frame not in ('error', 'warn', 'ignore'):
+        raise ValueError(
+            "apply_real_lens_traced: on_carrier_frame must be 'error', 'warn' "
+            f"or 'ignore', got {on_carrier_frame!r}.")
+    # 2026-12-05: a DECENTRED TiltedCarrier names one beam's chief ray, and
+    # this element's grid is centred on the OPTICAL AXIS, so the field's beam
+    # must sit at (x0, y0).  Refused (default) when it does not -- the mirror
+    # image of the chain's convention, where the same carrier means "the
+    # field is centred on the grid".  Scalar and undecentred carriers (the
+    # multi-beam cases) are not checked.  See _check_carrier_beam_position.
+    if isinstance(carrier, TiltedCarrier) and (carrier.x0 or carrier.y0):
+        from ..propagators.carrier import CARRIER_FRAME_FRAC_DEFAULT, _check_carrier_beam_position
+        _check_carrier_beam_position(
+            E_in, float(dx), carrier, 'axis', dy=float(dy),
+            action=on_carrier_frame,
+            frac=(CARRIER_FRAME_FRAC_DEFAULT if carrier_frame_frac is None
+                  else float(carrier_frame_frac)),
+            where='the element input', fn='apply_real_lens_traced',
+            origin=(_org_x, _org_y))
     # niche C1 item 1: a NULL decentre must NOT flip the fit branch.  Stage
     # one is the grid-pitch floor (an offset the grid cannot even represent);
     # stage two, below, is the beam-relative floor -- it needs the measured
@@ -11125,26 +12819,39 @@ def apply_real_lens_traced(
     # the build said nothing at all -- and the difference is not speed.  With
     # the evaluator ON the coarse lattice costs nothing (measured 0.000 nm rms
     # against an independent exact-sphere oracle at ray_subsample 4, 8 and 16);
-    # with it OFF the order-1 coarse->fine OPL upsample costs
-    # ``(sub*dx)^2 f''/8``, measured 3.40 / 11.63 / 44.18 nm rms (12.90 /
-    # 51.58 / 206.3 nm max) at sub = 4 / 8 / 16 on an f/7.5 singlet.  A caller
-    # who flips ``use_gpu=True`` for speed used to trade 0 nm for 11.6 nm rms
-    # in silence.
-    if (sub > 1 and _IMAP.imap_enabled(inverse_map)
-            and not _imap_domain_gate and on_undersample != 'silent'):
+    # with it OFF the coarse->fine OPL upsample (CUBIC for every input since
+    # s1-opl-upsample; it was order 1 on a collimated input, ``(sub*dx)^2
+    # f''/8``, 3.40 / 11.63 / 44.18 nm rms at sub = 4 / 8 / 16) costs
+    # ``O((sub*dx)^4)`` in the interior, while the measured totals -- 0.0031 /
+    # 0.0071 / 0.015 nm rms (0.0052 / 0.012 / 0.042 nm max) against sub = 1
+    # on the same f/7.5 singlet -- scale about as ``sub^1``: they are set by
+    # the support-edge band (the ``ray_subsample`` docstring).  A caller who
+    # flips ``use_gpu=True`` for speed
+    # used to trade 0 nm for 11.6 nm rms in silence.
+    _imap_off = bool(sub > 1 and _IMAP.imap_enabled(inverse_map)
+                     and not _imap_domain_gate)
+    _fpr.note_guard('traced:imap_evaluator_gated_off', fired=_imap_off,
+                    disposition=on_undersample, value=int(sub),
+                    threshold=1, inversion_method=inversion_method,
+                    use_gpu=bool(use_gpu))
+    if _imap_off and on_undersample != 'silent':
         _why = ('use_gpu=True' if use_gpu
                 else f'inversion_method={inversion_method!r}')
         import warnings as _imw
         _imw.warn(
             f"apply_real_lens_traced: the inverse-characteristic per-pixel "
             f"evaluator is OFF for this configuration ({_why}), so the OPL is "
-            f"reconstructed from the coarse ray lattice by an order-1 "
-            f"upsample whose error is (ray_subsample*dx)^2 * f''/8 -- measured "
-            f"11.63 nm rms / 51.58 nm max at ray_subsample=8 on an f/7.5 "
-            f"singlet, against 0.000 nm with the evaluator on, and scaling as "
-            f"ray_subsample^2.  Lower ray_subsample (1 gives 0.00035 nm "
-            f"without the evaluator), or drop the setting that gates it off, "
-            f"if that matters; pass on_undersample='silent' to suppress.",
+            f"reconstructed from the coarse ray lattice by a cubic upsample.  "
+            f"Its INTERIOR error scales as (ray_subsample*dx)^4, but the "
+            f"total is set by a band a few coarse cells wide at the support "
+            f"edge that falls only about as ray_subsample^1 -- measured "
+            f"against ray_subsample=1 on an f/7.5 singlet: 0.0031 / 0.0071 / "
+            f"0.015 nm rms (0.0052 / 0.012 / 0.042 nm max) at ray_subsample = "
+            f"4 / 8 / 16, against 0.000 nm with the evaluator on; on a lit, "
+            f"clipped edge that band is the limiting term at ray_subsample 8.  "
+            f"Lower ray_subsample (1 traces every pixel), or "
+            f"drop the setting that gates it off, if that matters; pass "
+            f"on_undersample='silent' to suppress.",
             RuntimeWarning, _caller_stacklevel())
     #: True when a fit domain must be resolved even though the resolved basis
     #: cannot apply it to its own forward fit.  Scoped to the calls that
@@ -11157,7 +12864,7 @@ def apply_real_lens_traced(
     _fit_domain_wanted = _fit_domain_basis_ok or _fit_domain_for_model
     _fit_domain_inert = []
     if not _fit_domain_basis_ok:
-        if _frbf is not None:
+        if _frbf is not None and not _frbf_c6:
             _fit_domain_inert.append(
                 f'fit_radius_beam_factor={_frbf!r} (the beam-relative ray-fit '
                 f'disc, and with it the aperture:beam cliff remedy)')
@@ -11173,6 +12880,9 @@ def apply_real_lens_traced(
                 f'DECENTRED_FIT_PREDICTOR={DECENTRED_FIT_PREDICTOR!r} (the '
                 f'niche-C11/C12 ray-fit branch selection, which chooses '
                 f'between two fit DISCS)')
+    _fpr.note_guard('traced:fit_domain_basis', fired=bool(_fit_domain_inert),
+                    disposition=on_fit_domain_basis,
+                    value=list(_fit_domain_inert), threshold=None)
     if _fit_domain_inert and on_fit_domain_basis != 'silent':
         # SCOPE, and it is narrower than it used to be.  The announcement is
         # about the FORWARD FIT only.  When the inverse-characteristic model
@@ -11215,7 +12925,8 @@ def apply_real_lens_traced(
     _beam_fit_radius_conc = None
     _w_in_beam = 0.0
     _w_in_origin = 0.0
-    if _frbf is not None or (on_aperture_beam == 'warn' and aperture is not None):
+    if _frbf is not None or (on_aperture_beam != 'ignore'
+                             and aperture is not None):
         _w_in_beam = _input_beam_amp_radius(
             E_in, dx, dy, centre=((_bcx, _bcy) if _beam_decentred else None),
             origin=(_org_x, _org_y))
@@ -11247,13 +12958,34 @@ def apply_real_lens_traced(
     # remedy is not in force, so the guard must stay reachable -- otherwise an
     # INERT ``fit_radius_beam_factor`` silences the warning about the very
     # failure it has stopped preventing.
-    if (on_aperture_beam == 'warn' and aperture is not None
+    if (aperture is not None and on_aperture_beam == 'ignore'
+            and (_beam_fit_radius is None or not _fit_domain_basis_ok)):
+        # A SILENCED guard is still recorded with its measured value (review
+        # F3).  The beam radius is measured into a LOCAL here: the block above
+        # is not entered on this path, and it also decides
+        # ``_beam_decentred``, which must not change because a record is kept.
+        _ab_w = _input_beam_amp_radius(
+            E_in, dx, dy, centre=((_bcx, _bcy) if _beam_decentred else None),
+            origin=(_org_x, _org_y))
+        _ab_ratio = (float(aperture) / (2.0 * _ab_w) if _ab_w > 0.0
+                     else None)
+        _fpr.note_guard(
+            'traced:aperture_beam',
+            fired=bool(_ab_ratio is not None
+                       and _ab_ratio > _APERTURE_BEAM_WARN_RATIO),
+            disposition=on_aperture_beam, value=_ab_ratio,
+            threshold=_APERTURE_BEAM_WARN_RATIO)
+    if (on_aperture_beam != 'ignore' and aperture is not None
             and _w_in_beam > 0.0
             and (_beam_fit_radius is None or not _fit_domain_basis_ok)):
         _ap_beam_ratio = float(aperture) / (2.0 * _w_in_beam)
+        _fpr.note_guard('traced:aperture_beam',
+                        fired=bool(_ap_beam_ratio > _APERTURE_BEAM_WARN_RATIO),
+                        disposition=on_aperture_beam, value=_ap_beam_ratio,
+                        threshold=_APERTURE_BEAM_WARN_RATIO)
         if _ap_beam_ratio > _APERTURE_BEAM_WARN_RATIO:
-            import warnings
-            warnings.warn(
+            from ..propagators.carrier import _guard_dispose
+            _guard_dispose(on_aperture_beam, 
                 f"apply_real_lens_traced: the physical aperture "
                 f"({float(aperture)*1e3:.3f} mm) is {_ap_beam_ratio:.2f}x the "
                 f"beam 1/e^2 diameter ({2e3*_w_in_beam:.3f} mm), above the "
@@ -11266,9 +12998,9 @@ def apply_real_lens_traced(
                 f"the surfaces are at the aperture edge.  Pass "
                 f"fit_radius_beam_factor=2.0 to restrict the ray-fit domain to "
                 f"the beam (no energy is vignetted by that -- only the fit "
-                f"domain changes), or on_aperture_beam='silent' to "
-                f"acknowledge.",
-                RuntimeWarning, _caller_stacklevel())
+                f"domain changes), on_aperture_beam='ignore' to "
+                f"acknowledge, or 'error' to refuse.",
+                exc=ValueError, stacklevel=None)
 
     # The RAY-fit disc.  Resolved HERE rather than at the fit site below
     # because niche C6's residual-eikonal freeze has to clear it (see
@@ -11310,8 +13042,20 @@ def apply_real_lens_traced(
     # ``carrier``-less de-chirp is the identity), and the ``_r7_carrier_path``
     # test also excludes the per-pixel ``tilt_aware_rays`` launch, which already
     # carries the input's own slope and would double-count it.
-    if (_pip_remap and REMAP_STATIONARY_PHASE_LAUNCH and _r7_carrier_path
-            and _carrier_grad is not None and _carrier_W_fn is not None):
+    #
+    # DECISION D3 (refactor 1b): the launch is an EXPLICIT, recorded keyword
+    # (``stationary_phase_launch``; ``None`` follows the module flag) and it
+    # REFUSES a multi-congruence residual.  It fits ONE smooth potential to
+    # "the" residual phase; two beams on one carrier have no single residual
+    # (their sum is a fringe), and the measured consequence was a power GAIN at
+    # the fine retrace -- two corner emitters +0.8 % at relay grid 1024 and
+    # +5.4 % at 2048, conserved with the launch off (FASTPATH report 7.4).
+    _c6_on = (bool(REMAP_STATIONARY_PHASE_LAUNCH)
+              if stationary_phase_launch is None
+              else bool(stationary_phase_launch))
+    _c6_gate = (_pip_remap and _c6_on and _r7_carrier_path
+                and _carrier_grad is not None and _carrier_W_fn is not None)
+    if _c6_gate:
         _res_w = _w_in_beam
         if not (_res_w > 0.0):
             _res_w = _input_beam_amp_radius(
@@ -11322,13 +13066,204 @@ def apply_real_lens_traced(
             E_in, _carrier_W, wavelength, dx, dy, (_bcx, _bcy), _res_w,
             stride=max(1, int(sub)), ray_fit_radius=_fit_r_about_beam,
             origin=(_org_x, _org_y))
+    # ---- D3: is the input ONE congruence?  Measured BEFORE the fitted
+    # launch is used (see ``_congruence_spectrum_check``).  ONE check at this
+    # site: the element's public ``on_multi_congruence`` (refactor 1b) and the
+    # chain's private ``_c6_congruence_policy`` both select its policy.
+    _c6_cong = None
+    _c6_cong_action = None
+    # Precedence: the module's 'off' (the fail-before era) keeps the check off
+    # everywhere; else the per-call policy a chain passes (its own
+    # on_multi_congruence mapping) wins; else this call's on_multi_congruence:
+    # 'warn' runs WITHOUT the launch (= 'c6_off'), 'ignore' skips the
+    # measurement (= 'off'), 'error' follows the module default
+    # (C6_CONGRUENCE_CHECK, shipped 'error').
+    if C6_CONGRUENCE_CHECK == 'off':
+        _c6_pol = 'off'
+    elif _c6_congruence_policy is not None:
+        _c6_pol = _c6_congruence_policy
+    elif on_multi_congruence == 'warn':
+        _c6_pol = 'c6_off'
+    elif on_multi_congruence == 'ignore':
+        _c6_pol = 'off'
+    else:
+        _c6_pol = C6_CONGRUENCE_CHECK
+    if _c6_pol not in _C6_CONGRUENCE_POLICIES:
+        raise ValueError(
+            f"the one-congruence policy must be one of "
+            f"{_C6_CONGRUENCE_POLICIES}, not {_c6_pol!r}")
+    if _resid_eik is not None and _c6_pol != 'off':
+        _c6_cong = _congruence_spectrum_check(
+            E_in, _carrier_W, _resid_eik, wavelength, dx, dy,
+            (_org_x, _org_y), _resid_eik.diag.get('w_beam', _res_w))
+        _unchecked = bool(_c6_cong) and 'not_checked' in _c6_cong
+        _multi = (_c6_cong is not None and not _unchecked
+                  and _c6_cong['second_to_main'] > float(C6_SECOND_LOBE_FRAC_MAX))
+        # review condition: a check the memory budget stopped, or one whose
+        # spectrum has fewer than C6_MIN_BINS_PER_THETA_D bins per diffraction
+        # width, is NOT a pass -- it WARNS (under every policy; 'error' does
+        # not refuse what it could not measure) and records its own verdict
+        _under = (not _unchecked and _c6_cong is not None and not _multi
+                  and _c6_cong.get('bins_per_theta_d', 99.0)
+                  < float(C6_MIN_BINS_PER_THETA_D))
+        _c6_cong_action = ('not checked (' + _c6_cong['not_checked'] + ')'
+                           if _unchecked else
+                           ('under-resolved' if _under else 'passed'))
+        if _unchecked or _under:
+            import warnings
+            warnings.warn(
+                f"{_c6_call_label or 'apply_real_lens_traced'}: the one-"
+                f"congruence check before the stationary-phase launch "
+                + ("was NOT RUN (its padded spectrum exceeds "
+                   f"C6_CHECK_RAM_BYTES = {float(C6_CHECK_RAM_BYTES):.3g} B)"
+                   if _unchecked else
+                   f"is UNDER-RESOLVED ({_c6_cong['bins_per_theta_d']:.2f} "
+                   f"spectrum bins per diffraction width, below "
+                   f"{C6_MIN_BINS_PER_THETA_D}; the padding is capped at 4 and "
+                   f"by C6_CHECK_RAM_BYTES)")
+                + "; the launch is used as if the input were one congruence, "
+                "unverified.  Raise C6_CHECK_RAM_BYTES to check it.",
+                RuntimeWarning, _caller_stacklevel())
+        if _multi:
+            # Message order (refactor 1b review condition 1c): what was
+            # MEASURED, then the possible readings -- a second beam; a field
+            # damaged upstream (GAP-FOCUS) -- then the keyword to proceed.
+            # No remedy is stated as if the reading were known: splitting
+            # the input is offered only for the second-beam reading.
+            _msg = (
+                f"{_c6_call_label or 'apply_real_lens_traced'}: the one-"
+                f"congruence check reads the input as not ONE congruence.  "
+                f"MEASURED: its angular spectrum (carrier and fitted residual "
+                f"removed) "
+                + (f"holds {_c6_cong['beyond_band_to_main']:.3f} of the main "
+                   f"lobe's power BEYOND THE CHECKED BAND (more than "
+                   f"{_c6_cong['checked_band_thd']:.0f} diffraction widths, theta_d = "
+                   f"{_c6_cong['theta_d']*1e3:.3f} mrad, from the main lobe; its angle "
+                   f"is not measured) (limit {C6_SECOND_LOBE_FRAC_MAX}"
+                   + (f"; also a second lobe {_c6_cong['second_lobe_sep_thd']:.1f} "
+                      f"diffraction widths away" if np.isfinite(
+                          _c6_cong.get('second_lobe_sep_thd', float('nan'))) else '')
+                   + ").  "
+                   if _c6_cong.get('second_lobe_beyond_band') else
+                   f"holds a second compact lobe "
+                   f"{_c6_cong['second_lobe_sep_thd']:.1f} diffraction widths "
+                   f"(theta_d = {_c6_cong['theta_d']*1e3:.3f} mrad) from the main "
+                   f"one, holding {_c6_cong['second_to_main']:.3f} of the main "
+                   f"lobe's power (limit {C6_SECOND_LOBE_FRAC_MAX}; "
+                   f"{_c6_cong['n_resolved_lobes']} such lobes).  ")
+                + f"Fraction of the de-chirped field's spectral power outside "
+                f"the main lobe: "
+                f"{_c6_cong['residual_power_outside_main_lobe']:.3f}.  "
+                + "POSSIBLE READINGS, in this order.  (1) A SECOND BEAM: the "
+                "input holds several congruences (emitters / DOE orders); "
+                "the stationary-phase launch steers every ray by ONE fitted "
+                "direction field and is wrong for such an input.  Only if "
+                "the input really holds several beams: propagate each "
+                "(emitter x order) in its own call "
+                "(propagate_traced_carrier_chain_multi).  (2) A FIELD DAMAGED "
+                "UPSTREAM: one beam whose field is already wrong when it "
+                "reaches this element can read as a second lobe -- in "
+                "particular, " + (
+                    "since this call is a chain group, "
+                    if _c6_call_label else "inside a chain, ")
+                + "a FOCUS INSIDE THE PRECEDING GAP with an aberrated beam "
+                "(open defect GAP-FOCUS: the chain's carrier -> exact step "
+                "-> carrier split across a focus assumes a compact focus; "
+                "on two-singlet relays the field handed to the second "
+                "singlet was 0.22-0.88 off in field relative L2 against an "
+                "exact reference, and this check read it as a second lobe "
+                "3.8-4.9 diffraction widths out holding 0.07-0.10 of the "
+                "main lobe).  Splitting does not help there, and the library "
+                "has no remedy for it yet.  "
+                + "(This check catches displaced beams of >= ~3 % power; it "
+                "does NOT catch a second congruence differing only in "
+                "curvature, beams below ~2-3 % power, or pairs closer than "
+                "~1.5-2.6 theta_d.)  "
+                + ("The launch was SWITCHED OFF for this call."
+                   if _c6_pol == 'c6_off' else
+                   "To proceed AT YOUR OWN RISK (the answer is not verified "
+                   "under either reading): on_multi_congruence='warn' -- on "
+                   "the chain when this call is a chain group, which also "
+                   "turns the chain's own multi-congruence refusals into "
+                   "warnings -- or "
+                   "lumenairy.elements._lens_traced.C6_CONGRUENCE_CHECK="
+                   "'c6_off' runs this call with the launch off."))
+            _c6_cong_action = {'error': 'refused (error)',
+                               'c6_off': 'c6_off'}.get(
+                _c6_pol, 'recorded (multi-congruence)')
+        _c6_cong = dict(_c6_cong or {}, action=_c6_cong_action,
+                        policy=_c6_pol, call=_c6_call_label)
+        # recorded BEFORE the refusal is raised, so a refused call's record
+        # still carries the measured quantity
+        _note_resolved(c6_congruence=_c6_cong)
+        _note_guard('C6_CONGRUENCE_CHECK',
+                    fired=(None if (_unchecked or _under) else bool(_multi)),
+                    disposition=_c6_pol,
+                    value=_c6_cong.get('second_to_main'),
+                    threshold=float(C6_SECOND_LOBE_FRAC_MAX),
+                    message=(_msg if _multi else None))
+        if _remap_launch_out is not None:
+            _remap_launch_out['c6_congruence'] = dict(_c6_cong)
+        if _multi and _c6_pol == 'error':
+            # record what the call had decided before refusing (review B7):
+            # the disc and the launch, so a refused call's record is complete
+            if _frbf_c6:
+                _ray_fit_disc_rec['c6_outcome'] = (
+                    'call refused by the one-congruence check')
+            _note_resolved(ray_fit_disc=_ray_fit_disc_rec,
+                           c6_launch={'engaged': False,
+                                      'refused': 'one-congruence check'})
+            if _remap_launch_out is not None:
+                _remap_launch_out['ray_fit_disc'] = dict(_ray_fit_disc_rec)
+                _remap_launch_out['engaged'] = False
+            raise ValueError(_msg)
+        if _multi and _c6_pol == 'c6_off':
+            import warnings
+            warnings.warn(_msg, RuntimeWarning, _caller_stacklevel())
+            _resid_eik = None
+            _note_resolved(stationary_phase_launch_disengaged=True)
+    else:
+        # The check did not run: record the policy it WOULD have run under
+        # and why it did not (review condition 8 of refactor 1b), so every
+        # call's record states the resolved policy, not only the calls on
+        # which the check ran.
+        if _c6_pol == 'off':
+            _c6_why = 'policy off'
+        elif not _c6_gate:
+            _c6_why = 'stationary-phase launch not engaged: ' + (
+                "preserve_input_phase is not 'remap'" if not _pip_remap else
+                'launch switched off' if not _c6_on else
+                'per-pixel tilt-aware ray launch' if (
+                    _carrier_W is not None and _tilt_aware_launch) else
+                'no engaged carrier')
+        else:
+            _c6_why = 'the residual-eikonal fit declined'
+        _note_resolved(c6_congruence={
+            'action': f'not checked ({_c6_why})', 'policy': _c6_pol,
+            'call': _c6_call_label})
+    _note_resolved(stationary_phase_launch_effective=(_resid_eik is not None))
+    if _frbf_c6:
+        _ray_fit_disc_rec['c6_outcome'] = (
+            'launch used' if _resid_eik is not None
+            else ('launch refused by the one-congruence check, disc kept'
+                  if _c6_cong_action == 'c6_off'
+                  else 'fit declined, disc kept'))
+    _note_resolved(ray_fit_disc=_ray_fit_disc_rec)
     if _remap_launch_out is not None:
+        _remap_launch_out['ray_fit_disc'] = dict(_ray_fit_disc_rec)
         _remap_launch_out.update(
             {'engaged': _resid_eik is not None,
              'flag': bool(REMAP_STATIONARY_PHASE_LAUNCH),
              'remap': bool(_pip_remap)})
         if _resid_eik is not None:
             _remap_launch_out.update(_resid_eik.diag)
+    _note_resolved(c6_launch={
+        'engaged': _resid_eik is not None,
+        'slope_span': (None if _resid_eik is None
+                       else _resid_eik.diag.get('slope_span')),
+        'stride': (None if _resid_eik is None
+                   else _resid_eik.diag.get('stride')),
+        'span_filter_on': bool(RESID_SLOPE_SPAN_STRIDE)})
 
     # ----- Subsampling guardrail --------------------------------------
     # The Newton-inversion step builds a cubic-spline interpolant of the
@@ -11362,6 +13297,11 @@ def apply_real_lens_traced(
                 _ap_label = 'launch diameter (grid extent)'
         coarse_dx = dx * sub
         n_coarse_across = ap_diameter / coarse_dx if coarse_dx > 0 else 0
+        _fpr.note_guard(
+            'traced:coarse_samples_per_aperture',
+            fired=bool(n_coarse_across < min_coarse_samples_per_aperture),
+            disposition=on_undersample, value=float(n_coarse_across),
+            threshold=min_coarse_samples_per_aperture)
         if n_coarse_across < min_coarse_samples_per_aperture:
             # Compute the largest sub that *would* be safe so the
             # error message gives the user an actionable number.
@@ -11564,7 +13504,7 @@ def apply_real_lens_traced(
     # imprinted a spurious -k0*W on the field, cancelling the input
     # divergence the wave model correctly carried: every diverging-input
     # trace collapsed to the COLLIMATED focal plane f and the true image
-    # at z_img smeared by NA_exit*(z_img - f) (production exp22: energy
+    # at z_img smeared by NA_exit*(z_img - f) (production study52: energy
     # over +/-1.8 mm, EE(100um) = 0.9% -- reproduced to the digit; with
     # this term EE(100um) = 0.999 across the R_in = 300/150/100 mm scan
     # and per-group relay chains, no change for collimated input).
@@ -11622,7 +13562,7 @@ def apply_real_lens_traced(
     # beam is invariant under that swap, which is why it survived; on an
     # asymmetric one the two readings exchange outright (measured on a biconic:
     # 0.0338 reported against 0.0684 true, and 0.0669 against 0.0340).  Design
-    # 121's last group reported ``na_exit`` 0.3633 where the transpose-immune
+    # willow's last group reported ``na_exit`` 0.3633 where the transpose-immune
     # value is 0.2912 -- 25 % overstated -- and ``_exit_na_out`` feeds the
     # chain's ``on_tilt_exact_grid`` routing, so this was not merely cosmetic.
     _amp = np.abs(E_in)[np.ix_(_ray_iy, _ray_ix)].T    # (x, y): x-major ravel
@@ -11698,7 +13638,7 @@ def apply_real_lens_traced(
         # here reads it back, so no default behaviour depends on it.  The
         # chain's tilted-leg guard (``on_tilt_exact_grid``) uses it because
         # its own ``na_exit`` is the CHAIN's paraxial ``w_in/|R_out|``, which
-        # on design 121 reads 0.4053 against this measurement's 0.4780 -- so
+        # on design willow reads 0.4053 against this measurement's 0.4780 -- so
         # the guard used to stay silent on a leg the element itself calls
         # under-sampled.  The power fraction is what makes the refusal
         # calibratable: the marginal ray is at the e^-4 AMPLITUDE contour
@@ -11731,6 +13671,16 @@ def apply_real_lens_traced(
                     float(_wgt[float(n_exit) * _na_all > _na_ny].sum()) / _wtot
                     if _wtot > 0.0 else 0.0),
                 'n_rays': int(final.alive.sum())})
+        _fpr.note_guard(
+            'traced:exit_na_undersampled',
+            fired=bool(_na_guard > 0
+                       and _dx_eff > wavelength / (2.0 * _na_guard)),
+            disposition=('warn' if on_undersample == 'error'
+                         else on_undersample),
+            value=float(_na_guard),
+            threshold=(float(wavelength / (2.0 * _dx_eff))
+                       if _dx_eff > 0 else None),
+            dx=float(_dx_eff))
         if _na_guard > 0 and _dx_eff > wavelength / (2.0 * _na_guard):
             _dx_need = wavelength / (2.0 * _na_guard)
             if on_undersample != 'silent':
@@ -11814,6 +13764,10 @@ def apply_real_lens_traced(
                     f"squares drops dead samples), or widen the prescription's "
                     f"semi_diameter / aperture_diameter.")
             _n_fill = int(_spline_fill_mask.sum())
+            _fpr.note_guard('traced:spline_vignetted_nodes',
+                            fired=bool(_n_fill), disposition=on_undersample,
+                            value=_n_fill, threshold=0,
+                            n_launch=int(alive_grid.size))
             if _n_fill and on_undersample != 'silent':
                 import warnings as _warnings
                 _warnings.warn(
@@ -11841,6 +13795,10 @@ def apply_real_lens_traced(
                 _dead_count = _dead_count & (
                     Xs_in ** 2 + Ys_in ** 2 <= (0.5 * float(aperture)) ** 2)
             _n_dead = int(_dead_count.sum())
+            _fpr.note_guard('traced:vignetted_launch_rays',
+                            fired=bool(_n_dead), disposition=on_undersample,
+                            value=_n_dead, threshold=0,
+                            n_launch=int(alive_grid.size))
             if _n_dead and on_undersample != 'silent':
                 import warnings as _warnings
                 _warnings.warn(
@@ -11865,7 +13823,7 @@ def apply_real_lens_traced(
     # ---- physics, so the removed constant is RE-APPLIED at assembly.
     #
     # The subtraction has to happen: ``opl_grid`` is an ABSOLUTE optical path
-    # (metres -- 1e-2 for a design-121 group) whose interesting variation
+    # (metres -- 1e-2 for a design-willow group) whose interesting variation
     # across the beam is 1e-8..1e-9, so fitting the raw values with a
     # Chebyshev / spline would spend the whole double-precision mantissa on a
     # constant.  The constant must then be PUT BACK: every branch below
@@ -11889,8 +13847,8 @@ def apply_real_lens_traced(
     #                                                    group)
     #
     # so the element silently subtracted a pure TILT-QUADRATIC piston from the
-    # chief ray of every tilted congruence.  Measured on design 121's first
-    # post-DOE group (``validation/repro_traced_carrier_121/tqopl_mechanism.py``)
+    # chief ray of every tilted congruence.  Measured on design willow's first
+    # post-DOE group (``validation/repro_traced_carrier_willow/tqopl_mechanism.py``)
     # ``-k0 * [Lam_theta(0) - Lam_0(0)]`` reproduces the observed chief-ray
     # piston deficit to 1e-5 RELATIVE over a 66x span in tilt -- i.e. it is the
     # whole of the 4.8 %/group deficit
@@ -11899,7 +13857,7 @@ def apply_real_lens_traced(
     # because it is a missing TERM.
     #
     # Precision of the re-application: ``k0 * Lam(0)`` is ~5e+04 rad for a
-    # design-121 group, so the phasor carries ~1e-11 rad of round-off -- seven
+    # design-willow group, so the phasor carries ~1e-11 rad of round-off -- seven
     # decades under the lambda/100 = 6.3e-02 rad bar the consumers state, and
     # the SMALL ``k0 * opl_map`` keeps its own full precision because the two
     # are combined by a phasor MULTIPLY, never by adding the constant back into
@@ -11942,13 +13900,36 @@ def apply_real_lens_traced(
         x_out_grid, y_out_grid, _amp, xs_in, aperture, dx, sub,
         want_halo=bool(_ray_density and RAY_DENSITY_HALO_CHECK != 'silent'),
         want_bound=bool(REMAP_INVERSE_SUPPORT_BOUND and _ray_density))
+    # ---- 2026-12-05 (audit D1): the OUTPUT SUPPORT is where the rays went --
+    # The inverse-characteristic model is fitted on the RESTRICTED sample set
+    # (the fit disc that protects the polynomial from marginal rays), so its
+    # landing hull -- and with it the pixels it may be asked about -- ended at
+    # the fit disc: beyond ~2 beam radii the output was ZERO whenever a
+    # carrier or fit_radius_beam_factor restricted the fit (focal wings up to
+    # 18.5 dB high, power and enclosed energy unchanged).  The support the
+    # element emits must be the support of the TRACED rays, independent of the
+    # fit domain: kept here (pre-restriction, stop-passing) for the ring fill
+    # at the inverse-map sites, which evaluates the element's own Newton
+    # inversion -- the path every ray_subsample=1 call uses -- on the pixels
+    # inside this hull but outside the model's domain.  (The inversion is a
+    # Newton on a bicubic spline of THESE arrays, independent of newton_fit.)
+    _xo_full = np.array(x_out_grid, dtype=np.float64, copy=True)
+    _yo_full = np.array(y_out_grid, dtype=np.float64, copy=True)
+    _op_full = np.array(opl_grid, dtype=np.float64, copy=True)
+    _full_ok = np.isfinite(_xo_full) & np.isfinite(_yo_full)
+    if aperture is not None:
+        _full_ok &= _rd_stop_passes(xs_in[None, :], xs_in[:, None], aperture)
+    _full_hull = (_TracedExitSupport.half_planes(_xo_full[_full_ok],
+                                                 _yo_full[_full_ok])
+                  if int(_full_ok.sum()) >= 3 else None)
+    del _full_ok
     # ---- niche C15 (S6.5b, REFUTED -- kept as a note, not as code) --------
     # The obvious cure for the remaining ``newton_fit`` coupling was to build
     # the inverse-characteristic model from THESE arrays -- the pre-restriction
     # landings, the same ones ``from_landings`` is handed -- unweighted, so its
     # sample set is the traced rays and nothing the basis can reach.  It was
     # implemented and MEASURED, and the model's own G8 refused it: on design
-    # 121's fixture the unweighted launch-square fit reads 4.5257e-01 waves of
+    # willow's fixture the unweighted launch-square fit reads 4.5257e-01 waves of
     # held-out OPL error inside the beam against the restricted model's
     # 1.9965e-05, i.e. 4.4 decades worse and 2.3e+04x outside parity.  A
     # degree-14 exit-coordinate fit cannot span a launch square that reaches
@@ -12010,7 +13991,7 @@ def apply_real_lens_traced(
     # D7 (2026-07-29): an off-centre disc also needs MORE TERMS.  Its radius is
     # the same but it sits over aperture out to ``|c| + r``, where the map is
     # more aberrated, so a total-degree-6 fit is 14x worse there than the
-    # concentric one (design 121 last group, measured).  ``_fit_poly_order``
+    # concentric one (design willow last group, measured).  ``_fit_poly_order``
     # raises the order on exactly the weighted branch below and nowhere else,
     # so the concentric path is byte-identical.  See
     # ``_DECENTRED_FIT_POLY_ORDER``.
@@ -12030,6 +14011,103 @@ def apply_real_lens_traced(
     # is byte-identical by construction rather than by re-derivation.
     _imap_xo = _imap_yo = _imap_op = None
     _imap_weights = None
+    # Refactor 1b, fit-residual guard.  ``_pf_pending`` holds the FORWARD
+    # fit's verdict while the decision waits for the inverse map's (see the
+    # guard site and ``_pf_judge`` after the inverse-map build).
+    _pf_pending = None
+    # The verdict of the map the call consumes (forward fit or inverse map),
+    # for the one explicit ``resolved['fit_route']`` record written once the
+    # route is final (record only; nothing reads it back).
+    _fr_verdict = None
+
+    def _pf_forward_msg(fwd):
+        return (f"apply_real_lens_traced: the polynomial ray-map fit misses "
+                f"the traced rays where the beam is: intensity-weighted OPL "
+                f"residual {fwd['value']['opl_rms_waves']:.4f} waves rms "
+                f"(tolerance {POLY_FIT_OPL_TOL_WAVES}), exit-position residual "
+                f"{fwd['value']['pos_rms_px']:.3f} px rms (tolerance "
+                f"{POLY_FIT_POS_TOL_PX}).  ")
+
+    def _pf_dispose_forward(fwd, consumed=None, extra=None):
+        """Record the forward fit's verdict and warn / refuse per its action.
+        The 'spline' swap itself is done by the caller (it rebinds this
+        function's locals); this only announces it."""
+        nonlocal _fr_verdict
+        if fwd is None:
+            return
+        _fr_verdict = fwd
+        import warnings
+        _fpr.note_guard(
+            'traced:poly_fit_residual', fired=fwd['fired'],
+            disposition=fwd['action'], value=dict(fwd['value']),
+            threshold={'opl_rms_waves': POLY_FIT_OPL_TOL_WAVES,
+                       'pos_rms_px': POLY_FIT_POS_TOL_PX},
+            policy=on_poly_fit_residual, judged_model=fwd['model'],
+            consumed_model=(fwd['model'] if consumed is None else consumed),
+            unlive_illuminated_nodes=fwd['unlive_illuminated_nodes'],
+            fit_disc_masked_illuminated_nodes=fwd[
+                'fit_disc_masked_illuminated_nodes'], **(extra or {}))
+        act = fwd['action']
+        if act == 'spline':
+            # An EXPLICIT newton_fit='polynomial' may be overridden by the
+            # default fit policy, but never quietly: say so, and name the
+            # keywords that keep or refuse it (1b G2 follow-up).
+            _explicit = (_newton_fit_requested == 'polynomial')
+            warnings.warn(
+                _pf_forward_msg(fwd)
+                + ("YOUR EXPLICIT newton_fit='polynomial' WAS OVERRIDDEN.  "
+                   "Rebuilt with newton_fit='spline' for this call by "
+                   f"on_poly_fit_residual={on_poly_fit_residual!r}.  To keep "
+                   "the polynomial pass on_poly_fit_residual='ignore' "
+                   "(silently) or 'warn' (with this measurement); 'error' "
+                   "refuses the call instead."
+                   if _explicit else
+                   "Rebuilt with newton_fit='spline' for this call "
+                   f"(on_poly_fit_residual={on_poly_fit_residual!r}; 'warn' "
+                   "keeps the polynomial)."),
+                RuntimeWarning, _caller_stacklevel())
+            _fpr.note_resolved(newton_fit_after_fit_check='spline')
+            if _explicit:
+                _fpr.note_resolved(explicit_newton_fit_overridden=True)
+        elif act == 'error':
+            _why = (
+                f"The spline fallback is NOT valid here: "
+                f"{fwd['unlive_illuminated_nodes']} launch nodes under the "
+                f"beam carry no traced value (vignetted or TIR'd), and the "
+                f"spline would interpolate a fill there, not physics.  "
+                f"Remedies: a higher newton_poly_order, "
+                f"fit_radius_beam_factor, widen the vignetting semi_diameter, "
+                f"or on_poly_fit_residual='warn' to accept the polynomial."
+                if on_poly_fit_residual in ('auto', 'spline') else
+                "Pass on_poly_fit_residual='auto' (spline fallback where "
+                "valid) or newton_fit='spline'.")
+            raise ValueError(_pf_forward_msg(fwd) + _why)
+        elif act == 'warn':
+            warnings.warn(
+                _pf_forward_msg(fwd) + "Kept (on_poly_fit_residual='warn').  "
+                "Remedies: newton_fit='spline', a higher newton_poly_order, "
+                "or fit_radius_beam_factor.", RuntimeWarning,
+                _caller_stacklevel())
+
+    def _pf_spline_arrays(xg, yg, og, ixo, iyo, iop):
+        """The spline fallback's forward arrays: the FULL traced map (every
+        alive ray, as an explicit newton_fit='spline' call reads it -- a
+        ray-fit disc is never applied to a spline's forward arrays), dead
+        nodes nearest-live filled for FITPACK.  The inverse-characteristic
+        model keeps the RESTRICTED sample set it would have read on the
+        polynomial basis, through its own copies.  Returns ``(x, y, opl,
+        fill_mask, imap_x, imap_y, imap_opl)``."""
+        if ixo is None:
+            ixo, iyo, iop = xg, yg, og
+        xg = np.array(_xo_full, copy=True)
+        yg = np.array(_yo_full, copy=True)
+        og = np.array(_op_full, copy=True)
+        fill = None
+        live = np.isfinite(xg) & np.isfinite(yg) & np.isfinite(og)
+        if not live.all():
+            xg, yg, og, fill = _fill_dead_launch_nodes(xg, yg, og, live)
+        return xg, yg, og, fill, ixo, iyo, iop
+
     # ``_fit_r_geom`` / ``_fit_r_max`` were resolved at the launch-radius site
     # above (niche C6's freeze circle has to clear them); the restriction they
     # drive is applied here, unchanged.
@@ -12138,7 +14216,7 @@ def apply_real_lens_traced(
                     # ``(I - Pi)(W - W_q) == (I - Pi)(W - tails[oc])``, one
                     # more score of the same kind.  The model is used only
                     # while that gap is below the residuals it would rank; on
-                    # design 121 it never is (S3.4 of the C12 audit), so the
+                    # design willow it never is (S3.4 of the C12 audit), so the
                     # predictor falls back to the MEASURED pair there.
                     _m_conc, _m_off = _s_conc, _s_off
                     _resolved = False
@@ -12262,23 +14340,28 @@ def apply_real_lens_traced(
                 _imap_xo = np.where(_fit_disc, x_out_grid, np.nan)
                 _imap_yo = np.where(_fit_disc, y_out_grid, np.nan)
                 _imap_op = np.where(_fit_disc, opl_grid, np.nan)
-        elif _beam_fit_radius is not None and on_aperture_beam == 'warn':
-            import warnings
-            warnings.warn(
-                f"apply_real_lens_traced: fit_radius_beam_factor would "
-                f"restrict the ray-fit domain to "
-                f"{_fit_why}, which holds only "
-                f"{int(_fit_disc.sum())} coarse ray samples (< "
-                f"{_CARRIER_FIT_MIN_SAMPLES} needed to constrain the "
-                f"order-{int(newton_poly_order)} fit).  The restriction is "
-                f"ABANDONED and the full launch domain is fitted, so the "
-                f"aperture:beam cliff guard is NOT active on this call.  "
-                f"Lower ray_subsample (currently {int(ray_subsample)}) or "
-                f"raise fit_radius_beam_factor"
-                + (f" (the beam is {np.hypot(_bcx, _bcy) * 1e3:.4f} mm off "
-                   f"the grid centre, so the disc that must hold it sits off "
-                   f"axis too)" if _off_branch else "") + ".",
-                RuntimeWarning, _caller_stacklevel())
+        elif _beam_fit_radius is not None:
+            _fpr.note_guard('traced:fit_restriction_abandoned', fired=True,
+                            disposition=on_aperture_beam,
+                            value=int(_fit_disc.sum()),
+                            threshold=_CARRIER_FIT_MIN_SAMPLES)
+            if on_aperture_beam != 'ignore':
+                import warnings
+                warnings.warn(
+                    f"apply_real_lens_traced: fit_radius_beam_factor would "
+                    f"restrict the ray-fit domain to "
+                    f"{_fit_why}, which holds only "
+                    f"{int(_fit_disc.sum())} coarse ray samples (< "
+                    f"{_CARRIER_FIT_MIN_SAMPLES} needed to constrain the "
+                    f"order-{int(newton_poly_order)} fit).  The restriction is "
+                    f"ABANDONED and the full launch domain is fitted, so the "
+                    f"aperture:beam cliff guard is NOT active on this call.  "
+                    f"Lower ray_subsample (currently {int(ray_subsample)}) or "
+                    f"raise fit_radius_beam_factor"
+                    + (f" (the beam is {np.hypot(_bcx, _bcy) * 1e3:.4f} mm "
+                       f"off the grid centre, so the disc that must hold it "
+                       f"sits off axis too)" if _off_branch else "") + ".",
+                    RuntimeWarning, _caller_stacklevel())
 
     # T-P2 (audit perf): optional DIRECT inverse-map fit.  Instead of Newton-
     # inverting the forward map per output pixel, fit ``opl`` as a smooth
@@ -12457,7 +14540,100 @@ def apply_real_lens_traced(
         So = _Cheb2DEvaluator(_xs_xp, _xs_xp, _opl_xp,
                                order=_fit_poly_order, xp=_xp,
                                weights=_fit_weights, **_bkw)
-    elif newton_fit == 'spline':
+        # ---- MEASURE the polynomial fit where the light is ----------------
+        # (2026-12-04, fix/fastpath-field-curvature; per-call guard since
+        # refactor 1b.)  The global Chebyshev fit is built over the launch
+        # box; a beam that is small and decentred in that box (a tilted order
+        # close to focus, e.g. through the last window of a relay) can be
+        # fitted badly where it actually is while the fit looks fine
+        # elsewhere.  The traced samples are in hand, so the residual is
+        # measured -- intensity-weighted over the launch samples the beam
+        # illuminates -- and acted on per ``on_poly_fit_residual``.
+        _pf_diag = None
+        if _xp is np:
+            _pf_diag = _poly_fit_residual(
+                Sx, Sy, So, xs_in, x_out_grid, y_out_grid, opl_grid, E_in,
+                dx, dy, N, _org_x, _org_y, wavelength)
+            if _remap_launch_out is not None:
+                _remap_launch_out['poly_fit_residual'] = (
+                    None if _pf_diag is None else dict(_pf_diag))
+            _pf_bad = (_pf_diag is not None
+                       and (_pf_diag['opl_rms_waves'] > POLY_FIT_OPL_TOL_WAVES
+                            or _pf_diag['pos_rms_px'] > POLY_FIT_POS_TOL_PX))
+            _pf_action = 'none'
+            _pf_unlive = None
+            _pf_disc_masked = None
+            if _pf_bad and on_poly_fit_residual != 'ignore':
+                # Is the spline a valid remedy here?  It interpolates the
+                # lattice exactly, so it is valid wherever the lattice holds
+                # TRACED values under the beam.  A dead (vignetted / TIR'd)
+                # node inside the illuminated set would be filled from a
+                # neighbour for the spline -- a fill, not physics -- so there
+                # the fallback refuses.  A node the polynomial's ray-fit disc
+                # masked is NOT dead: its ray was traced, and the spline reads
+                # the FULL traced map (``_xo_full``), exactly as an explicit
+                # newton_fit='spline' call does, where the disc is never
+                # applied to the forward arrays.  (Counting those nodes as dead
+                # refused calls whose every illuminated node had a traced ray
+                # -- 95 to 996 masked nodes and none dead on the covering-
+                # array, dx-flatness and grid-origin fixtures.)  (The "all-zero
+                # spline past the aperture:beam cliff" came from NaN-masked
+                # data, which the fill removes: MEASURED on the b4 fixture with
+                # the aperture at 1.56x / 3.1x / 4.7x / 6.3x the beam, the
+                # spline lands at field relative L2 5.9e-5 / 1.1e-5 / 1.4e-6 /
+                # 1.3e-7 of the beam-restricted order-14 fit, while the
+                # unrestricted polynomial is at 1.4.)
+                _pf_illum, _ = _illuminated_launch_nodes(
+                    xs_in, E_in, dx, dy, N, _org_x, _org_y)
+                _pf_live = (np.isfinite(_xo_full) & np.isfinite(_yo_full)
+                            & np.isfinite(_op_full))
+                _pf_unlive = int((_pf_illum & ~_pf_live).sum())
+                _pf_disc_masked = int((_pf_illum & _pf_live & ~(
+                    np.isfinite(x_out_grid) & np.isfinite(y_out_grid)
+                    & np.isfinite(opl_grid))).sum())
+                _pf_spline_ok = _pf_unlive == 0
+                if on_poly_fit_residual in ('auto', 'spline'):
+                    _pf_action = 'spline' if _pf_spline_ok else 'error'
+                else:
+                    _pf_action = on_poly_fit_residual       # 'error' / 'warn'
+            elif _pf_bad:
+                _pf_action = 'ignore'
+            _pf_forward = None if _pf_diag is None else {
+                'model': 'forward_polynomial', 'value': dict(_pf_diag),
+                'fired': bool(_pf_bad), 'action': _pf_action,
+                'unlive_illuminated_nodes': _pf_unlive,
+                'fit_disc_masked_illuminated_nodes': _pf_disc_masked}
+            # THE MAP THE CALL WILL CONSUME (coordinator rule, refactor 1b).
+            # On the inverse-characteristic route the OPL, the entrance point
+            # and det J come from the inverse map (its ring from a spline of
+            # the full traced map), so the forward polynomial's residual says
+            # nothing about the returned field there -- MEASURED on a stigmatic
+            # NA 0.20 singlet: the polynomial misses by 6.63 waves rms while
+            # the inverse-map route lands 2.6e-5 rad from the exact sphere,
+            # and swapping in the spline up front made the inverse map refuse
+            # (G8, spline incumbent) and returned 1.57e-2 rad.  So on that
+            # route the decision WAITS for the inverse map's verdict
+            # (``_pf_judge_consumed`` below): if it engages, IT is judged
+            # (G8's absolute off-lattice errors against these tolerances); if
+            # it refuses, the forward fit is consumed and the action decided
+            # here is applied there.
+            if (_pf_diag is not None and _IMAP.imap_enabled(inverse_map)
+                    and _imap_domain_gate):
+                _pf_pending = _pf_forward
+            else:
+                _pf_dispose_forward(_pf_forward)
+                if _remap_launch_out is not None and _pf_forward is not None:
+                    _remap_launch_out['poly_fit_judged'] = {
+                        'model': 'forward_polynomial',
+                        'value': dict(_pf_forward['value']),
+                        'action': _pf_forward['action']}
+                if _pf_forward is not None and _pf_forward['action'] == 'spline':
+                    newton_fit = 'spline'
+                    (x_out_grid, y_out_grid, opl_grid, _spline_fill_mask,
+                     _imap_xo, _imap_yo, _imap_op) = _pf_spline_arrays(
+                        x_out_grid, y_out_grid, opl_grid, _imap_xo, _imap_yo,
+                        _imap_op)
+    if newton_fit == 'spline':
         try:
             from scipy.interpolate import RectBivariateSpline
         except ImportError:
@@ -12467,10 +14643,194 @@ def apply_real_lens_traced(
         Sx = RectBivariateSpline(xs_in, xs_in, x_out_grid, kx=3, ky=3)
         Sy = RectBivariateSpline(xs_in, xs_in, y_out_grid, kx=3, ky=3)
         So = RectBivariateSpline(xs_in, xs_in, opl_grid, kx=3, ky=3)
-    else:
+        if (_newton_xp is np and _pf_pending is None and _IMAP.imap_enabled(
+                inverse_map) and _imap_domain_gate):
+            # An EXPLICIT spline on the inverse-map route: the spline
+            # interpolates every launch node (residual 0 there by
+            # construction), and if the inverse map engages it -- not the
+            # spline -- is consumed and judged after the build.
+            _pf_pending = {
+                'model': 'forward_spline',
+                'value': {'opl_rms_waves': 0.0, 'pos_rms_px': 0.0,
+                          'n_samples': int(np.isfinite(opl_grid).sum())},
+                'fired': False, 'action': 'none',
+                'unlive_illuminated_nodes': None,
+                'fit_disc_masked_illuminated_nodes': None}
+    elif newton_fit != 'polynomial':
         raise ValueError(
             f"newton_fit must be 'spline' or 'polynomial', "
             f"got {newton_fit!r}")
+
+    # ---- 2026-12-05: the FORWARD path's ring (audit D1's other half) -------
+    # A hard-masked fit disc (the concentric ``fit_radius_beam_factor`` /
+    # carrier restriction) leaves the polynomial with data only on the rays
+    # launched inside the disc, yet its Newton is asked about every exit pixel
+    # the traced rays reach.  Beyond the disc's image the polynomial is an
+    # EXTRAPOLATION, and once the launch is not radially symmetric (the niche-
+    # C6 stationary-phase launch steers every ray by grad(a_fit)) Newton stops
+    # converging there and the pixel keeps its last iterate -- a wrong entrance
+    # point that ``ray_density`` and the residual remap hand the BEAM'S OWN
+    # amplitude.  Measured on an N-BK7 plate 2 mm after an f = 8 mm singlet
+    # (f/5): 62 % of coarse pixels unconverged, a ghost up to 3.5x the true peak
+    # at 1.5-2.5 input beam radii, field error 0.116 (ray_subsample 4,
+    # inverse_map=False) / 0.215 (ray_subsample 1) against the exact slab,
+    # while the inverse-characteristic path -- which fills exactly this band
+    # from the traced map (``_imap_ring_fill``) -- reads 2.71e-3.  The forward
+    # path gets the same fill: exit points inside the TRACED landing hull (+
+    # the C8 plateau) but outside the hull of the fit's own samples take the
+    # entrance point, OPL and det J of ``_ring_inverse`` (Newton on a spline of
+    # the full traced map); points it cannot place carry no light.  Applied to
+    # the forward Newton's two consumers (the OPL map and the ray-density
+    # amplitude), never inside ``_invert_newton`` itself, so the process pool
+    # and the serial closure stay identical and the inverse map's parity arm
+    # (G8's incumbent) is untouched.  Empty -- and the call byte-identical --
+    # when nothing restricted the samples (no disc, the off-centre WEIGHTED
+    # restriction, or a spline fit).
+    #
+    # With it, the same plate: 3.36e-3 at ray_subsample 4 and 1, the off-beam
+    # |E| error 3.5e-4 of peak (the spline-of-traced-map reference reads
+    # 3.5e-4 too).  Pixels beyond the traced hull's plateau (and outside the
+    # disc image) get no light, as on the inverse-map path.  COST, measured at
+    # ray_subsample 1 on the N = 1536 unit-test fixture: 59 s -> 85 s per call
+    # (the ring inverse on ~470k ring pixels, computed once and shared by the
+    # two consumers; the hull tests use exact radial certificates,
+    # ``_hull_within``).  ``ray_subsample`` > 1 pays it on the coarse lattice
+    # only.  ``REMAP_FORWARD_RING_FILL = False`` is the fail-before.
+    _fwd_ring_hull = None
+    _full_hull_c = None
+    _fwd_ring_sign = 0.0
+    # NOT gated on the Newton backend: the ring is solved on the HOST from the
+    # traced-map spline (``_ring_inverse``, SciPy) whatever ``use_gpu`` says,
+    # and the hulls are host arrays too.  Gating it on ``_newton_xp is np``
+    # (as first shipped) brought the ghost back silently under use_gpu=True --
+    # CPU and GPU disagreeing with no message (review 2026-12-05).  The only
+    # device quantity read here is the fitted map's det J at one node, copied
+    # to the host below.
+    if (REMAP_FORWARD_RING_FILL and newton_fit == 'polynomial'
+            and _full_hull is not None):
+        _rs_ok = np.isfinite(x_out_grid) & np.isfinite(y_out_grid)
+        _fl_ok = np.isfinite(_xo_full) & np.isfinite(_yo_full)
+        if bool((_fl_ok & ~_rs_ok).any()) and int(_rs_ok.sum()) >= 3:
+            # each hull carries an interior point (the mean of its own
+            # samples, a convex combination) for ``_hull_within``
+            _fwd_ring_hull = (*_TracedExitSupport.half_planes(
+                x_out_grid[_rs_ok], y_out_grid[_rs_ok]),
+                (float(np.mean(x_out_grid[_rs_ok])),
+                 float(np.mean(y_out_grid[_rs_ok]))))
+            _fh_ok = _fl_ok.copy()
+            if aperture is not None:
+                _fh_ok &= _rd_stop_passes(xs_in[None, :], xs_in[:, None],
+                                          aperture)
+            _full_hull_c = (_full_hull[0], _full_hull[1],
+                            (float(np.mean(_xo_full[_fh_ok])),
+                             float(np.mean(_yo_full[_fh_ok]))))
+            del _fh_ok
+            _xc = np.array([float(xs_in[n_launch // 2])])
+            _f, _jxx, _jxy = Sx.ev_value_and_grad(_xc, _xc)
+            _f, _jyx, _jyy = Sy.ev_value_and_grad(_xc, _xc)
+            if _newton_xp is not np:
+                # device -> host (CuPy forbids implicit conversion)
+                _jxx, _jxy, _jyx, _jyy = (_newton_xp.asnumpy(a) for a in
+                                          (_jxx, _jxy, _jyx, _jyy))
+            _fwd_ring_sign = float(np.sign(
+                float(_jxx[0]) * float(_jyy[0])
+                - float(_jxy[0]) * float(_jyx[0])))
+            del _xc, _f, _jxx, _jxy, _jyx, _jyy
+        del _rs_ok, _fl_ok
+    _fwd_ring_stats = {'n_ring': 0, 'n_filled': 0,
+                       'engaged': _fwd_ring_hull is not None}
+    if _remap_launch_out is not None:
+        _remap_launch_out['forward_ring'] = _fwd_ring_stats
+
+    _fwd_ring_cache = []
+
+    def _fwd_ring(Xq, Yq):
+        """Indices (into the RAVELLED query) of the forward ring, and the ring
+        inverse there: ``(idx, xe, ye, opl, det_j, opl_amp)`` with NaN OPL
+        where the traced map cannot place the point (``opl``: or where the
+        entrance is beyond the stop -- the OPL consumer's historical rule;
+        ``opl_amp``: the domain clauses only, for the amplitude consumer, which
+        applies the stop per pixel itself), or ``None`` when the ring is empty.
+        The OPL and amplitude consumers query the SAME lattice; the answer is
+        computed once and returned to both (one entry, matched by value)."""
+        if _fwd_ring_hull is None:
+            return None
+        xq = np.asarray(Xq, dtype=np.float64).ravel()
+        yq = np.asarray(Yq, dtype=np.float64).ravel()
+        if (_fwd_ring_cache and _fwd_ring_cache[0].shape == xq.shape
+                and np.array_equal(_fwd_ring_cache[0], xq)
+                and np.array_equal(_fwd_ring_cache[1], yq)):
+            return _fwd_ring_cache[2]
+        _r = _fwd_ring_compute(xq, yq)
+        _fwd_ring_cache[:] = [xq.copy(), yq.copy(), _r]
+        return _r
+
+    def _fwd_ring_compute(xq, yq):
+        idx = np.nonzero(~_hull_within(_fwd_ring_hull, xq, yq, 1e-12))[0]
+        if idx.size == 0:
+            return None
+        # Beyond the traced hull's C8 PLATEAU no ray landed: the inverse-map
+        # path calls such a pixel out of domain (no light), and so does this
+        # one -- otherwise C8's FEATHER band would emit the polynomial's
+        # unconverged extrapolation, attenuated but not removed (measured:
+        # isolated exit pixels at 0.14 of the peak against a true 4e-5).
+        inr = _hull_within(_full_hull_c, xq[idx], yq[idx],
+                           np.sqrt(2.0) * sub * dx + 1e-12)
+        n_q = int(idx.size)
+        _xe = xq[idx].copy()
+        _ye = yq[idx].copy()
+        _o = np.full(n_q, np.nan)
+        _o_amp = np.full(n_q, np.nan)
+        _dj = np.full(n_q, np.nan)
+        good = np.zeros(n_q, dtype=bool)
+        if inr.any():
+            _xr, _yr, _or, _djr = _ring_inverse(xq[idx[inr]], yq[idx[inr]])
+            _gr = (np.isfinite(_or) & np.isfinite(_xr) & np.isfinite(_yr)
+                   & np.isfinite(_djr)
+                   & (_xr ** 2 + _yr ** 2 <= (0.99 * launch_radius) ** 2))
+            # ONE sheet: the sign of det J the fit carries on its own samples
+            # (the centre of the launch lattice), as the inverse-map ring
+            # keeps the model's census sign.
+            _gr &= np.sign(_djr) == _fwd_ring_sign
+            # The AMPLITUDE consumer gets the ring placed by the DOMAIN clauses
+            # only: an entrance beyond the stop is a valid point of the ray
+            # map, and the stop is the amplitude's own per-pixel test
+            # (``_rd_entrance_sample``).  Folding it in here made a stopped
+            # ring node a no-answer NaN, which a coarse lattice spreads over a
+            # whole stencil (s1-lattice-amplitude).
+            _o_amp[inr] = np.where(_gr, _or, np.nan)
+            if aperture is not None:
+                _gr &= _rd_stop_passes(_xr, _yr, aperture)
+            _xe[inr], _ye[inr], _dj[inr] = _xr, _yr, _djr
+            _o[inr] = np.where(_gr, _or, np.nan)
+            good[inr] = _gr
+        # pixels that get no light keep an entrance point AT their own exit
+        # position rather than an extrapolated Newton iterate; the AMPLITUDE
+        # consumer masks them by the NaN OPL (no light), the OPL consumer
+        # keeps its own value there (see ``_fwd_ring_opl``).  Counts are per
+        # evaluated lattice.
+        _fwd_ring_stats['n_ring'] += int(inr.sum())
+        _fwd_ring_stats['n_filled'] += int(good.sum())
+        _fwd_ring_stats['n_dark'] = (_fwd_ring_stats.get('n_dark', 0)
+                                     + int(n_q - good.sum()))
+        return idx, _xe, _ye, _o, _dj, _o_amp
+
+    def _fwd_ring_opl(Xq, Yq, opl):
+        """The forward OPL with its ring taken from the traced map.  Only the
+        pixels the traced map PLACES are overwritten: a dark pixel (beyond the
+        plateau, or unplaced) keeps the Newton OPL it had, because the OPL
+        lattice is upsampled with a cubic on the carrier path and a NaN there
+        is zero-filled first -- a new NaN next to the lit band rang back into
+        it (measured: 0.5 rad, an rs 8 vs rs 7 disagreement of 0.122 against
+        9.1e-3).  The amplitude consumer still gives those pixels no light."""
+        _r = _fwd_ring(Xq, Yq)
+        if _r is None:
+            return opl
+        idx, _xe, _ye, _o, _dj = _r[:5]
+        _ok = np.isfinite(_o)
+        out = np.array(opl, copy=True)
+        out.reshape(-1)[idx[_ok]] = _o[_ok]
+        return out
 
     # N12 (P11): the forward-map fits Sx/Sy expose a combined value+gradient on
     # the polynomial path (``_Cheb2DEvaluator.ev_value_and_grad``); the spline
@@ -12501,7 +14861,7 @@ def apply_real_lens_traced(
     # multiplier: the old heuristic assumed M ~ 0.91 (converging system
     # "shrinks 10%") which is approximately right for singlets at their
     # exit vertex (M ~ 1) but wildly off for compound systems with real
-    # imaging magnification (TX Design 36 full-system inversion would
+    # imaging magnification (lens design rowan full-system inversion would
     # have M = 0.25; using 1.10 as the guess puts Newton 4x from the
     # answer and costs several extra iterations per pixel).  Zero
     # additional compute -- the grid values are already in memory from
@@ -12565,7 +14925,8 @@ def apply_real_lens_traced(
     # solution than the OPL.
     _spline_data['newton_max_iters'] = int(MAX_NEWTON_ITERS)
 
-    def _warn_newton_unconverged(n_unconverged, n_total, tol, all_nan=False):
+    def _warn_newton_unconverged(n_unconverged, n_total, tol, all_nan=False,
+                                 _probe=False):
         """Emit the Newton-unconverged RuntimeWarning (shared by the serial
         and process-pool inversion paths so both report identically).
 
@@ -12586,6 +14947,16 @@ def apply_real_lens_traced(
         """
         n_unconverged = int(n_unconverged)
         n_total = max(int(n_total), 1)
+        # ``_probe``: the inverse-map build's G8 comparison runs THIS Newton
+        # on its own probe points under an internal warnings filter, so that
+        # verdict is not the returned field's -- recorded under its own name.
+        _fpr.note_guard(
+            'traced:newton_unconverged' + (':imap_probe' if _probe else ''),
+            fired=bool(n_unconverged > 0 and n_unconverged > 0.01 * n_total),
+            disposition=on_undersample,
+            value=float(n_unconverged) / n_total, threshold=0.01,
+            n_unconverged=n_unconverged, n_total=n_total,
+            all_nan=bool(all_nan))
         if not (n_unconverged > 0 and n_unconverged > 0.01 * n_total
                 and on_undersample != 'silent'):
             return
@@ -12615,7 +14986,8 @@ def apply_real_lens_traced(
             f"budget.",
             RuntimeWarning, _caller_stacklevel())
 
-    def _invert_newton(Xw, Yw, sub_progress=None, _want_entrance=False):
+    def _invert_newton(Xw, Yw, sub_progress=None, _want_entrance=False,
+                       _probe=False):
         """Run Newton iteration to find (xe, ye) such that (Sx, Sy)
         evaluated at (xe, ye) equals (Xw, Yw).  Returns OPL at the
         converged entrance positions plus a validity mask.
@@ -12749,7 +15121,8 @@ def apply_real_lens_traced(
         _warn_newton_unconverged(
             n_unconverged, n_total, tol,
             all_nan=bool(n_unconverged >= n_total
-                         and not bool(xp.any(xp.isfinite(opl_flat)))))
+                         and not bool(xp.any(xp.isfinite(opl_flat)))),
+            _probe=_probe)
         out_of_domain = (xe * xe + ye * ye > (launch_radius * 0.99) ** 2)
         if _dead_launch_mask is not None and xp is np:
             # A forward map over DEAD (vignetted / TIR'd) launch nodes carries
@@ -13042,7 +15415,7 @@ def apply_real_lens_traced(
                     f"time changes here.",
                     RuntimeWarning, _caller_stacklevel())
             return _invert_newton(Xw, Yw, sub_progress=sub_progress)
-        except (BrokenProcessPool, RuntimeError, OSError, EOFError):
+        except (BrokenProcessPool, RuntimeError, OSError, EOFError) as _exc:
             # POOL-INFRASTRUCTURE failures only (v5.30, audit E-L3):
             # ``BrokenProcessPool`` (a worker died / spawn was blocked by
             # Windows antivirus), ``RuntimeError`` (executor already shut
@@ -13072,9 +15445,22 @@ def apply_real_lens_traced(
             # here wedged the process instead of reaching the serial line
             # below.  Releasing the in-flight claim BEFORE closing is what lets
             # that close retire the pool rather than reuse it.
+            #
+            # RECORDED (s1-pool-start): the fallback, why, and the child's
+            # exit code go into this call's numerics record ONCE (guard
+            # 'pool:newton_workers'), classified BEFORE the close so the
+            # pool's start record is read from the pool that failed.
             if _held:
                 _note_pool_inflight(-1)
                 _held = False
+            from .. import _pool_start as _ps
+            _rec = _ps.failure_record(getattr(ex, '_mp_context', None), _exc,
+                                      pool='newton_workers',
+                                      path='serial_fallback', workers=n_cpu)
+            _ps.note_once('pool:newton_workers', _rec,
+                          disposition='serial_fallback',
+                          message=(_ps.describe(_rec) + '; the Newton '
+                                   'inversion ran serially (bit-identical)'))
             close_worker_pool()
             return _invert_newton(Xw, Yw, sub_progress=sub_progress)
         finally:
@@ -13117,9 +15503,28 @@ def apply_real_lens_traced(
                 return _t
         return _exit_support.taper(Xg, Yg, np.sqrt(2.0) * sub * dx)
 
-    def _ray_density_amp_grid(Xg, Yg, _pre=None):
+    # ``|E_in|`` on the input grid, built once per call for every reader of
+    # the entrance sample (the closure, the lattice finisher, the banded
+    # inverse map) and released with the entrance stash.
+    _rd_absin_cache = [None]
+
+    def _rd_absin():
+        if _rd_absin_cache[0] is None:
+            _rd_absin_cache[0] = np.abs(np.asarray(E_in)).astype(np.float64)
+        return _rd_absin_cache[0]
+
+    def _ray_density_amp_grid(Xg, Yg, _pre=None, _lattice=False):
         """N12 (P11): geometric ray-density exit amplitude ``|E_in(x_in)| /
         sqrt(|det J|)`` on the exit-position grid ``(Xg, Yg)``.
+
+        ``_lattice`` (internal, s1-lattice-amplitude): ``(Xg, Yg)`` is the
+        COARSE Newton lattice of a ``ray_subsample > 1`` call.  The closure
+        then returns ONLY the smooth Jacobian factor ``1 / sqrt(|det J|)``
+        (NaN where the ray map has no answer), always stashes the entrance
+        pullback in ``_rd_entrance_coarse``, and leaves ``|E_in|``, the
+        entrance stop and the C8 taper to the wave grid
+        (:func:`_rd_lattice_amplitude`).  The census (caustic floor, fold
+        tests) is the same in both modes.
 
         Uses the SAME entrance->exit fits (``Sx``, ``Sy``) + Newton inverse the
         OPL phase uses, so the amplitude and phase are placed at consistent exit
@@ -13142,8 +15547,20 @@ def apply_real_lens_traced(
         if _pre is None:
             opl_f, xe_g, ye_g = _invert_newton(Xg, Yg, _want_entrance=True)
             _det_pre = None
+            # the forward ring (see ``_fwd_ring``): entrance, OPL and det J
+            # from the traced map, written over the extrapolated Newton answer
+            _ring_rd = _fwd_ring(Xg, Yg)
+            if _ring_rd is not None:
+                _ri, _rxe, _rye, _ro_stop, _rdj, _ro = _ring_rd
+                opl_f = np.array(opl_f, dtype=np.float64, copy=True)
+                xe_g = np.array(xe_g, dtype=np.float64, copy=True)
+                ye_g = np.array(ye_g, dtype=np.float64, copy=True)
+                opl_f.reshape(-1)[_ri] = _ro
+                xe_g.reshape(-1)[_ri] = _rxe
+                ye_g.reshape(-1)[_ri] = _rye
         else:
             opl_f, xe_g, ye_g, _det_pre = _pre
+            _ring_rd = None
         sh = np.asarray(Xg).shape
         invalid = ~np.isfinite(np.asarray(opl_f))
         xef = np.asarray(xe_g, dtype=np.float64).ravel()
@@ -13163,29 +15580,42 @@ def apply_real_lens_traced(
                  if _det_pre is not None
                  else (np.asarray(jxx) * np.asarray(jyy)
                        - np.asarray(jxy) * np.asarray(jyx)).reshape(sh))
-        # |E_in| at the entrance (bilinear); rays whose entrance falls outside
-        # the input grid contribute zero amplitude.
-        from scipy.ndimage import map_coordinates as _mc
-        _absin = np.abs(np.asarray(E_in)).astype(np.float64)
-        # niche D9, entrance-coordinate -> E_in pixel index, copy 1 of 3 (the
-        # other two are the remap_sampling='full' samplers below).  ``xef`` /
-        # ``yef`` are ABSOLUTE entrance positions; the index is grid-relative.
-        # NOTE the asymmetry of the two lines -- ``_col`` is built from x and
-        # ``_row`` from y, and they are consumed in the (row, col) order
-        # ``map_coordinates`` wants; a mechanical edit that pairs ``_org_x``
-        # with the row would put the shift on the wrong axis silently.
-        _col = (xef - _org_x) / dx + N / 2.0
-        _row = (yef - _org_y) / dy + N / 2.0
-        a_in = _mc(_absin, np.vstack([_row, _col]), order=1,
-                   mode='constant', cval=0.0).reshape(sh)
+        if _ring_rd is not None:
+            det_j = np.array(det_j, dtype=np.float64, copy=True)
+            det_j.reshape(-1)[_ring_rd[0]] = _ring_rd[4]
+        # |E_in| at the entrance (bilinear) and the entrance stop: the ONE
+        # sampler, ``_rd_entrance_sample`` (niche D9 index convention there).
+        # Per pixel on the per-pixel routes; on the coarse lattice
+        # (``_lattice``) neither is taken here -- both are evaluated on the
+        # wave grid at the upsampled pullback (``_rd_lattice_amplitude``).
+        if _lattice:
+            a_in, _passed = None, None
+        else:
+            a_in, _passed = _rd_entrance_sample(
+                xef, yef, None if _remap_field else _rd_absin(),
+                _org_x, _org_y, dx, dy, N, aperture)
+            if a_in is not None:
+                a_in = a_in.reshape(sh)
+        if a_in is None:
+            # the residual FIELD carries |E_in| itself (sampled with the
+            # phase, linearly), or the lattice route samples it on the wave
+            # grid: the amplitude here is the Jacobian alone.
+            a_in = np.ones(sh, dtype=np.float64)
         # preserve_input_phase='remap': sample the carrier-de-chirped input
         # residual UNIT PHASOR at the same entrance points (geometric
         # transport of the residual along its ray).  cval=1 (identity phase)
         # for rays whose entrance falls outside the grid -- their amplitude
         # is already zero above.  De-chirp with the exact carrier eikonal is
         # pointwise-exact even where the raw carrier is beyond-Nyquist.
+        if _lattice:
+            # the wave-grid finisher reads |E_in| and the stop at the
+            # upsampled pullback, on every lattice route (copy: see below).
+            _rd_entrance_coarse[0] = (xef.reshape(sh).copy(),
+                                      yef.reshape(sh).copy())
         if _pip_remap:
-            if _pip_full:
+            if _pip_full and _lattice:
+                pass
+            elif _pip_full:
                 # S12 (remap_sampling='full'): do NOT sample the residual on
                 # this (possibly coarse) ray lattice -- keep the SMOOTH
                 # entrance pullback and let the caller re-sample the residual
@@ -13205,7 +15635,11 @@ def apply_real_lens_traced(
                     (xef.reshape(sh), yef.reshape(sh)) if _pre is not None
                     else (xef.reshape(sh).copy(), yef.reshape(sh).copy()))
             else:
-                _rd_resid_coarse[0] = _pip_sample_residual(_row, _col, sh)
+                # 'lattice': the residual is sampled at the lattice's own
+                # entrance points (niche D9: row from y, col from x).
+                _rd_resid_coarse[0] = _pip_sample_residual(
+                    (yef - _org_y) / dy + N / 2.0,
+                    (xef - _org_x) / dx + N / 2.0, sh)
         absdet = np.abs(det_j)
         fin = np.isfinite(absdet) & (~invalid)
         ref = float(np.median(absdet[fin])) if fin.any() else 0.0
@@ -13231,14 +15665,17 @@ def apply_real_lens_traced(
         with np.errstate(divide='ignore', invalid='ignore'):
             a_rd = a_in / np.sqrt(absdet_capped)
         a_rd = np.where(invalid | (~np.isfinite(a_rd)), np.nan, a_rd)
+        if _lattice:
+            # the smooth factor only: NaN marks a GENUINE no-answer node, never
+            # the stop (see ``_rd_lattice_prepare``).
+            return a_rd
         # Aperture is a stop at the ENTRANCE: a ray whose entrance falls outside
         # the aperture is physically blocked, so it carries no energy.  Masking
         # on the entrance (vs the final exit-position mask, which for a
         # converging element admits rays whose entrance exceeds the stop) makes
         # the ray-density power exactly the aperture-transmitted input power.
-        if aperture is not None:
-            r_ent2 = (xef * xef + yef * yef).reshape(sh)
-            a_rd = np.where(r_ent2 <= (0.5 * aperture) ** 2, a_rd, np.nan)
+        if _passed is not None:
+            a_rd = np.where(_passed.reshape(sh), a_rd, np.nan)
         # niche C8: an exit pixel OUTSIDE the region the traced rays actually
         # reached has no data behind it -- the fitted inverse map there is an
         # extrapolation, and on a non-radial map it can fold back into the
@@ -13310,7 +15747,7 @@ def apply_real_lens_traced(
     # See :mod:`lumenairy.elements._lens_imap`.  The map is fitted from the
     # landings THIS call already traced, so it describes this congruence
     # exactly -- including the niche-C6 ``a_fit`` launch augmentation, which is
-    # 87 % pupil-varying aberration on design 121's last group and which no
+    # 87 % pupil-varying aberration on design willow's last group and which no
     # source-labelled shared map can represent (measured: 48.5 waves against a
     # 1.11e-04-wave bar; the module header carries the table).
     #
@@ -13340,7 +15777,8 @@ def apply_real_lens_traced(
             """G8's arm B: the INCUMBENT inversion, which is this element's
             own Newton on this element's own forward fits.  Not a
             reproduction of it -- the function itself."""
-            _o, _xe, _ye = _invert_newton(_xq, _yq, _want_entrance=True)
+            _o, _xe, _ye = _invert_newton(_xq, _yq, _want_entrance=True,
+                                          _probe=True)
             return _xe, _ye, _o
 
         def _imap_probe_trace(_px, _py):
@@ -13462,6 +15900,296 @@ def apply_real_lens_traced(
         _imap_out.update(_imap_rec)
         _imap_out['gate_open'] = bool(_imap_gate)
 
+    # ---- refactor 1b: the fit-residual guard judges the CONSUMED map -------
+    # Reached only on the inverse-map route (see the guard site).  If the
+    # inverse map engaged, every per-pixel consumer reads it (entrance point,
+    # OPL and det J from ``eval_into``; the ring from ``_ring_inverse``, a
+    # spline of the full traced map; no coarse lattice, so no OPL upsample)
+    # and the forward fit only served as G8's comparator -- so the inverse map
+    # is what is judged: G8's ABSOLUTE errors against the element's own trace
+    # at off-lattice probes (OPL rms, entrance-position rms), against the same
+    # tolerances as the forward fit.  G8 itself is only COMPARATIVE (at least
+    # as good as the incumbent), so a poor model beside a poorer polynomial
+    # would otherwise pass in silence.  If the inverse map refused, the
+    # forward fit IS consumed and the forward verdict is applied now.
+    if _pf_pending is not None:
+        _pf_fwd = _pf_pending
+        _pf_pending = None
+        if _imap is not None:
+            # The SAME statistic the forward fit is judged on: intensity-
+            # weighted over the illuminated entrance points, piston removed
+            # (G8's own summary is unweighted over its census region, which a
+            # dim edge can dominate; kept in the record for reference).
+            _pf_imw = _inverse_map_fit_residual(
+                _imap_rec.get('_probe_map_err'), E_in, dx, dy, N, _org_x,
+                _org_y, wavelength) or {}
+            _pf_im_pos_u = _imap_rec.get('parity_map_pos_rms_m')
+            _pf_im = {
+                'opl_rms_waves': _pf_imw.get('opl_rms_waves'),
+                'pos_rms_px': _pf_imw.get('pos_rms_px'),
+                'n_probe': _pf_imw.get('n_samples'),
+                'g8_opl_rms_waves_unweighted': _imap_rec.get(
+                    'parity_map_opl_rms_waves'),
+                'g8_pos_rms_px_unweighted': (
+                    None if _pf_im_pos_u is None
+                    else float(_pf_im_pos_u) / float(dx)),
+                'g8_n_probe': _imap_rec.get('n_parity')}
+            if _pf_im['opl_rms_waves'] is None or _pf_im['pos_rms_px'] is None:
+                _pf_im_bad = None
+            else:
+                _pf_im_bad = (_pf_im['opl_rms_waves'] > POLY_FIT_OPL_TOL_WAVES
+                              or _pf_im['pos_rms_px'] > POLY_FIT_POS_TOL_PX)
+            if not _pf_im_bad:
+                _pf_im_act = 'none'
+            elif on_poly_fit_residual in ('auto', 'spline', 'error'):
+                _pf_im_act = 'error'
+            else:
+                _pf_im_act = on_poly_fit_residual            # 'warn' / 'ignore'
+            _fpr.note_guard(
+                'traced:poly_fit_residual',
+                fired=None if _pf_im_bad is None else bool(_pf_im_bad),
+                disposition=_pf_im_act, value=dict(_pf_im),
+                threshold={'opl_rms_waves': POLY_FIT_OPL_TOL_WAVES,
+                           'pos_rms_px': POLY_FIT_POS_TOL_PX},
+                policy=on_poly_fit_residual, judged_model='inverse_map',
+                consumed_model='inverse_map',
+                forward_fit=dict(_pf_fwd['value']),
+                forward_fit_missed=bool(_pf_fwd['fired']))
+            _fr_verdict = {'model': 'inverse_map', 'value': dict(_pf_im),
+                           'action': _pf_im_act}
+            if _remap_launch_out is not None:
+                _remap_launch_out['poly_fit_judged'] = {
+                    'model': 'inverse_map', 'value': dict(_pf_im),
+                    'action': _pf_im_act}
+            if _pf_im_act in ('error', 'warn'):
+                _pf_im_msg = (
+                    f"apply_real_lens_traced: the inverse-characteristic map "
+                    f"this call consumes misses the element's own trace at "
+                    f"G8's off-lattice probes: OPL {_pf_im['opl_rms_waves']:.4f}"
+                    f" waves rms (tolerance {POLY_FIT_OPL_TOL_WAVES}), entrance "
+                    f"position {_pf_im['pos_rms_px']:.3f} px rms (tolerance "
+                    f"{POLY_FIT_POS_TOL_PX}), intensity-weighted over "
+                    f"{_pf_im['n_probe']} illuminated probes.  "
+                    f"G8 accepted it as no worse than the forward fit "
+                    f"(OPL {_pf_fwd['value']['opl_rms_waves']:.4f} waves rms "
+                    f"at the launch nodes), which is not the same as right.  ")
+                if _pf_im_act == 'error':
+                    raise ValueError(
+                        _pf_im_msg + "Remedies: inverse_map=False with "
+                        "newton_fit='spline', a smaller ray_subsample, or "
+                        "on_poly_fit_residual='warn' to accept the map.")
+                import warnings
+                warnings.warn(_pf_im_msg + "Kept (on_poly_fit_residual="
+                              "'warn').", RuntimeWarning, _caller_stacklevel())
+        else:
+            _pf_dispose_forward(
+                _pf_fwd, extra={'inverse_map_refused': _imap_rec.get(
+                    'refused')})
+            if _remap_launch_out is not None:
+                _remap_launch_out['poly_fit_judged'] = {
+                    'model': 'forward_polynomial',
+                    'value': dict(_pf_fwd['value']),
+                    'action': _pf_fwd['action']}
+            if _pf_fwd['action'] == 'spline':
+                # The forward fit is consumed after all: the same fallback the
+                # guard site applies off the inverse-map route, applied here.
+                # Every closure below reads ``Sx``/``Sy``/``So`` and these
+                # arrays at CALL time, and none has been called yet; the pool
+                # payload's arrays and backend name are refreshed too.
+                from scipy.interpolate import RectBivariateSpline
+                newton_fit = 'spline'
+                (x_out_grid, y_out_grid, opl_grid, _spline_fill_mask,
+                 _imap_xo, _imap_yo, _imap_op) = _pf_spline_arrays(
+                    x_out_grid, y_out_grid, opl_grid, _imap_xo, _imap_yo,
+                    _imap_op)
+                Sx = RectBivariateSpline(xs_in, xs_in, x_out_grid, kx=3, ky=3)
+                Sy = RectBivariateSpline(xs_in, xs_in, y_out_grid, kx=3, ky=3)
+                So = RectBivariateSpline(xs_in, xs_in, opl_grid, kx=3, ky=3)
+                _has_combined_fits = False
+                _spline_data.update(x_out_grid=x_out_grid,
+                                    y_out_grid=y_out_grid, opl_grid=opl_grid,
+                                    newton_fit='spline')
+                # The forward RING was armed for the polynomial's restricted
+                # samples; the spline is built on the full traced map and
+                # covers that band itself -- exactly the explicit-spline
+                # route, where the ring is never engaged.
+                _fwd_ring_hull = None
+                _fwd_ring_stats['engaged'] = False
+
+    # ---- refactor 1b: ONE explicit record of the fit route this call took --
+    # (record only; nothing below reads it).  The route is final here: the
+    # inverse map is consumed when it engaged, otherwise the forward fit in
+    # ``newton_fit`` after the fit guard's swap.  ``newton_fit`` is re-noted
+    # with the forward fit actually built, so the record never reads
+    # 'polynomial' on a call the guard rebuilt with the spline; the requested
+    # value stays in ``newton_fit_requested``.
+    if _imap is not None:
+        _fr_route = 'inverse map'
+    elif newton_fit == 'spline':
+        _fr_route = ('spline forced' if _newton_fit_requested == 'spline'
+                     else 'spline fallback')
+    else:
+        _fr_route = 'polynomial kept'
+    _note_resolved(
+        newton_fit=newton_fit,
+        fit_route={
+            'route': _fr_route,
+            'requested': _newton_fit_requested,
+            'forward_fit': newton_fit,
+            'explicit_request_overridden': bool(
+                _newton_fit_requested == 'polynomial'
+                and newton_fit == 'spline'),
+            'judged_model': (None if _fr_verdict is None
+                             else _fr_verdict.get('model')),
+            'residual': (None if _fr_verdict is None
+                         else dict(_fr_verdict.get('value') or {})),
+            'action': (None if _fr_verdict is None
+                       else _fr_verdict.get('action')),
+            'threshold': {'opl_rms_waves': POLY_FIT_OPL_TOL_WAVES,
+                          'pos_rms_px': POLY_FIT_POS_TOL_PX},
+            'call': _c6_call_label})
+
+    # ---- 2026-12-05 (audit D1): fill the ring the model may not be asked ----
+    # about.  Pixels inside the TRACED landing hull (``_full_hull``, every
+    # alive stop-passing ray, independent of the fit domain) but outside the
+    # model's own domain (its restricted-sample hull) get the element's own
+    # Newton inversion of its forward fits -- verbatim the per-pixel path of a
+    # ray_subsample=1 call -- with the forward Jacobian from the traced
+    # landing stencil.  Where the model's domain already covers the traced
+    # hull (no fit restriction) the ring is empty and nothing changes.
+    _imap_ring_stats = {'n_ring': 0, 'n_filled': 0}
+    _ring_maps = []
+
+    def _ring_inverse(xq, yq):
+        """``(x_in, y_in, opl, det J)`` at exit points by Newton on a bicubic
+        spline of the FULL traced map (every alive ray, dead nodes filled
+        from their nearest live neighbour).  Independent of ``newton_fit``
+        and of the fit domain BY CONSTRUCTION -- it reads only traced data --
+        so the two forward-fit bases keep returning the same field."""
+        from scipy.interpolate import RectBivariateSpline
+        from scipy.spatial import cKDTree
+        if not _ring_maps:
+            _alive = (np.isfinite(_xo_full) & np.isfinite(_yo_full)
+                      & np.isfinite(_op_full))
+            _xf, _yf, _of, _fm = _fill_dead_launch_nodes(
+                _xo_full, _yo_full, _op_full, _alive)
+            # seeds only from STOP-PASSING rays (the same set the hull is
+            # built from): a ray launched outside the stop carries no light
+            _seed = _alive.copy()
+            if aperture is not None:
+                _seed &= _rd_stop_passes(xs_in[None, :], xs_in[:, None],
+                                         aperture)
+            _ring_maps.extend([
+                RectBivariateSpline(xs_in, xs_in, _xf, kx=3, ky=3),
+                RectBivariateSpline(xs_in, xs_in, _yf, kx=3, ky=3),
+                RectBivariateSpline(xs_in, xs_in, _of, kx=3, ky=3),
+                cKDTree(np.column_stack([_xo_full[_seed], _yo_full[_seed]])),
+                np.argwhere(_seed)])
+        _Sx, _Sy, _So, _tree, _idx = _ring_maps
+        _, _k = _tree.query(np.column_stack([xq, yq]))
+        xe = xs_in[_idx[_k, 0]].astype(np.float64)
+        ye = xs_in[_idx[_k, 1]].astype(np.float64)
+        lim = float(xs_in[-1])
+        # Per-pixel convergence: a pixel stops updating once ITS step is below
+        # tolerance, so the answer at a pixel does not depend on which other
+        # pixels share the batch (the banded and whole-grid assemblies must
+        # agree bit for bit).
+        act = np.ones(xq.shape, dtype=bool)
+        for _it in range(30):
+            if not act.any():
+                break
+            ia = np.nonzero(act)[0]
+            xa, ya = xe[ia], ye[ia]
+            rx = _Sx.ev(xa, ya) - xq[ia]
+            ry = _Sy.ev(xa, ya) - yq[ia]
+            a11 = _Sx.ev(xa, ya, dx=1)
+            a12 = _Sx.ev(xa, ya, dy=1)
+            a21 = _Sy.ev(xa, ya, dx=1)
+            a22 = _Sy.ev(xa, ya, dy=1)
+            det = a11 * a22 - a12 * a21
+            with np.errstate(divide='ignore', invalid='ignore'):
+                ddx = (a22 * rx - a12 * ry) / det
+                ddy = (-a21 * rx + a11 * ry) / det
+            ddx = np.where(np.isfinite(ddx), ddx, 0.0)
+            ddy = np.where(np.isfinite(ddy), ddy, 0.0)
+            xe[ia] = np.clip(xa - ddx, -lim, lim)
+            ye[ia] = np.clip(ya - ddy, -lim, lim)
+            act[ia[np.hypot(ddx, ddy) < 1e-6 * dx]] = False
+        res = np.hypot(_Sx.ev(xe, ye) - xq, _Sy.ev(xe, ye) - yq)
+        ok = res <= 1e-3 * dx
+        dj = (_Sx.ev(xe, ye, dx=1) * _Sy.ev(xe, ye, dy=1)
+              - _Sx.ev(xe, ye, dy=1) * _Sy.ev(xe, ye, dx=1))
+        o = np.where(ok, _So.ev(xe, ye), np.nan)
+        return xe, ye, o, dj
+
+    def _imap_ring_fill(Xb, Yb, outs, chans, ok_b):
+        if _imap is None or _full_hull is None or not REMAP_RING_FILL:
+            return ok_b
+        bad = ~ok_b
+        # The model's own RELAX band (sqrt(2) sub dx + one feather beyond its
+        # sample hull) is an extrapolation of the model; where the traced
+        # rays go further than the model's samples (a restricted fit domain)
+        # that band has traced data behind it, so it is filled from the traced
+        # map too -- otherwise it would carry the model's extrapolation
+        # (measured 6.3e-03 of peak on the C8 fixture) next to traced values.
+        if _imap.hull is not None and ok_b.any():
+            _jy, _jx = np.nonzero(ok_b)
+            _sdm = _TracedExitSupport.signed_distance(
+                _imap.hull[0], _imap.hull[1], np.asarray(Xb)[_jy, _jx],
+                np.asarray(Yb)[_jy, _jx])
+            _band = np.asarray(_sdm) > 1e-12
+            if _band.any():
+                bad = np.array(bad, dtype=bool, copy=True)
+                bad[_jy[_band], _jx[_band]] = True
+        if not bad.any():
+            return ok_b
+        iy, ix = np.nonzero(bad)
+        xq = np.asarray(Xb)[iy, ix]
+        yq = np.asarray(Yb)[iy, ix]
+        sd = _TracedExitSupport.signed_distance(_full_hull[0], _full_hull[1],
+                                                xq, yq)
+        # The band beyond the traced hull is the C8 PLATEAU only (where the
+        # exit-support taper holds the amplitude at exactly 1), not the
+        # feather: the ring carries traced data, and the bound's feather is for
+        # territory with none -- so the bound never has a filled pixel to
+        # attenuate, on or off.
+        _ring_relax = np.sqrt(2.0) * sub * dx
+        inr = np.asarray(sd) <= _ring_relax + 1e-12
+        if not inr.any():
+            return ok_b
+        iy, ix, xq, yq = iy[inr], ix[inr], xq[inr], yq[inr]
+        _imap_ring_stats['n_ring'] += int(iy.size)
+        _xe, _ye, _o, _dj = _ring_inverse(xq, yq)
+        good = (np.isfinite(_o) & np.isfinite(_xe) & np.isfinite(_ye)
+                & np.isfinite(_dj)
+                & (_xe ** 2 + _ye ** 2 <= (0.99 * launch_radius) ** 2))
+        # ONE congruence: the preimage must sit on the model's own sheet (the
+        # sign of det J the model was censused with) and inside the stop.  A
+        # solution on the other side of a fold would hand an outer pixel the
+        # beam's own amplitude -- a manufactured lobe.
+        _sg = float(getattr(_imap, 'det_j_sign', 0.0) or 0.0)
+        if _sg != 0.0:
+            good &= (np.sign(_dj) == np.sign(_sg))
+        if aperture is not None:
+            good &= _rd_stop_passes(_xe, _ye, aperture)
+        if not good.any():
+            return ok_b
+        iy, ix = iy[good], ix[good]
+        _xe, _ye, _o, _dj = _xe[good], _ye[good], _o[good], _dj[good]
+        for c, arr in zip(chans, outs):
+            if c == _IMAP.InverseCharacteristic.CH_X_IN:
+                arr[iy, ix] = _xe
+            elif c == _IMAP.InverseCharacteristic.CH_Y_IN:
+                arr[iy, ix] = _ye
+            elif c == _IMAP.InverseCharacteristic.CH_OPL:
+                arr[iy, ix] = _o
+            elif c == _IMAP.InverseCharacteristic.CH_DET_J:
+                arr[iy, ix] = _dj
+        ok_b = np.array(ok_b, dtype=bool, copy=True)
+        ok_b[iy, ix] = True
+        _imap_ring_stats['n_filled'] += int(iy.size)
+        return ok_b
+
     # Dispatch the OPL inversion to Newton (default) or the experimental
     # backward-trace alternative.  Both produce a wave-grid OPL map
     # with the same axis convention (on-axis referenced to zero, NaN
@@ -13497,7 +16225,7 @@ def apply_real_lens_traced(
         # This replaces the whole coarse-lattice chain below it: the Newton on
         # ``X[::sub, ::sub]``, the order-3 OPL upsample, the order-1 NaN pass,
         # and (on the ray-density branch) the two amplitude upsamples and the
-        # two entrance-coordinate upsamples.  MEASURED on design 121's last
+        # two entrance-coordinate upsamples.  MEASURED on design willow's last
         # group at n_fine = 8192: those six full-grid ``map_coordinates`` calls
         # are 14.767 s of a 96.9 s element; one 4-channel degree-14 evaluation
         # over the same 6.71e+07 pixels is 1.910 s.
@@ -13550,6 +16278,7 @@ def apply_real_lens_traced(
                              else _SUPPORT_BOUND_FEATHER_CELLS * sub * dx))
         _im_ok = _imap.domain_mask(X, Y, _im_xin, _im_yin, axes=(x, _y_ax),
                                    relax=_im_relax)
+        _im_ok = _imap_ring_fill(X, Y, _im_chans, _im_ids, _im_ok)
         if not _im_ok.all():
             _im_bad = ~_im_ok
             opl_map = np.where(_im_ok, opl_map, np.nan)
@@ -13604,22 +16333,25 @@ def apply_real_lens_traced(
                 # eager frees; values/outputs byte-identical.
                 del amp_coarse, amp
             if mask_coarse is None:
-                opl_coarse = _invert_newton_parallel(
-                    Xs, Ys, sub_progress=newton_cb)
+                opl_coarse = _fwd_ring_opl(Xs, Ys, _invert_newton_parallel(
+                    Xs, Ys, sub_progress=newton_cb))
             else:
                 Xs_masked = Xs[mask_coarse]
                 Ys_masked = Ys[mask_coarse]
-                opl_1d = _invert_newton_parallel(
-                    Xs_masked, Ys_masked, sub_progress=newton_cb)
+                opl_1d = _fwd_ring_opl(
+                    Xs_masked, Ys_masked, _invert_newton_parallel(
+                        Xs_masked, Ys_masked, sub_progress=newton_cb))
                 opl_coarse = np.full(Xs.shape, np.nan, dtype=opl_1d.dtype)
                 opl_coarse[mask_coarse] = opl_1d
-        # Bilinearly interpolate to full grid
+        # Interpolate to the full grid: CUBIC, through ``_opl_upsample`` -- the
+        # one route for every input (s1-opl-upsample; see its docstring).
         from scipy.ndimage import map_coordinates
         Ns = opl_coarse.shape[0]
-        # R7 / audit F2: CUBIC (order-3) OPL upsample when a carrier is set --
-        # see the whole-grid branch below for the derivation.  Resolved HERE,
-        # before the path split, because the row-band assembly needs the SAME
-        # order: it used to hard-code order=1, so ``sag_chunk_rows`` (which the
+        # R7 / audit F2: the CUBIC (order-3) OPL upsample used to be gated on
+        # an engaged carrier (order 1 otherwise); since s1-opl-upsample it is
+        # the only route.  The whole-grid branch and the row-band assembly
+        # call the SAME helper.  History of the band half: it used to
+        # hard-code order=1, so ``sag_chunk_rows`` (which the
         # v5.17 auto-resolver turns ON by default at N >= 4096) silently
         # downgraded the R7 cubic upsample to linear on every carrier-
         # referenced call, breaking this module's own "row-band assembly is
@@ -13628,11 +16360,10 @@ def apply_real_lens_traced(
         # 4.17e-2 max / 2.92e-2 rms relative field change AT THE BEAM CORE
         # (power unchanged -> pure phase), i.e. ~lambda/216 rms of the very
         # residual R7 exists to remove (~0.37 rad in the outer beam on the
-        # 121's steepest triplet).  Banding is over the OUTPUT coordinates
+        # willow's steepest triplet).  Banding is over the OUTPUT coordinates
         # while the (small, coarse) INPUT array and its spline prefilter are
         # whole, so order-3 is exactly band-decomposable -- the fix restores
         # bit-equality rather than trading it.
-        _opl_up_order = 3 if _r7_carrier_path else 1
         # NaN-PASS GUARD (FIX_PERF_ROUND2_2026_08_10 item 2;
         # AUDIT_TRACED_SPEED_2026_08_09 ranked row 6).  The upsample runs a
         # SECOND full-grid ``map_coordinates`` purely to carry the coarse OPL's
@@ -13644,7 +16375,7 @@ def apply_real_lens_traced(
         # BY CONSTRUCTION, not to a tolerance.  The test on the small coarse
         # lattice (95^2 - 531^2 here) is free next to the N^2 output it saves.
         #
-        # MEASURED on the design-121 fan order at ``n_fine_cap=8192``: the two
+        # MEASURED on the design-willow fan order at ``n_fine_cap=8192``: the two
         # order-1 NaN passes (this one and the ray-density one below) were
         # 2.43 % of the order's wall; the whole ``map_coordinates`` bucket was
         # 9.87 %, the profile's #2 site.  Whether the guard FIRES is a property
@@ -13657,10 +16388,9 @@ def apply_real_lens_traced(
             # (map_coordinates is pointwise in the OUTPUT at any order -- the
             # coarse input and its prefilter are whole -- so the banded
             # interpolation is element-identical).  Only the SMALL coarse
-            # arrays are kept; the full-grid ii/jj index pair, the
+            # arrays are kept for the OPL; the full-grid ii/jj index pair, the
             # (2, N, N) coords stack, opl_map and nan_full never allocate.
-            _opl_coarse_clean = np.where(
-                np.isnan(opl_coarse), 0.0, opl_coarse)
+            _opl_coarse_clean = _opl_upsample_prepare(opl_coarse)
             # ``None`` when the coarse OPL is NaN-free -- the band loop then
             # skips its own per-band NaN pass, exactly as the whole-grid
             # branch does, and for the same by-construction reason.
@@ -13706,20 +16436,24 @@ def apply_real_lens_traced(
             # THE TRAILING BAND.  ``coords`` reaches ``(N-1)/sub`` while the
             # coarse lattice holds ``Ns = ceil(N/sub)`` samples covering fine
             # indices ``0 .. (Ns-1)*sub``, so the last ``N-1-(Ns-1)*sub`` rows
-            # and columns are EXTRAPOLATED -- and ``mode='nearest'`` makes that
-            # extrapolation a CONSTANT (the edge coarse value).  Measured on an
-            # f = 100 mm defocus at dx = 2 um, sub = 8: interior max error
-            # 0.64 nm against 69.2 nm (N = 256) and 140.8 nm (N = 512) once the
-            # trailing 7 rows/columns are included -- 5.4 % and 2.7 % of the
-            # pixels.  In practice the aperture mask and the Newton
-            # out-of-domain NaN (``xe^2 + ye^2 > (0.99 launch_radius)^2``) kill
-            # those pixels on every shipped configuration, because the launch
-            # radius is 0.75 of the aperture and the band sits at the GRID rim;
-            # what is missing is an enforcement, not a measured defect.  See
-            # the deferred item in the WP-A3 report for the fix (pad the coarse
-            # lattice by one linearly-extrapolated row/column before
-            # interpolating, which removes the leading term of the constant
-            # extension without moving any interior value).
+            # and columns are EXTRAPOLATED.  ``mode='nearest'`` makes that
+            # extrapolation a constant of whatever is interpolated, which here
+            # is only the RESIDUAL: the quadratic reference is subtracted
+            # first and added back analytically at every fine pixel, so the
+            # paraxial part extrapolates exactly and only the residual is
+            # constant-extended.  Measured on an f = 100 mm defocus at
+            # dx = 2 um, sub = 8, max error with the trailing 7 rows/columns
+            # included: 2.5e-4 nm (N = 256) and 2.1e-3 nm (N = 512); inside
+            # the lattice 2.8e-5 / 2.3e-4 nm.  For scale, an order-1 read of
+            # the full OPL gives 0.64 nm inside and 69.2 / 140.8 nm with the
+            # band (5.4 % and 2.7 % of the pixels), a plain cubic 7.09 / 14.1
+            # and 67.7 / 137.7 nm.  On shipped configurations the aperture
+            # mask and the Newton out-of-domain NaN (``xe^2 + ye^2 >
+            # (0.99 launch_radius)^2``) kill those pixels anyway (the launch
+            # radius is 0.75 of the aperture and the band sits at the GRID
+            # rim).  Padding the lattice by a linearly extrapolated
+            # row/column is not needed: the reference already carries the
+            # paraxial part past the last sample.
             _idx_ax = np.arange(N, dtype=np.float64) / sub
             _coords = np.empty((2, N, N), dtype=np.float64)
             _coords[0] = _idx_ax[:, None]
@@ -13730,39 +16464,44 @@ def apply_real_lens_traced(
             # (spacing sub*dx) and interpolated to the wave grid; LINEAR
             # (order-1) upsampling of a rapidly-CURVING OPL leaves a smooth
             # residual ~ f''*(sub*dx)^2/8 that grows toward the beam edge -- for
-            # the 121's steepest triplet (S25-S27) ~0.37 rad in the OUTER beam
+            # the willow's steepest triplet (S25-S27) ~0.37 rad in the OUTER beam
             # (r > w), invisible to the r<w per-group oracle but SCATTERING
             # energy through the composed chain.  Cubic upsampling drops that
             # residual ~2 orders (error ~ f''''*(sub*dx)^4/384) for the smooth
-            # OPL, at negligible cost.  Gated on a carrier being set
-            # (byte-identical carrier=None default).  ``_opl_up_order`` is
-            # resolved above the path split so the row-band assembly uses the
-            # SAME order.
+            # OPL, at negligible cost.  It was gated on a carrier being set,
+            # keeping order 1 for a plane-wave / collimated input "for a
+            # byte-identical carrier=None default"; s1-opl-upsample (2026-12-08)
+            # removed that branch, because the same residual is a lattice-
+            # periodic PHASE ripple on exactly those inputs (0.140 rad rms at
+            # rs 8; ``_opl_upsample``'s docstring has the measurements).  The
+            # row-band assembly calls the same helper.
             #
             # THE PREFILTER IS ON FOR THE CUBIC PATH, and the comment that used
             # to sit here said the opposite ("``map_coordinates`` with
             # ``prefilter=False`` ... keeps the boundary crisp") while the code
-            # passed ``prefilter=(_opl_up_order > 1)``, i.e. True.  It has to
+            # passed ``prefilter=True`` for the cubic order.  It has to
             # be on -- an order-3 spline INTERPOLATION is not defined without
             # it -- but the prefilter is an IIR filter (pole 2 - sqrt(3) ~
-            # 0.268), so the 0-fill and the ``mode='nearest'`` constant
+            # 0.268), so the NaN fill and the ``mode='nearest'`` constant
             # extension DO bleed inward, with a transient decaying 3.73x per
-            # coarse cell.  Measured (N = 256, sub = 8, dx = 2 um), max error
-            # inset by m coarse cells from the lattice edge, f = 100 mm
-            # defocus: order 3 gives 7.09 / 1.90 / 0.509 / 0.0365 / 0.0002 nm
-            # at m = 0 / 1 / 2 / 4 / 8 against order 1's flat 0.64 nm -- so
-            # cubic is the right choice deep inside and WORSE than linear
-            # within the outermost ~2 coarse cells.  ``mode='mirror'`` would
-            # remove the constant-extension half of that; it is not made here
-            # because it would move every carrier-path number, and the band is
-            # inside the aperture mask on every shipped configuration.
-            opl_map = map_coordinates(
-                np.where(np.isnan(opl_coarse), 0.0, opl_coarse),
-                _coords, order=_opl_up_order, mode='nearest',
-                prefilter=(_opl_up_order > 1))
+            # coarse cell.  (The NaN fill is no longer 0: since
+            # s1-opl-upsample ``_opl_upsample_prepare`` subtracts the paraxial
+            # quadratic and fills NaN cells with the nearest residual, because
+            # a 0-fill's transient reached 1.3 rad in the LIT rim of a clipped
+            # beam -- the NaN pass below does not mask lit pixels.)  At the
+            # LATTICE edge the same reference does the work: measured
+            # (N = 256, sub = 8, dx = 2 um, f = 100 mm defocus), max error
+            # inset by m coarse cells from the lattice edge is 2.8e-5 /
+            # 6.8e-6 / 1.7e-6 / 9.8e-8 / 2.0e-8 nm at m = 0 / 1 / 2 / 4 / 8.
+            # Plain cubic (no reference) read 7.09 / 1.90 / 0.509 / 0.0365 /
+            # 0.0002 nm there and order 1 a flat 0.64 nm, i.e. plain cubic
+            # was WORSE than linear within the outermost ~2 cells; with the
+            # reference it is not.
+            opl_map = _opl_upsample(_opl_upsample_prepare(opl_coarse), _coords)
             # Propagate NaN mask (order-1 keeps the ray-domain boundary crisp;
-            # any cubic bleed of the 0-fill into a valid pixel adjacent to NaN
-            # is masked out here).  Skipped outright when there is no NaN to
+            # it masks pixels nearer a NaN cell than a valid one, NOT the
+            # prefilter transient further in -- that is the NaN fill's job,
+            # see ``_opl_upsample_prepare``).  Skipped outright when there is no NaN to
             # propagate -- see the guard's derivation at ``_opl_has_nan``.
             if _opl_has_nan:
                 nan_coarse = np.isnan(opl_coarse).astype(np.float64)
@@ -13800,20 +16539,24 @@ def apply_real_lens_traced(
     else:
         mask_full = _build_newton_mask(amp)
         if mask_full is None:
-            opl_map = _invert_newton_parallel(
-                X, Y, sub_progress=newton_cb)
+            opl_map = _fwd_ring_opl(X, Y, _invert_newton_parallel(
+                X, Y, sub_progress=newton_cb))
         else:
             X_masked = X[mask_full]
             Y_masked = Y[mask_full]
-            opl_1d = _invert_newton_parallel(
-                X_masked, Y_masked, sub_progress=newton_cb)
+            opl_1d = _fwd_ring_opl(
+                X_masked, Y_masked, _invert_newton_parallel(
+                    X_masked, Y_masked, sub_progress=newton_cb))
             opl_map = np.full(X.shape, np.nan, dtype=opl_1d.dtype)
             opl_map[mask_full] = opl_1d
 
     # ---- N12 (P11): ray-density (Jacobian) exit amplitude on the wave grid ---
     # Built on the SAME coarse Newton grid the OPL used (or the full grid at
-    # sub=1) and upsampled identically, so the ray-density magnitude and the
-    # traced OPL phase share exit positions.  ``_chunk_assembly`` is forced off
+    # sub=1) and read at the SAME fine coordinates, so the ray-density
+    # magnitude and the traced OPL phase share exit positions -- but not the
+    # same interpolant: the OPL is the cubic route with its quadratic
+    # reference (``_opl_upsample``), this magnitude is order 1 (it leaves its
+    # own lattice line; the CHANGELOG's s1-opl-upsample inventory has it).  ``_chunk_assembly`` is forced off
     # for ray-density, so X/Y exist here.
     def _warn_ray_density_fold():
         """The fold-caustic warning, shared by the whole-grid closure call
@@ -13829,6 +16572,161 @@ def apply_real_lens_traced(
             "the KMAH/Maslov phase.  Use apply_real_lens_gbd or "
             "apply_real_lens_fga for caustic-faithful amplitude.",
             RuntimeWarning, _caller_stacklevel())
+
+    def _rd_unit_phasor(_pz):
+        """The transported residual as the swap consumes it: the residual
+        FIELD as sampled (``remap_interp='field'``), else renormalised to a
+        unit phasor (identity where ``|z| ~ 0``, the phase being undefined)."""
+        if _remap_field:
+            return _pz
+        _pa = np.abs(_pz)
+        return np.where(_pa > 1e-6, _pz / np.maximum(_pa, 1e-300),
+                        1.0 + 0.0j)
+
+    # ---- the coarse ray-density lattice and its ONE wave-grid finisher -----
+    # (s1-lattice-amplitude).  ``_rd_lat`` holds ``(jac_fill, nan_c)`` from
+    # ``_rd_lattice_prepare``; the entrance pullback lives in
+    # ``_rd_entrance_coarse`` (and the 'lattice' residual in
+    # ``_rd_resid_coarse``) as before.  The whole-grid branch and the row-band
+    # assembly both call ``_rd_lattice_rows`` -- they used to carry two copies
+    # of this kernel, and both copies formed the entrance stop on the lattice.
+    _rd_lat = [None, None, None]
+
+    def _rd_lattice_setup(Xc, Yc):
+        _jc = _ray_density_amp_grid(Xc, Yc, _lattice=True)
+        # The C8 taper is applied per WAVE-GRID pixel (``_rd_lattice_rows``),
+        # as a pure multiplier on the same factor the unbounded call
+        # interpolates -- so the bound stays a SUBTRACTION pixel by pixel
+        # (``test_it_never_raises_any_pixel``).  Re-filling the nodes it zeroes
+        # would break that and is not needed: bilinear confines each node to
+        # its own cell, and the plateau keeps those cells outside the hull.
+        _xe_c, _ye_c = _rd_entrance_coarse[0]
+        _rd_lat[0], _rd_lat[1] = _rd_lattice_prepare(
+            _jc, _xe_c, _ye_c, aperture)
+        # ... except at a no-answer edge on the plain path, which keeps the
+        # node-level interpolation and takes the taper at the nodes
+        # (``_rd_lattice_amplitude``, ``taper_c``).
+        _rd_lat[2] = (None if (_sup_bound is None or _rd_lat[1] is None)
+                      else _support_taper(Xc, Yc))
+
+    def _rd_lattice_rows(coords_b, r0, r1):
+        """Rows ``r0:r1`` of the ray-density amplitude and of the transported
+        residual (``None`` without ``preserve_input_phase='remap'``) from the
+        coarse lattice; ``coords_b`` are those rows' pixels in coarse index
+        units.  Pointwise in the output pixel, so any banding of the rows
+        returns the whole-grid answer exactly."""
+        from scipy.ndimage import map_coordinates as _mc_l
+        _xe_c, _ye_c = _rd_entrance_coarse[0]
+        _tp = None
+        if _sup_bound is not None:
+            # niche C8 on the WAVE grid, exactly as the inverse-map route
+            # evaluates it (the screened ``taper_grid``).
+            _tp = _support_taper(
+                np.broadcast_to(x[None, :], (r1 - r0, N)),
+                np.broadcast_to(_y_ax[r0:r1, None], (r1 - r0, N)),
+                _axes=(x, _y_ax[r0:r1]))
+        _a, _xe_f, _ye_f = _rd_lattice_amplitude(
+            _rd_lat[0], _xe_c, _ye_c, coords_b,
+            absin=None if _remap_field else _rd_absin(),
+            org_x=_org_x, org_y=_org_y, dx=dx, dy=dy, n=N,
+            aperture=aperture, nan_c=_rd_lat[1], taper=_tp,
+            taper_c=_rd_lat[2], stats=_rd_edge_stats)
+        del _tp
+        _cpx = _rd_edge_stats.pop('px_block', None)
+        if _cpx is not None and _cpx.size:
+            # the block's counted pixels, flat on the wave grid (the block
+            # spans whole rows ``r0:r1``)
+            _rd_edge_px.append(_cpx + r0 * N)
+        del _cpx
+        _res = None
+        if _pip_remap and _rd_resid_coarse[0] is not None:
+            # remap_sampling='lattice': the residual sampled at the lattice's
+            # entrance points, upsampled with the same coordinates.
+            _prc = _rd_resid_coarse[0]
+            _res = _rd_unit_phasor(
+                _mc_l(np.real(_prc), coords_b, order=1, mode='nearest')
+                + 1j * _mc_l(np.imag(_prc), coords_b, order=1,
+                             mode='nearest'))
+        elif _pip_full:
+            # S12 (remap_sampling='full'): the residual sampled at FULL
+            # wave-grid resolution at the upsampled pullback -- the SAME
+            # pullback the amplitude above read |E_in| and the stop at
+            # (niche D9: row from y, col from x).  The pullback is a smooth
+            # geometric ray map; the phasor is the fast quantity and is never
+            # resampled off a coarse lattice.
+            _res = _rd_unit_phasor(_pip_sample_residual(
+                (_ye_f - _org_y) / dy + N / 2.0,
+                (_xe_f - _org_x) / dx + N / 2.0, _xe_f.shape))
+        del _xe_f, _ye_f
+        return _a, _res
+
+    _rd_edge_stats = {'n_px': 0}
+    _rd_edge_px = []
+    _rd_edge_nn = [None]
+
+    def _rd_lattice_close():
+        """The lattice is done (its arrays are about to be released): keep the
+        number of no-answer nodes for the record, which is written -- with the
+        edge level -- once the field is finished (``_rd_lattice_report``)."""
+        _rd_edge_nn[0] = (0 if _rd_lat[1] is None
+                          else int(np.count_nonzero(_rd_lat[1])))
+
+    def _rd_lattice_report(E_out):
+        """Record on every call -- and warn only when there is light there --
+        the MIXED-STENCIL pixels the lattice finisher could NOT form per pixel:
+        their stencil touches a no-answer node (a vignetted / launch-domain
+        boundary, an unplaced ring pixel, or a beyond-stop node whose Newton
+        entrance does not continue the map) AND an answered node inside the
+        stop.  A geometric stencil census, not a light census: on the C8
+        ``_GHOST`` fixture it counts 47160 / 67172 pixels at rs 4 / 8 where
+        the exact-ray field is 0.
+
+        The count is geometric and is always recorded.  The warning is tied to
+        a measured light level instead: ``edge_amplitude_over_peak``, the
+        largest ``|E_out|`` next to those pixels (on them too on the plain
+        path) over the call's peak ``|E_out|`` (:func:`_rd_edge_level`), against
+        ``_RD_HALO_AMAX_TOL`` -- the module's ray-density amplitude tolerance,
+        the level the halo self-check holds a manufactured lobe to.  Below it
+        the edge is dark to that tolerance and the count is a record only."""
+        _n = int(_rd_edge_stats.get('n_px', 0))
+        _nn = int(_rd_edge_nn[0] or 0)
+        _px = (np.concatenate(_rd_edge_px) if _rd_edge_px
+               else np.zeros(0, dtype=np.int64))
+        _rd_edge_px.clear()
+        _lvl, _at = _rd_edge_level(E_out, _px, not _remap_field)
+        del _px
+        _fired = bool(_lvl > _RD_HALO_AMAX_TOL)
+        _note_resolved(ray_density_no_answer_stencil=dict(
+            n_px=_n, n_no_answer_nodes=_nn, edge_amplitude_over_peak=_lvl,
+            edge_pixel=None if _at is None else [_at[0], _at[1]],
+            tolerance=_RD_HALO_AMAX_TOL))
+        _fpr.note_guard('traced:ray_density_no_answer_stencil',
+                        fired=_fired, disposition='warn', value=_lvl,
+                        threshold=_RD_HALO_AMAX_TOL, n_px=_n,
+                        n_no_answer_nodes=_nn)
+        if _fired:
+            import warnings as _na_warn
+            _na_warn.warn(
+                f"apply_real_lens_traced: amplitude_model='ray_density' at "
+                f"ray_subsample={sub}: {_n} exit pixel(s) have a lattice "
+                f"stencil touching both an answered node inside the stop and "
+                f"one of {_nn} coarse node(s) where the ray map has no answer "
+                f"(a vignetted or "
+                f"launch-domain boundary, an unplaced forward-ring pixel, or "
+                f"a node beyond the entrance stop whose Newton entrance does "
+                f"not continue the map).  Those pixels are formed on the "
+                f"{sub * dx * 1e6:.1f} um lattice, not per pixel: dark on the "
+                f"remap 'field' path, the node-level interpolation otherwise "
+                f"-- an edge up to one lattice cell wide, and the exit field "
+                f"at that edge reaches {_lvl:.3e} of its peak amplitude "
+                f"(tolerance {_RD_HALO_AMAX_TOL:.1e}).  Lower "
+                f"ray_subsample (or use the inverse map) where that edge "
+                f"matters.",
+                RuntimeWarning, _caller_stacklevel())
+
+    def _rd_lattice_release():
+        _rd_lat[0] = _rd_lat[1] = _rd_lat[2] = None
+        _rd_absin_cache[0] = None
 
     ard_map = None
     if _ray_density:
@@ -13864,32 +16762,28 @@ def apply_real_lens_traced(
                 # phasor on the INPUT grid (|z| <= 1 off-node); it is that
                 # interpolation, not the pullback's, that it corrects.
                 _xe_f, _ye_f = _rd_entrance_coarse[0]
-                # niche D9 copy 2 of 3: (row from y, col from x).
+                # niche D9 index convention: (row from y, col from x).
                 _pz = _pip_sample_residual((_ye_f - _org_y) / dy + N / 2.0,
                                            (_xe_f - _org_x) / dx + N / 2.0,
                                            _xe_f.shape)
-                _pa = np.abs(_pz)
-                _rd_resid_map = np.where(
-                    _pa > 1e-6, _pz / np.maximum(_pa, 1e-300), 1.0 + 0.0j)
-                del _pz, _pa
+                _rd_resid_map = _rd_unit_phasor(_pz)
+                del _pz
             _im_detj = None
         elif sub > 1 and _chunk_assembly:
             # v5.44: the coarse ray-density lattice is built exactly as the
             # whole-grid branch below builds it (same closure; ``Xs``/``Ys``
-            # are element-identical to ``X[::sub, ::sub]``).  Its upsample,
-            # NaN pass, the residual and the magnitude swap run per band in
-            # the assembly loop; only the SMALL coarse arrays survive here.
-            ard_coarse = _ray_density_amp_grid(Xs, Ys)
-            _ard_coarse_clean = np.where(np.isnan(ard_coarse), 0.0, ard_coarse)
-            _nan_rd_coarse = (np.isnan(ard_coarse).astype(np.float64)
-                              if bool(np.isnan(ard_coarse).any()) else None)
-            del ard_coarse
+            # are element-identical to ``X[::sub, ::sub]``).  The wave-grid
+            # finisher (``_rd_lattice_rows``) runs per band in the assembly
+            # loop.  The coarse arrays survive here -- and, since
+            # s1-lattice-amplitude, so does ``|E_in|`` on the wave grid:
+            # the finisher reads it per pixel at the upsampled pullback, so
+            # ``_rd_absin`` builds it on the first band and it is released
+            # only after the band loop (``_rd_lattice_release``), one float64
+            # N^2 array (8 B/px, 2.1 GB at N = 16384) held through the loop.
+            _rd_lattice_setup(Xs, Ys)
         elif sub > 1:
-            Xs_rd = X[::sub, ::sub]
-            Ys_rd = Y[::sub, ::sub]
-            ard_coarse = _ray_density_amp_grid(Xs_rd, Ys_rd)
-            from scipy.ndimage import map_coordinates as _mc_rd
-            Ns_rd = ard_coarse.shape[0]
+            _rd_lattice_setup(X[::sub, ::sub], Y[::sub, ::sub])
+            Ns_rd = _rd_lat[0].shape[0]
             # K3 (N15 perf): reuse the OPL upsample's coordinate stack when it
             # matches this coarse resolution (it always does -- same
             # ``X[::sub, ::sub]`` grid, so ``ii/sub`` / ``jj/sub`` are the
@@ -13907,63 +16801,27 @@ def apply_real_lens_traced(
                 _coords_rd[0] = _idx_rd[:, None]
                 _coords_rd[1] = _idx_rd[None, :]
                 del _idx_rd
-            _a_rd = _mc_rd(np.where(np.isnan(ard_coarse), 0.0, ard_coarse),
-                           _coords_rd, order=1, mode='nearest')
-            # Same NaN-pass guard as the OPL upsample above, on this array's
-            # OWN NaN census (the ray-density amplitude and the OPL come from
-            # the same Newton solve but are masked separately, so neither
-            # census stands in for the other).  Bit-identical by construction:
-            # with no NaN in ``ard_coarse`` the second interpolation returns
-            # identically 0 and the ``np.where`` below is the identity.
-            _rd_has_nan = bool(np.isnan(ard_coarse).any())
-            _nan_rd = (_mc_rd(np.isnan(ard_coarse).astype(np.float64),
-                              _coords_rd, order=1, mode='nearest')
-                       if _rd_has_nan else None)
-            # 'remap': upsample the entrance-pulled residual phasor with the
-            # SAME coordinate stack, then renormalise to unit modulus (the
-            # bilinear interp of a unit phasor has |z| <= 1; where |z| ~ 0
-            # the phase is undefined -- identity there).
-            if _pip_remap and _rd_resid_coarse[0] is not None:
-                _prc = _rd_resid_coarse[0]
-                _pz = (_mc_rd(np.real(_prc), _coords_rd, order=1,
-                              mode='nearest')
-                       + 1j * _mc_rd(np.imag(_prc), _coords_rd, order=1,
-                                     mode='nearest'))
-                _pa = np.abs(_pz)
-                _rd_resid_map = np.where(
-                    _pa > 1e-6, _pz / np.maximum(_pa, 1e-300), 1.0 + 0.0j)
-                del _prc, _pz, _pa
-            elif _pip_full and _rd_entrance_coarse[0] is not None:
-                # S12 (remap_sampling='full'): upsample the SMOOTH entrance
-                # pullback coordinates with the SAME coordinate stack the
-                # amplitude uses (so phase and amplitude keep sharing exit
-                # positions), then sample the residual phasor at FULL wave-grid
-                # resolution.  The pullback is a geometric ray map -- smooth,
-                # so bilinear upsampling of it is accurate to O(h^2 * |x_e''|);
-                # the phasor is the fast quantity and is never resampled off a
-                # coarse lattice.
-                _xe_c, _ye_c = _rd_entrance_coarse[0]
-                _xe_f = _mc_rd(_xe_c, _coords_rd, order=1, mode='nearest')
-                _ye_f = _mc_rd(_ye_c, _coords_rd, order=1, mode='nearest')
-                # niche D9 copy 2 of 3: (row from y, col from x).
-                _pz = _pip_sample_residual((_ye_f - _org_y) / dy + N / 2.0,
-                                           (_xe_f - _org_x) / dx + N / 2.0,
-                                           _xe_f.shape)
-                del _xe_c, _ye_c, _xe_f, _ye_f
-                _pa = np.abs(_pz)
-                _rd_resid_map = np.where(
-                    _pa > 1e-6, _pz / np.maximum(_pa, 1e-300), 1.0 + 0.0j)
-                del _pz, _pa
+            # The ONE finisher, in row blocks: it is pointwise in the output
+            # pixel, so the blocks reproduce a single whole-grid call exactly,
+            # and its per-pixel temporaries (the upsampled pullback, the
+            # |E_in| sample, the C8 taper, the stencil census) stay at a block
+            # rather than at N^2 each.
+            ard_map = np.empty((N, N), dtype=np.float64)
+            _rd_blk = max(1, int(4194304 // max(N, 1)))
+            for _b0 in range(0, N, _rd_blk):
+                _b1 = min(N, _b0 + _rd_blk)
+                _a_b, _res_b = _rd_lattice_rows(_coords_rd[:, _b0:_b1],
+                                                _b0, _b1)
+                ard_map[_b0:_b1] = _a_b
+                if _res_b is not None:
+                    if _rd_resid_map is None:
+                        _rd_resid_map = np.empty((N, N), dtype=_res_b.dtype)
+                    _rd_resid_map[_b0:_b1] = _res_b
+                del _a_b, _res_b
             del _coords_rd
             _rd_upsample_coords = None
-            ard_map = (np.where(_nan_rd > 0.5, np.nan, _a_rd)
-                       if _nan_rd is not None else _a_rd)
-            # Both upsampled halves are consumed by that one ``where``; they
-            # were held to the end of the call.  2 x 2.147 GB at
-            # n_fine = 16384 (census sec 2.3).  Pure lifetime.  On the skipped
-            # branch ``ard_map`` IS ``_a_rd`` (the ``where`` was the identity),
-            # so only the name is dropped -- the array is the return path's.
-            del _nan_rd, _a_rd
+            _rd_lattice_close()
+            _rd_lattice_release()
         else:
             ard_map = _ray_density_amp_grid(X, Y)
             if _pip_remap and _rd_resid_coarse[0] is not None:
@@ -13974,7 +16832,7 @@ def apply_real_lens_traced(
                 # coordinates.  Reproduce the legacy expression (including its
                 # un-normalised phasor) so remap_sampling is a no-op here.
                 _xe_c, _ye_c = _rd_entrance_coarse[0]
-                # niche D9 copy 3 of 3: (row from y, col from x).
+                # niche D9 index convention: (row from y, col from x).
                 _rd_resid_map = _pip_sample_residual(
                     (_ye_c - _org_y) / dy + N / 2.0,
                     (_xe_c - _org_x) / dx + N / 2.0, _xe_c.shape)
@@ -13989,6 +16847,7 @@ def apply_real_lens_traced(
             _pip_res_ri[0] = None
             _rd_entrance_coarse[0] = None
             _rd_resid_coarse[0] = None
+            _rd_absin_cache[0] = None
         if _rd_fold_detected[0]:
             _warn_ray_density_fold()
     if _imap is not None:
@@ -14000,6 +16859,9 @@ def apply_real_lens_traced(
         # the peak back where the memory census took it out.
         _im_xin = _im_yin = _im_detj = None
         del _im_xin, _im_yin, _im_detj
+    # The forward ring is a public fact of the call (engaged or not, and how
+    # many pixels it placed / darkened), on the call's numerics record.
+    _note_resolved(forward_ring_fill=dict(_fwd_ring_stats))
     call_progress(progress, 'real_lens_traced', 0.90,
                   'assembling exit field')
 
@@ -14079,6 +16941,11 @@ def apply_real_lens_traced(
         """niche D9's origin support verdict on the measured fraction --
         shared by the whole-grid swap and the v5.44 band loop (which
         accumulates the two sums band by band)."""
+        _fpr.note_guard('traced:origin_amp_support',
+                        fired=bool(_oa_frac > _ORIGIN_AMP_SUPPORT_TOL),
+                        disposition=ORIGIN_AMP_SUPPORT_CHECK,
+                        value=float(_oa_frac),
+                        threshold=_ORIGIN_AMP_SUPPORT_TOL)
         if _oa_frac > _ORIGIN_AMP_SUPPORT_TOL:
             _oa_msg = (
                 f"apply_real_lens_traced: origin=({_org_x * 1e3:+.4f}, "
@@ -14124,6 +16991,11 @@ def apply_real_lens_traced(
         level walks out to the first frame outside the package, so it is right
         from a closure, from the body, and through the configuration objects'
         self-re-entry alike."""
+        # ---- s1-lattice-amplitude: the no-answer stencil census ------------
+        # recorded on every coarse-lattice call, warned only when the finished
+        # field carries light at that edge (``_rd_lattice_report``).
+        if _rd_edge_nn[0] is not None:
+            _rd_lattice_report(E_out)
         # ---- Post-hoc ENERGY SELF-CHECK ------------------------------
         # Two N^2 reductions, negligible against the trace + Newton stages.
         # Reference = the input power the element ADMITS (inside the entrance
@@ -14157,6 +17029,10 @@ def apply_real_lens_traced(
             _rd_lo = 1.0 - (_RD_ENERGY_DEFICIT_BASE
                             + _RD_ENERGY_DEFICIT_PER_SUB * (sub - 1))
             _rd_hi = 1.0 + _RD_ENERGY_GAIN_TOL
+            _fpr.note_guard('traced:ray_density_energy',
+                            fired=not (_rd_lo <= _rd_ratio <= _rd_hi),
+                            disposition='warn', value=float(_rd_ratio),
+                            threshold=[float(_rd_lo), float(_rd_hi)])
             if not (_rd_lo <= _rd_ratio <= _rd_hi):
                 import warnings as _rd_ewarn
                 _rd_ewarn.warn(
@@ -14165,12 +17041,12 @@ def apply_real_lens_traced(
                     f"aperture-transmitted input power = {_rd_ratio:.6f}, "
                     f"outside the documented band "
                     f"[{_rd_lo:.4f}, {_rd_hi:.4f}] for ray_subsample={sub}.  "
-                    f"The ray-tube amplitude is energy-conserving only in the "
-                    f"GEOMETRIC LIMIT; at finite ray_subsample it loses about "
-                    f"1% at the shipped ray_subsample=8 (design-battery "
-                    f"envelope 0.9535-0.9920, converging to 0.9569-1.0000 at "
-                    f"ray_subsample=1), and this band is set clear of that "
-                    f"whole envelope.  A ratio this far off usually means "
+                    f"The ray-tube amplitude is energy-conserving in the "
+                    f"GEOMETRIC LIMIT, and the design battery reads "
+                    f"0.9568-1.0000 at every ray_subsample (the low end is "
+                    f"a diverging fan leaving the window); this band is set "
+                    f"clear of that whole envelope.  A ratio this far off "
+                    f"usually means "
                     f"something else: a fold caustic capping |det J| (see the "
                     f"fold-caustic warning -- use apply_real_lens_gbd / "
                     f"apply_real_lens_fga there), a ray map running off the "
@@ -14210,6 +17086,12 @@ def apply_real_lens_traced(
                     _h_amax = float(_h_abs[_h_far].max()) / _h_pkE
                     _h_gpow = (float((_h_abs[_h_far] ** 2).sum()) / _rd_p_in
                                if _rd_p_in > 0.0 else 0.0)
+                    _fpr.note_guard('traced:ray_density_halo',
+                                    fired=bool(_h_amax > _RD_HALO_AMAX_TOL),
+                                    disposition=RAY_DENSITY_HALO_CHECK,
+                                    value=float(_h_amax),
+                                    threshold=_RD_HALO_AMAX_TOL,
+                                    g_halo=float(_h_gpow))
                     if _h_amax > _RD_HALO_AMAX_TOL:
                         import warnings as _rd_hwarn
                         _rd_hwarn.warn(
@@ -14267,6 +17149,13 @@ def apply_real_lens_traced(
                 _bd_abs = np.abs(E_out)
                 _bd_core = float(_bd_abs[_bd_in].max())
                 _bd_amax = float(_bd_abs[_bd_band].max())
+                _fpr.note_guard(
+                    'traced:support_band',
+                    fired=bool(_bd_core > 0.0 and _bd_amax
+                               > _SUPPORT_BAND_PEAK_RATIO_TOL * _bd_core),
+                    disposition=SUPPORT_BAND_CHECK,
+                    value=(_bd_amax / _bd_core if _bd_core > 0.0 else None),
+                    threshold=_SUPPORT_BAND_PEAK_RATIO_TOL)
                 if (_bd_core > 0.0
                         and _bd_amax > _SUPPORT_BAND_PEAK_RATIO_TOL * _bd_core):
                     _bd_gpow = (float((_bd_abs[_bd_band] ** 2).sum()) / _rd_p_in
@@ -14319,9 +17208,8 @@ def apply_real_lens_traced(
         # ANY spline order -- the prefilter runs on the coarse INPUT, which
         # is never banded), and every other op is pointwise; the band
         # aperture term ``x[j]^2 + x[i]^2`` reproduces
-        # ``(X**2 + Y**2)[r0:r1]`` exactly.  The OPL upsample uses the SAME
-        # ``_opl_up_order`` (cubic under an engaged carrier, R7) the
-        # whole-grid path uses -- see the note at its definition.
+        # ``(X**2 + Y**2)[r0:r1]`` exactly.  The OPL upsample is the SAME
+        # ``_opl_upsample`` (cubic, every input) the whole-grid path calls.
         #
         # The loop also serves ``amplitude_model='ray_density'`` (the
         # also serves ``amplitude_model='ray_density'`` (the upsample of the
@@ -14433,7 +17321,9 @@ def apply_real_lens_traced(
                                   out=np.zeros_like(band), where=_absE > 0)
             _ard = np.where(np.isfinite(ard_b), ard_b, 0.0)
             if _oa_measure:
-                _oa_w = _ard * _ard
+                _oa_w = (np.abs(_ard * resid_b) ** 2
+                         if (_remap_field and resid_b is not None)
+                         else _ard * _ard)
                 _oa_tot += float(_oa_w.sum())
                 _oa_cut += float(_oa_w[amp[r0:r1] <= 0.0].sum())
                 del _oa_w
@@ -14442,10 +17332,7 @@ def apply_real_lens_traced(
                 band = band * resid_b.astype(band.dtype, copy=False)
             return band
 
-        def _unit_phasor(_pz):
-            _pa = np.abs(_pz)
-            return np.where(_pa > 1e-6, _pz / np.maximum(_pa, 1e-300),
-                            1.0 + 0.0j)
+        _unit_phasor = _rd_unit_phasor
 
         if _imap is None:
             # ---- coarse-Newton lattice, upsampled per band ------------------
@@ -14457,9 +17344,7 @@ def apply_real_lens_traced(
                 # ii/sub, not ii*Ns/N: exact for any sub (see the whole-grid
                 # OPL upsample -- same lattice, same walk bug otherwise).
                 coords_b = np.array([ii_b / sub, jj_b / sub])
-                opl_b = map_coordinates(_opl_coarse_clean, coords_b,
-                                        order=_opl_up_order, mode='nearest',
-                                        prefilter=(_opl_up_order > 1))
+                opl_b = _opl_upsample(_opl_coarse_clean, coords_b)
                 # NaN mask stays order-1 (crisp ray-domain boundary), exactly
                 # as the whole-grid path does -- including its NaN-pass guard.
                 if _nan_coarse is not None:
@@ -14469,32 +17354,9 @@ def apply_real_lens_traced(
                 band = _step3_band(r0, r1, opl_b)
                 ard_b = None
                 if _rd_swap_band:
-                    _a_rd = map_coordinates(_ard_coarse_clean, coords_b,
-                                            order=1, mode='nearest')
-                    if _nan_rd_coarse is not None:
-                        _nan_rd = map_coordinates(_nan_rd_coarse, coords_b,
-                                                  order=1, mode='nearest')
-                        ard_b = np.where(_nan_rd > 0.5, np.nan, _a_rd)
-                    else:
-                        ard_b = _a_rd
-                    resid_b = None
-                    if _pip_remap and _rd_resid_coarse[0] is not None:
-                        _prc = _rd_resid_coarse[0]
-                        resid_b = _unit_phasor(
-                            map_coordinates(np.real(_prc), coords_b, order=1,
-                                            mode='nearest')
-                            + 1j * map_coordinates(np.imag(_prc), coords_b,
-                                                   order=1, mode='nearest'))
-                    elif _pip_full and _rd_entrance_coarse[0] is not None:
-                        _xe_c, _ye_c = _rd_entrance_coarse[0]
-                        _xe_f = map_coordinates(_xe_c, coords_b, order=1,
-                                                mode='nearest')
-                        _ye_f = map_coordinates(_ye_c, coords_b, order=1,
-                                                mode='nearest')
-                        # niche D9 (row from y, col from x), as whole-grid.
-                        resid_b = _unit_phasor(_pip_sample_residual(
-                            (_ye_f - _org_y) / dy + N / 2.0,
-                            (_xe_f - _org_x) / dx + N / 2.0, _xe_f.shape))
+                    # the ONE lattice finisher (s1-lattice-amplitude), the
+                    # same call the whole-grid branch makes on its row blocks.
+                    ard_b, resid_b = _rd_lattice_rows(coords_b, r0, r1)
                     band = _swap_band(r0, r1, band, ard_b, resid_b)
                 _probe_band(r0, r1, opl_b, ard_b)
                 del ii_b, jj_b, coords_b
@@ -14531,10 +17393,18 @@ def apply_real_lens_traced(
                         for _ in chans]
                 _imap.eval_into(Xb, Yb, outs, channels=chans)
                 if ok is not None:
+                    if _imap_ring_stats['n_ring'] > 0:
+                        # pass 2 re-evaluated the model's channels, so the
+                        # ring (audit D1) has to be written into them again
+                        _okd = _imap.domain_mask(Xb, Yb, outs[0], outs[1],
+                                                 axes=(x, _y_ax[r0:r1]),
+                                                 relax=_im_relax)
+                        _imap_ring_fill(Xb, Yb, outs, chans, _okd)
                     return Xb, Yb, outs, ok
                 ok_b = _imap.domain_mask(Xb, Yb, outs[0], outs[1],
                                          axes=(x, _y_ax[r0:r1]),
                                          relax=_im_relax)
+                ok_b = _imap_ring_fill(Xb, Yb, outs, chans, ok_b)
                 return Xb, Yb, outs, ok_b
 
             call_progress(progress, 'real_lens_traced', 0.60,
@@ -14599,7 +17469,6 @@ def apply_real_lens_traced(
                 del _fin, _prev_sd, _prev_fin
                 if _rd_fold_detected[0]:
                     _warn_ray_density_fold()
-                _absin = np.abs(np.asarray(E_in)).astype(np.float64)
             # ---- pass 2 (or the only pass): entrance, OPL, Step 3, swap ------
             for r0 in range(0, N, cr):
                 r1 = min(N, r0 + cr)
@@ -14627,9 +17496,12 @@ def apply_real_lens_traced(
                     yef = _yin_b.ravel()
                     _col = (xef - _org_x) / dx + N / 2.0
                     _row = (yef - _org_y) / dy + N / 2.0
-                    a_in = map_coordinates(_absin, np.vstack([_row, _col]),
-                                           order=1, mode='constant',
-                                           cval=0.0).reshape(sh)
+                    # |E_in| and the entrance stop: the ONE sampler.
+                    a_in, _passed = _rd_entrance_sample(
+                        xef, yef, None if _remap_field else _rd_absin(),
+                        _org_x, _org_y, dx, dy, N, aperture)
+                    a_in = (np.ones(sh, dtype=np.float64) if a_in is None
+                            else a_in.reshape(sh))
                     resid_b = None
                     if _pip_remap and not _pip_full:
                         # 'lattice' on this route is the RAW sample, as the
@@ -14642,10 +17514,8 @@ def apply_real_lens_traced(
                         a_rd = a_in / np.sqrt(_capped)
                     a_rd = np.where(invalid_b | (~np.isfinite(a_rd)),
                                     np.nan, a_rd)
-                    if aperture is not None:
-                        r_ent2 = (xef * xef + yef * yef).reshape(sh)
-                        a_rd = np.where(r_ent2 <= (0.5 * aperture) ** 2,
-                                        a_rd, np.nan)
+                    if _passed is not None:
+                        a_rd = np.where(_passed.reshape(sh), a_rd, np.nan)
                     if _sup_bound is not None:
                         a_rd = a_rd * _support_taper(
                             _Xb, _Yb, _axes=(x, _y_ax[r0:r1]))
@@ -14658,11 +17528,11 @@ def apply_real_lens_traced(
                             _pip_sample_residual(_row, _col, sh))
                     _probe_band(r0, r1, _opl_b, a_rd)
                     band = _swap_band(r0, r1, band, a_rd, resid_b)
-                    del a_in, a_rd, _col, _row, xef, yef, invalid_b
+                    del a_in, a_rd, _col, _row, xef, yef, invalid_b, _passed
                 del _outs, _xin_b, _yin_b, _opl_b, _ok_b
                 E_out[r0:r1] = band
             if _rd_swap_band:
-                del _absdet, _absin, _okall
+                del _absdet, _okall
             _imap_rec['n_out_of_domain'] = int(_n_out)
             if _imap_out is not None:
                 _imap_out['n_out_of_domain'] = int(_n_out)
@@ -14676,6 +17546,9 @@ def apply_real_lens_traced(
             _pip_res_ri[0] = None
             _rd_entrance_coarse[0] = None
             _rd_resid_coarse[0] = None
+            if _imap is None:
+                _rd_lattice_close()
+            _rd_lattice_release()
             if _oa_measure:
                 _origin_amp_support_verdict(
                     (_oa_cut / _oa_tot) if _oa_tot > 0.0 else 0.0)
@@ -14752,9 +17625,29 @@ def apply_real_lens_traced(
     # n_fine = 16384, held to the end of the call.  Pure lifetime.
     del E_analytic
     # Zero outside the exit-pupil (ray-coverage) region, and outside the
-    # entrance aperture (defensive: in practice the ray-coverage region is a
-    # subset of the entrance aperture, so the second is a no-op except in
-    # pathological configurations).
+    # aperture radius AT THE EXIT PLANE.  This second mask is a SECOND HARD
+    # CLIP at the entrance-aperture radius, applied at the exit plane (the
+    # analytic leg already stopped the input at the entrance).  It is a no-op
+    # only while the exit field sits inside that radius -- for any amplitude
+    # model.  It is not on a DIVERGING input, whose ray-mapped image of the
+    # stop is larger than the stop: there the mask cuts the ray-mapped beam
+    # where it is still lit (measured on a clipped singlet under a diverging
+    # carrier with amplitude_model='ray_density': a hard cut of order 1e-3 of
+    # the exit power).  Nor is it for 'screen' on a clipped beam: it clips
+    # the diffraction skirt the analytic leg carries past R (below).
+    # Recorded, not changed here.
+    #
+    # MEASURED ON THE 'screen' AMPLITUDE (s1-lattice-amplitude, 2026-12-08;
+    # recorded, not changed here).  The screen leg's field at this
+    # plane is the hard-stopped input diffracted through the element, NOT the
+    # ray-mapped field: on the battery's 633 nm triplet group 1 at a 1.2x
+    # aperture, 0.398 % of the admitted power sits at r > R_stop (0.28 % within
+    # 1.01 R, 0.04 % beyond 1.02 R: the edge-diffraction skirt), and this mask
+    # removes it -- P_out / P_in_aperture 0.99602 at every ray_subsample,
+    # against 0.99996 for 'ray_density' and 0.99995 for the exact-ray
+    # (ray-tube) reference, whose beam sits inside 0.95 R.  The ray-density
+    # field inherits this support through the screen phasor but carries no
+    # light out there.
     #
     # IN PLACE, and with the aperture radius built from the 1-D AXES.  The
     # ``np.where`` pair allocated a fresh complex output while the old one was
@@ -14797,7 +17690,10 @@ def apply_real_lens_traced(
         # That is measurable, so it is measured rather than assumed.  See
         # ``ORIGIN_AMP_SUPPORT_CHECK``.
         if _origin_set and ORIGIN_AMP_SUPPORT_CHECK != 'silent':
-            _oa_w = _ard * _ard
+            # remap_interp='field': |E_in| rides in the residual, not in _ard
+            _oa_w = (np.abs(_ard * _rd_resid_map) ** 2
+                     if (_remap_field and _rd_resid_map is not None)
+                     else _ard * _ard)
             _oa_tot = float(_oa_w.sum())
             _oa_cut = float(_oa_w[amp <= 0.0].sum()) if _oa_tot > 0.0 else 0.0
             _oa_frac = (_oa_cut / _oa_tot) if _oa_tot > 0.0 else 0.0
@@ -14844,6 +17740,7 @@ def _carrier_reuse_key(carrier):
         return None
 
 
+@_fpr.records_numerics
 def apply_real_lens_traced_multi(
     emitter_fields,
     *,
@@ -15030,6 +17927,24 @@ def apply_real_lens_traced_multi(
             f"call apply_real_lens_traced per emitter yourself if you need "
             f"this mode.")
 
+    # The per-emitter frame check's own keywords (refactor 1b, below) are
+    # consumed HERE, before the prepared-screen keyword screen: they belong to
+    # this function's check, which runs on both paths, so they must not be
+    # refused as "keywords prepare_real_lens_traced cannot take" -- that made
+    # the guard impossible to disposition on the default reuse path.
+    from ..propagators.carrier import CARRIER_FRAME_FRAC_DEFAULT, _check_carrier_beam_position
+    _frame_act = _guard_policy('on_carrier_frame',
+                              traced_kwargs.pop('on_carrier_frame', 'error'),
+                              'apply_real_lens_traced_multi')
+    _frame_frac = float(traced_kwargs.pop('carrier_frame_frac',
+                                          CARRIER_FRAME_FRAC_DEFAULT))
+    # The input-sampling policy likewise: the prepared screen cannot measure
+    # an input it never sees, so the check runs HERE for the emitters that
+    # take that path, and the element runs it for the per-emitter path.
+    _samp_act = _guard_policy('on_input_sampling',
+                              traced_kwargs.pop('on_input_sampling', 'error'),
+                              'apply_real_lens_traced_multi')
+
     # Keys the PREPARED-screen path structurally cannot express (they are
     # input-dependent, so a screen built on the ``ones`` placeholder would be
     # wrong): reject them at the entry point with the remedy, instead of the
@@ -15113,9 +18028,56 @@ def apply_real_lens_traced_multi(
     N = int(shape0[0])
     prepared_cache = {}
     E_out = None
-    for E_k, carrier_k in zip(fields, carr_list):
+    # Refactor 1b (decision D8a, conventions audit #1): each emitter field
+    # rides ITS OWN carrier here, so a decentred carrier names that one
+    # beam's position and the pair is checked -- on BOTH paths (the prepared
+    # reuse path cannot run the element's own check, so it is done here,
+    # once per pair, before either path).  Element convention ('axis'): the
+    # field sits at its real offset on the shared grid.  (Its keywords were
+    # consumed above, before the prepared-screen keyword screen.)
+    from .._guards import refuse_non_finite, refuse_non_finite_carrier
+    for _k, (E_k, carrier_k) in enumerate(zip(fields, carr_list)):
+        # review condition 6: NaN / inf refused on both paths (the prepared
+        # reuse path does not pass through the element's own entry check)
+        refuse_non_finite(E_k, 'apply_real_lens_traced_multi',
+                          what=f'emitter field {_k}')
+        refuse_non_finite_carrier(carrier_k, 'apply_real_lens_traced_multi',
+                                  what=f'carrier of emitter {_k}')
+        if _frame_act != 'ignore':
+            # dy: the y pitch (review condition 6: on a dy != dx grid the y
+            # centroid was read with dx, a false frame diagnosis)
+            _v = _check_carrier_beam_position(
+                np.asarray(E_k), dx, carrier_k, 'axis',
+                dy=traced_kwargs.get('dy'), action=_frame_act,
+                frac=_frame_frac, where=f'emitter field {_k}',
+                fn='apply_real_lens_traced_multi',
+                origin=tuple(traced_kwargs.get('origin', (0.0, 0.0))))
+            if _v is not None:
+                _fpr.note_guard('on_carrier_frame:emitter', fired=bool(
+                    _v.get('envelope_centroid_w', 0.0) > _frame_frac),
+                    disposition=_frame_act,
+                    value=_v.get('envelope_centroid_w'),
+                    threshold=_frame_frac, emitter=_k)
+    for _k, (E_k, carrier_k) in enumerate(zip(fields, carr_list)):
         E_k = np.asarray(E_k)
         key = _carrier_reuse_key(carrier_k) if reuse_prepared else None
+        if key is not None and _samp_act != 'ignore':
+            # Shared analytic carrier (None / scalar / TiltedCarrier): the
+            # same eikonal the element would divide out.
+            from ..propagators.carrier import _check_input_sampling
+            _org = tuple(traced_kwargs.get('origin', (0.0, 0.0)))
+            _ax = (np.arange(N) - N / 2) * dx
+            _SX, _SY = np.meshgrid(_ax + float(_org[0]), _ax + float(_org[1]))
+            _sW = (None if carrier_k is None else _compute_carrier(
+                carrier_k, E_k, wavelength, dx, _SX, _SY,
+                origin=(float(_org[0]), float(_org[1])))[0])
+            del _SX, _SY
+            _check_input_sampling(
+                E_k, 'apply_real_lens_traced_multi', _samp_act,
+                where=f'emitter field {_k}',
+                phase=(None if _sW is None
+                       else (2.0 * np.pi / wavelength) * _sW))
+            del _sW
         if key is not None:
             prep = prepared_cache.get(key)
             if prep is None:
@@ -15125,11 +18087,17 @@ def apply_real_lens_traced_multi(
                 prepared_cache[key] = prep
             contrib = prep(E_k)
         else:
+            # The beam-position check (on_carrier_frame) is NOT applied here
+            # unless the caller asks for it in traced_kwargs: the prepared
+            # (reuse) path cannot apply it, and the two paths must agree.
+            _mk = dict(traced_kwargs)
+            _mk.setdefault('on_carrier_frame', 'ignore')
+            _mk['on_input_sampling'] = _samp_act
             contrib = apply_real_lens_traced(
                 E_k, prescription=prescription, wavelength=wavelength, dx=dx,
                 carrier=carrier_k, newton_amp_mask_rel=0.0,
                 tilt_aware_rays=False, preserve_input_phase=True,
-                parallel_amp=False, **traced_kwargs)
+                parallel_amp=False, **_mk)
         E_out = contrib if E_out is None else E_out + contrib
     return E_out
 
@@ -15319,6 +18287,7 @@ def _segment_field_by_angle(E, dx, dy, segments_x, segments_y,
     return segments
 
 
+@_fpr.records_numerics
 def apply_real_lens_traced_segmented(
     E_in,
     *,
@@ -15582,7 +18551,7 @@ def prepare_real_lens_traced(
     rejected.  With H6 (v5.25.1) the carrier's entrance eikonal ``k0*W`` is
     baked into the cached ``opl`` map, so an explicit scalar-conjugate /
     ndarray carrier's screen focuses a diverging (or converging) input at the
-    correct conjugate -- the 121-class per-group workflow, where every group
+    correct conjugate -- the willow-class per-group workflow, where every group
     has a KNOWN conjugate shared across many emitter fields, pays the
     trace/fit/Newton cost once and reuses the screen per field.
     ``tilt_aware_rays`` is forced False and the amplitude Newton mask is
@@ -15701,6 +18670,12 @@ def prepare_real_lens_traced(
     ones = np.ones((int(N), int(N)), dtype=np.complex128)
     screen = apply_real_lens_traced(
         ones, prescription=prescription, wavelength=wavelength, dx=dx,
+        # the ``ones`` placeholder is no beam: the beam-position check of a
+        # decentred carrier has nothing to compare here, and its sampling is
+        # not an input's (``ones`` against a carrier is the conjugate
+        # carrier, which a fast one aliases: 11 % of the power at 25 mm on
+        # 512 x 6 um); apply_real_lens_traced_multi checks each real field
+        on_carrier_frame='ignore', on_input_sampling='ignore',
         bandlimit=bandlimit, ray_subsample=ray_subsample,
         min_coarse_samples_per_aperture=min_coarse_samples_per_aperture,
         on_undersample=on_undersample, preserve_input_phase=True,

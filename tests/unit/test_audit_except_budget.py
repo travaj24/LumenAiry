@@ -115,6 +115,11 @@ _PROBE_GUARDS = {
     'analysis/psf_mtf_otf.py': 2,     # CubicSpline fit and brentq bracket in
                                       # sparrow_resolution -> nan / continue
     'elements/bor/coupled_radial_eigensolver.py': 1,  # step-index root census
+    '_fingerprint.py': 1,             # _safely: builds the numerics record from
+                                      # ARBITRARY caller objects / knob getters;
+                                      # a diagnostic must never kill the
+                                      # propagation, and the failure is RECORDED
+                                      # in the fingerprint's 'error' field
     '_knobs.py': 1,                   # _same compares two knob values of
                                       # arbitrary type (an ndarray == ndarray
                                       # is not a bool); a non-comparison is

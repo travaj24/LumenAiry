@@ -5,10 +5,10 @@ Scope: the three real-lens wave-propagation models in `lumenairy/elements/` —
 (`_lens_real.py`, the "analytic" split-step model), and
 `apply_real_lens_maslov` (`lenses_maslov.py`) — plus the thin-lens ABCD
 reference. Field-driven audit: the findings below all surfaced while
-diagnosing a real production regression (the Reverse_Symmetric_ASM TX Design
-Study 119/120 "imaged spots are blurry, not sharp" report), and every claim is
-backed by a measured end-to-end run on design 119 at N=16384, dx=1.35 µm,
-complex64, focus offset 0, against `poc1-19.zmx`. Read-only audit — no library
+diagnosing a real production regression (the <designs> lens design
+Study maple/alder "imaged spots are blurry, not sharp" report), and every claim is
+backed by a measured end-to-end run on design maple at N=16384, dx=1.35 µm,
+complex64, focus offset 0, against `proto-19.zmx`. Read-only audit — no library
 code was changed by this pass; the fixes below are recommendations.
 
 Trigger question from the sponsor: *the ray-traced lens "should give the
@@ -88,7 +88,7 @@ the correct lens transmission phase **only for the ray that is actually
 travelling parallel to z at that pixel** — i.e. collimated, normally-incident
 light.
 
-For the no-MLA TX designs the bare grating couplers diverge hard and strike each
+For the no-MLA lens designs the bare grating couplers diverge hard and strike each
 relay lens at large angles (measured RMS wavefront tilt **0.11–0.21 rad** across
 the seven lens groups). A straight-through ray and the actual tilted ray
 traverse a thick lens along *different physical paths*; the OPL difference
@@ -120,13 +120,13 @@ which integrates over pupil momentum `v` instead of assuming one ray per point.
 It keeps the exact geometric OPD (the traced model's genuine advantage over the
 analytic split-step's per-surface thin-element phase), handles arbitrary input
 fields, and is caustic-safe. **The method is excellent** — measured canonical-map
-fit RMS OPD residual **7×10⁻¹¹ waves** on the design-119 lenses. But the current
+fit RMS OPD residual **7×10⁻¹¹ waves** on the design-maple lenses. But the current
 *implementation* cannot run it at the required grid size (F2/§4), so today it
 does **not** beat analytic in practice for this workload.
 
 ---
 
-## 3. Measured model comparison (design 119, N=16384, focus 0, v5.18.1)
+## 3. Measured model comparison (design maple, N=16384, focus 0, v5.18.1)
 
 Same source, DOE, prescription, grid, and focus in every row — only the lens
 model changed. "Core FWHM" is the imaged-spot full-width at half-max in the
@@ -250,8 +250,8 @@ model that outclasses analytic — the sponsor's goal.
 
 ## 7. Verification notes
 
-* All §3 numbers are from end-to-end sim runs (`Reverse_Symmetric_ASM`,
-  `run_poc_119_120_v518.py`, lumenairy 5.18.1), measured on the "Before
+* All §3 numbers are from end-to-end sim runs (`<designs>`,
+  `run_poc_maple_alder_v518.py`, lumenairy 5.18.1), measured on the "Before
   Metasurface" field with a common spot metric (core FWHM + 2nd-moment MFD +
   central-row P/V).
 * The thin-lens control required a small fix to the consumer (zero-power afocal
@@ -269,4 +269,4 @@ model that outclasses analytic — the sponsor's goal.
 ---
 
 *Audit performed single-context against lumenairy 5.18.1, driven by the
-Reverse_Symmetric_ASM TX 119/120 field investigation, 2026-07-02.*
+<designs> TX MAPLE/ALDER field investigation, 2026-07-02.*

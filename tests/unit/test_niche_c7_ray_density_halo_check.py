@@ -6,7 +6,7 @@ self-check, and that check is a scalar power sum.  It cannot see the OTHER way
 this mode fails: the fitted entrance->exit map is Newton-inverted outside its
 own data support, the inversion finds a spurious root, and the ray-density
 amplitude hands that root real power -- depositing a LOBE at a radius no traced
-ray reaches.  Measured on design 121 (docs/audits/
+ray reaches.  Measured on design willow (docs/audits/
 ENERGY_CONSERVATION_AUDIT_2026_07_31.md S2.4), a library change moved that
 defect's total-power signature from 1.001058 (visibly wrong) to 0.999371
 (inside every absolute band) while the lobe stayed at 3.4e-03 of the input
@@ -30,7 +30,7 @@ WHAT IS PINNED HERE.
      knob silences it.
 
 The bound's CALIBRATION (173 element calls over the P2 design battery, the
-synthetic C6 ghost fixtures and design 121's fan) lives in the constant's own
+synthetic C6 ghost fixtures and design willow's fan) lives in the constant's own
 note; this file pins only that the shipped constants sit where that
 calibration says, so a future edit to them has to come back through it.
 """
@@ -124,7 +124,12 @@ _BASE_KW = dict(wavelength=_WL, amplitude_model='ray_density',
                 # it also makes every cell of this file one comparison at one
                 # fit order.  The library default is NOT what is under test
                 # here; the support bound and the halo self-check are.
-                decentred_fit_poly_order=10)
+                decentred_fit_poly_order=10,
+                # on_poly_fit_residual='ignore' (refactor 1b poly-fit guard):
+                # the stimulus IS that polynomial's extrapolation; it misses by
+                # 0.040 waves rms on _GHOST, so the default 'auto' would swap
+                # in the spline and remove the lobe this file needs.
+                on_poly_fit_residual='ignore')
 
 
 def _call(spec, launch=False, guard=False, policy=None, factor=None,
@@ -296,7 +301,7 @@ def test_declines_when_the_support_exceeds_the_grid(_warm):
     passes the grid's half-diagonal there is no annulus, so there is nothing
     to test -- and the check must DECLINE silently rather than error, divide
     by an empty max, or report a zero as a pass.  This is not hypothetical:
-    it is what design 121's production readout leg does, where the last group
+    it is what design willow's production readout leg does, where the last group
     is re-run on a fine grid narrower than its own exit fan."""
     _F, msgs = _call(_CLEAN, factor=50.0, tol=-1.0)
     assert msgs == [], msgs
@@ -307,7 +312,7 @@ def test_declines_when_only_the_corners_are_left(_warm):
     factor where the bound circle is outside the grid's half-width but inside
     its half-diagonal, an annulus still EXISTS -- it is four corner slivers -
     and a naive implementation happily reports a number from it.  Measured
-    twice, that number is unreliable in both directions: on design 121's
+    twice, that number is unreliable in both directions: on design willow's
     (-2,0) readout leg it read 4.5e-04 with the fit guard off and 1.4e-03 with
     it on, on two fields that are both defective; on niche D6's tilted-leg
     retrace it read 0.841 of peak at the grid corner diagonally opposite the

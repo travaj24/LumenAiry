@@ -82,7 +82,7 @@ M2's and M4's deltas to M3.
 
 The baseline is **the current tree with exactly the four files M3 touches reverted to their
 pre-M3 bytes** (`lumenairy/elements/pmm/{_core,stack,conical,_jax_stack}.py`, saved to
-`C:\tmp\m3_pre\` before the first edit), rebuilt immediately before each measurement. The only
+`<scratch>\m3_pre\` before the first edit), rebuilt immediately before each measurement. The only
 difference between the two sides is M3.
 
 **One evidence-integrity failure was made and caught here, and it is worth recording.** The M2
@@ -851,7 +851,7 @@ arbiter.
 
 ## 9. Reproduction
 
-Probe scripts (not shipped; `C:/tmp/m3_probe/`):
+Probe scripts (not shipped; `<scratch>/m3_probe/`):
 
 | script | purpose |
 |---|---|
@@ -869,8 +869,8 @@ Probe scripts (not shipped; `C:/tmp/m3_probe/`):
 E="OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1"
 
 # byte-identity, three ways
-cd C:/tmp/m3_probe
-env $E python -u shadow.py base2.npz  "C:/tmp/m3_base"     # pre-M3 pmm/**
+cd <scratch>/m3_probe
+env $E python -u shadow.py base2.npz  "<scratch>/m3_base"     # pre-M3 pmm/**
 env $E M3_SEPARABLE=0 python -u shadow.py cur_sep0.npz     # items 1+2 only
 env $E python -u shadow.py cur2.npz                        # items 1-4
 python cmp.py base2.npz cur_sep0.npz 0.0                   # must be 0.0

@@ -5,28 +5,28 @@
    "n_keys": 103,
    "seconds": 32.4,
    "spelling": "default",
-   "tree": "C:\\tmp\\c3d_481"
+   "tree": "<scratch>\\c3d_481"
   },
   "mine": {
    "build": "WIN-py3.14",
    "n_keys": 103,
    "seconds": 24.5,
    "spelling": "default",
-   "tree": "C:\\tmp\\lum_c3d"
+   "tree": "<scratch>\\lum_c3d"
   },
   "pre": {
    "build": "WIN-py3.14",
    "n_keys": 103,
    "seconds": 26.3,
    "spelling": "default",
-   "tree": "C:\\tmp\\c3d_pre"
+   "tree": "<scratch>\\c3d_pre"
   },
   "way": {
    "build": "WIN-py3.14",
    "n_keys": 103,
    "seconds": 24.5,
    "spelling": "sziklas",
-   "tree": "C:\\tmp\\lum_c3d"
+   "tree": "<scratch>\\lum_c3d"
   }
  },
  "comparisons": {

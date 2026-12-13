@@ -16,7 +16,7 @@
  "evaluate_refusal": {},
  "guard_before_decomposition": {},
  "has_aperture_edge_kw": false,
- "lumenairy_file": "C:\\tmp\\lum_vc1b_pre49\\lumenairy\\__init__.py",
+ "lumenairy_file": "<scratch>\\lum_vc1b_pre49\\lumenairy\\__init__.py",
  "numpy": "2.4.4",
  "python": "3.14.6",
  "stamping": {

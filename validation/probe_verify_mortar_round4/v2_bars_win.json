@@ -1,7 +1,7 @@
 {
  "env": {
   "lumenairy": "5.44.0",
-  "lumenairy_file": "C:\\tmp\\lum_vmortar4\\lumenairy\\__init__.py",
+  "lumenairy_file": "<scratch>\\lum_vmortar4\\lumenairy\\__init__.py",
   "numpy": "2.4.4",
   "platform": "Windows-11-10.0.26200-SP0",
   "python": "3.14.6",
@@ -60,7 +60,7 @@
   "self_gap": 1.1930267478088563e-06
  },
  "l_seconds": 160.9,
- "lumenairy_file": "C:\\tmp\\lum_vmortar4\\lumenairy\\__init__.py",
+ "lumenairy_file": "<scratch>\\lum_vmortar4\\lumenairy\\__init__.py",
  "p": {
   "bars": {
    "old_bar_max_on_worst_ctrl": 0.9263762379061515,
@@ -810,5 +810,5 @@
  },
  "p_seconds": 240.4,
  "tag": "win",
- "tree": "C:\\tmp\\lum_vmortar4"
+ "tree": "<scratch>\\lum_vmortar4"
 }

@@ -1,19 +1,19 @@
 ...................................                                      [100%]
 ============================== warnings summary ===============================
 tests/unit/test_verify_b13_followups.py::test_a_helper_that_raises_an_uncaught_class_still_publishes_and_clears[BaseException]
-  C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread lumenairy-newton-pool-close
+  <home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread lumenairy-newton-pool-close
   
   Traceback (most recent call last):
-    File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1082, in _bootstrap_inner
+    File "<home>\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1082, in _bootstrap_inner
       self._context.run(self.run)
       ~~~~~~~~~~~~~~~~~^^^^^^^^^^
-    File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1024, in run
+    File "<home>\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1024, in run
       self._target(*self._args, **self._kwargs)
       ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    File "C:\tmp\lum_vpool2\lumenairy\elements\_lens_traced.py", line 1357, in _run
+    File "<scratch>\lum_vpool2\lumenairy\elements\_lens_traced.py", line 1357, in _run
       ex.shutdown(wait=True)
       ~~~~~~~~~~~^^^^^^^^^^^
-    File "C:\tmp\lum_vpool2\tests\unit\test_verify_b13_followups.py", line 230, in shutdown
+    File "<scratch>\lum_vpool2\tests\unit\test_verify_b13_followups.py", line 230, in shutdown
       raise self._raise('engineered: the helper does not catch this')
   tests.unit.test_verify_b13_followups._VB13Uncaught: engineered: the helper does not catch this
   
@@ -22,19 +22,19 @@ tests/unit/test_verify_b13_followups.py::test_a_helper_that_raises_an_uncaught_c
     warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
 
 tests/unit/test_verify_b13_followups.py::test_a_helper_that_raises_an_uncaught_class_still_publishes_and_clears[BaseException]
-  C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread lumenairy-newton-pool-close
+  <home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread lumenairy-newton-pool-close
   
   Traceback (most recent call last):
-    File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1082, in _bootstrap_inner
+    File "<home>\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1082, in _bootstrap_inner
       self._context.run(self.run)
       ~~~~~~~~~~~~~~~~~^^^^^^^^^^
-    File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1024, in run
+    File "<home>\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1024, in run
       self._target(*self._args, **self._kwargs)
       ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    File "C:\tmp\lum_vpool2\lumenairy\elements\_lens_traced.py", line 1357, in _run
+    File "<scratch>\lum_vpool2\lumenairy\elements\_lens_traced.py", line 1357, in _run
       ex.shutdown(wait=True)
       ~~~~~~~~~~~^^^^^^^^^^^
-    File "C:\tmp\lum_vpool2\tests\unit\test_verify_b13_followups.py", line 230, in shutdown
+    File "<scratch>\lum_vpool2\tests\unit\test_verify_b13_followups.py", line 230, in shutdown
       raise self._raise('engineered: the helper does not catch this')
   MemoryError: engineered: the helper does not catch this
   

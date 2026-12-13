@@ -23,7 +23,7 @@ import numpy as np  # noqa: E402
 
 import lumenairy  # noqa: E402
 
-_ROOT = os.path.abspath("C:/tmp/lum_aniso")
+_ROOT = os.path.abspath("<scratch>/lum_aniso")
 assert os.path.abspath(lumenairy.__file__).startswith(_ROOT), lumenairy.__file__
 
 from lumenairy.elements.pmm.twod_staggered import (  # noqa: E402

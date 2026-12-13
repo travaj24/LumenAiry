@@ -49,7 +49,7 @@ and **BLAS micro-architecture** (Haswell / SkylakeX), so they remain a genuine c
 but they are *not* MKL-vs-OpenBLAS, and a future reader chasing an MKL-specific effect would be
 misled. M1's conclusions do not depend on the label.
 
-**Device.** The exp21 coated-pillar out-coupler and `exp11_common` live in a different repository
+**Device.** The study97 coated-pillar out-coupler and `study62_common` live in a different repository
 and are not on this machine, so the device is **rebuilt from the parameters printed in the parent
 audit** (S4.4 and S12): 700 nm pitch, `lambda` = 1310 nm, sidewall 2.0 deg, tapered region
 310 nm, **5.00 nm conformal coat**, `n_sup = n_sub = 1.50`, `theta = 8 deg`, midpoint slicing.
@@ -68,7 +68,7 @@ is `(310/ns) tan(2 deg)` nm, so the window's adjacent-slice wall separations are
 `ns = 2` reproduces the parent audit's measured **0.41 nm** collision pair exactly (S4.4:
 "`155 x tan 2deg - 5.00 = 0.41 nm` matches three of six measured pair separations"), and the
 minimum window cell at the library default is measured at **0.4127 nm**. The surrogate reproduces
-the *collision geometry* the audit identified; it is not the exp21 device's optical response, and
+the *collision geometry* the audit identified; it is not the study97 device's optical response, and
 no claim here depends on it being.
 
 **Oracles.**
@@ -780,7 +780,7 @@ systematic.
 
 ## 9. Reproduction
 
-Probe scripts (not shipped; `C:\tmp\m2_probe\`):
+Probe scripts (not shipped; `<scratch>\m2_probe\`):
 
 | script | purpose |
 |---|---|
@@ -813,9 +813,9 @@ comparison could not have returned exactly 0 across 113 arrays in any case.
 
 ```bash
 E="OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1"
-cd C:/tmp/m2_probe
+cd <scratch>/m2_probe
 env $E python -u crossbuild.py "Windows"
-wsl -e bash -lc "cd /mnt/c/tmp/m2_probe && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+wsl -e bash -lc "cd <scratch>/m2_probe && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
     ~/lumvenv/bin/python -u crossbuild.py 'WSL'"
 
 cd <repo>

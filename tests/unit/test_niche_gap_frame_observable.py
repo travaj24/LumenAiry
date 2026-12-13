@@ -22,7 +22,7 @@ mismatched to the beam) the proxy under-reports.  So these tests pin the
 DIRECT observable and the arm that trips on it, and deliberately do NOT pin any
 claim about M1, which was not implemented (see the audit's "declined" section).
 
-Self-contained; no ``.zmx``, no design-121 dependency.
+Self-contained; no ``.zmx``, no design-willow dependency.
 """
 from __future__ import annotations
 
@@ -78,7 +78,34 @@ _LEADING_GAP = [
 _N, _DX, _W0 = 1024, 4e-6, 1.5e-3
 
 
+#: The arm-C input: the Gaussian times exp(i k _A4 r^4).  It was 2e7 (~485 rad
+#: at w0, up to ~5 rad of phase per pixel at the rim): ALIASED on this grid --
+#: 20.8 % of its power at phase advances >= 0.5 pi rad/px -- and the traced
+#: element propagated it as a different field (75 % exit field error;
+#: refactor 1b input-sampling guard, which now refuses it; see
+#: ``test_the_aliased_arm_c_input_is_refused``).  2e6 is resolved (0.11 % of
+#: the power so fast; the traced singlet's exit field is 3.8e-3 from the
+#: same input on a 4x finer grid) and still trips arm C by a wide margin
+#: (envelope spread 112 mrad, frame drop 4.7 rad against 0.30 rad).
+_A4 = 2e6
+
+#: s1-gap-guard.  The arm-C input (envelope spread 112 mrad on a 7 mrad
+#: carrier) reads Q_eff 0.161 and envelope-spread fraction 0.682 against
+#: F(N_w) 0.303 on the relay's gap; both gap guards refuse it by default.
+#: The arm-C tests are about the gap-FRAME guard on exactly that envelope,
+#: so they run the two gap guards at 'warn' (their own tests are in
+#: test_gap_spread_guard.py).  The Gaussian input passes them and runs at
+#: the defaults.
+_ARM_C_GAP_WARN = {'on_gap_spread': 'warn', 'on_gap_q_eff': 'warn'}
+
+
 def _chain(env0, dx, groups=None, **kw):
+    # refactor 1b: the arm-C input (local tilt up to ~0.11 rad) is read by the
+    # multi-congruence gate as outside the single-congruence envelope
+    # (residual angular spread 0.052 rad > 0.02 rad) and refused by default.
+    # These tests are about the GAP-FRAME guard on exactly such an envelope,
+    # so that gate is skipped.
+    kw.setdefault('on_multi_congruence', 'ignore')
     with warnings.catch_warnings(record=True) as rec:
         warnings.simplefilter('always')
         res = la.propagate_traced_carrier_chain(
@@ -140,33 +167,92 @@ def test_spread_flags_its_own_undersampling():
     assert frac > C._GAP_ENV_NYQUIST_FRAC, frac
 
 
-def test_spread_route_is_reported():
-    """``return_kind`` says which estimator ran, so a consumer can tell a
-    spectrum from a difference.  Small grids take the spectral route."""
-    n, dx, w = 256, 2e-6, 200e-6
-    env, _, _ = _gauss(n, dx, w)
-    out = C._gap_envelope_angular_spread(env, dx, _WL, return_kind=True)
-    assert len(out) == 3
-    assert out[2] is True, "a 256-grid must take the affordable spectral route"
+def _full_sort_radius(E, dx, wl):
+    """The DEFINITION of the reading: the radius holding 99.9 % of |FFT|^2,
+    by one full sort of the spectrum (affordable on small grids only)."""
+    P = np.abs(np.fft.fft2(E)) ** 2
+    ny, nx = E.shape
+    fy, fx = np.fft.fftfreq(ny, d=dx), np.fft.fftfreq(nx, d=dx)
+    s = wl * np.sqrt(fx[None, :] ** 2 + fy[:, None] ** 2)
+    o = np.argsort(s.ravel(), kind='stable')
+    c = np.cumsum(P.ravel()[o]) / P.sum()
+    return float(s.ravel()[o[min(int(np.searchsorted(c, 0.999)), o.size - 1)]])
 
 
-def test_difference_fallback_recovers_a_known_tilt():
-    """The large-grid fallback (wrapped nearest-neighbour difference) is still
-    exercised, via the size switch, and must recover a known linear tilt.  This
-    pins the fallback path independently of the spectral one."""
-    n, dx, w = 256, 2e-6, 200e-6
-    env0, X, _ = _gauss(n, dx, w)
-    L = 5e-3
-    env = (np.abs(env0) * np.exp(1j * _K * L * X)).astype(np.complex128)
-    old = C._GAP_ENV_SPECTRAL_MAX_N
-    try:
-        C._GAP_ENV_SPECTRAL_MAX_N = 8      # force the fallback
-        theta, _, spectral = C._gap_envelope_angular_spread(
-            env, dx, _WL, return_kind=True)
-    finally:
-        C._GAP_ENV_SPECTRAL_MAX_N = old
-    assert spectral is False
-    assert theta == pytest.approx(L, rel=0.02), theta
+def test_the_spread_reading_does_not_depend_on_the_witness_constant(
+        monkeypatch):
+    """s1-gap-guard review B2: the spread has no size switch (grids above
+    4096 used to fall back to a phase-increment tilt).  The one grid-size
+    limit left in the module belongs to the stop-plane wrap witness
+    (``_WRAP_WITNESS_SPECTRAL_MAX_N``); lowering it far below these grids
+    leaves every spread reading bitwise unchanged."""
+    dx, w = 2e-6, 200e-6
+    envs = []
+    for ny, nx in ((256, 256), (200, 320)):
+        x = (np.arange(nx) - nx / 2) * dx
+        y = (np.arange(ny) - ny / 2) * dx
+        X, Y = np.meshgrid(x, y)
+        r2 = (X ** 2 + Y ** 2) / w ** 2
+        envs.append((np.exp(-r2) * np.exp(1j * 3.0 * r2 ** 2)).astype(
+            np.complex128))
+    before = [C._gap_envelope_angular_spread(e, dx, _WL, return_kind=True)
+              for e in envs]
+    monkeypatch.setattr(C, '_WRAP_WITNESS_SPECTRAL_MAX_N', 64)
+    after = [C._gap_envelope_angular_spread(e, dx, _WL, return_kind=True)
+             for e in envs]
+    assert after == before
+
+
+def test_one_estimator_at_every_grid_size():
+    """s1-gap-guard review B2: there is no size switch any more (grids above
+    4096 used to fall back to a phase-increment tilt, an uncalibrated
+    quantity).  The banded estimator returns the full-sort definition itself
+    -- on square and non-square grids, flat, aberrated and tilted envelopes --
+    and always reports the spectral route."""
+    rng = np.random.default_rng(3)
+    dx, w = 2e-6, 200e-6
+    for ny, nx in ((256, 256), (200, 320), (384, 256)):
+        x = (np.arange(nx) - nx / 2) * dx
+        y = (np.arange(ny) - ny / 2) * dx
+        X, Y = np.meshgrid(x, y)
+        A = np.exp(-(X ** 2 + Y ** 2) / w ** 2)
+        r2 = (X ** 2 + Y ** 2) / w ** 2
+        for ph in (0.0 * X, 3.0 * r2 ** 2, 0.4 * _K * (_WL / (2 * dx)) * X,
+                   0.3 * rng.standard_normal(X.shape)):
+            env = (A * np.exp(1j * ph)).astype(np.complex128)
+            theta, frac, spectral = C._gap_envelope_angular_spread(
+                env, dx, _WL, return_kind=True)
+            assert spectral is True
+            assert theta == _full_sort_radius(env, dx, _WL), (ny, nx)
+            assert frac == pytest.approx(theta / (_WL / (2 * dx)), rel=1e-12)
+
+
+def _aberrated(n, dx, w, w40):
+    """One beam on an n-point grid at pitch dx, built in row bands."""
+    x = (np.arange(n) - n // 2) * dx
+    env = np.empty((n, n), dtype=np.complex128)
+    for r0 in range(0, n, 512):
+        r2 = (x[None, :] ** 2 + x[r0:r0 + 512, None] ** 2) / w ** 2
+        env[r0:r0 + 512] = np.exp(-r2) * np.exp(2j * np.pi * w40 * r2 ** 2)
+    return env
+
+
+def test_reading_is_continuous_across_the_old_size_switch():
+    """The same beam at the same pitch on N 4096 and N 4160 (either side of
+    the removed 4096 switch, where the old fallback read about 4x lower) gives
+    the same reading.  TOLERANCE, stated: the reading is a radius on the
+    frequency lattice, so two grids may differ by up to one frequency quantum
+    of the coarser one, lambda / (N dx).  (Measured: 1e-6 rad apart, the
+    quantum is 8e-5 rad; the same beam reads the same at N 8192, 16384 and
+    28672 -- validation/refactor/gap_spread_estimator_cost.py.)"""
+    dx, w = 4e-6, 2e-3
+    for w40 in (1.0, 5.0):
+        t1, f1 = C._gap_envelope_angular_spread(_aberrated(4096, dx, w, w40),
+                                                dx, _WL)
+        t2, f2 = C._gap_envelope_angular_spread(_aberrated(4160, dx, w, w40),
+                                                dx, _WL)
+        assert abs(t1 - t2) <= _WL / (4096 * dx), (w40, t1, t2)
+        assert f1 == pytest.approx(t1 / (_WL / (2 * dx)), rel=1e-12)
 
 
 # ===========================================================================
@@ -214,9 +300,9 @@ def test_arm_c_catches_what_the_carrier_na_proxy_misses():
     n, dx, w0 = _N, _DX, _W0
     env0, X, Y = _gauss(n, dx, w0)
     r2 = X ** 2 + Y ** 2
-    env = (np.abs(env0) * np.exp(1j * _K * 2e7 * r2 ** 2)).astype(
+    env = (np.abs(env0) * np.exp(1j * _K * _A4 * r2 ** 2)).astype(
         np.complex128)
-    res, frame = _chain(env, dx)
+    res, frame = _chain(env, dx, **_ARM_C_GAP_WARN)
     legs = [s for s in res.stages if 'gap_env_theta' in s]
     assert legs
     s = legs[0]
@@ -240,11 +326,12 @@ def test_arm_c_has_its_own_knob_and_does_not_silence_arms_a_b():
     n, dx, w0 = _N, _DX, _W0
     env0, X, Y = _gauss(n, dx, w0)
     r2 = X ** 2 + Y ** 2
-    env = (np.abs(env0) * np.exp(1j * _K * 2e7 * r2 ** 2)).astype(
+    env = (np.abs(env0) * np.exp(1j * _K * _A4 * r2 ** 2)).astype(
         np.complex128)
-    _, frame_on = _chain(env, dx)
+    _, frame_on = _chain(env, dx, **_ARM_C_GAP_WARN)
     assert frame_on, "precondition: arm C fires by default here"
-    res_off, frame_off = _chain(env, dx, on_gap_frame='ignore')
+    res_off, frame_off = _chain(env, dx, on_gap_frame='ignore',
+                                **_ARM_C_GAP_WARN)
     assert not frame_off, "on_gap_frame='ignore' must silence arm C"
     # ... and the diagnostic is still published, so silencing != going blind
     legs = [s for s in res_off.stages if 'gap_env_theta' in s]
@@ -276,12 +363,26 @@ def test_gap_env_phi_tol_zero_disables_the_trip_but_keeps_the_number():
     n, dx, w0 = _N, _DX, _W0
     env0, X, Y = _gauss(n, dx, w0)
     r2 = X ** 2 + Y ** 2
-    env = (np.abs(env0) * np.exp(1j * _K * 2e7 * r2 ** 2)).astype(
+    env = (np.abs(env0) * np.exp(1j * _K * _A4 * r2 ** 2)).astype(
         np.complex128)
-    res, frame = _chain(env, dx, gap_env_phi_tol=0.0)
+    res, frame = _chain(env, dx, gap_env_phi_tol=0.0, **_ARM_C_GAP_WARN)
     assert not frame
     legs = [s for s in res.stages if 'gap_env_theta' in s]
     assert legs and legs[0]['gap_env_phi_drop'] > 0.0
+
+
+def test_the_aliased_arm_c_input_is_refused():
+    """The arm-C input as it was (quartic 2e7, aliased on this grid) is refused
+    at the chain's first group front by the input-sampling guard (refactor
+    1b), before any frame diagnostic is computed from it."""
+    n, dx, w0 = _N, _DX, _W0
+    env0, X, Y = _gauss(n, dx, w0)
+    r2 = X ** 2 + Y ** 2
+    env = (np.abs(env0) * np.exp(1j * _K * 2e7 * r2 ** 2)).astype(
+        np.complex128)
+    with pytest.raises(ValueError, match='on_input_sampling') as ei:
+        _chain(env, dx)
+    assert 'groups[0] (g1) front vertex is not resolved' in str(ei.value)
 
 
 def test_invalid_knobs_are_refused():

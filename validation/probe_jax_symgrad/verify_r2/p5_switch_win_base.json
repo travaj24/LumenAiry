@@ -1,6 +1,6 @@
 {
  "build": "win",
- "root": "C:/tmp/lum_symgrad_verify2_base",
+ "root": "<scratch>/lum_symgrad_verify2_base",
  "cache_leak": {
   "jit": 0.060936976757475336,
   "jit_grad": "UnexpectedTracerError",

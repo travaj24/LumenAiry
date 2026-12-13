@@ -39,7 +39,7 @@ its item S5.3.
 >
 > so every traced group silently subtracted a pure `theta^2` piston from its
 > own chief ray.  **The closed form is not a universal constant like `1-1/n^2`
-> or `(n-1)/n`: `0.952` is design-121's own arithmetic**,
+> or `(n-1)/n`: `0.952` is design-willow's own arithmetic**,
 > `1 - (T_g - z_c)/z_eq` = `1 - (7.5268 - 6.9998)/11.0269` = `1 - 0.047796` =
 > **0.95220**, with `z_c` the chief ray's axial lever at the group entrance
 > (the 7.000 mm DOE->group-1 gap), `T_g` the axis ray's own obliquity
@@ -93,7 +93,7 @@ its item S5.3.
 ### 1.1 Fingerprint reproduced first, on this box, today
 
 `PL_NGROUPS=1 PL_TSCALE=s` through the shipped instrument
-(`validation/repro_traced_carrier_121/probe_ladder_run_121.py`), library at
+(`validation/repro_traced_carrier_willow/probe_ladder_run_willow.py`), library at
 `main`:
 
 | run | `piston_c` measured now | S3.7's archived value |
@@ -169,7 +169,7 @@ on the congruence's chief ray.
 
 ## 2. THE MECHANISM, MEASURED WITHOUT RUNNING THE CHAIN
 
-`validation/repro_traced_carrier_121/tqopl_mechanism.py` computes
+`validation/repro_traced_carrier_willow/tqopl_mechanism.py` computes
 `Lam(0) = W(0,0) + P(0,0)` from closed forms and two ray traces -- the
 `TiltedCarrier` eikonal at the axis, and the axis ray fired along `grad W(0,0)`
 through group 1's own surfaces to its back vertex -- and scores the predicted
@@ -282,7 +282,7 @@ is itself a check on the attribution.
 
 ## 4. FAIL-BEFORE / PASS-AFTER
 
-### 4.1 The reproducer the defect was named with -- design 121, group 1
+### 4.1 The reproducer the defect was named with -- design willow, group 1
 
 `PL_NGROUPS=1`, `N=1024`, `dx0=2.0 um`, `rs=4`, reference = the `(0,0)` order
 at the same truncation.
@@ -342,7 +342,7 @@ of the axial path (3.007165811 mm, `k0 P = 14423.3435 rad`):
 
 That `-1.9e-08` is the whole story in one number: the element returned a field
 referenced to nothing, and now returns one referenced to its own optical path.
-On the design-121 fixture the applied phasor was checked directly -- the
+On the design-willow fixture the applied phasor was checked directly -- the
 post-fix minus pre-fix exit phase equals `k0 * Lam(0)` to **12 digits**, and
 `|E|` at the sample point is **bit-identical** (`1.003790167355e+00` both
 ways), which is the intensity-blindness claim measured rather than asserted.
@@ -365,7 +365,7 @@ Three rules, because one is not enough:
    skew ray trace at 6 / 12 / 24 mrad (before: -2.078 / -2.026 / -1.808 rad).
 2. **Fingerprint rule** -- the tilt-quadratic optical path is reproduced to
    1e-03 RELATIVE (before: 0.348 at 12 mrad, 0.855 at 24 mrad, against
-   design 121's 0.952).  A *fraction* is what a missing term looks like, so
+   design willow's 0.952).  A *fraction* is what a missing term looks like, so
    the fraction is what is pinned.
 3. **Comparative rule, on a TWO-group chain** -- the residual must not scale
    with `theta^2`.  This is the rule with teeth.  The fixture keeps an
@@ -394,11 +394,11 @@ coverage row.
 
 ### 6.1 The banner acceptance -- unchanged, to every printed digit
 
-`validation/repro_traced_carrier_121/focus_scan_121.py`, UNEDITED, library
+`validation/repro_traced_carrier_willow/focus_scan_willow.py`, UNEDITED, library
 defaults (`CREF`/`AM`/`PIP` unset), `N=2048`, `rs=4`, `NFC=8192`, `WF=4.0`,
 `NOUT=2048` -- the campaign's own acceptance invocation.
 
-| | recorded (`CAPSTONE_D121_2026_08_06`, `C11..._2026_08_03` S6.6) | **this branch** |
+| | recorded (`CAPSTONE_D_WILLOW_2026_08_06`, `C11..._2026_08_03` S6.6) | **this branch** |
 |---|---|---|
 | `AT-PLANE dz=0` FWHM / EE3 / EE6 / EE12 | 3.350 um / 90.3 / 99.7 / 99.8 | **3.350 um / 90.3 / 99.7 / 99.8** |
 | `BEST-FOCUS[peak]` plane | dz = **+0 um** | dz = **+0 um** |
@@ -469,19 +469,19 @@ is the point of the fix.  Consequences:
   mantissa bit, and `q * FFT(E)` is not bitwise `FFT(q E)`, so the difference
   spreads over the grid across the transport legs while staying at 1e-12 of
   peak.  **Consequence: every SHA-PINNED INTENSITY harness must be
-  re-baselined** -- `rc_gate_121.py`'s six per-order intensity shas,
-  `probe_ladder_run_121.py`'s `field_sha256` / `env_sha256`, and any other
+  re-baselined** -- `rc_gate_willow.py`'s six per-order intensity shas,
+  `probe_ladder_run_willow.py`'s `field_sha256` / `env_sha256`, and any other
   bit-level pin.  Nothing in `tests/` pins those bits (see S6.2); the
   affected pins all live under `validation/`.
 * **Inter-beam / inter-order relative phase: now correct** -- this is the
   capability the probe's S4.2 said did not exist ("sum the INTENSITIES today;
   do not sum the FIELDS across orders").  With this fix the per-order piston
-  is trustworthy to 0.0042 waves on design 121's whole fan, so a coherent
+  is trustworthy to 0.0042 waves on design willow's whole fan, so a coherent
   sum-at-aperture is admissible.
 * **Any pinned FIELD BYTES will move.**  Nothing inside the library reads
   absolute phase, and no test in `tests/` did either (211 + the full sweep
   pass), but an external artifact that stored a complex field will not match.
-  The chain-A caches under `validation/repro_traced_carrier_121/` orphan
+  The chain-A caches under `validation/repro_traced_carrier_willow/` orphan
   themselves automatically -- their key hashes every `lumenairy/**/*.py`.
 
 ---

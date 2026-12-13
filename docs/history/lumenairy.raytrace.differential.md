@@ -1,7 +1,7 @@
 <!-- lumenairy-history-doc
 module: lumenairy/raytrace/differential.py
-ast_sha256: 1099b9e4bf3db5149f5fa11aea5f785dc2dfb7684e3089e3b980ca643d14cfb7
-token_sha256: 0b2996d75f6a4c290febdfed4e4936b9fb0085f1015a2781448a3a76603bd2ce
+ast_sha256: 8c0249906de286dbe4e62e316fc9189a7626893fef9180f426b0238c88222992
+token_sha256: 1a3f012255d608aec01d98d966757f8d31f6470b26b47da038c3330257b6b24f
 pre_relocation_lines: 1078
 recorded_by: WP-A17 SWEEP-3 (audit AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11, finding P2-4 / sec. 14 V6)
 checker: tests/unit/test_audit2609_a17_history_relocation.py
@@ -11,6 +11,7 @@ re_recorded: 2026-09-15 -- WAVE5-E: _project_to_exit_vertex_plane freezes DEAD r
 re_recorded: 2026-09-15 -- WAVE5-E round 2: the freeze keys on REACHED THE SURFACE (reached_surface=), not on the FD backend's conflated base&companion alive -- a companion-dead but base-alive ray did reach the vertex plane and at_exit_vertex projects it
 re_recorded: 2026-09-15 -- merge of verify/wp-b12 into wave5/audit-leftovers: the WP-B12 projection helper's digest was recorded under the pre-item-D token scheme; the module source is unchanged by the merge and ast_sha256 is unchanged (token-only drift = the f-string digest-scheme change)
 re_recorded: 2026-09-20 -- WP-C2 round 2 (VERIFY-WP-C2 D4): this module's exported internally-tracing entry point(s) take the tracer's own sphere_normal= / renormalize= keywords (default None, which stamps nothing) and forward them verbatim to the trace call, so the pre-WP-C2 arithmetic is one keyword away; 742/742 arrays byte-identical archive to archive on both builds
+re_recorded: 2026-12-06 -- numba kernels take cache= from _numba_cache.kernel_cache(): no on-disk cache when no machine-local folder is usable, never the source tree
 -->
 
 

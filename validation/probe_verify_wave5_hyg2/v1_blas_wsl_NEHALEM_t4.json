@@ -15,7 +15,7 @@
   "threadpool": [
    {
     "architecture": "Nehalem",
-    "filepath": "/home/travaj/lumvenv/lib/python3.12/site-packages/numpy.libs/libscipy_openblas64_-32a4b2a6.so",
+    "filepath": "<home>/lumvenv/lib/python3.12/site-packages/numpy.libs/libscipy_openblas64_-32a4b2a6.so",
     "internal_api": "openblas",
     "num_threads": 4,
     "prefix": "libscipy_openblas",
@@ -25,7 +25,7 @@
    },
    {
     "architecture": "Nehalem",
-    "filepath": "/home/travaj/lumvenv/lib/python3.12/site-packages/scipy.libs/libscipy_openblas-6cdc3b4a.so",
+    "filepath": "<home>/lumvenv/lib/python3.12/site-packages/scipy.libs/libscipy_openblas-6cdc3b4a.so",
     "internal_api": "openblas",
     "num_threads": 4,
     "prefix": "libscipy_openblas",
@@ -204,5 +204,5 @@
    "sum_re": -180.0214526290899
   }
  },
- "tree": "/mnt/c/tmp/vhyg2_arch/branch"
+ "tree": "<scratch>/vhyg2_arch/branch"
 }

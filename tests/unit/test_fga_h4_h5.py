@@ -246,12 +246,27 @@ def test_h4_h5_default_call_is_sane_not_garbage(presc):
     pin = float(np.sum(np.abs(E0) ** 2))
     # DEFAULT sampling / budget / jacobian (only coarse_stride + dq_step + a
     # pinned budget for test speed/determinism -- all pure performance knobs, not
-    # the H4/H5 fix).  The near-collimated override fires + auto power-normalizes,
-    # so this must warn.  Measured r2m ~77 um (dq_step=3), ~69 um (dq_step=2).
+    # the H4/H5 fix).  The near-collimated override fires, so this must warn.
+    # Measured r2m ~77 um (dq_step=3), ~69 um (dq_step=2).
+    #
+    # RE-RECORDED (conventions audit item 9, 'none' means none): this test pinned
+    # the AUTOMATIC power normalisation of the content-sized swarm on purpose
+    # (last assertion).  That rescale no longer happens unless asked, so the
+    # test now ASKS for it (normalize_output='power') -- the spot-size checks are
+    # unchanged (r2m is scale-free) -- and pins what the record says.  The
+    # unscaled power on this fixture is recorded below (measured 0.0231 of the
+    # input, scale 6.58: the content-sized swarm is under-complete; see
+    # test_fga_none_means_none.py for the strict expected failure).
     with pytest.warns(RuntimeWarning, match="near-collimated"):
         out = apply_real_lens_fga(E0, prescription=presc, wavelength=WL, dx=dx,
                                   output_plane_distance=Z, coarse_stride=2,
-                                  dq_step=3, mem_budget_mb=3000)
+                                  dq_step=3, mem_budget_mb=3000,
+                                  normalize_output='power')
+    from lumenairy import last_numerics_fingerprint
+    rec = (last_numerics_fingerprint() or {}).get('resolved', {})
+    assert rec['fga_content_override'] is True
+    assert rec['normalize_output_applied'] == 'power'
+    assert rec['power_ratio_unscaled'] < 0.5, rec      # the under-complete swarm
     e50, e80, r2m = _metrics(out, X, Y, x)
     # the H5 fix: a sane spot within ~1.5x of the dual-oracle r2m ...
     assert r2m < 1.5 * ORACLE['r2m']
@@ -275,12 +290,18 @@ def test_h5_coarse_stride_faithful_to_full_trace(presc):
     assert N * dx / 2 >= 12e-3     # the coarse-interp resolution the <1e-3 needs
     E0, X, Y, x = _gauss(N, dx)
     Z = 49.163e-3
+    # on_uncalibrated_scale='ignore': this collimated beam into a lens takes FGA's
+    # content-sized momentum swarm, whose unscaled power is not calibrated, so
+    # normalize_output='none' is refused by default; this test compares
+    # two traces of the same swarm (same scale), so the unscaled field serves.
+
     full = apply_real_lens_fga(E0, prescription=presc, wavelength=WL, dx=dx,
                                output_plane_distance=Z, coarse_stride=1,
-                               exact_jacobian=True, mem_budget_mb=3000)
+                               exact_jacobian=True, mem_budget_mb=3000,
+                               on_uncalibrated_scale='ignore')
     coarse = apply_real_lens_fga(E0, prescription=presc, wavelength=WL, dx=dx,
                                  output_plane_distance=Z, coarse_stride=2,
-                                 mem_budget_mb=3000)
+                                 mem_budget_mb=3000, on_uncalibrated_scale='ignore')
     rel = np.linalg.norm(coarse - full) / np.linalg.norm(full)
     assert rel < 1e-3            # measured 2.7e-4 (N=1024), 2.4e-4 (N=2048)
 
@@ -297,8 +318,11 @@ def test_h4_mem_budget_chunk_lossless(presc):
     Z = 49.163e-3
     # explicit large chunk pins OFF momentum chunking so only the position
     # lattice is chunked (a strict reorder of the outer additive sum).
+    # passivity guard off: on this 1.5 mm grid (the 10 mm beam is clipped to a
+    # near-uniform square) the unscaled output carries 258x the input power
+    # (refused by default); this test checks that chunking is lossless.
     big = dict(prescription=presc, wavelength=WL, dx=dx, output_plane_distance=Z,
-               chunk=10_000)
+               chunk=10_000, on_power_gain='ignore')
     full = apply_real_lens_fga(E0, mem_budget_mb=1e7, **big)      # unchunked
     scale = float(np.abs(full).max()) + 1e-300
     for mb in (8.0, 64.0):

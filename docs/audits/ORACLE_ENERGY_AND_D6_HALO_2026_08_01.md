@@ -3,14 +3,14 @@
 **Date** 2026-08-01 - **Tree** `fix/pmm-union-grid-conditioning` @ `8e7b156`
 (plus another agent's UNCOMMITTED niche-C8 work in
 `lumenairy/elements/_lens_traced.py` - see S5.0) - **Scope** two independent
-questions: **(A)** make `exact_ray_oracle_121.oracle_spot` able to answer an
+questions: **(A)** make `exact_ray_oracle_willow.oracle_spot` able to answer an
 ABSOLUTE energy question, left as "could not determine" by
-`POP_CROSSCHECK_121_2026_07_31` S9.2; **(B)** diagnose the halo-check firing
+`POP_CROSSCHECK_WILLOW_2026_07_31` S9.2; **(B)** diagnose the halo-check firing
 `C6_FIT_GUARD_DECISION_2026_07_31` S5.2 found in niche D6's fixture.
 
 **Nothing under `lumenairy/` was modified by this study.** The library files
 were read only. Everything changed is under
-`validation/repro_traced_carrier_121/`.
+`validation/repro_traced_carrier_willow/`.
 
 ---
 
@@ -26,7 +26,7 @@ Two defects, one in the oracle and one in the POP harness:
 2. **`oracle_spot`'s `launch_power` has ALWAYS carried the launch-cell area
    `h^2`** - the line that defines it ends `... * h * h`. The POP audit's S9.2
    claim that it does not is **wrong**; the double count is in that audit's own
-   harness, `pop_ours_121.py`, which multiplied by `h^2` a second time. Fixed
+   harness, `pop_ours_willow.py`, which multiplied by `h^2` a second time. Fixed
    there.
 
 The two together are the *entire* explanation of the "arbitrary" ratio the POP
@@ -42,7 +42,7 @@ so `3.1e-05 x h^2 / lambda^2 = 1.014` - unity to the two significant figures
 the audit quoted. **There was never anything wrong with the physics; it was two
 bookkeeping errors that happened to multiply.**
 
-**With both fixed, the oracle's absolute answer for design 121 is that the
+**With both fixed, the oracle's absolute answer for design willow is that the
 design is lossless**, and it converges to it:
 
 | order | NL=161 | NL=241 | NL=321 | **NL=401** |
@@ -115,7 +115,7 @@ lobe exactly (S5.0, S7). Two observations for its owner are in S7.
 
 ## 1. The defect, stated exactly
 
-`validation/repro_traced_carrier_121/exact_ray_oracle_121.py`, `oracle_spot`.
+`validation/repro_traced_carrier_willow/exact_ray_oracle_willow.py`, `oracle_spot`.
 The integrand is built correctly:
 
 ```
@@ -140,7 +140,7 @@ ratio                      = 1.716100e-12     lambda^2 = 1.716100e-12
 P/Pin without the prefactor = 1.725864e-12
 ```
 
-The second defect is in `pop_ours_121.py`, which carried this comment:
+The second defect is in `pop_ours_willow.py`, which carried this comment:
 
 > `# oracle_spot's ``launch_power`` is sum(amp^2 * cos) WITHOUT the`
 > `# launch-cell area, while its integrand weight carries h^2 -- so`
@@ -158,7 +158,7 @@ harness's extra `* h * h` divided `P_ratio` by `h^2 = 5.61e-08`.
 
 The launch side `P_in = SUM |E|^2 cos(theta) h^2` **is** a flux, so `P_flux` is
 the quantity that must come back as `P_in`; `P_sq` overshoots by `1/<cos>` over
-the field's own cone. On design 121 that is **+0.588 %** and it is not an
+the field's own cone. On design willow that is **+0.588 %** and it is not an
 error - it is what `SUM |E|^2 dA` means at NA 0.36. Both are now returned
 (`P_window_flux`, `P_window_sq`), with `P_ratio_flux` the headline.
 
@@ -166,14 +166,14 @@ error - it is what `SUM |E|^2 dA` means at NA 0.36. Both are now returned
 
 | file | change |
 |---|---|
-| `exact_ray_oracle_121.py` | `1/(i lambda)` on the RS kernel; second accumulator for `dE/dz`; `P_window_sq` / `P_window_flux` / `P_ratio_sq` / `P_ratio_flux` / `P_ratio_flux_live` / `live_power` / `E` returned; `ray_step_w_p999` added alongside the existing max-based `ray_step_weighted`; `flux=False` opt-out |
-| `hybrid_localize_121.py` (`rs_spot`, the same integral, the chain6 instrument) | identical prefactor + flux treatment; `P_launch` / `P_live` / `P_sq` / `P_flux` / `P_ratio_flux` added |
-| `pop_ours_121.py` | the double `h^2` removed; `P_ratio` is now `P_ratio_flux` and `P_ratio_sq` reported alongside |
+| `exact_ray_oracle_willow.py` | `1/(i lambda)` on the RS kernel; second accumulator for `dE/dz`; `P_window_sq` / `P_window_flux` / `P_ratio_sq` / `P_ratio_flux` / `P_ratio_flux_live` / `live_power` / `E` returned; `ray_step_w_p999` added alongside the existing max-based `ray_step_weighted`; `flux=False` opt-out |
+| `hybrid_localize_willow.py` (`rs_spot`, the same integral, the chain6 instrument) | identical prefactor + flux treatment; `P_launch` / `P_live` / `P_sq` / `P_flux` / `P_ratio_flux` added |
+| `pop_ours_willow.py` | the double `h^2` removed; `P_ratio` is now `P_ratio_flux` and `P_ratio_sq` reported alongside |
 
 **Every EE / FWHM the campaign published is unchanged.** The prefactor is a
 pure constant, so it cancels out of every ratio; the residue is double-
 precision rounding. Measured on order (0,0) at `NL=81` by undoing the constant
-and re-deriving the metrics (`oracleE_absolute_121.py --PART=null`):
+and re-deriving the metrics (`oracleE_absolute_willow.py --PART=null`):
 
 ```
 EE (centroid) with prefactor  : 90.0798069780  99.9458851621  99.9999314691
@@ -188,7 +188,7 @@ Differential floor, established before any of the above:
 
 ## 2. Validation on a case with an analytic answer
 
-`validation/repro_traced_carrier_121/oracleE_rs_control.py`.
+`validation/repro_traced_carrier_willow/oracleE_rs_control.py`.
 
 **The case.** An **unaberrated converging sphere** in vacuum: a Gaussian
 launch lattice (`E = exp(-r^2/w^2)`, clipped at 3 w, so 1.5e-08 of the power is
@@ -219,7 +219,7 @@ Readout auto-sized to `+/-6 w_f` at 6 points per `w_f`, `f` = 3 mm,
 
 Two things to read here.
 
-1. **`P_flux/P_in` -> 1**, and at design 121's own exit NA it is **1.8e-06**
+1. **`P_flux/P_in` -> 1**, and at design willow's own exit NA it is **1.8e-06**
    from unity. That is the validation the brief asked for.
 2. **`P_sq/P_in` is `1/<cos>` to six digits at every NA** (1.029484 against
    1.029484 at NA 0.333). The `SUM |E|^2 dA` convention is not noise, it is a
@@ -242,7 +242,7 @@ NA above. That is not a null result, it is structural: `P_sq` at the image
 plane equals the exit-plane `SUM |E|^2 dA` by Parseval, which is
 `SUM amp^2 (n0/N_e) h^2` - the SAME launch-grid quadrature as `P_in`, so the
 ratio is insensitive to the lattice as long as the RS sum itself is resolved.
-Where the launch density DOES bite is design 121, whose ray map is not
+Where the launch density DOES bite is design willow, whose ray map is not
 free-space and whose `P/Pin` moves monotonically with `NL` (S3.3).
 
 Readout window (NA 0.333, `NL` 241):
@@ -276,16 +276,16 @@ answer is the floor this machinery reaches.**
 
 ### 2.4 The twin
 
-`hybrid_localize_121.rs_spot` (the chain6 instrument) carries the same integral
+`hybrid_localize_willow.rs_spot` (the chain6 instrument) carries the same integral
 and had the same omission. Same control, `NL` = 81, NA 0.316:
 **`P_flux/P_launch` = 0.99999799**, `P_sq/P_launch` = 1.026413,
 `live` = 1.000000.
 
 ---
 
-## 3. Design 121's absolute `P/Pin`
+## 3. Design willow's absolute `P/Pin`
 
-`validation/repro_traced_carrier_121/oracleE_absolute_121.py`. Chain A cached
+`validation/repro_traced_carrier_willow/oracleE_absolute_willow.py`. Chain A cached
 at `RN=1024`, `rs=4`; DOE plane `R` = 703642.7361 mm, `dx` = 51.2334 um.
 `clip` = 3.0.
 
@@ -359,7 +359,7 @@ question is therefore:
 This **agrees with POP** (which reports 1.00000000 at every order), with the
 independent 70681-ray pupil trace (0 vignetted, geometric transmission
 100.0000 %), and with the oracle's own live power (100.0000 % / 99.9999 %).
-Design 121 is lossless, and now all three methods say so on an absolute scale.
+Design willow is lossless, and now all three methods say so on an absolute scale.
 
 *Caveat kept explicit:* no Fresnel reflection is modelled in this path (nor in
 POP's `use_polarization=False` runs), so "lossless" means "no vignetting and no
@@ -409,14 +409,14 @@ affected.** Specifically:
   are all **chain-internal ratios of `SUM |E|^2 dx^2` on library grids**. They
   never call `oracle_spot` and never see the RS kernel.
 * The one place the oracle enters quantitatively is S3.1's exact-ray `g4`
-  ceiling and `r_rms` reference, produced by `energy_hull_121.py` - which is a
+  ceiling and `r_rms` reference, produced by `energy_hull_willow.py` - which is a
   **ray trace + hull**, not an RS integral. Unaffected.
 * The new bottom-right column is the only thing the fix adds to that document:
   at its readout (`+/-6 um`), 0.004-0.02 % of the power lies outside the
   window. That is a readout statement, not a loss.
 
 **The suspicion in the brief was reasonable and the answer is: nothing to
-correct there.** The correction belongs to `POP_CROSSCHECK_121_2026_07_31` S6
+correct there.** The correction belongs to `POP_CROSSCHECK_WILLOW_2026_07_31` S6
 (the retained caveat) and S9.2 (the "could not determine"), both of which are
 now answered, and to S9.2's *reason*, half of which was itself wrong.
 
@@ -432,9 +432,9 @@ now answered, and to S9.2's *reason*, half of which was itself wrong.
 
 ```
  M lumenairy/elements/_lens_traced.py     (+94 lines, UNCOMMITTED)
-?? validation/repro_traced_carrier_121/probe_c8_support_bound.py
-?? validation/repro_traced_carrier_121/probe_c8_synthetic.py
-?? validation/repro_traced_carrier_121/c8_with_bound.py
+?? validation/repro_traced_carrier_willow/probe_c8_support_bound.py
+?? validation/repro_traced_carrier_willow/probe_c8_synthetic.py
+?? validation/repro_traced_carrier_willow/c8_with_bound.py
 ```
 
 sha256 of the working-tree file `602d8e802ed21007`, of `HEAD`'s
@@ -696,7 +696,7 @@ invalidated. The tightest bar (`EE2_ex > 0.90 EE2_orc`) has 8 points of margin
 and moves 0.33; the FWHM assertions do not move at all on the exact leg.
 
 **But the blindness is real and worth naming**, because it is the same
-blindness the energy audit found on design 121:
+blindness the energy audit found on design willow:
 
 * With the lobe present, **`p_exit/p_in` = 1.000534 on the exact leg and
   1.000734 on the paraxial one - ABOVE UNITY.** The chain reports more power at
@@ -742,13 +742,13 @@ blindness the energy audit found on design 121:
    converged; `NL` = 401 is 160801 rays and the next doubling is ~4x the cost.
    The on-axis order IS converged (100.000159 % at `NL` 401, 1.6e-06).
 2. **The absolute scale of the CHAIN**, as opposed to the oracle. The fix makes
-   `oracle_spot` and `rs_spot` physical; `pop_ours_121.py`'s `chain` and
+   `oracle_spot` and `rs_spot` physical; `pop_ours_willow.py`'s `chain` and
    `chain6` arms report `P_window/P_doe`, a grid-power ratio that never had a
    prefactor problem but also is not the same quantity. A three-way absolute
    comparison POP / chain / oracle was not run (each order is ~5 min of chain).
 3. **Whether the `P_sq` convention should be retired.** `SUM |E|^2 dA` is what
-   every scorer in the campaign uses (`focus_scan_121.metrics`,
-   `hybrid_localize.rs_spot`), and at design 121's NA it reads 0.6 % high as an
+   every scorer in the campaign uses (`focus_scan_willow.metrics`,
+   `hybrid_localize.rs_spot`), and at design willow's NA it reads 0.6 % high as an
    absolute power. It is harmless inside EE ratios (numerator and denominator
    share it) and wrong as a transmission. I changed no scorer.
 4. **The exact-leg retrace's true halo.** Its bound (2.0241 mm) is outside its
@@ -776,7 +776,7 @@ blindness the energy audit found on design 121:
 
 ## 9. Reproduction
 
-All commands from `validation/repro_traced_carrier_121/`.
+All commands from `validation/repro_traced_carrier_willow/`.
 
 ```bash
 # --- PART A ---------------------------------------------------------------
@@ -784,13 +784,13 @@ All commands from `validation/repro_traced_carrier_121/`.
 python oracleE_rs_control.py                      #  -> _oracleE_control.txt
 
 # S1.2: the null + "the prefactor is a pure scale" check
-PART=null NL=81 python oracleE_absolute_121.py
+PART=null NL=81 python oracleE_absolute_willow.py
 
 # S3.1/S3.2: absolute P/Pin, window + launch-density + back sweeps
-PART=abs python oracleE_absolute_121.py           #  -> _oracleE_abs.txt
+PART=abs python oracleE_absolute_willow.py           #  -> _oracleE_abs.txt
 
 # S4: the energy audit's own conservation-reference command, re-run
-PART=s15 python oracleE_absolute_121.py           #  -> _oracleE_s15.txt
+PART=s15 python oracleE_absolute_willow.py           #  -> _oracleE_s15.txt
 
 # --- PART B ---------------------------------------------------------------
 # S6.1: which call warns, on which leg  (BOUND=0 restores committed HEAD)
@@ -809,13 +809,13 @@ BOUND=0 LEG=exact    PART=replay python d6halo_probe.py
 
 ### Files
 
-**Added** - `validation/repro_traced_carrier_121/oracleE_rs_control.py`,
-`oracleE_absolute_121.py`, `d6halo_probe.py`, `d6halo_controls.py`, and this
+**Added** - `validation/repro_traced_carrier_willow/oracleE_rs_control.py`,
+`oracleE_absolute_willow.py`, `d6halo_probe.py`, `d6halo_controls.py`, and this
 document.
 
-**Modified** - `exact_ray_oracle_121.py` (RS prefactor + absolute power
-bookkeeping + `ray_step_w_p999`), `hybrid_localize_121.py` (the same in
-`rs_spot`), `pop_ours_121.py` (the double `h^2` removed). Every existing EE /
+**Modified** - `exact_ray_oracle_willow.py` (RS prefactor + absolute power
+bookkeeping + `ray_step_w_p999`), `hybrid_localize_willow.py` (the same in
+`rs_spot`), `pop_ours_willow.py` (the double `h^2` removed). Every existing EE /
 FWHM / live output of all three is unchanged (S1.2).
 
 **Not touched** - anything under `lumenairy/`, `CHANGELOG.md`,

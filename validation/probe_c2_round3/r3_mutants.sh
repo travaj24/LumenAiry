@@ -24,12 +24,12 @@
 # Usage:  bash r3_mutants.sh <win|wsl>
 set -u
 BUILD="${1:-win}"
-SRC=/c/tmp/lum_c2c
-MUT=/c/tmp/lum_c2c_mut
+SRC=<scratch>/lum_c2c
+MUT=<scratch>/lum_c2c_mut
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
 
 if [ "$BUILD" = "wsl" ]; then
-  RUN() { wsl -e bash -lc "cd /mnt/c/tmp/lum_c2c_mut && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONPATH=/mnt/c/tmp/lum_c2c_mut ~/lumvenv/bin/python -m pytest $* -q -p no:randomly --capture=sys -rf 2>&1 | tail -14"; }
+  RUN() { wsl -e bash -lc "cd <scratch>/lum_c2c_mut && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONPATH=<scratch>/lum_c2c_mut ~/lumvenv/bin/python -m pytest $* -q -p no:randomly --capture=sys -rf 2>&1 | tail -14"; }
 else
   RUN() { (cd "$MUT" && PYTHONPATH="$MUT" python -m pytest $* -q -p no:randomly --capture=sys -rf 2>&1 | tail -14); }
 fi

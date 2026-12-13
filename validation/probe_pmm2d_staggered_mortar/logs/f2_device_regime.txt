@@ -1,4 +1,4 @@
-lumenairy: c:\tmp\lum_mortarp\lumenairy\__init__.py
+lumenairy: <scratch>\lum_mortarp\lumenairy\__init__.py
 
 ===== scalar pillar pair =====
 -- union-grid REFERENCE ladder (N=6, the common refinement) --
@@ -24,4 +24,4 @@ lumenairy: c:\tmp\lum_mortarp\lumenairy\__init__.py
   q=12 (eig   288)  union M=3 err  8.91e-02 (clo  1.9e-04,    1.2s) | mortar M_A=7 M_B=5 err  4.40e-02 (clo  2.2e-05,    1.7s) | mortar/union   0.494x
   q=18 (eig   648)  union M=4 err  6.21e-03 (clo  2.7e-06,   14.4s) | mortar M_A=10 M_B=7 err  4.10e-03 (clo  1.7e-08,   19.7s) | mortar/union   0.660x
 
-wrote C:\tmp\lum_mortarp\validation\probe_pmm2d_staggered_mortar\f2_device_regime.json
+wrote <scratch>\lum_mortarp\validation\probe_pmm2d_staggered_mortar\f2_device_regime.json

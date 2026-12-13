@@ -1,6 +1,6 @@
 {
  "_arm": {
-  "lumenairy_file": "C:/tmp/lum_vlens2/lumenairy/__init__.py",
+  "lumenairy_file": "<scratch>/lum_vlens2/lumenairy/__init__.py",
   "lumenairy_version": "5.44.0",
   "numpy": "2.4.4",
   "platform": "win32",

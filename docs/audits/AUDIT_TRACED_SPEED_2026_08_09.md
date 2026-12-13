@@ -5,9 +5,9 @@
 CHANGELOG entry.  Every probe, profile and memory log lives in the session
 scratchpad; the paths are named beside each measurement.**
 
-Workload of record: `validation/repro_traced_carrier_121` -- chain A plus 32
+Workload of record: `validation/repro_traced_carrier_willow` -- chain A plus 32
 INDEPENDENT DOE orders through `propagate_traced_carrier_chain_multi`, ~911 s
-each, run SERIALLY today (`CAPSTONE_D121_2026_08_06.md` sec 6.5: 8.12 h
+each, run SERIALLY today (`CAPSTONE_D_WILLOW_2026_08_06.md` sec 6.5: 8.12 h
 projected).
 
 ---
@@ -27,7 +27,7 @@ projected).
 > library (`congruence_workers`, niche D8) and is blocked by MEMORY, not by
 > cores: ONE order at the shipped `n_fine_cap=16384` peaks at 80.6 GB measured,
 > against the clamp's own 17.55 GB model.  The clamp therefore approves SIX
-> workers where ONE fits, and `fan_multi_121.py` has no `__main__` guard, so
+> workers where ONE fits, and `fan_multi_willow.py` has no `__main__` guard, so
 > the knob cannot be used at all today.  Once the grid is halved it works and
 > it pays: MEASURED 1.61x on two real orders at k=2, with an acceptance
 > printout identical to serial row for row.**
@@ -67,7 +67,7 @@ reported with the [min-max] spread beside it.
    needed for the projection, the capstone's clean **910.9 s/order** is used,
    not P1's 1154.6 s.  P1's physics output is byte-for-byte the capstone's:
    `(-4,-2)  FWHM 3.800 um  EE3 90.1  EE6 99.9  EE12 100.0  throughput
-   0.99331  capture 0.99993` against `CAPSTONE_D121_2026_08_06.md` sec 6.3's
+   0.99331  capture 0.99993` against `CAPSTONE_D_WILLOW_2026_08_06.md` sec 6.3's
    identical row -- so the run itself is sound.
 2. **The in-process sampler under-counts pure-Python phases** (it must take the
    GIL to walk the frame).  That biases AGAINST the finding in sec 2, which is
@@ -84,11 +84,11 @@ reported with the [min-max] spread beside it.
 
 ## 2. ITEM 2 -- FRESH PROFILE OF ONE REPRESENTATIVE ORDER
 
-Configuration: exactly `fan_multi_121.py`'s own defaults on the full-fan common
+Configuration: exactly `fan_multi_willow.py`'s own defaults on the full-fan common
 grid -- `RN=1024 RS=4 DXO=0.2 um NOUT=32768 TILE=1024 LEG=auto NFC=16384
 WF=4.0 OTEG=error`, order `(-4,-2)` (the historical worst case, and the order
 the capstone timed at 912.1 s), `NW=1`.  Driver
-`scratchpad/traced_speed/prof_run.py` runs `fan_multi_121.py` UNMODIFIED
+`scratchpad/traced_speed/prof_run.py` runs `fan_multi_willow.py` UNMODIFIED
 through `runpy`; profiles `scratchpad/traced_speed/_prof_p1.txt` (internal,
 71 694 samples) and `_prof_p1_spy.txt` (py-spy, 82 434 samples).
 
@@ -219,9 +219,9 @@ parent in ascending k so the complex sum is **FP-identical to serial**
 (`carrier.py:8352-8356`), and per-worker RAM clamped by `_multi_resolve_workers`
 (`carrier.py:8568`).
 
-`fan_multi_121.py` never passes it.  So the fan is serial by omission.
+`fan_multi_willow.py` never passes it.  So the fan is serial by omission.
 
-### 3.2 The prerequisite: `fan_multi_121.py` has no `__main__` guard
+### 3.2 The prerequisite: `fan_multi_willow.py` has no `__main__` guard
 
 Under `spawn`, every worker re-imports `__main__`; an unguarded module body
 therefore runs the WHOLE runner in every child.  The library detects this and
@@ -229,7 +229,7 @@ refuses with a message that names the fix (`carrier.py:8801-8813`), and the
 Newton pool independently forces `n_workers = 1` for the same reason
 (`_spawn_reexecuted_main_script` / `_script_has_main_guard`,
 `_lens_traced.py:1417-1493`; the mechanism is `FIX_POOL_MEMORY_2026_08_06.md`
-sec 4).  `fan_multi_121.py` has no top-level `if __name__ == '__main__':`, so
+sec 4).  `fan_multi_willow.py` has no top-level `if __name__ == '__main__':`, so
 `congruence_workers > 1` cannot be used from it as written.
 
 The prerequisite is one of:
@@ -293,7 +293,7 @@ each item corroborated by the cache census in sec 3.6):
 ### 3.4 MEASURED: `congruence_workers=2` on the same two orders
 
 Two orders, `(-4,-2)` and `(-2,0)`, `n_fine_cap=8192`, everything else at
-`fan_multi_121.py`'s defaults, run twice back to back on a quiet box through
+`fan_multi_willow.py`'s defaults, run twice back to back on a quiet box through
 the same import-safe driver -- once serial, once with `congruence_workers=2`.
 
 | | serial (P3a) | `congruence_workers=2` (P3b) | ratio |
@@ -389,11 +389,11 @@ shard capacity is RAM-bound, not core-bound:
 
 | box | logical CPUs | RAM | orders at NFC 16384 (80.6 GB) | orders at NFC 8192 (25.0 GB) |
 |---|---|---|---|---|
-| tesla-ryzen (A, hub) | 24 | 127 GB | 1 | **4** |
-| austinoffice-2 (B) | 20 | 127 GB | 1 | **4** |
-| athena (C, FLAKY) | 24 | **34 GB** | **0** | **1** |
-| maxarch | 16 | **30 GB** | **0** | **1** |
-| aj-asus (laptop, sleeps) | -- | unprofiled | -- | -- |
+| box-a (A, hub) | 24 | 127 GB | 1 | **4** |
+| box-b (B) | 20 | 127 GB | 1 | **4** |
+| box-c (C, FLAKY) | 24 | **34 GB** | **0** | **1** |
+| box-d | 16 | **30 GB** | **0** | **1** |
+| box-g (laptop, sleeps) | -- | unprofiled | -- | -- |
 
 i.e. **2 concurrent orders across the mesh at the shipped cap, 10 at 8192.**
 
@@ -403,11 +403,11 @@ result file, `RESUME=1`, glob-and-dedup combine) needs no barrier until the
 recombination.  What it needs beyond the pattern:
 
 1. **Ship the inputs, not the cache.**  Each shard needs the `.zmx`
-   (`tx4designstudy121/20260707 dll Tx02-MSOP16.zmx`), the design-study runner
-   `run_poc_119_120_v518.py` (only for its Schott Sellmeier block) and
-   `tx_design_study_sim`, plus the Dammann cell cache
-   `_dammann_121_4x8_128.npy` (262 kB).  These live under
-   `Free_Space_Optics/Reverse_Symmetric_ASM`, NOT under the mirrored
+   (`willow/willow.zmx`), the design-study runner
+   `run_poc_maple_alder_v518.py` (only for its Schott Sellmeier block) and
+   `lens_design_study_sim`, plus the Dammann cell cache
+   `_dammann_willow_4x8_128.npy` (262 kB).  These live under
+   `<workspace>/<designs>`, NOT under the mirrored
    `Metasurface_QWP` tree -- **so the mirror does not carry them today** and
    that is the one real porting item.
 2. **Ship chain A's output, not chain A.**  `env_doe` is 1024^2 complex128 =
@@ -420,11 +420,11 @@ recombination.  What it needs beyond the pattern:
    mesh -- minutes of Resilio, not hours.  The 32768^2 common grid (17.2 GB) is
    built ONCE, by the combining box, and never crosses the network.
 4. **Per-box durations.**  A shard's cost is `orders_on_that_box x
-   per-order-wall`.  Only tesla-ryzen has a measured per-order wall (910.9 s at
-   NFC 16384, 270-292 s at 8192); austinoffice-2 (Zen 3, 10C/20T) should be
+   per-order-wall`.  Only box-a has a measured per-order wall (910.9 s at
+   NFC 16384, 270-292 s at 8192); box-b (Zen 3, 10C/20T) should be
    within ~20 %, but **it has never been measured and the split must not assume
    it** -- run one order per box first and weight the chunks by the measured
-   rate, which is what the skill's throughput-weighted split is for.  athena is
+   rate, which is what the skill's throughput-weighted split is for.  box-c is
    FLAKY by the skill's own note and RAM-bound at 34 GB, so it should get the
    SMALLEST contiguous range and be allowed to drop.
 5. **Do NOT pin BLAS/FFT threads to 1 here.**  The skill's default
@@ -434,13 +434,13 @@ recombination.  What it needs beyond the pattern:
    NOT in `_WORKER_STATE_MODULES` (`carrier.py:8370-8375`), so FFT thread
    settings set in a parent do not cross into congruence workers -- a per-shard
    env var is the only lever that works on every box.
-6. **Per-shard RAM guard armed on athena and maxarch**, per the skill: a single
+6. **Per-shard RAM guard armed on box-c and box-d**, per the skill: a single
    order at the shipped cap is 3x either box's total RAM, so an accidental
    `NFC=16384` shard there is an OOM-reboot, not a slow run.
 
 **Verdict on the mesh:** at `n_fine_cap=16384` only the two 127 GB boxes can
 hold ONE order each, so the mesh buys **2x** (8.12 h -> ~4.1 h) and
-athena/maxarch cannot participate at all.  At `n_fine_cap=8192` the mesh holds
+box-c/box-d cannot participate at all.  At `n_fine_cap=8192` the mesh holds
 **10 concurrent orders**, and with the sec-10 item #1 fix on top the fan is a
 **~10-minute** job.  The mesh is therefore the LAST thing to reach for, not the
 first: items #1 and #2 of sec 9 are worth 5.7x on a single box before any
@@ -474,7 +474,7 @@ Reading:
   `np.where(nan_full > 0.5, np.nan, opl_map)` is the identity -- so guarding
   the second `map_coordinates` on `np.isnan(opl_coarse).any()` is bit-identical
   BY CONSTRUCTION, and worth 1.73-1.83x of the upsample.  Whether it applies on
-  design 121 is a property of the ray-fit hull mask and is NOT established here.
+  design willow is a property of the ray-fit hull mask and is NOT established here.
 * **B is bit-identical and unconditional but small** (1.10-1.19x of 5.67 % =
   0.6-0.9 % of the order).
 * E buys almost nothing and is not exact-preserving; **reject**.
@@ -559,7 +559,7 @@ _POOL_MIN_PIXELS      (cold) = 200 000
 _POOL_MIN_PIXELS_WARM (warm) =   8 000
 _POOL_PROMOTE_MIN_SECONDS    = 0.35     _POOL_PROMOTE_MIN_SAMPLES = 2
 
-  fan_multi_121 at RN=1024 / RS=4:  65 536 Newton pts per coarse group
+  fan_multi_willow at RN=1024 / RS=4:  65 536 Newton pts per coarse group
                                     -> below the 200k COLD bar
   the EXACT leg's fine retrace:      9 025 Newton pts   (measured, this run)
                                     -> below it by 22x
@@ -568,8 +568,8 @@ _POOL_PROMOTE_MIN_SECONDS    = 0.35     _POOL_PROMOTE_MIN_SAMPLES = 2
 Both tiers then depend on the cost gate, and the shipped default path
 (polynomial + numba) measures 0.048 s per group against the 0.35 s bar
 (`FIX_D1_POOL_2026_08_06.md` sec 3), so it refuses.  **Measured share of a
-Newton dispatch in today's design-121 wall: zero, at any `NW`.**  (Additionally
-`fan_multi_121.py` is unguarded, so `_newton_resolve_workers` forces
+Newton dispatch in today's design-willow wall: zero, at any `NW`.**  (Additionally
+`fan_multi_willow.py` is unguarded, so `_newton_resolve_workers` forces
 `n_workers = 1` regardless.)
 
 ### 6.2 The pickle share, measured
@@ -580,7 +580,7 @@ Payload = `_spline_data`, which carries the five ray-fit grids:
 |---|---|---|---|
 | 387^2 | 5.99 MB | 3.59 ms [3.59-3.90] | 1.33 ms [1.33-1.72] |
 | 465^2 | 8.65 MB | 5.05 ms [5.05-6.66] | 1.85 ms [1.85-2.21] |
-| **531^2** (design 121's largest) | **11.28 MB** | **6.27 ms** | 2.24 ms |
+| **531^2** (design willow's largest) | **11.28 MB** | **6.27 ms** | 2.24 ms |
 
 Real pool round-trip, `spawn`, warm pool, chunks of 65 536/`n_cpu` points:
 
@@ -606,7 +606,7 @@ Shipping `_spline_data` once per worker (pool initializer, as
   from a 1.4x margin over break-even to a 150x one, and the default polynomial
   path's 0.048 s step would clear break-even by 21x.  The constant should be
   re-derived, not kept.
-* **It does NOT move design 121.**  The Newton inversion is 1.5 % of a coarse
+* **It does NOT move design willow.**  The Newton inversion is 1.5 % of a coarse
   group's wall, and the six coarse groups are 3.62 % of an order, so a perfect
   8x on the Newton step is `0.015 * (7/8) * 3.62 %` = **0.05 % of the order**.
   For a workload whose Newton lattices are 65 536 and 9 025 points there is
@@ -614,15 +614,15 @@ Shipping `_spline_data` once per worker (pool initializer, as
 
 **Recommendation: implement it for the LIBRARY (it is a real 100x on a real
 constant, and it unblocks pooling for callers whose Newton work is large), but
-do NOT count it in any design-121 speed plan.**
+do NOT count it in any design-willow speed plan.**
 
 ---
 
 ## 7. ITEM 6 -- `n_fine_cap = 8192` AS AN OPT-IN
 
-The item asks what the D6 pre-check's refusal protects on design 121
+The item asks what the D6 pre-check's refusal protects on design willow
 specifically.  It was run both ways on ONE order, everything else held at
-`fan_multi_121.py`'s own defaults.
+`fan_multi_willow.py`'s own defaults.
 
 ### 7.1 The refusal does not happen on this configuration
 
@@ -630,12 +630,12 @@ specifically.  It was run both ways on ONE order, everything else held at
 default, guard fully ARMED -- COMPLETED.**  No `on_tilt_exact_grid` message of
 any disposition was emitted, and the acceptance printed `VERDICT: PASS`.
 
-So on `fan_multi_121.py`'s configuration (`RN=1024 RS=4 DXO=0.2 um TILE=1024
+So on `fan_multi_willow.py`'s configuration (`RN=1024 RS=4 DXO=0.2 um TILE=1024
 WF=4.0 LEG=auto`, order `(-4,-2)`) the pre-check **accepts** `n_fine_cap=8192`.
 The handoff's "D6's paraxial pre-check refuses 8192" is not reproducible here;
 it was recorded against a different runner and a different shape
 (`HANDOFF_TRACED_EXACT_2026_08_05.md` sec 4 quotes 84 s vs 312 s, an order of
-magnitude below this leg's cost, i.e. `focus_scan_121.py`'s geometry, not the
+magnitude below this leg's cost, i.e. `focus_scan_willow.py`'s geometry, not the
 fan's).  **The claim should be re-scoped to the configuration it was measured
 on, and it should not be used to refuse `8192` on the fan.**
 
@@ -681,7 +681,7 @@ what makes sec 3's order-level parallelism reachable at all.
 
 Run P3a (sec 3.4) put BOTH capstone C-2 orders through at `n_fine_cap=8192` on
 the same full-fan common grid the capstone used.  Its frame table can therefore
-be compared line for line with `CAPSTONE_D121_2026_08_06.md` sec 6.3, which is
+be compared line for line with `CAPSTONE_D_WILLOW_2026_08_06.md` sec 6.3, which is
 the same two orders at `n_fine_cap=16384`:
 
 | order | quantity | capstone, NFC 16384 | here, NFC 8192 | delta |
@@ -769,8 +769,8 @@ numerical content, and it is what makes k-way order parallelism affordable.
 
 ### 8.4 Guard surface
 
-`fan_multi_121.py` does NOT blanket-silence warnings (unlike
-`focus_scan_121.py:34`), and the run surfaced them: 3.0 % / 36.8 % / 21.6 %
+`fan_multi_willow.py` does NOT blanket-silence warnings (unlike
+`focus_scan_willow.py:34`), and the run surfaced them: 3.0 % / 36.8 % / 21.6 %
 Newton non-convergence on different groups, an `NA_exit = 0.3566`
 exit-wavefront under-sampling, and a chief ray 1.079 beam radii off axis at the
 fine retrace.  None is a speed finding; all of them stay true of any faster
@@ -797,7 +797,7 @@ one function; **M** = a new cache / plumbing across two or three call sites;
 | **7** | the `(2, N, N)` coordinate stack is rebuilt on every upsample call | inside the same 5.67 % | **1.10-1.19x** on the upsample -> **0.6-0.9 %** of the order | **NONE** (`np.array_equal` True) | **S** |
 | **8** | `_radial_carrier_phase * _sphere_parab_conversion` is algebraically `exp(+i k S)` but is built as two n_fine^2 phasors and two full-grid multiplies (`carrier.py:6019-6027`) | 0.98 % + 0.72 % of the order, and **8.6 GB** of peak | ~**1.7 %** of the order + 4.3 GB | **bounded** ~1e-16 relative (it changes the multiply order); not bit-identical | **M** |
 | **9** | order-INDEPENDENT n_fine^2 quantities rebuilt per order (ASM `H` -- never cached at 16384 because a 4.0 GiB entry exceeds `_H_CACHE_MAX_BYTES_PER_ENTRY` = 2 GB, `fft_infra.py:1237`; exact-sphere eikonal; Bluestein `H_FFT`, whose key carries a float `alpha` re-measured per order) | ASM `H` 0.20 %, exact-sphere 1.71 %, whole readout phase 7.88 %.  **`_H_FFT_CACHE` MEASURED at 1 entry per order** (2 orders -> 2 keys differing only in `alpha`'s 5th digit) | **<= 3 %** of the order in TIME -- much smaller than the structure suggests.  The MEMORY side is the real one: eviction is by COUNT (16), not bytes | **NONE** if keyed exactly; **bounded** if `alpha` is rounded to make the keys hit | **M** |
-| **10** | Newton pool re-pickles `_spline_data` once per CHUNK (`_lens_traced.py:9359-9361`) | **0 dispatches** on this workload; the constant itself is **173.1 ms at 8 workers, 99.2 % of it pickle** | break-even 0.25 s -> **0.0023 s** (a real 100x on a real constant) but **0.05 %** of a design-121 order | **NONE** (payload identity is unchanged) | **M** |
+| **10** | Newton pool re-pickles `_spline_data` once per CHUNK (`_lens_traced.py:9359-9361`) | **0 dispatches** on this workload; the constant itself is **173.1 ms at 8 workers, 99.2 % of it pickle** | break-even 0.25 s -> **0.0023 s** (a real 100x on a real constant) but **0.05 %** of a design-willow order | **NONE** (payload identity is unchanged) | **M** |
 | -- | pyFFTW planner `ESTIMATE` -> `MEASURE`, wisdom persistence | plan overhead 0.013-0.175 s per shape per process, **< 0.1 %** of an order | not worth it here; and `MEASURE` is not bit-reproducible across processes (`fft_infra.py:645-649`) | bounded, non-reproducible | **M** |
 | -- | pyFFTW `double_buffer` (two aligned workspaces per key, LRU 8) | **6.12 GB MEASURED** at NFC 8192 (sec 3.6); ~24 GB at 16384 by shape scaling | memory only; halves with `set_fft_double_buffer(False)` at one copy per FFT | **NONE** | **S** |
 
@@ -844,7 +844,7 @@ leaf group to drop from ~58 % to < 25 %, plus an existing byte-identity niche
 
 `carrier.py:6019-6038` and `:4075-4095` (`del` at last use), then
 `_multi_resolve_workers`' per-worker model (`carrier.py:8596-8607`), then a
-`__main__` guard in `fan_multi_121.py` plus a `CW` env knob.
+`__main__` guard in `fan_multi_willow.py` plus a `CW` env knob.
 
 *Why second:* it is the only item that scales with the number of orders rather
 than the cost of one, and it is currently blocked by three independent things
@@ -860,7 +860,7 @@ which the library's ascending-k accumulation guarantees.
 
 ### 3. Adopt `n_fine_cap=8192` on the fan, and re-scope the refusal claim
 
-`validation/repro_traced_carrier_121/fan_multi_121.py:311` (`NFC` default) plus
+`validation/repro_traced_carrier_willow/fan_multi_willow.py:311` (`NFC` default) plus
 the sentence in `HANDOFF_TRACED_EXACT_2026_08_05.md` sec 4.
 
 *Why third and not first:* it is the biggest single number (3.37x wall, 3.36x
@@ -889,7 +889,7 @@ require the frame table to agree row for row; that is ~25 min of box time at
 4. **P1's wall is contaminated** by a concurrent process from t = 640 s (sec 1
    caveat 1).  Its shares and its pre-contamination peak RSS are sound; its
    wall is not used anywhere in this document.
-5. **Whether the NaN-pass guard (#6) applies on design 121 was not measured** --
+5. **Whether the NaN-pass guard (#6) applies on design willow was not measured** --
    it depends on whether the ray-fit hull leaves NaN in `opl_coarse`, which
    this audit did not instrument.
 6. **No library edit was made and no test was written.**  Every item above is a
@@ -920,7 +920,7 @@ in the repo was written except this document.
 
 | file | what |
 |---|---|
-| `prof_run.py` | the driver: runs `fan_multi_121.py` UNMODIFIED via `runpy` under an import-safe `__main__`, with a 1 Hz per-process RSS sampler, a 100 Hz wall-clock stack sampler, an optional `congruence_workers` injection (`CW`) and an end-of-run cache census |
+| `prof_run.py` | the driver: runs `fan_multi_willow.py` UNMODIFIED via `runpy` under an import-safe `__main__`, with a 1 Hz per-process RSS sampler, a 100 Hz wall-clock stack sampler, an optional `congruence_workers` injection (`CW`) and an end-of-run cache census |
 | `anaprof.py` | folds either profile format into phase / leaf / bucket tables |
 | `probe_poly.py`, `probe_poly2.py` | `_ResidualEikonal._poly` variants + bit-identity assertions (sec 2.5) |
 | `probe_mapcoords.py` | OPL-upsample variants (sec 4) |

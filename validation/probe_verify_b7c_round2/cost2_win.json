@@ -173,8 +173,8 @@
    }
   }
  },
- "ref": "C:\\tmp\\lum_vmb2_ref\\lumenairy\\__init__.py",
- "head": "C:\\tmp\\lum_vmb2\\lumenairy\\__init__.py",
+ "ref": "<scratch>\\lum_vmb2_ref\\lumenairy\\__init__.py",
+ "head": "<scratch>\\lum_vmb2\\lumenairy\\__init__.py",
  "timing": {
   "W_fold_uni": {
    "ref_s": 0.40982820000499487,

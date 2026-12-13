@@ -1,4 +1,4 @@
-lumenairy: /mnt/c/tmp/lum_vsliver2/lumenairy/__init__.py
+lumenairy: <scratch>/lum_vsliver2/lumenairy/__init__.py
 == lc_in_plane_45: hermitian=False passive=True lam/scale=-4.263e-17
    d=0.003    returned  R+T=1 err/d p1=0.03185 p0=0.03161 move=None move_p1=None su_snap=None
    d=0.0001   returned  R+T=1.00478 err/d p1=38.53 p0=38.82 move=38.85577785953981 move_p1=38.56621250977169 su_snap=1.509903313490213e-14

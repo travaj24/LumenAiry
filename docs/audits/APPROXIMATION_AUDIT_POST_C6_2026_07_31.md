@@ -1,4 +1,4 @@
-# Post-C6 re-measurement of the traced-carrier approximation audit -- design 121, 2026-07-31
+# Post-C6 re-measurement of the traced-carrier approximation audit -- design willow, 2026-07-31
 
 **What this is.**  `APPROXIMATION_AUDIT_TRACED_2026_07_30` measured every
 non-null row of its ranked table against pinned HEAD `d2e60ca`, i.e. against a
@@ -41,7 +41,7 @@ C6 launch augments every ray by `grad(a_fit)` of a general NON-radial
 polynomial -- so C6 destroys that precondition on the one branch D1 left alone.
 Routing the C6-engaged concentric fit through D1's weighted restriction takes
 the ghost from 1.03e-03 of the input power to **exactly 0.000e+00**, but the
-same switch INTRODUCES a 4.5e-03 lobe on a synthetic singlet at design 121's
+same switch INTRODUCES a 4.5e-03 lobe on a synthetic singlet at design willow's
 own scale, so it ships **opt-in and default OFF** as
 `REMAP_STATIONARY_PHASE_FIT_GUARD` (S3).
 
@@ -53,7 +53,7 @@ and the direction of every one of them reverses between the on-axis and tilted
 branches of the SAME design.  Two consequences:
 
 * `_FIT_DISC_OUTSIDE_WEIGHT_REL = 1e-8` -- which the shipped TILTED path uses
-  today -- sits at the bottom of a **~1-decade well** on design 121's
+  today -- sits at the bottom of a **~1-decade well** on design willow's
   production order (1e-10 reads 2.1e-04, 1e-8 reads 2.1e-08, 1e-6 reads
   1.7e-03), not the "middle of the plateau, ~4 decades clear of the fold on one
   side and ~2 of the cliff on the other" its own note claims from a low-NA
@@ -77,7 +77,7 @@ at 1.63-1.64 w on the last two planes, holding 0.5-0.6 % of the envelope power
 The docstring's validation is now labelled **on-axis only**, and its `w_beam`
 guard, which tested `r_safe` when the taper starts at `0.75 r_safe` and so
 could not detect this case at all, now tests the ONSET (warning-only; no field
-moves).  The default was NOT flipped to `T == 1` even though design 121
+moves).  The default was NOT flipped to `T == 1` even though design willow
 measures that as optimal -- see S2.2 (S6 item 10).
 
 **Loose end 2 is BOUNDED, in both directions.**  The exit ray map really does
@@ -132,7 +132,7 @@ verified not to move any returned array at the shipped defaults (S3.6, S2.1).
 | `probe_ghost_c6.py` | halo metrics of ONE element call, branch x order x degree x `frbf` x weight sweeps | 1-4 s per case |
 | `probe_ghost_locate.py` | where the ghost is, against the EXACT traced exit hull | ~1 min |
 | `probe_ghost_tradeoff.py` | halo AND element-vs-oracle wavefront, together | ~17 s per pair |
-| `probe_ghost_synthetic.py` | the same question on singlets with NO design-121 asset | ~2 min |
+| `probe_ghost_synthetic.py` | the same question on singlets with NO design-willow asset | ~2 min |
 | `probe_c6_degree_oracle.py` | loose end 1: does the degree ORDERING move with the comparison? | ~25 s per grid point |
 | `probe_c6_fitguard_verify.py` | `np.array_equal` byte-identity across the two pinned trees | ~2 min per tree |
 
@@ -152,7 +152,7 @@ Chain configuration, identical to the prior audit: `RN=1024`
 `window_factor=4.0`, `N_out=192`, `dx_out=0.1 um`, `final_leg='exact'`, order
 `(-4,-2)`.
 
-Element configuration (every halo measurement): design 121's LAST group, the
+Element configuration (every halo measurement): design willow's LAST group, the
 chain's own captured input / carrier / decentre, `ray_subsample=4`,
 `fit_radius_beam_factor=2.0`, `remap_sampling='full'`,
 `amplitude_model='ray_density'`, `preserve_input_phase='remap'`, N=1024,
@@ -218,7 +218,7 @@ HEAD-vs-C6 delta below is attributable to C6 alone.
 
 | row | HEAD dEE3 | **C6 dEE3** | C6 relL2 | change | verdict |
 |---|---|---|---|---|---|
-| `carrier_reference` `'sphere'` -> `'parabola'` | -30.15 | **-38.49** | 1.115 | 1.3x LARGER | **CONFIRMED, and worse.**  Not a taper or a band limit -- the difference between the exact sphere and its paraxial parabola at design 121's carrier NA.  Do not touch. |
+| `carrier_reference` `'sphere'` -> `'parabola'` | -30.15 | **-38.49** | 1.115 | 1.3x LARGER | **CONFIRMED, and worse.**  Not a taper or a band limit -- the difference between the exact sphere and its paraxial parabola at design willow's carrier NA.  Do not touch. |
 | `remap_sampling` `'full'` -> `'lattice'` | -17.73 | **+0.0988** | 2.217e-02 | **collapsed 99.4 %, sign flipped** | **NOT A DEFECT -- LEAVE ALONE.**  A `_paraxial_group_r_out`-class retraction: the ray-lattice residual sampling was worth -17.7 points only because the `grad(W)` launch was sampling the residual at the wrong foot.  With C6 landed the library's own signature default (`'lattice'`) is marginally BETTER than the chain's `'full'` override. |
 | `_sphere_parab_conversion` taper OFF (`T == 1`) | +0.67 | **+1.41** | 6.649e-02 | **2.1x LARGER** | **REAL, and it grew.**  See S2. |
 | `fit_radius_beam_factor` 2.0 -> 3.0 | +0.66 | **-77.48** | 1.145 | **catastrophic reversal** | **NOT A DEFECT -- LEAVE ALONE, and 2.0 is load-bearing.**  EE3 10.290 %, `P_tile` -22.2 points, and the only row in the batch that raises a **fold-caustic warning (x3)**.  Confirmed independently at element level: `frbf` 2.5+ puts 1.0-1.1e-02 of the input power beyond 4 mm on this order (S3.5). |
@@ -252,7 +252,7 @@ defect.**
 
 The contradiction to settle: removing `_sphere_parab_conversion`'s `cos^2`
 taper IMPROVES the tilted order, against a docstring recording that
-`r_safe*1.5` and `r_safe=inf` "reproduce the shipping design-121 result to the
+`r_safe*1.5` and `r_safe=inf` "reproduce the shipping design-willow result to the
 digit"; while a prior probe found the taper's radius must not be REDUCED
 (halving it moves 0.13 of the field energy into a ring caustic).  So the taper
 looked like it was doing something right on axis and something wrong off axis.
@@ -296,15 +296,15 @@ concluded.
 
 | claim | status |
 |---|---|
-| "reproduces the shipping design-121 result to the digit" at `r_safe*1.5` and `inf` | TRUE **on axis** -- every metric quoted (3.650 um / 87.3 / 99.3 at plane; 3.550 um / EE3 89.57 / EE6 99.26 at focus) is an on-axis one.  Now labelled as such. |
+| "reproduces the shipping design-willow result to the digit" at `r_safe*1.5` and `inf` | TRUE **on axis** -- every metric quoted (3.650 um / 87.3 / 99.3 at plane; 3.550 um / EE3 89.57 / EE6 99.26 at focus) is an on-axis one.  Now labelled as such. |
 | "the taper onset sits at 2.73 w, 3.60 w and 2.07 w" | INCOMPLETE -- the plane list omits the last two, where it is 1.64 w and 1.63 w. |
 | "at most ~2e-4 of the power ever sees a mixed convention" | **RETRACTED for tilted congruences**: 5.0e-03 and 5.7e-03. |
 | reason (i), the conversion is POINTWISE so a wider taper is smoother not rougher | **CONFIRMED** -- it is exactly why `T == 1` wins. |
-| the `r_safe < 2*w` warning is "a validity flag for OTHER geometries, not a known design-121 defect" | **WRONG on both halves**, and the guard could not have detected it -- see below. |
+| the `r_safe < 2*w` warning is "a validity flag for OTHER geometries, not a known design-willow defect" | **WRONG on both halves**, and the guard could not have detected it -- see below. |
 
 **The guard was under-triggering by construction, and is fixed.**  The taper
 rolls off from `0.75 r_safe`, but the warning tested `r_safe < 2 w`.  Design
-121's last two planes sit at `r_safe` = **2.18 w** -- clear of that threshold,
+willow's last two planes sit at `r_safe` = **2.18 w** -- clear of that threshold,
 so no warning -- while the ONSET is at 1.63 w, inside the beam, costing 1.41
 EE3 points in silence.  The threshold now tests the onset
 (`0.75 * r_safe < 2 * w_beam`), which is the condition the warning's own
@@ -313,7 +313,7 @@ field anywhere moves.**
 
 ### 2.2 What was NOT done, and why
 
-Design 121 measures the optimum as **no taper at all**, at both tilts (on axis
+Design willow measures the optimum as **no taper at all**, at both tilts (on axis
 `T == 1` is a documented no-op; off axis it is +1.41 points).  The default was
 NOT flipped, because the same docstring records that "the untapered swap breaks
 a coarse chain" -- a configuration not re-measured here.  A one-design monotone
@@ -423,7 +423,7 @@ confirmations:
 
 `REMAP_STATIONARY_PHASE_FIT_GUARD` (new, `_lens_traced.py`) routes a
 C6-engaged CONCENTRIC ray fit through D1's weighted restriction and D7's raised
-order -- the branch every tilted order already takes.  On design 121 it is a
+order -- the branch every tilted order already takes.  On design willow it is a
 clean win: `g4` 1.034e-03 -> exactly 0.  It is **not** shipped on, because the
 axis it moves along is a conditioning lottery in both directions:
 
@@ -442,7 +442,7 @@ weighted branch that cures degree 4 leaves degree 6 -- the shipped
 
 The decisive adversarial test is `probe_ghost_synthetic.py`: singlets with a
 converging carrier and the same `alpha (r/w)^4` residual the C6 unit tests use,
-no design-121 asset anywhere, INCLUDING one built at design 121's own last-group
+no design-willow asset anywhere, INCLUDING one built at design willow's own last-group
 scale (N=1024, `dx` = 33 um, w = 3.1 mm, R_c = -21 mm, 20 mm aperture):
 
 | fixture | branch | P/Pin | P beyond 3 w | max \|E\|/peak beyond 3 w |
@@ -451,21 +451,21 @@ scale (N=1024, `dx` = 33 um, w = 3.1 mm, R_c = -21 mm, 20 mm aperture):
 | | weighted | 0.99761 | 1.75e-08 | 1.18e-04 |
 | medium, finer grid | hard mask | 0.99823 | 4.27e-08 | 1.59e-04 |
 | | **weighted** | 0.99827 | **3.51e-05** | **1.02e-01** |
-| **DESIGN-121-SCALE stand-in** | hard mask | 0.99828 | **0.000e+00** | 0.00e+00 |
+| **DESIGN-WILLOW-SCALE stand-in** | hard mask | 0.99828 | **0.000e+00** | 0.00e+00 |
 | | **weighted** | 1.00281 | **4.526e-03** | **6.06e-01** |
 
-On the stand-in built at design 121's own scale the direction REVERSES
+On the stand-in built at design willow's own scale the direction REVERSES
 completely: the hard mask is exactly clean and the weighted branch manufactures
 0.45 % of the input power at 61 % of peak.  **Turning the guard on by default
-would trade design 121's on-axis ghost for someone else's.**
+would trade design willow's on-axis ghost for someone else's.**
 
 It also costs accuracy where the hard-mask fit was exact.  Against the same
 exact-ray oracle:
 
 | where | C6 OFF | C6 ON, guard OFF (shipped) | C6 ON, guard ON |
 |---|---|---|---|
-| design 121, on-axis element WFE | 0.01098 waves | 0.01574 | **0.01629** (+3.5 %) |
-| design 121, (-4,-2) element WFE | 0.06586 waves | 0.01401 | 0.01401 (byte-identical) |
+| design willow, on-axis element WFE | 0.01098 waves | 0.01574 | **0.01629** (+3.5 %) |
+| design willow, (-4,-2) element WFE | 0.06586 waves | 0.01401 | 0.01401 (byte-identical) |
 | synthetic free leg (unit-test fixture) | 2.065e-02 waves | **2.34e-05** | 6.93e-04 (30x worse) |
 
 The synthetic figure is the guard's worst case and is understood: that fixture's
@@ -473,7 +473,7 @@ augmented map is a CUBIC inside the fit disc, which order 6 fits exactly, while
 outside it the residual model's RADIAL FREEZE continues `a` LINEARLY IN r --
 not a polynomial at all -- so a weighted fit imports a shape the Chebyshev
 basis cannot represent.  A real relay's in-disc fit error dominates that term,
-which is why design 121 pays 3.5 % and the free leg pays 30x.
+which is why design willow pays 3.5 % and the free leg pays 30x.
 
 ### 3.6 What shipped, and the byte-identity contract
 
@@ -501,7 +501,7 @@ fails, the D1/D7 evidence no longer covers the guard.
 
 Rows 1-3 and 5 are also pinned as unit tests
 (`tests/unit/test_niche_c6_fit_guard.py`, **13 tests**, on a synthetic free leg
-with no design-121 asset), together with inertness under: C6 disengaged, no
+with no design-willow asset), together with inertness under: C6 disengaged, no
 engaged carrier, non-`remap` modes, a DECENTRED beam, no
 `fit_radius_beam_factor`, and `_FIT_DISC_OUTSIDE_WEIGHT_REL = 0`.
 `ruff check lumenairy/ tests/unit/` is clean and the existing 19-test C6 file
@@ -642,7 +642,7 @@ It fires three times on `fit_radius_beam_factor = 3.0`, which is exactly the
 row that loses 77 EE3 points, so a real fold in this chain does raise it.
 
 **Bound, stated as a bound.**  This is one order, `(-4,-2)`, at one
-configuration.  It says the shipped design-121 configuration does not fold at
+configuration.  It says the shipped design-willow configuration does not fold at
 the chain's exact leg on either tree; it does not say the map is fold-free
 elsewhere -- and S3 shows the ELEMENT's fitted map folds badly on the on-axis
 call, where this chain-level detector never runs.
@@ -705,7 +705,7 @@ un-measured control and this document exists to close it.
    because it does), and no on-axis chain pair was run.  It is default OFF, so
    this costs nothing today.
 6. **`_FIT_DISC_OUTSIDE_WEIGHT_REL`'s ~1-decade well (S3.5) is measured on
-   design 121's last group at two orders only.**  It is enough to retract the
+   design willow's last group at two orders only.**  It is enough to retract the
    "4 decades clear of the fold, 2 of the cliff" claim in that constant's note
    for this regime; it is NOT enough to propose a different default.
 7. **The structural fix for the ghost is not attempted.**  Bounding the Newton
@@ -722,7 +722,7 @@ un-measured control and this document exists to close it.
    studies.
 10. **"The untapered swap breaks a coarse chain."**  That single sentence in
     `_sphere_parab_conversion`'s docstring is the only thing standing between
-    design 121 and 1.41 EE3 points on every tilted order (S2.2), and it has no
+    design willow and 1.41 EE3 points on every tilted order (S2.2), and it has no
     reproduction attached -- no design, no grid, no metric.  Re-deriving it is
     the cheapest open item in this document.  Until it is, the taper stays.
 
@@ -733,7 +733,7 @@ un-measured control and this document exists to close it.
 Recorded because this project has now had ~25 artefacts pass as findings.
 
 1. **I shipped the ghost fix ON by default, and was caught twice.**  The
-   weighted restriction removed design 121's on-axis ghost exactly, every
+   weighted restriction removed design willow's on-axis ghost exactly, every
    byte-identity claim held, and the tilted recovery was untouched -- so it
    looked finished.  The FIRST catch was the C6 author's own unit test
    (`test_stationary_phase_launch_removes_the_residual_model_error`), which
@@ -742,7 +742,7 @@ Recorded because this project has now had ~25 artefacts pass as findings.
    about to relax the assertion from `0.02*off` to `0.05*off` and ship anyway.
    The SECOND catch was the adversarial synthetic sweep, which showed the
    weighted branch MANUFACTURING 4.5e-03 of the input power on a stand-in built
-   at design 121's own scale where the hard mask is exactly clean.  That
+   at design willow's own scale where the hard mask is exactly clean.  That
    reversal is what turned the flag default-off and restored the test
    assertion untouched.  **A fix validated on one design, however cleanly,
    is a tuning.**
@@ -777,7 +777,7 @@ Recorded because this project has now had ~25 artefacts pass as findings.
 
 ## 8. Reproduction
 
-All commands from `validation/repro_traced_carrier_121/`.  The C6 pin is
+All commands from `validation/repro_traced_carrier_willow/`.  The C6 pin is
 created once with `cp -r lumenairy <scratch>/pin_live_c6/` (then remove
 `__pycache__`); the HEAD pin is the prior audit's
 `git archive d2e60ca lumenairy | tar -x -C <scratch>/pin_d2e60ca`.  Every
@@ -816,13 +816,13 @@ ORDERS='-4,-2' python probe_c6_degree_oracle.py
 ### Files added by this study
 
 ```text
-validation/repro_traced_carrier_121/approx_post_c6.py          S1/S2/S4.2 chain rows
-validation/repro_traced_carrier_121/probe_ghost_c6.py          halo metrics + sweeps
-validation/repro_traced_carrier_121/probe_ghost_locate.py      ghost vs traced exit hull
-validation/repro_traced_carrier_121/probe_ghost_tradeoff.py    halo vs wavefront
-validation/repro_traced_carrier_121/probe_ghost_synthetic.py   the adversarial reversal
-validation/repro_traced_carrier_121/probe_c6_degree_oracle.py  loose end 1
-validation/repro_traced_carrier_121/probe_c6_fitguard_verify.py byte identity
+validation/repro_traced_carrier_willow/approx_post_c6.py          S1/S2/S4.2 chain rows
+validation/repro_traced_carrier_willow/probe_ghost_c6.py          halo metrics + sweeps
+validation/repro_traced_carrier_willow/probe_ghost_locate.py      ghost vs traced exit hull
+validation/repro_traced_carrier_willow/probe_ghost_tradeoff.py    halo vs wavefront
+validation/repro_traced_carrier_willow/probe_ghost_synthetic.py   the adversarial reversal
+validation/repro_traced_carrier_willow/probe_c6_degree_oracle.py  loose end 1
+validation/repro_traced_carrier_willow/probe_c6_fitguard_verify.py byte identity
 tests/unit/test_niche_c6_fit_guard.py                          13 tests
 docs/audits/APPROXIMATION_AUDIT_POST_C6_2026_07_31.md          this document
 ```
@@ -877,7 +877,7 @@ Everything else is documentation.  In detail:
 
 `tests/unit/test_niche_s8_sphere_carrier_reference.py` (+2 tests): the onset
 semantics (`0.375 r_safe < w <= 0.5 r_safe` warns now and did not before --
-design 121 sits at `w = 0.459 r_safe`) and the warning-only contract.  The
+design willow sits at `w = 0.459 r_safe`) and the warning-only contract.  The
 existing warning test keeps its `match='band-limit radius'` assertion; the
 message was written to retain that phrase.
 

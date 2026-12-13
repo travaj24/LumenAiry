@@ -12,18 +12,18 @@ projection onto the prior basis plus a residual correction ought to beat a cold
 dense `zgeev` for slowly-varying layer sequences.
 
 **The verdict: refuted, end to end, on both the in-plane (2Nf) and the
-out-of-plane (4Nf) paths.**  On a design-121-like taper the scheme refuses on
+out-of-plane (4Nf) paths.**  On a design-willow-like taper the scheme refuses on
 *every* layer, and the whole solve measures **1.000x** (in-plane) / **0.990x**
 (OOP) -- against a 1.30x ship bar.  It clears 1.30x only on a stack whose
 adjacent layers differ by 0.007%, which is not a taper.  No library code is
 changed by this branch.
 
 **Mount.**  Windows py3.14.6, numpy 2.4.4, scipy 1.17.1, scipy-openblas
-0.3.31, 24 cores / 128 GB (tesla-ryzen).  Every timing ran with
+0.3.31, 24 cores / 128 GB (box-a).  Every timing ran with
 `OMP_NUM_THREADS=OPENBLAS_NUM_THREADS=MKL_NUM_THREADS=1` exported **in the
 environment before python started**, best-of-N after a warm-up solve, on an
 otherwise quiet box.  Every probe asserted `"lum_sr" in lumenairy.__file__`
-and printed it: `C:\tmp\lum_sr\lumenairy\__init__.py`, version 5.36.0.
+and printed it: `<scratch>\lum_sr\lumenairy\__init__.py`, version 5.36.0.
 
 ---
 
@@ -109,7 +109,7 @@ Measured on the hybrid's own `P@Q` operators (`n_orders`=5, n=242, degree 9,
 | taper law | `|dA|/|A|` per step | `|offdiag(E)|/|diag|` | **amp** |
 |---|---|---|---|
 | 1% eps grade over the stack | 1.72e-03 | 1.31e-03 | **0.88** |
-| 20% eps grade (design-121-like) | 3.43e-02 | 2.66e-02 | **18.8** |
+| 20% eps grade (design-willow-like) | 3.43e-02 | 2.66e-02 | **18.8** |
 | geometric edge shrink | 2.15e-01 | 2.31e-01 | **261** |
 | uncorrelated (adversarial) | 3.39e-01 | 7.37e-01 | **440** |
 
@@ -186,7 +186,7 @@ Same curve on the OOP 4Nf generator (n=196), where the budget is far looser
 | 1e-01 | 2.93e-02 | 196 | 0 | -- | REFUSE | 0.10 |
 
 **Where the real staircases sit.**  Measured on the same machinery: a
-design-121-like 20%-eps-grade taper is `|dA|/|A| = 3.4e-02` per slice and a
+design-willow-like 20%-eps-grade taper is `|dA|/|A| = 3.4e-02` per slice and a
 geometric edge-shrink taper is `2.2e-01` per slice.  Both are **two to three
 orders of magnitude above the crossover**.  The hypothesis' premise --
 "adjacent layers in a staircase differ slightly" -- is true in the eps, and
@@ -218,7 +218,7 @@ to show what the mechanism does when it works.
 |---|---|---|---|---|---|---|
 | ultrafine (0.007%/layer) | 5 | 0.9892 s | 0.9798 s | **1.010x** | 21 / 3 | 1.6e-10 |
 | fine (0.14%/layer) | 5 | 0.9948 s | 1.2271 s | **0.811x** | 18 / 6 | 2.8e-11 |
-| **grade (design-121-like)** | 5 | 0.9859 s | 1.0578 s | **0.932x** | **0 / 24** | 0 |
+| **grade (design-willow-like)** | 5 | 0.9859 s | 1.0578 s | **0.932x** | **0 / 24** | 0 |
 | shrink (geometric taper) | 5 | 0.9921 s | 1.0616 s | 0.935x | 0 / 24 | 0 |
 | **random (adversarial)** | 5 | 1.0176 s | 1.0929 s | **0.931x** | 0 / 24 | 0 |
 | grade | 4 | 0.3706 s | 0.4395 s | 0.843x | 3 / 21 | 1.5e-13 |
@@ -229,7 +229,7 @@ to show what the mechanism does when it works.
 |---|---|---|---|---|---|---|
 | ultrafine (0.007%/layer) | 3 | 0.3489 s | 0.2569 s | **1.358x** | 21 / 3 | 4.2e-15 |
 | fine (0.14%/layer) | 3 | 0.3500 s | 0.3167 s | 1.105x | 21 / 3 | 2.4e-14 |
-| **grade (design-121-like)** | 3 | 0.3565 s | 0.3922 s | **0.909x** | **0 / 24** | 0 |
+| **grade (design-willow-like)** | 3 | 0.3565 s | 0.3922 s | **0.909x** | **0 / 24** | 0 |
 | **random (adversarial)** | 3 | 0.3871 s | 0.4256 s | **0.910x** | 0 / 24 | 0 |
 | grade (6 layers) | 4 | 0.8534 s | 0.9723 s | 0.878x | 0 / 18 | 0 |
 
@@ -242,11 +242,11 @@ first refusal -- which is what a shipping version would do:
 
 | path | case | baseline | one-strike | speedup | recycled/dense |
 |---|---|---|---|---|---|
-| in-plane | **grade (design-121-like)** | 1.0111 s | 1.0108 s | **1.000x** | 0 / 24 |
+| in-plane | **grade (design-willow-like)** | 1.0111 s | 1.0108 s | **1.000x** | 0 / 24 |
 | in-plane | shrink (geometric taper) | 1.0015 s | 0.9986 s | 1.003x | 0 / 24 |
 | in-plane | **random (adversarial)** | 1.0183 s | 1.0354 s | **0.984x** | 0 / 24 |
 | in-plane | ultrafine | 1.0086 s | 0.9901 s | 1.019x | 21 / 3 |
-| OOP | **grade (design-121-like)** | 0.3582 s | 0.3619 s | **0.990x** | 0 / 24 |
+| OOP | **grade (design-willow-like)** | 0.3582 s | 0.3619 s | **0.990x** | 0 / 24 |
 | OOP | **random (adversarial)** | 0.3883 s | 0.3887 s | **0.999x** | 0 / 24 |
 | OOP | ultrafine | 0.3505 s | 0.2596 s | 1.351x | 21 / 3 |
 
@@ -272,7 +272,7 @@ eigensolve, not about the solve.
 
 | criterion | required | measured | |
 |---|---|---|---|
-| favourable staircase (design-121-like taper) | >= 1.30x | **1.000x** in-plane, **0.990x** OOP -- the recycler refuses on 100% of layers | **FAIL** |
+| favourable staircase (design-willow-like taper) | >= 1.30x | **1.000x** in-plane, **0.990x** OOP -- the recycler refuses on 100% of layers | **FAIL** |
 | adversarial (uncorrelated layers) | <= 1.05x regression | 0.984x in-plane / 0.999x OOP with one-strike (0.931x / 0.910x without) | pass |
 | residual bar met on every accepted eigenpair | derived, per build | 3.7e-16 .. 4.9e-15 vs dense 1.0e-15 .. 1.3e-15, bars 1e-12 | pass |
 | fallback to dense automatic | yes | yes -- cluster gate, sweep cap, and an explicit residual gate | pass |
@@ -312,5 +312,5 @@ honest consequences:
 
 No library file, test, or public API is touched.  The prototypes
 (three recyclers, two solve-path hooks, the interleaved A/B driver) live
-outside the repo at `C:\tmp\lum_sr_probes` and are deliberately not committed:
+outside the repo at `<scratch>\lum_sr_probes` and are deliberately not committed:
 they implement a refuted approach and would only rot.

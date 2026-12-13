@@ -51,7 +51,7 @@ import numpy as np  # noqa: E402
 
 import lumenairy  # noqa: E402
 
-_ROOT = os.path.abspath("C:/tmp/lum_aniso")
+_ROOT = os.path.abspath("<scratch>/lum_aniso")
 assert os.path.abspath(lumenairy.__file__).startswith(_ROOT), lumenairy.__file__
 
 from lumenairy.elements.pmm import pmm_jones_2d  # noqa: E402
@@ -156,7 +156,7 @@ o, R, T, i = run(EPS_B, EPS_A, 7, dx=DY, dy=DX)
 OUT["control_axes_swapped_M7"] = dict(
     maxdev=max(abs(float(R[0][i[(n, m)]]) - v) for (m, n), v in LI.items()))
 
-fn = "C:/tmp/lum_aniso/validation/probe_verify_staggered_aniso/out_v4_g2.json"
+fn = "<scratch>/lum_aniso/validation/probe_verify_staggered_aniso/out_v4_g2.json"
 json.dump(OUT, open(fn, "w"), indent=1, default=float)
 for k, v in OUT.items():
     print(f"{k:34s} maxdev = {v.get('maxdev', float('nan')):.4e}  "

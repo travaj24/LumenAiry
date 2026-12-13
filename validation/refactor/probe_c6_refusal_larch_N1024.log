@@ -1,0 +1,11 @@
+  [lib] lumenairy 5.51.2 from <repo>\lumenairy
+lumenairy from <repo>\lumenairy\__init__.py
+policy 'error': REFUSED in 54.0 s: RuntimeError: propagate_traced_carrier_chain: groups[2] (Lens S22-S23) front vertex: the input is OUTSIDE the single-congruence envelope this chain is validated for -- local 
+   measured {'resid_rad': 0.0031178511734129485, 'mv_score': 0.0008218605196390749, 'raw_rad': 0.0007704771041943936, 'canon_rad': 0.00012327907794586123, 'spectral_impurity': 0.0775987793828391}  threshold {'resid_rad': 0.02, 'mv_score': 0.06, 'spectral_impurity': 0.2}
+policy 'warn': ran in 202 s; C6 disengaged per element [None, None, True, None, None, None]
+   Lens S15-S16: power 0.999799 of P_doe
+   Lens S18-S20: power 0.999651 of P_doe
+   Lens S22-S23: power 0.999266 of P_doe
+   Lens S24-S25: power 0.998960 of P_doe
+   Lens S26-S28: power 1.000286 of P_doe
+   Lens S29-S30: power 1.109855 of P_doe

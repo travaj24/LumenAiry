@@ -1,6 +1,6 @@
 57 cases
-A C:\tmp\lum_vmb2_ref\lumenairy\__init__.py 5.47.0
-B C:\tmp\lum_vmb2\lumenairy\__init__.py 5.47.0
+A <scratch>\lum_vmb2_ref\lumenairy\__init__.py 5.47.0
+B <scratch>\lum_vmb2\lumenairy\__init__.py 5.47.0
 {"n": 57, "identical": 44, "moved": 0, "newly_refused": 6, "newly_returned": 0, "both_refused": 7}
   W_uni_bad both_refused RuntimeError apply_real_lens_traced_uniform (also reached via apply_real_lens_traced(caustic=
   W_uni_fb NEWLY_REFUSED RuntimeError apply_real_lens_traced_uniform (also reached via apply_real_lens_traced(caustic=

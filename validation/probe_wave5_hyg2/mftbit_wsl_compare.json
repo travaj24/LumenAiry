@@ -1,8 +1,8 @@
 {
  "tag": "mftbit_wsl",
- "python": "/home/travaj/lumvenv/bin/python",
- "base_tree": "/mnt/c/tmp/hyg2_arch/base",
- "branch_tree": "/mnt/c/tmp/hyg2_arch/branch",
+ "python": "<home>/lumvenv/bin/python",
+ "base_tree": "<scratch>/hyg2_arch/base",
+ "branch_tree": "<scratch>/hyg2_arch/branch",
  "expect_differ_prefixes": [],
  "n_keys_base": 179,
  "n_keys_branch": 179,

@@ -1,4 +1,4 @@
-### mutation matrix  (linux_312)  root=/mnt/c/tmp/lum_ve_mut2
+### mutation matrix  (linux_312)  root=<scratch>/lum_ve_mut2
 == identity
 45 passed in 77.17s (0:01:17)
 == e5_unfreeze [tests/unit/test_wave5_e_exit_vertex_dead_rays.py]

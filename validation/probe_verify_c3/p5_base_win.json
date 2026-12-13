@@ -1,6 +1,6 @@
 {
  "label": "BASE-WIN",
- "lumenairy_file": "C:\\tmp\\vc3_base\\lumenairy\\__init__.py",
+ "lumenairy_file": "<scratch>\\vc3_base\\lumenairy\\__init__.py",
  "transport_default": "sziklas",
  "python": "3.14.6",
  "numpy": "2.4.4",

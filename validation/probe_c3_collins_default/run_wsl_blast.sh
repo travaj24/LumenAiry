@@ -7,9 +7,9 @@
 # Wave-5 hygiene-2 round-2 verification, which is why that report's WSL lane
 # excludes the file.  Per class it completes.
 set -u
-cd /mnt/c/tmp/lum_c3
+cd <scratch>/lum_c3
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
-export PYTHONPATH=/mnt/c/tmp/lum_c3
+export PYTHONPATH=<scratch>/lum_c3
 PY=~/lumvenv/bin/python
 B4=tests/unit/test_audit2609_b4_collins_transport.py
 FILES=$(grep -v "$B4" validation/probe_c3_collins_default/blast_files.txt | tr '\n' ' ')

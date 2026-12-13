@@ -5,7 +5,7 @@
   "numpy": "2.4.4",
   "scipy": "1.17.1",
   "lumenairy_version": "5.47.0",
-  "lumenairy_file": "C:\\tmp\\lum_vb12\\lumenairy\\__init__.py",
+  "lumenairy_file": "<scratch>\\lum_vb12\\lumenairy\\__init__.py",
   "numba": "0.65.1",
   "jax": "0.11.0"
  },

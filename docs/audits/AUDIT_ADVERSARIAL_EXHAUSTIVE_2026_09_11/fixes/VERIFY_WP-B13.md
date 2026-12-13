@@ -1,8 +1,8 @@
 # VERIFY-WP-B13 -- independent adversarial re-verification of the Newton worker-pool repair
 
 Branch under test `fix/newton-pool-broken-fallback` (`70931f51`, `cd03e9f5`), base `96cb2096`.
-Verification worktree `C:\tmp\lum_vpool` (branch `verify/wp-b13`); a read-only PRE tree at `96cb2096` in
-`C:\tmp\lum_vpool_pre`.  Two builds: **Windows python 3.14.6 / numpy 2.4.4 / scipy 1.17.1** and
+Verification worktree `<scratch>\lum_vpool` (branch `verify/wp-b13`); a read-only PRE tree at `96cb2096` in
+`<scratch>\lum_vpool_pre`.  Two builds: **Windows python 3.14.6 / numpy 2.4.4 / scipy 1.17.1** and
 **WSL python 3.12.3 / numpy 2.4.6**.  Every command carried
 `OMP_NUM_THREADS=OPENBLAS_NUM_THREADS=MKL_NUM_THREADS=1`.  Every probe that drives the pool ran in a child
 process under `subprocess.run(..., timeout=...)` with `faulthandler.dump_traceback_later(..., exit=True)`
@@ -297,7 +297,7 @@ rediscover it:
 
 ## 6. Runs (task G)
 
-All commands were run from `C:\tmp\lum_vpool` with the three thread caps on the command line.
+All commands were run from `<scratch>\lum_vpool` with the three thread caps on the command line.
 
 The box was shared throughout (another agent's pytest lanes and the maintainer's long job were resident),
 which is why the `--capture=sys` lane took three times the default lane's wall time for the same 364

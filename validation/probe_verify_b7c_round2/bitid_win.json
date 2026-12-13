@@ -7,14 +7,14 @@
   "newly_returned": 0,
   "both_refused": 7,
   "tree_a": {
-   "lumenairy": "C:\\tmp\\lum_vmb2_ref\\lumenairy\\__init__.py",
+   "lumenairy": "<scratch>\\lum_vmb2_ref\\lumenairy\\__init__.py",
    "version": "5.47.0",
    "python": "3.14.6",
    "numpy": "2.4.4",
    "mem_budget": "2048"
   },
   "tree_b": {
-   "lumenairy": "C:\\tmp\\lum_vmb2\\lumenairy\\__init__.py",
+   "lumenairy": "<scratch>\\lum_vmb2\\lumenairy\\__init__.py",
    "version": "5.47.0",
    "python": "3.14.6",
    "numpy": "2.4.4",

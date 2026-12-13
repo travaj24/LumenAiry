@@ -616,8 +616,9 @@ def prescription_subdomain(
         # ``out_surface``, run the maslov kernel on the input grid and
         # then resample to the requested output grid via
         # :func:`resample_field`.  Power is re-normalised so the
-        # resample is L2-energy preserving (matching the maslov kernel's
-        # built-in ``normalize_output='power'`` contract).
+        # resample is L2-energy preserving: the resample must not change
+        # the power the kernel returned (whatever ``normalize_output`` the
+        # caller chose; the kernel's default is now ``'none'``).
         if kw['method'] == 'maslov':
             # Pass ``return_result=False`` explicitly.  This function's
             # contract is to hand a bare FIELD back to the MHS pipeline
@@ -644,8 +645,9 @@ def prescription_subdomain(
             # Resample onto the declared output grid and re-normalise
             # power so the resample is L2-energy preserving (bicubic
             # interpolation introduces a small drift, mainly at the new
-            # grid's edges).  This matches the maslov kernel's default
-            # ``normalize_output='power'`` contract.
+            # grid's edges).  It restores the kernel's own output power, not
+            # the input's: with the kernel default ``normalize_output='none'``
+            # a power loss in the kernel stays visible through the resample.
             #
             # K11 (audit 2026-09-11): the shared helper restores the
             # INTERPOLATION drift ONLY, measuring its reference power

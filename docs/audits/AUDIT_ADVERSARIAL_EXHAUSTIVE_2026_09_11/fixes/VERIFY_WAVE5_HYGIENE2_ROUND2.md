@@ -12,8 +12,8 @@ on `112c3049`, merged into `wave5/audit-leftovers` at `3fce9ecb`.
 
 ## How this verification was run
 
-* **My own worktree**, `git -C /c/tmp/lum_wave5 worktree add -b
-  verify/wave5-hygiene-2-round2 C:/tmp/lum_vhyg3 wave5/audit-leftovers`.
+* **My own worktree**, `git -C <scratch>/lum_wave5 worktree add -b
+  verify/wave5-hygiene-2-round2 <scratch>/lum_vhyg3 wave5/audit-leftovers`.
   Nothing under `lumenairy/` was edited; every mutation was applied to a
   scratch `git archive` export.
 * **Both builds, every claim.**  Windows py3.14.6 (numpy 2.4.4, jax 0.11.0,
@@ -564,8 +564,8 @@ Reproduced exactly; see section 2c.
 The mechanism is reproduced verbatim in MY worktree: from WSL,
 
 ```
-$ wsl -e bash -lc 'cd /mnt/c/tmp/lum_vhyg3 && git log --oneline -1'
-fatal: not a git repository: /mnt/c/tmp/lum_vhyg3/D:/Metacept/.../worktrees/lum_vhyg3
+$ wsl -e bash -lc 'cd <scratch>/lum_vhyg3 && git log --oneline -1'
+fatal: not a git repository: <scratch>/lum_vhyg3/<workspace>/.../worktrees/lum_vhyg3
 ```
 
 -- a Windows worktree's `.git` file holds a Windows absolute path, and from

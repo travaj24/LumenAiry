@@ -4722,8 +4722,8 @@
   }
  },
  "_stamp": {
-  "lumenairy_file": "C:\\tmp\\lum_vbc2_pre\\lumenairy\\__init__.py",
-  "tree": "C:\\tmp\\lum_vbc2_pre",
+  "lumenairy_file": "<scratch>\\lum_vbc2_pre\\lumenairy\\__init__.py",
+  "tree": "<scratch>\\lum_vbc2_pre",
   "arm": "pre",
   "n_sqrt_decay_definitions": 6,
   "sqrt_decay_sites": [

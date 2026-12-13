@@ -3,7 +3,7 @@
 **Date** 2026-09-11 · **Branch** `verify/sliver-walls` (from `wave2/pmm2d`
 @ `dd06c09`, i.e. the sliver fix `cbeb223..1c9fc3f` merged, plus the per-layer
 grid / non-uniform-segment / mortar work) · **Worktree**
-`C:/tmp/lum_vsliver` · **Subject**
+`<scratch>/lum_vsliver` · **Subject**
 `docs/audits/FIX_PMMSTACK_SLIVER_WALLS_2026_09_11.md`
 
 **Method** Every number below was RE-MEASURED with scripts written for this
@@ -54,7 +54,7 @@ Two structural blind spots the fix audit does not name are documented in S4.4.
 | threads | `OMP/OPENBLAS/MKL_NUM_THREADS = 1` | same |
 
 The pre-fix ("without") arm is the **READ-ONLY main clone**
-`<workspace>/Python_Test_Scripts/Free_Space_Optics/Lumenairy`, now at
+`<repo>`, now at
 `a68a0da` (5.44.0 candidate). I verified independently, not by reading the fix
 audit, that its `lumenairy/elements/pmm/{stack,_core,conical,oned,_jax_stack,
 twod,stack2d}.py` are byte-identical (modulo line endings) to this branch's
@@ -766,7 +766,7 @@ gate working.
 
 ## S8. The runs
 
-All on Windows unless stated, one BLAS thread, `PYTHONPATH=/c/tmp/lum_vsliver`.
+All on Windows unless stated, one BLAS thread, `PYTHONPATH=<scratch>/lum_vsliver`.
 
 | run | result |
 |---|---|

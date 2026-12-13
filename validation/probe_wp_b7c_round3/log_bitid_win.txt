@@ -1,6 +1,6 @@
 157 cases
-A C:\tmp\lum_mb3_pre\lumenairy\__init__.py 5.47.1 bar 1.06
-B C:\tmp\lum_mb3_post\lumenairy\__init__.py 5.47.1 bar 1.06
+A <scratch>\lum_mb3_pre\lumenairy\__init__.py 5.47.1 bar 1.06
+B <scratch>\lum_mb3_post\lumenairy\__init__.py 5.47.1 bar 1.06
 {"n": 157, "identical": 116, "moved": 0, "newly_refused": 0, "newly_returned": 0, "both_refused": 41}
   V_uni_fb both_refused RuntimeError apply_real_lens_traced_uniform (also reached via apply_real_lens_traced(caustic='uniform')
   S_uni_fb both_refused RuntimeError apply_real_lens_traced_uniform (also reached via apply_real_lens_traced(caustic='uniform')

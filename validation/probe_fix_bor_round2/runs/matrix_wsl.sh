@@ -5,19 +5,19 @@
 # before pytest runs.  The five arms run CONCURRENTLY -- each pytest process is
 # pinned to ONE BLAS thread, so they do not contend for the same cores, and the
 # arms are independent by construction.
-cd /mnt/c/tmp/lum_bor2 || exit 1
+cd <scratch>/lum_bor2 || exit 1
 FILES=$(tr '\n' ' ' < validation/probe_fix_bor_round2/runs/files.txt)
 arm() {  # $1 = requested coretype, $2 = threads, $3 = label
   local LOG="validation/probe_fix_bor_round2/runs/matrix_wsl_${3}.log"
   OPENBLAS_CORETYPE="$1" OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=$2 \
-    MKL_NUM_THREADS=1 PYTHONPATH=/mnt/c/tmp/lum_bor2 ~/lumvenv/bin/python -c "
+    MKL_NUM_THREADS=1 PYTHONPATH=<scratch>/lum_bor2 ~/lumvenv/bin/python -c "
 import lumenairy, threadpoolctl
 print('lumenairy.__file__ =', lumenairy.__file__)
 for d in threadpoolctl.threadpool_info():
     print('  loaded', d.get('internal_api'), d.get('architecture'), d.get('num_threads'))
 " > "$LOG" 2>&1
   OPENBLAS_CORETYPE="$1" OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=$2 \
-    MKL_NUM_THREADS=1 PYTHONPATH=/mnt/c/tmp/lum_bor2 \
+    MKL_NUM_THREADS=1 PYTHONPATH=<scratch>/lum_bor2 \
     ~/lumvenv/bin/python -m pytest $FILES -q -p no:randomly --no-header >> "$LOG" 2>&1
   echo "=== wsl $3 -> $(tail -1 "$LOG")"
 }

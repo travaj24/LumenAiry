@@ -1,8 +1,8 @@
 {
  "tag": "sziklasbit_wsl",
- "python": "/home/travaj/lumvenv/bin/python",
- "base_tree": "/mnt/c/Users/Tesla/AppData/Local/Temp/claude/C--Users-Tesla/372a2d1f-acbe-4b57-a148-eeae3fe1d729/scratchpad/c3_trees/base",
- "branch_tree": "/mnt/c/Users/Tesla/AppData/Local/Temp/claude/C--Users-Tesla/372a2d1f-acbe-4b57-a148-eeae3fe1d729/scratchpad/c3_trees/mine",
+ "python": "<home>/lumvenv/bin/python",
+ "base_tree": "<scratch>/c3_trees/base",
+ "branch_tree": "<scratch>/c3_trees/mine",
  "base_spelling": "default",
  "branch_spelling": "sziklas",
  "expect_differ_prefixes": [],

@@ -1,7 +1,7 @@
 # validation/pipeline/artifacts.py -- checkpoints, and the KEY DISCIPLINE that
 # makes resuming from one safe.
 #
-# THE RULE, TAKEN FROM ``_d121_common._chain_a_key`` AND APPLIED PER ARTIFACT
+# THE RULE, TAKEN FROM ``_d_willow_common._chain_a_key`` AND APPLIED PER ARTIFACT
 # ---------------------------------------------------------------------------
 # A cache that is keyed on less than the artifact depends on is worse than no
 # cache: it serves a field computed under different physics, silently, wearing
@@ -43,7 +43,7 @@ import math
 import os
 import shutil
 import time
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Callable, Dict, List, Optional, Sequence
 
 import numpy as np
 
@@ -188,6 +188,18 @@ def stage_key(spec: PipelineSpec, stage: str, upstream: Optional[str] = None,
         'spec': _stage_slice(spec, stage),
         'upstream': str(upstream) if upstream else None,
         'extra': json_safe(dict(extra or {})),
+        # 8. THE NUMERICS ENVIRONMENT (census H6/H7, decision D4): every
+        #    module-level switch, process-global knob, FFT-backend selection
+        #    and numba availability that can change a returned bit
+        #    (``lumenairy.numerics_cache_key`` -- tiers 'model' and
+        #    'arithmetic'; caches / pools / budgets excluded).  The source
+        #    hash above cannot see a flag flipped by a RUNNER, and two runs
+        #    that differed only there used to share every key.  A concurrent
+        #    chain worker re-derives this key, so a flag set in the parent
+        #    but not in a spawned worker is refused rather than computed
+        #    under the wrong setting.  Adding it orphaned every cache written
+        #    before it (accepted, D4).
+        'numerics': lumenairy.numerics_cache_key(),
     }
     blob = json.dumps(key, sort_keys=True, separators=(',', ':'),
                       allow_nan=False)
@@ -197,6 +209,11 @@ def stage_key(spec: PipelineSpec, stage: str, upstream: Optional[str] = None,
 def key_blob(key: Dict[str, Any]) -> str:
     return json.dumps(key, sort_keys=True, separators=(',', ':'),
                       allow_nan=False)
+
+
+def key_digest(key: Dict[str, Any]) -> str:
+    """SHA-256 of :func:`key_blob` -- for log lines."""
+    return hashlib.sha256(key_blob(key).encode('ascii')).hexdigest()
 
 
 #: Decomposer parameters that SELECT beams rather than DEFINE them.  Named
@@ -263,13 +280,39 @@ def json_safe(v):
     return str(v)
 
 
+def refuse_unrecorded(obj: Any, what: str) -> None:
+    """Raise ``ValueError`` if ``obj`` carries a "numerics not recorded"
+    marker anywhere -- a result produced inside
+    ``lumenairy.numerics_unrecorded()`` -- or a numerics record whose
+    environment failed to build (the error is named).  Such a result has no
+    complete record of how it was computed, so the pipeline neither keys nor
+    caches it (refactor 1c, re-check R1).  ``stage_key`` refuses too:
+    ``numerics_cache_key()`` raises inside that block."""
+    from lumenairy import _fingerprint as _fpr
+    if _fpr.contains_unrecorded(obj):
+        raise ValueError(
+            f'{what}: the payload contains a result produced inside '
+            f'lumenairy.numerics_unrecorded() ("{_fpr.NOT_RECORDED}"); the '
+            f'staged pipeline does not key or cache a result whose numerics '
+            f'were not recorded.  Re-run that step outside the block.')
+    err = _fpr.failed_environment(obj)
+    if err is not None:
+        raise ValueError(
+            f'{what}: the payload contains a numerics record whose '
+            f'environment failed to build ({err}); the record has lost its '
+            f'flags, knobs and material digest, so the staged pipeline does '
+            f'not key or cache the result it describes (re-check R1).')
+
+
 def write_json(path: str, payload: Dict[str, Any], key: Dict[str, Any]):
     """Write a JSON artifact with its key embedded.
 
     Written to a temporary file and renamed, so an interrupted run leaves
     either the previous artifact or none -- never a half-written one that the
     next run's key check would happily accept because the KEY was flushed
-    first."""
+    first.  Refuses a payload holding an unrecorded result
+    (:func:`refuse_unrecorded`)."""
+    refuse_unrecorded(payload, f'write_json({os.path.basename(path)!r})')
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     doc = {'_key': key, '_written': time.strftime('%Y-%m-%dT%H:%M:%S'),
            'payload': json_safe(payload)}
@@ -279,11 +322,51 @@ def write_json(path: str, payload: Dict[str, Any], key: Dict[str, Any]):
     os.replace(tmp, path)
 
 
-def read_json(path: str, key: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+def key_differences(stored: Any, wanted: Any, limit: int = 8,
+                    _path: str = '') -> List[str]:
+    """The first ``limit`` paths at which two keys differ, as
+    ``'numerics/flags/<module.NAME>: <stored> -> <wanted>'`` lines.
+
+    For log lines and refusals: a key mismatch that only says "different"
+    hides which setting moved (review N2 / F1)."""
+    out: List[str] = []
+
+    def _short(v):
+        s = json.dumps(v, sort_keys=True, default=str)
+        return s if len(s) <= 80 else s[:77] + '...'
+
+    def walk(a, b, p):
+        if len(out) >= limit:
+            return
+        if isinstance(a, dict) and isinstance(b, dict):
+            for k in sorted(set(a) | set(b), key=str):
+                if k not in a:
+                    out.append(f'{p}/{k}: <absent> -> {_short(b[k])}')
+                elif k not in b:
+                    out.append(f'{p}/{k}: {_short(a[k])} -> <absent>')
+                else:
+                    walk(a[k], b[k], f'{p}/{k}')
+                if len(out) >= limit:
+                    return
+        elif a != b:
+            out.append(f'{p or "/"}: {_short(a)} -> {_short(b)}')
+
+    walk(stored, wanted, _path)
+    return out
+
+
+def read_json(path: str, key: Dict[str, Any],
+              log: Optional[Callable[[str], None]] = None
+              ) -> Optional[Dict[str, Any]]:
     """Return the payload iff the stored key matches EXACTLY, else ``None``.
 
     ``None`` means recompute.  There is deliberately no 'close enough': the
-    whole purpose of the key is that a mismatch is a different artifact."""
+    whole purpose of the key is that a mismatch is a different artifact.
+
+    A mismatch is NEVER silent when ``log`` is given: an artifact that exists
+    under a different key is reported with the parts of the key that differ,
+    so a multi-hour recompute caused by a moved setting is visible in the run
+    log (review N2)."""
     if not os.path.exists(path):
         return None
     try:
@@ -291,7 +374,12 @@ def read_json(path: str, key: Dict[str, Any]) -> Optional[Dict[str, Any]]:
             doc = json.load(fh)
     except (OSError, ValueError):
         return None
-    if key_blob(doc.get('_key', {})) != key_blob(key):
+    stored = doc.get('_key', {})
+    if key_blob(stored) != key_blob(key):
+        if log is not None:
+            diffs = key_differences(stored, key)
+            log(f"  [key] {path} exists under a DIFFERENT key and will be "
+                f"recomputed; stored -> wanted: " + '; '.join(diffs))
         return None
     return doc.get('payload')
 
@@ -330,7 +418,7 @@ FIELD_POWER_RTOL = 1e-9
 def field_power_on_disk(path: str, *, name='field') -> Optional[float]:
     """Integrate ``|envelope|^2 dx dy`` straight off the checkpoint.
 
-    Chunked over row blocks for the Zarr container so a design-121 aperture
+    Chunked over row blocks for the Zarr container so a design-willow aperture
     (8192^2 complex128 = 1.07 GB) is never materialised whole just to be
     checked.  Returns ``None`` if nothing readable is there."""
     try:
@@ -450,7 +538,7 @@ def save_field(path: str, field, key: Dict[str, Any], *, name='field',
     """Checkpoint a :class:`CarrierField`, key stamped into its provenance.
 
     ZARR IS THE FORMAT OF RECORD, for two measured reasons
-    (BUILD_CARRIER_FIELD S6.3): a design-121 aperture ENVELOPE compresses
+    (BUILD_CARRIER_FIELD S6.3): a design-willow aperture ENVELOPE compresses
     8.923x (1.0737 GB -> 0.1203 GB) under the shipped zstd+shuffle default,
     and the store's attributes carry the grid ORIGIN and the carrier -- which
     a bare array cannot, and getting either wrong relocates the field in
@@ -469,7 +557,12 @@ def save_field(path: str, field, key: Dict[str, Any], *, name='field',
     ``the chain checkpoint ... is missing or was produced by a different
     configuration``, and re-running resumed instead of healing.  Reproduced
     3/3.  ``write_json`` was already atomic, which is why the doc's "atomic
-    writes" bullet was true of the metadata and false of the payload."""
+    writes" bullet was true of the metadata and false of the payload.
+
+    Refuses a field produced inside ``lumenairy.numerics_unrecorded()``
+    (:func:`refuse_unrecorded`)."""
+    refuse_unrecorded([field, extra_provenance],
+                      f'save_field({os.path.basename(path)!r})')
     prov = dict(field.provenance)
     prov.update(extra_provenance or {})
     prov['pipeline_key'] = key
@@ -612,6 +705,47 @@ def peak_rss_gb():
                 float(getattr(mi, 'peak_pagefile', 0.0)) / 1e9)
     except Exception:
         return (float('nan'), float('nan'))
+
+
+def producer_info() -> Dict[str, Any]:
+    """Who computed an artifact: host and the numerical environment.
+
+    perf/traced-pipeline (mesh runner).  The artifact KEY deliberately says
+    nothing about the machine -- the same library and spec on two boxes is
+    the same configuration -- but the ARITHMETIC can differ between boxes at
+    round-off (numba present or not; pyFFTW or pocketfft; the BLAS kernel the
+    CPU selects).  Recording it per artifact is what lets a gathered run say
+    whether it is single-host, and which beams came from where.  Never part
+    of a key."""
+    import platform
+    info: Dict[str, Any] = {'host': platform.node(),
+                            'python': platform.python_version(),
+                            'numpy': np.__version__}
+    try:
+        import scipy
+        info['scipy'] = scipy.__version__
+    except Exception:
+        info['scipy'] = None
+    try:
+        from lumenairy.elements import _lens_traced
+        info['numba_available'] = bool(_lens_traced._NUMBA_AVAILABLE)
+    except Exception:
+        info['numba_available'] = None
+    try:
+        from lumenairy.propagators import fft_infra as _fi
+        info['use_pyfftw'] = bool(_fi.USE_PYFFTW and _fi.PYFFTW_AVAILABLE)
+        info['fftw_threads'] = int(_fi.FFTW_THREADS)
+    except Exception:
+        pass
+    try:
+        from threadpoolctl import threadpool_info
+        info['blas'] = sorted({(d.get('internal_api'), d.get('architecture'))
+                               for d in threadpool_info()
+                               if d.get('user_api') == 'blas'}, key=str)
+    except Exception:
+        info['blas'] = None
+    info['cpu'] = platform.processor()
+    return info
 
 
 def selection_tag(keys: Sequence[str], prefix: str = 'sum') -> str:

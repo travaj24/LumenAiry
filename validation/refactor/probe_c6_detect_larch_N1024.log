@@ -1,0 +1,36 @@
+  [lib] lumenairy 5.51.2 from <repo>\lumenairy
+lumenairy from <repo>\lumenairy\__init__.py
+[C] shape (1024, 1024) dx 2.000 um W=no impurity 0.002 raw 0.002 dechirped nan tile 0.128 mm D=1 rms 0.147 mm bright comps(>5%pk) 1 power fr ['0.950']
+[C] shape (1024, 1024) dx 47.787 um W=no impurity 0.002 raw 0.002 dechirped nan tile 3.058 mm D=1 rms 3.524 mm bright comps(>5%pk) 1 power fr ['0.950']
+[C] shape (1024, 1024) dx 47.787 um W=yes impurity 0.002 raw 0.002 dechirped nan tile 3.058 mm D=1 rms 3.524 mm bright comps(>5%pk) 1 power fr ['0.950']
+[C] shape (1024, 1024) dx 51.169 um W=no impurity 0.008 raw 0.009 dechirped 0.008 tile 3.275 mm D=1 rms 4.013 mm bright comps(>5%pk) 9 power fr ['0.969', '0.000', '0.000', '0.000']
+[C] shape (1024, 1024) dx 51.169 um W=yes impurity 0.008 raw 0.009 dechirped 0.008 tile 3.275 mm D=1 rms 4.013 mm bright comps(>5%pk) 9 power fr ['0.969', '0.000', '0.000', '0.000']
+[C] shape (1024, 1024) dx 51.170 um W=no impurity 0.006 raw 0.006 dechirped 0.006 tile 3.275 mm D=1 rms 4.199 mm bright comps(>5%pk) 9 power fr ['0.968', '0.000', '0.000', '0.000']
+[C] shape (1024, 1024) dx 51.170 um W=yes impurity 0.006 raw 0.006 dechirped 0.006 tile 3.275 mm D=1 rms 4.199 mm bright comps(>5%pk) 9 power fr ['0.968', '0.000', '0.000', '0.000']
+[C] shape (1024, 1024) dx 2.000 um W=no impurity 0.002 raw 0.002 dechirped nan tile 0.128 mm D=1 rms 0.147 mm bright comps(>5%pk) 1 power fr ['0.950']
+[C] shape (1024, 1024) dx 47.787 um W=no impurity 0.002 raw 0.002 dechirped nan tile 3.058 mm D=1 rms 3.524 mm bright comps(>5%pk) 1 power fr ['0.950']
+[C] shape (1024, 1024) dx 47.787 um W=yes impurity 0.002 raw 0.002 dechirped nan tile 3.058 mm D=1 rms 3.524 mm bright comps(>5%pk) 1 power fr ['0.950']
+[C] shape (1024, 1024) dx 51.169 um W=no impurity 0.008 raw 0.009 dechirped 0.008 tile 3.275 mm D=1 rms 4.013 mm bright comps(>5%pk) 9 power fr ['0.969', '0.000', '0.000', '0.000']
+[C] shape (1024, 1024) dx 51.169 um W=yes impurity 0.008 raw 0.009 dechirped 0.008 tile 3.275 mm D=1 rms 4.013 mm bright comps(>5%pk) 9 power fr ['0.969', '0.000', '0.000', '0.000']
+[C] shape (1024, 1024) dx 51.170 um W=no impurity 0.006 raw 0.006 dechirped 0.006 tile 3.275 mm D=1 rms 4.199 mm bright comps(>5%pk) 9 power fr ['0.968', '0.000', '0.000', '0.000']
+[C] shape (1024, 1024) dx 51.170 um W=yes impurity 0.006 raw 0.006 dechirped 0.006 tile 3.275 mm D=1 rms 4.199 mm bright comps(>5%pk) 9 power fr ['0.968', '0.000', '0.000', '0.000']
+[C] shape (1024, 1024) dx 51.170 um W=no impurity 0.078 raw 0.078 dechirped 0.469 tile 6.550 mm D=2 rms 6.482 mm bright comps(>5%pk) 123 power fr ['0.465', '0.465', '0.015', '0.015']
+[C] shape (1024, 1024) dx 51.170 um W=no impurity 0.079 raw 0.079 dechirped 0.471 tile 6.550 mm D=2 rms 6.456 mm bright comps(>5%pk) 103 power fr ['0.464', '0.464', '0.015', '0.015']
+[C] shape (1024, 1024) dx 51.170 um W=yes impurity 0.079 raw 0.079 dechirped 0.471 tile 6.550 mm D=2 rms 6.456 mm bright comps(>5%pk) 103 power fr ['0.464', '0.464', '0.015', '0.015']
+[C] shape (1024, 1024) dx 51.170 um W=no impurity 0.081 raw 0.081 dechirped 0.480 tile 6.550 mm D=2 rms 6.399 mm bright comps(>5%pk) 121 power fr ['0.463', '0.463', '0.008', '0.008']
+[C] shape (1024, 1024) dx 51.170 um W=yes impurity 0.081 raw 0.081 dechirped 0.480 tile 6.550 mm D=2 rms 6.399 mm bright comps(>5%pk) 121 power fr ['0.463', '0.463', '0.008', '0.008']
+[C] shape (1024, 1024) dx 37.626 um W=no impurity 0.204 raw 0.204 dechirped 0.601 tile 4.816 mm D=2 rms 4.287 mm bright comps(>5%pk) 129 power fr ['0.460', '0.460', '0.017', '0.017']
+[C] shape (1024, 1024) dx 37.626 um W=yes impurity 0.204 raw 0.204 dechirped 0.601 tile 4.816 mm D=2 rms 4.287 mm bright comps(>5%pk) 129 power fr ['0.460', '0.460', '0.017', '0.017']
+[C] shape (1024, 1024) dx 36.619 um W=no impurity 0.105 raw 0.105 dechirped 0.684 tile 4.687 mm D=2 rms 3.731 mm bright comps(>5%pk) 143 power fr ['0.459', '0.459', '0.025', '0.009']
+[C] shape (1024, 1024) dx 36.619 um W=yes impurity 0.105 raw 0.105 dechirped 0.684 tile 4.687 mm D=2 rms 3.731 mm bright comps(>5%pk) 143 power fr ['0.459', '0.459', '0.025', '0.009']
+[C] shape (1024, 1024) dx 34.542 um W=no impurity 0.113 raw 0.113 dechirped 0.231 tile 2.211 mm D=1 rms 2.756 mm bright comps(>5%pk) 231 power fr ['0.459', '0.459', '0.009', '0.009']
+[C] shape (1024, 1024) dx 34.542 um W=yes impurity 0.113 raw 0.113 dechirped 0.231 tile 2.211 mm D=1 rms 2.756 mm bright comps(>5%pk) 231 power fr ['0.459', '0.459', '0.009', '0.009']
+[C] shape (1024, 1024) dx 27.951 um W=no impurity 0.127 raw 0.127 dechirped 0.360 tile 0.894 mm D=1 rms 0.928 mm bright comps(>5%pk) 204 power fr ['0.462', '0.462', '0.044', '0.000']
+[C] shape (4096, 4096) dx 1.283 um W=yes impurity 0.096 raw 0.096 dechirped 0.175 tile 0.657 mm D=8 rms 0.928 mm bright comps(>5%pk) 34 power fr ['0.454', '0.454', '0.009', '0.009']
+policy 'warn': ran in 222 s; C6 disengaged per element [None, None, True, None, None, None]
+   Lens S15-S16: power 0.999799 of P_doe
+   Lens S18-S20: power 0.999651 of P_doe
+   Lens S22-S23: power 0.999266 of P_doe
+   Lens S24-S25: power 0.998960 of P_doe
+   Lens S26-S28: power 1.000286 of P_doe
+   Lens S29-S30: power 1.109855 of P_doe

@@ -41,6 +41,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from .._numba_cache import kernel_cache as _kernel_cache
 from ..backend._optional import (
     NUMBA_AVAILABLE as _OPTIONAL_NUMBA_AVAILABLE,
     numba_handles as _optional_numba_handles,
@@ -103,7 +104,7 @@ def _get_multi_field_kernels():
         _NUMBA_KERNELS["multi_field"] = (None, None)
         return None, None
 
-    @_njit(cache=True, parallel=True, fastmath=True)
+    @_njit(cache=_kernel_cache(), parallel=True, fastmath=True)
     def _multi_field_tilt_phasor_masked_c128(
         sin_tx, sin_ty, k_X, k_Y, mask, out,
     ):
@@ -137,7 +138,7 @@ def _get_multi_field_kernels():
                 else:
                     out[i, j] = 0.0 + 0.0j
 
-    @_njit(cache=True, parallel=True, fastmath=True)
+    @_njit(cache=_kernel_cache(), parallel=True, fastmath=True)
     def _multi_field_tilt_phasor_masked_c64(
         sin_tx, sin_ty, k_X, k_Y, mask, out,
     ):

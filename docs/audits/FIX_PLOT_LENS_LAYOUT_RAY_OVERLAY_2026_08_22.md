@@ -13,8 +13,8 @@ scipy-openblas.  Matplotlib forced to `Agg` for every measurement and every
 test.
 
 **Import provenance.**  Every number below was measured against the worktree,
-not an installed copy: `lumenairy.__file__` = `C:\tmp\lum_pl\lumenairy\__init__.py`,
-version 5.39.1, with `PYTHONPATH=C:/tmp/lum_pl` on every invocation.
+not an installed copy: `lumenairy.__file__` = `<scratch>\lum_pl\lumenairy\__init__.py`,
+version 5.39.1, with `PYTHONPATH=<scratch>/lum_pl` on every invocation.
 
 ---
 
@@ -187,7 +187,7 @@ a thin lens is thin.  It is not a plausibility test; it is an f-number test.
 Adding the aperture to the scale does not save it either: `|image_z| /
 max(track, aperture)` is 10.01 for LA1301-C -- straddling the bar -- and 390.8
 for a legitimate f/100 plano-convex, while the audit's own pathological case
-(design 122, 78 m against a 215 mm track and ~26 mm aperture) reads 363.  On
+(design birch, 78 m against a 215 mm track and ~26 mm aperture) reads 363.  On
 that metric the pathology and a slow singlet **overlap**, so no bar separates
 them.
 
@@ -264,8 +264,8 @@ measured values in the docstring.
 
 Two independent fixtures throughout -- a cemented catalog achromat (3
 surfaces, 2 glasses) and a bare biconvex singlet (2 surfaces, 1 glass) --
-because a fix that happened to work on one shape is not enough.  Designs 121
-and 122 are not in-tree, so these stand in for them.
+because a fix that happened to work on one shape is not enough.  Designs willow
+and birch are not in-tree, so these stand in for them.
 
 Ray artists are identified by point count, read off the running build:
 `plot_lens_layout` draws surface curves at 81 points (hard-coded), the axis
@@ -382,16 +382,16 @@ documents the object-conjugate behaviour and the y-z overlay plane.
 
 ## S6.  The workaround site
 
-`validation/repro_traced_carrier_122/make_layout.py` -- the script the audit
+`validation/repro_traced_carrier_birch/make_layout.py` -- the script the audit
 came out of, carrying the `LIBRARY DEFECT WORKED AROUND HERE` block and its
 local `overlay_fan` -- is **UNTRACKED** in the repository (it sits inside an
-untracked `validation/repro_traced_carrier_122/` directory alongside ~75 MB of
+untracked `validation/repro_traced_carrier_birch/` directory alongside ~75 MB of
 `.npz` intermediates).  It was therefore **left alone**, per the branch's
 scope.
 
 Whoever owns that script can now delete `overlay_fan` entirely and call
 `plot_lens_layout(..., show_rays=True)` directly: the library path is
-bit-identical to the workaround's output (S1.3), and design 122's runaway
+bit-identical to the workaround's output (S1.3), and design birch's runaway
 78 m image plane -- the reason its panels were unreadable -- now raises the
 S3.2 warning instead of silently autoscaling.
 
@@ -401,7 +401,7 @@ S3.2 warning instead of silently autoscaling.
 
 * No physics changes.  `plot_lens_layout` is a diagnostic renderer; nothing in
   the propagation, metric, or optimisation paths reads back from it.  The
-  design-121 and design-122 campaign results are untouched, exactly as the
+  design-willow and design-birch campaign results are untouched, exactly as the
   audit says.
 * No change for callers without `object_distance`.  The infinite-conjugate
   path is byte-for-byte the old one apart from the coordinate fix, and has its

@@ -395,8 +395,13 @@ def _element_call(budget_b=None, flag=None, **over):
     """One ``apply_real_lens_traced`` at a pinned RAM budget, with the map's
     guard record returned."""
     presc = _singlet(0.030, -0.030, 3e-3, 'N-BK7', 9e-3, 'oom_pin')
+    # on_input_sampling='ignore' (refactor 1b input-sampling guard): a FLAT
+    # Gaussian under a converging carrier has the conjugate 60 mm sphere as
+    # its residual, which this 16 um grid aliases (7.8 % of the power at
+    # advances >= 0.5 pi rad/px); the subject is the map's RAM guard.
     kw = dict(prescription=presc, wavelength=_WL, dx=16e-6,
-              ray_subsample=4, n_workers=1, carrier=-0.06, **_TKW)
+              ray_subsample=4, n_workers=1, carrier=-0.06,
+              on_input_sampling='ignore', **_TKW)
     kw.update(over)
     rec: dict = {}
     old_flag = IM.TRACED_INVERSE_MAP

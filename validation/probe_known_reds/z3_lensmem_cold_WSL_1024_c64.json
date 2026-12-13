@@ -2,7 +2,7 @@
  "python": "3.12.3",
  "numpy": "2.4.6",
  "platform": "linux",
- "lumenairy_file": "/mnt/c/tmp/lum_reds/lumenairy/__init__.py",
+ "lumenairy_file": "<scratch>/lum_reds/lumenairy/__init__.py",
  "N": 1024,
  "dtype": "complex64",
  "env": {

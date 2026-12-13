@@ -45,9 +45,30 @@ _SURFACE_DIMENSIONLESS_KEYS = frozenset({
 # ``decenter`` is a LENGTH pair, but it lives on builder surfaces
 # (make_off_axis_parabola) rather than loader ones; it is scaled explicitly.
 _SURFACE_SCALED_KEYS = _SURFACE_SCALED_KEYS | {'decenter', 'clear_aperture'}
+# s1-apertures: the .zmx loader's per-surface aperture keys (CLAP / OBSC /
+# SQAP / SQOB / ELAP / ELOB / FLAP / OBDC radii, half-widths, decenters) and
+# the mechanical semi-diameter, all in metres.  The pickup field is a Zemax
+# surface NUMBER (dimensionless).
+_APERTURE_LENGTH_KEYS = frozenset({
+    'clear_aperture_min_radius_m', 'clear_aperture_radius_m',
+    'obscuration_min_radius_m', 'obscuration_radius_m',
+    'rectangular_aperture_half_width_x_m',
+    'rectangular_aperture_half_width_y_m',
+    'rectangular_obscuration_half_width_x_m',
+    'rectangular_obscuration_half_width_y_m',
+    'elliptical_aperture_half_width_x_m',
+    'elliptical_aperture_half_width_y_m',
+    'elliptical_obscuration_half_width_x_m',
+    'elliptical_obscuration_half_width_y_m',
+    'floating_aperture_radius_m', 'aperture_decenter_x_m',
+    'aperture_decenter_y_m', 'mechanical_radius_m',
+})
+_SURFACE_SCALED_KEYS = _SURFACE_SCALED_KEYS | _APERTURE_LENGTH_KEYS
+_SURFACE_DIMENSIONLESS_KEYS = _SURFACE_DIMENSIONLESS_KEYS | {
+    'aperture_pickup_surf'}
 _DIFFRACTIVE_SCALED_KEYS = frozenset({
     'period', 'gap_before', 'gap_after', 'semi_diameter', 'origin',
-    'lines_per_um',
+    'lines_per_um', 'gap_media',
 })
 _DIFFRACTIVE_DIMENSIONLESS_KEYS = frozenset({
     'type', 'order', 'angle_deg', 'surf_num', 'name', 'comment',
@@ -60,24 +81,116 @@ _LENGTH_LIKE_SUBSTRINGS = (
 )
 
 
-def _warn_unscaled_length_keys(d, scaled_keys, what):
-    """Warn once per unrecognised length-like key left unscaled."""
+def _warn_unscaled_length_keys(d, scaled_keys, what, known=frozenset()):
+    """REFUSE an unrecognised length-like key (s1-apertures ruling: a scaled
+    prescription with an unscaled length is a quiet wrong answer, so the
+    transform never warns and continues).  ``known`` lists the keys that are
+    deliberately dimensionless."""
     unknown = sorted(
         k for k in d
-        if k not in scaled_keys
+        if k not in scaled_keys and k not in known
         and any(sub in str(k).lower() for sub in _LENGTH_LIKE_SUBSTRINGS)
         and not any(sub in str(k).lower()
                     for sub in ('conic', 'aperture_type', 'is_'))
         and d.get(k) is not None
     )
     if unknown:
-        warnings.warn(
+        raise ValueError(
             f"scale_prescription: {what} entry carries length-like key(s) "
-            f"{unknown} that this transform does not recognise; they were "
-            f"left UNSCALED, so the result is not geometrically similar.  "
-            f"Scale them yourself or extend "
-            f"prescriptions_transforms._SURFACE_SCALED_KEYS.",
-            UserWarning, stacklevel=3)
+            f"{unknown} that this transform does not know how to scale; a "
+            f"result with them left unscaled would not be geometrically "
+            f"similar.  Remove them, scale them yourself, or extend "
+            f"prescriptions_transforms._SURFACE_SCALED_KEYS.")
+
+
+def _scaled_pair(v, s, key):
+    """``(x, y)`` times ``s``, keeping a tuple / list type; ``None`` stays
+    ``None``.  Refuses anything else (unknown structure)."""
+    if v is None:
+        return None
+    if isinstance(v, (list, tuple)) and len(v) == 2:
+        return type(v)(float(c) * s for c in v)
+    raise ValueError(
+        f"scale_prescription: {key} is {v!r}, not an (x, y) pair or None; "
+        f"refusing to scale a structure it does not know.")
+
+
+def _scale_length_keys(d, keys, s, where):
+    """Scale the named LENGTH keys of dict ``d`` in place (``None`` and
+    infinite values stay as they are)."""
+    for k in keys:
+        if k not in d or d[k] is None:
+            continue
+        v = d[k]
+        if isinstance(v, bool) or not isinstance(v, (int, float, np.floating)):
+            raise ValueError(
+                f"scale_prescription: {where}[{k!r}] is {v!r}, not a length; "
+                f"refusing to scale a structure it does not know.")
+        d[k] = float(v) * s if np.isfinite(v) else float(v)
+
+
+def _scale_loader_metre_keys(rx, s):
+    """s1-apertures: every LENGTH the .zmx loader returns beyond the base
+    schema -- the source offset (and its per-configuration values), the
+    STOP block, the surface-aperture list, the per-surface tilt / decenter
+    records and the off-axis lists.  Angles (frame_roll_deg, tilts) and
+    flags are not touched.  After scaling, the marked coord_breaks entry and
+    object_offset_m still describe the same displacement (both scale by the
+    same factor and the angles are unchanged)."""
+    if 'object_offset_m' in rx:
+        rx['object_offset_m'] = _scaled_pair(rx['object_offset_m'], s,
+                                             'object_offset_m')
+    # s1-layout R1: the recorded identity of the surface list the object
+    # keys describe -- its radii scale with the surfaces' (same operation)
+    rec = rx.get('as_loaded_surfaces')
+    if isinstance(rec, dict):
+        for end in ('first', 'last'):
+            e = rec.get(end)
+            if isinstance(e, dict) and e.get('radius') is not None:
+                r = e['radius']
+                if np.isfinite(r):
+                    e['radius'] = float(r) * s
+    elif rec is not None:
+        raise ValueError("scale_prescription: 'as_loaded_surfaces' is not a "
+                         "dict; refusing to scale it.")
+    cfg = rx.get('configurations')
+    if isinstance(cfg, dict) and cfg.get('object_offset_m_by_config'):
+        byc = cfg['object_offset_m_by_config']
+        if not isinstance(byc, dict):
+            raise ValueError(
+                "scale_prescription: configurations['object_offset_m_by_"
+                "config'] is not a dict; refusing to scale it.")
+        cfg['object_offset_m_by_config'] = {
+            c: _scaled_pair(v, s, f'object_offset_m_by_config[{c!r}]')
+            for c, v in byc.items()}
+    stop = rx.get('stop')
+    if isinstance(stop, dict):
+        _scale_length_keys(stop, ('diam_radius_m', 'clear_aperture_radius_m'),
+                           s, "stop")
+        if 'centre_m' in stop:
+            stop['centre_m'] = _scaled_pair(stop['centre_m'], s,
+                                            "stop['centre_m']")
+    elif stop is not None:
+        raise ValueError("scale_prescription: 'stop' is not a dict; refusing "
+                         "to scale it.")
+    for lk, keys in (('surface_apertures', _APERTURE_LENGTH_KEYS),
+                     ('surface_tilt_decenter',
+                      ('decenter_x_m', 'decenter_y_m')),
+                     ('ignored_tilt_decenter_records',
+                      ('decenter_x_m', 'decenter_y_m')),
+                     ('ignored_lens_decenter_tilt',
+                      ('offset_x_m', 'offset_y_m'))):
+        lst = rx.get(lk)
+        if lst is None:
+            continue
+        if not isinstance(lst, list):
+            raise ValueError(f"scale_prescription: {lk!r} is not a list; "
+                             f"refusing to scale it.")
+        for i, e in enumerate(lst):
+            if not isinstance(e, dict):
+                raise ValueError(f"scale_prescription: {lk}[{i}] is not a "
+                                 f"dict; refusing to scale it.")
+            _scale_length_keys(e, keys, s, f"{lk}[{i}]")
 
 
 def scale_prescription(prescription: Dict[str, Any],
@@ -106,7 +219,9 @@ def scale_prescription(prescription: Dict[str, Any],
 
     * ``aperture_diameter`` (top-level) and every ``semi_diameter``
       on ``elements`` and ``surfaces``;
-    * ``object_distance``;
+    * ``object_distance``, and with it the ``.zmx`` loader's
+      ``object_to_first_vertex_m`` and ``object_distance_as_loaded`` (so the
+      conjugate consumers' "edited after loading" check still matches);
     * every entry in ``thicknesses`` and ``all_thicknesses``;
     * every ``radius`` / ``radius_y`` on each surface and element;
     * each entry in ``coord_breaks``'s ``decenter_x_m``,
@@ -128,9 +243,23 @@ def scale_prescription(prescription: Dict[str, Any],
     ``DAMMANN_PERIODY`` aren't part of the prescription dict and are
     also not touched.
 
+    * every further LENGTH the ``.zmx`` loader returns (s1-apertures):
+      ``object_offset_m`` and ``configurations['object_offset_m_by_config']``,
+      the ``stop`` block's ``diam_radius_m`` / ``clear_aperture_radius_m`` /
+      ``centre_m``, every ``surface_apertures`` entry's radii / half-widths /
+      decenters and the same per-surface keys on ``surfaces`` / ``elements``
+      (with ``mechanical_radius_m``), the decenters of
+      ``surface_tilt_decenter`` / ``ignored_tilt_decenter_records`` and the
+      offsets of ``ignored_lens_decenter_tilt``.  ``frame_roll_deg`` and
+      every tilt stay unchanged, so the marked coordinate break and
+      ``object_offset_m`` keep describing the same displacement.  The raw
+      file rows (``configurations['operands']``, ``surface_apertures``
+      ``'raw'``) are text in lens units and are not rewritten.
+
     Any other key whose name looks length-like and is not in the handled
-    set raises a :class:`UserWarning` rather than being left at its
-    original size in silence.
+    set is REFUSED (``ValueError`` naming it) rather than left at its
+    original size -- a scaled prescription with an unscaled length is a
+    quiet wrong answer.
 
     .. note::
        Scaling a grating ``period`` is what geometric self-similarity
@@ -186,7 +315,12 @@ def scale_prescription(prescription: Dict[str, Any],
     # ``load_codev_seq`` / ``load_quadoa_qos``) is a LENGTH and was left at
     # its original value, so a scaled prescription carried the unscaled
     # image distance -- measured at s = 0.25: 0.084 m instead of 0.021 m.
-    for _lk in ('aperture_diameter', 'object_distance', 'back_focal_length'):
+    # object_to_first_vertex_m / object_distance_as_loaded: the .zmx
+    # loader's conjugate and the object_distance it returned with it -- scaled
+    # TOGETHER with object_distance, so the conjugate consumers' "edited after
+    # loading" check still matches (an inf conjugate stays inf).
+    for _lk in ('aperture_diameter', 'object_distance', 'back_focal_length',
+                'object_to_first_vertex_m', 'object_distance_as_loaded'):
         if rx.get(_lk) is not None:
             rx[_lk] = float(rx[_lk]) * s
 
@@ -244,7 +378,11 @@ def scale_prescription(prescription: Dict[str, Any],
             d['decenter'] = type(dec)(float(v) * s for v in dec)
         elif isinstance(dec, np.ndarray):
             d['decenter'] = np.asarray(dec, dtype=float) * s
-        _warn_unscaled_length_keys(d, _SURFACE_SCALED_KEYS, 'surface')
+        # s1-apertures: the loader's aperture radii / half-widths /
+        # decenters and the mechanical semi-diameter
+        _scale_length_keys(d, sorted(_APERTURE_LENGTH_KEYS), s, 'surface')
+        _warn_unscaled_length_keys(d, _SURFACE_SCALED_KEYS, 'surface',
+                                   _SURFACE_DIMENSIONLESS_KEYS)
 
     if isinstance(rx.get('surfaces'), list):
         for surf in rx['surfaces']:
@@ -284,8 +422,15 @@ def scale_prescription(prescription: Dict[str, Any],
             # INVERSELY -- keep it consistent with ``period``.
             if dg.get('lines_per_um') is not None and dg['lines_per_um'] != 0:
                 dg['lines_per_um'] = float(dg['lines_per_um']) / s
+            # the media a substrate grating's gaps traverse: thicknesses
+            for gm in dg.get('gap_media') or ():
+                if isinstance(gm, dict):
+                    _scale_length_keys(gm, ('thickness',), s, 'gap_media')
             _warn_unscaled_length_keys(dg, _DIFFRACTIVE_SCALED_KEYS,
-                                       'diffractive')
+                                       'diffractive',
+                                       _DIFFRACTIVE_DIMENSIONLESS_KEYS)
+
+    _scale_loader_metre_keys(rx, s)
 
     return rx
 

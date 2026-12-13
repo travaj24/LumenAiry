@@ -2,7 +2,7 @@
 
 Target: branch `fix/known-reds-and-stacklevels` at **e61c6467** (also `main`), base **96cb2096**, report
 `docs/audits/AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11/fixes/WP-B14_KNOWN_REDS_REPORT.md`.
-Verification branch `verify/wp-b14`, worktree `C:/tmp/lum_vreds`; PRE tree `C:/tmp/lum_vreds_pre` at 96cb2096.
+Verification branch `verify/wp-b14`, worktree `<scratch>/lum_vreds`; PRE tree `<scratch>/lum_vreds_pre` at 96cb2096.
 
 I did not write WP-B14.  Every number below was **re-measured**, not read: the halo bisection was re-run in my own
 `git archive` trees, the two-caller instrument was rebuilt from scratch, the GBD byte ladder was re-derived from an

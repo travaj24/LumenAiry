@@ -24,7 +24,7 @@ claiming it propagates all optional fields; the clone now copies every
 Surface field (pinned exhaustively via ``dataclasses.fields``).
 
 Pre-fix: the P3-58/P3-59 parity tests and the P3-60 propagation test
-FAIL (verified by the reproduction probe C:/tmp/w6_raytrace_probe.py);
+FAIL (verified by the reproduction probe <scratch>/w6_raytrace_probe.py);
 off-boundary rays are byte-identical before/after.
 """
 import dataclasses

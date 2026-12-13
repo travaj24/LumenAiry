@@ -228,7 +228,7 @@ The bar needs `bad6 > 100 x 0.0116963 = 1.1696`.
 Three remedies were implemented and measured end to end on both builds.  All
 three are bounds on the model's own magnitude, which is the right class of
 fix; all three move currently-GREEN numbers by amounts that need the C6
-owner's adjudication and design-121 validation, not a CI-green patch.
+owner's adjudication and design-willow validation, not a CI-green patch.
 
 Pull the radial freeze in until the model it freezes is still a direction
 cosine (\|grad a\| <= B), which is inert wherever the model is already

@@ -21,7 +21,7 @@ truth does not move with the swept width.
 
 Usage::
 
-    VMORTAR4_TREE=C:/tmp/lum_vmortar4 python .../v2_bars.py --tag win \
+    VMORTAR4_TREE=<scratch>/lum_vmortar4 python .../v2_bars.py --tag win \
         --parts pl
 """
 # ``_path`` MUST be imported before anything that touches lumenairy, so this

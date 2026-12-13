@@ -6,7 +6,7 @@ import json
 import math
 import pathlib
 
-D = pathlib.Path(r"C:/tmp/lum_vbor/validation/probe_verify_bor_guards")
+D = pathlib.Path(r"<scratch>/lum_vbor/validation/probe_verify_bor_guards")
 
 
 def load(pat):

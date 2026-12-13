@@ -1,4 +1,4 @@
-lumenairy: /mnt/c/tmp/lum_vsliver2/lumenairy/__init__.py
+lumenairy: <scratch>/lum_vsliver2/lumenairy/__init__.py
 == A_tensor_classes (7.4 s)
 {
  "in_plane_45": {

@@ -108,7 +108,7 @@
   "build": "WIN-py3.14",
   "python": "3.14.6",
   "spelling": "default",
-  "tree": "C:\\tmp\\lum_c3b"
+  "tree": "<scratch>\\lum_c3b"
  },
  "notes": {
   "C1-bare-final": {

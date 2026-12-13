@@ -49,7 +49,7 @@ Two things ship, and the first one inverts the premise it was started on.
 > 8 GB reserve -- and the honest model prices it at **105.2 GB**, 18.8 GB
 > beyond what the pre-flight will approve.  So the record grid reaches the box
 > through item 2's warning path, which is therefore **the normal path for the
-> grid of record on tesla-ryzen, not a rare-box fallback**.  The 16384
+> grid of record on box-a, not a rare-box fallback**.  The 16384
 > measurement in this document was itself taken through it.
 >
 > **The D8 clamp's choices are unchanged at both caps**: k=3 at `NFC=8192`,
@@ -86,8 +86,8 @@ OMP / OPENBLAS / MKL / NUMEXPR_NUM_THREADS = 1
 
 ### 1.2 Harness and configuration -- the SAME ones, deliberately
 
-`validation/repro_traced_carrier_121/kladder_121.py`, which runs
-`fan_multi_121.py` UNMODIFIED under an owned namespace and samples the WHOLE
+`validation/repro_traced_carrier_willow/kladder_willow.py`, which runs
+`fan_multi_willow.py` UNMODIFIED under an owned namespace and samples the WHOLE
 PROCESS TREE at 1 Hz, reporting the tree total, the parent, and the largest
 single CHILD.  Configuration pinned exactly as `FIX_PERF_PARALLEL` sec 3.1:
 
@@ -117,14 +117,14 @@ The pre-flight printed its `PROCEEDING OVER A BINDING MEMORY MODEL` warning and
 ran.  Verbatim, from `n16384_k1.log`:
 
 ```
-GRID INTENT -- design-121 fan, 2 orders, NFC=16384 CW=1
+GRID INTENT -- design-willow fan, 2 orders, NFC=16384 CW=1
   ram_budget           : inf (RAM clamp DISABLED, explicitly)
   clamp ceiling        : unbounded  (the largest grid an unbounded budget
                                      approves; 16384 needs 189.0 GB of budget)
   modelled peak        : 1 x 97.5 GB per worker + 0.0 GB parent = 97.5 GB
                          (free 99.1 GB, reserve 8 GB)
 ~~~~~~~~~~~~~~~~~~~~~~ (74 cols) ~~~~~~~~~~~~~~~~~~~~~~
-PROCEEDING UNDER WARNING -- design-121 fan, 2 orders, NFC=16384 CW=1
+PROCEEDING UNDER WARNING -- design-willow fan, 2 orders, NFC=16384 CW=1
   97.5 GB modelled  >  99.1 GB free - 8 GB reserve   (137.4 GB physical)
   the requested grid is UNCHANGED at 16384 -- nothing here degrades it.
   ONBOX=error refuses instead; ONBOX=warn (default) is what you have.
@@ -419,7 +419,7 @@ deselected by this change.
 Every changed file decodes as cp1252 and **0 of the 455 added lines** contains
 a non-ASCII byte.
 
-`validation/repro_traced_carrier_121/fan_multi_121.py` and `focus_scan_121.py`
+`validation/repro_traced_carrier_willow/fan_multi_willow.py` and `focus_scan_willow.py`
 carry **10 pre-existing ruff findings** (`E401`/`I001`/`E701`/`E702`, all on
 lines this change does not touch); the identical 10 are reported by
 `ruff check` on `git show 0b4a385:` copies of both, so they are inherited, not
@@ -468,7 +468,7 @@ piece of work.  The green counts above were taken with those edits present.
    instrument and same limitation as the measurement it replaces, which is what
    makes the two comparable.
 5. **One order shape, one input grid, two or six orders.**  1024^2 in, design
-   121's post-DOE chain, exact final leg.  The floor is a design-121-CLASS
+   willow's post-DOE chain, exact final leg.  The floor is a design-willow-CLASS
    figure and says so at the constant.  A 32-order-per-worker run may still
    exceed the envelope.
 6. **Wall times are NOT claimed.**  The arms report 45.5 / 138.3 / 589.0 s per
@@ -498,11 +498,11 @@ piece of work.  The green counts above were taken with those edits present.
 ## APPENDIX -- artefacts
 
 Session scratchpad (outside the repo, so the tree stays clean):
-`%LOCALAPPDATA%\Temp\claude\C--Users-Tesla\372a2d1f-...\scratchpad\`
+`%LOCALAPPDATA%\Temp\claude\C--Users-<user>\372a2d1f-...\scratchpad\`
 
 | file | what |
 |---|---|
-| `recal_runs.py` | the seven-arm driver (subprocess per arm, `kladder_121.py` unmodified) |
+| `recal_runs.py` | the seven-arm driver (subprocess per arm, `kladder_willow.py` unmodified) |
 | `recal/n{4096,8192,16384}*.json`, `*.log` | the arms, their peaks and their transcripts |
 | `recal_fit.py` | the envelope search: the measured table, the shipped model against it, and the constrained candidate ranking |
 | `fail_before_override.py` | the A/B/C probe (sec 3.3), run before and after the edit |

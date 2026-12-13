@@ -46,7 +46,7 @@
   }
  },
  "exposes_aperture_edge": true,
- "lumenairy": "/mnt/c/tmp/lum_c1b/lumenairy/__init__.py",
+ "lumenairy": "<scratch>/lum_c1b/lumenairy/__init__.py",
  "numpy": "2.4.6",
  "platform": "Linux-4.4.0-26100-Microsoft-x86_64-with-glibc2.39",
  "python": "3.12.3",

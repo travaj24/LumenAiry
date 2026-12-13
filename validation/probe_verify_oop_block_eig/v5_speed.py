@@ -24,7 +24,7 @@ sys.path.insert(0, HERE)
 import numpy as np  # noqa: E402
 import vfix as F  # noqa: E402
 
-TIP = "C:/tmp/lum_vacc"
+TIP = "<scratch>/lum_vacc"
 ROUNDS = 4
 
 

@@ -1,6 +1,6 @@
 {
  "M": 4,
- "tree": "c:\\tmp\\vcc_fix",
+ "tree": "<scratch>\\vcc_fix",
  "film_err": 5.419903553960381e-06,
  "R00": [
   0.031294509504202074,
@@ -15,10 +15,10 @@
   "python": "3.14.6",
   "numpy": "2.4.4",
   "scipy": "1.17.1",
-  "lumenairy": "c:\\tmp\\vcc_fix\\lumenairy\\__init__.py",
+  "lumenairy": "<scratch>\\vcc_fix\\lumenairy\\__init__.py",
   "tree": "pre",
   "build": "win",
-  "machine": "Tesla_Ryzen",
+  "machine": "Box_A",
   "threads": {
    "OMP_NUM_THREADS": "1",
    "OPENBLAS_NUM_THREADS": "1",

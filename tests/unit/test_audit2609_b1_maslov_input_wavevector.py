@@ -278,7 +278,12 @@ def _maslov(E, method, centre=(0.0, 0.0), seam='auto', **kw):
     args = dict(prescription=_prescription(), wavelength=_LAM, dx=_DX,
                 output_plane_distance=_D_READ, integration_method=method,
                 roi=(centre[0], centre[1], _ROI_HW), normalize_output='none',
-                poly_order=4, ray_field_samples=16, ray_pupil_samples=16)
+                poly_order=4, ray_field_samples=16, ray_pupil_samples=16,
+                # passivity guard off: the collimated_input=True arm on this
+                # tilted input returns a WINDOW carrying 1.18x the whole input
+                # power (refused by default; the D10 collimated-input defect).
+                # These tests compare the S6 seam on / off bit for bit.
+                on_power_gain='ignore')
     args.update(kw)
     old = LM._S6_INPUT_WAVEVECTOR_SADDLE
     if seam != 'auto':

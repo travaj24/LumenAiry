@@ -1,16 +1,16 @@
-"""A design-121-CLASS CI gate for the traced carrier chain -- niche D5
-(roadmap ``ROADMAP_DESIGN121_FULL_CONFIGURATION_2026_07_27`` P4, third
-bullet: "No CI gate asserts design-121 dx-flatness (the .zmx can't ship)").
+"""A design-willow-CLASS CI gate for the traced carrier chain -- niche D5
+(roadmap ``ROADMAP_DESIGN_WILLOW_FULL_CONFIGURATION_2026_07_27`` P4, third
+bullet: "No CI gate asserts design-willow dx-flatness (the .zmx can't ship)").
 
 WHAT WAS MISSING.  The only shipped dx gate is ``self_check='dx'``: ONE
 synthetic N=512 singlet, ONE sqrt(2) step, 5 % tolerance on window-power /
 peak / r50.  It catches a gross regression and nothing subtler, and it does
-not touch EE or FWHM -- the metrics the design-121 acceptance is quoted in.
+not touch EE or FWHM -- the metrics the design-willow acceptance is quoted in.
 The real 8-group acceptance (EE6 99.6 / EE3 88.8 / FWHM 3.450 um) cannot be
-run in CI because it needs the Tx02-MSOP16 ``.zmx``, which is not
+run in CI because it needs the module_a ``.zmx``, which is not
 distributable.
 
-WHAT THIS FILE IS.  A four-group synthetic stand-in with design 121's
+WHAT THIS FILE IS.  A four-group synthetic stand-in with design willow's
 STRUCTURE, built inline from radii / conics / aspheres / glass so nothing
 outside the library is needed:
 
@@ -22,13 +22,13 @@ RELAY**, not a chain of individually-perfect groups.  G3's flat EXIT carries
 an ``r^4`` pre-shaping term and G4's flat ENTRANCE carries the compensating
 term 2 mm downstream in the same collimated space, so the chain has to HAND
 OFF a large ``r^4`` residual between two groups and G4 has to consume it.
-That is exactly design 121's situation (audit
+That is exactly design willow's situation (audit
 ``AUDIT_TRACED_FROZEN_AMPLITUDE_2026_07_24`` S12: "the residual a
 carrier-regime chain carries is the design's own correction, which is
-r^4-dominant", A = 9.2 rad on the 121 final leg), and it is what gives the
+r^4-dominant", A = 9.2 rad on the willow final leg), and it is what gives the
 gate teeth on ``preserve_input_phase`` -- see below.
 
-WHY THE STRUCTURE MATTERS.  The 121's per-group exit NA runs
+WHY THE STRUCTURE MATTERS.  The willow's per-group exit NA runs
 0.039 / ~0 / ~0 / ~0 / 0.023 / 0.080 / 0.148 with a final-leg ``na_exit`` of
 0.405; the stand-in runs 0.000 / 0.078 / 0.000 / 0.189 with ``na_exit`` =
 0.2021, so it climbs to the same class, crosses ``na_exact_threshold`` =
@@ -148,8 +148,8 @@ _spec.loader.exec_module(_oracle_mod)
 _WL = 1.31e-6
 _K0 = 2.0 * np.pi / _WL
 _GLASS = 'N-BK7'
-_W0 = 4e-6                  # launch waist (design 121 uses 4 um)
-_Z1 = 2e-3                  # hand-off plane (design 121 uses 2 mm)
+_W0 = 4e-6                  # launch waist (design willow uses 4 um)
+_Z1 = 2e-3                  # hand-off plane (design willow uses 2 mm)
 _ZC = 47.9e-3               # G1 front focal distance
 _F2 = 62e-3                 # G2 focal length  -> intermediate NA
 _F3 = 12e-3                 # G3 (re-collimator) focal length
@@ -161,10 +161,10 @@ _NOUT = 512                 # readout points  (+/- 12.8 um)
 _NFC = 2048                 # final-leg n_fine_cap
 _WFAC = 4.0                 # window_factor (no-op regime, >= 4)
 _RADII = (1.0, 2.0, 4.0)    # EE radii in um -- the NA-scaled analogue of the
-#                             121's EE3/EE6/EE12 at this 1.3x higher NA
+#                             willow's EE3/EE6/EE12 at this 1.3x higher NA
 
 # The carried residual: ``_RESID_RAD`` radians of r^4 at r = w on the G3->G4
-# leg (design 121 carries 9.2 rad on its final leg).  2.0 rad is the measured
+# leg (design willow carries 9.2 rad on its final leg).  2.0 rad is the measured
 # knee -- large enough that dropping it costs 52 % of the FWHM, small enough
 # that the fast group's ray-FIT still tracks the independent oracle's FWHM to
 # 0.44 %.  ``_CORR_RATIO`` is the compensating coefficient on G4's entrance,
@@ -253,7 +253,7 @@ def _stand_in():
 
 
 def _launch(N):
-    """``(envelope, dx, r_in, launch_power)`` -- the design-121 launch, a
+    """``(envelope, dx, r_in, launch_power)`` -- the design-willow launch, a
     Gaussian handed off ``_Z1`` past a ``_W0`` waist.  ``r_in`` is the EXACT
     sphere (``carrier_reference='sphere'``), i.e. a Gaussian-apodised point
     source ``r_in`` behind the launch plane."""
@@ -369,6 +369,22 @@ def _metrics(E, P_in):
 
 
 _CACHE: dict = {}
+
+
+#: s1-gap-guard.  The reverted PARABOLA-frame configurations below put the
+#: sphere-parabola difference into the envelope; on the G3 recollimate leg
+#: (z_eff 258 mm) that reads Q_eff 0.20 and the leg is MEASURED 72.9 % off in
+#: field against the exact sphere-frame leg on the same input
+#: (validation/refactor/gap_refusal_measure.py) -- the Q_eff guard refuses it
+#: by default (asserted in test_the_reverted_parabola_frame_is_refused_at_the_
+#: gap_by_default).  These tests exist to show that configuration is wrong in
+#: the FOCUS metrics, so the gap guards record only.  (The shipped sphere frame
+#: reads Q_eff 2e-4 on the same leg.)  Re-read on the current head: G3 Q_eff
+#: 0.202 (0.213 on the legacy row), refused; on the finer rungs the G4 fast-
+#: focus gap is refused by the spread guard as well (fraction 0.58 against F
+#: 0.522).  The 72.9 % is the earlier measurement, not re-taken.  No gap of
+#: this chain crosses a focus, so on_gap_focus runs at its default.
+_PARABOLA_GAP = {'on_gap_q_eff': 'ignore', 'on_gap_spread': 'ignore'}
 
 
 def _run(N, rs, tag='defaults', chain_kwargs=None, traced_kwargs=None):
@@ -501,7 +517,7 @@ def _need_ram(gib=4.0):
 
 
 # ===========================================================================
-# 1. The stand-in's premises: a CORRECTED relay, and 121-shaped.
+# 1. The stand-in's premises: a CORRECTED relay, and willow-shaped.
 # ===========================================================================
 def _sag(r, R, K, asph):
     z = 0.0
@@ -596,7 +612,7 @@ def test_the_stand_in_is_a_corrected_relay():
     ``r^4`` term (and NOTHING else) moves the same rays to +10.15 um at
     1.0w and +43.1 um at 1.5w -- 100x the corrected error and 16x the ideal
     FWHM.  That difference IS the residual the chain has to hand from G3 to
-    G4; measured at G4's entrance it is 2.0 rad of r^4 at r=w (design 121
+    G4; measured at G4's entrance it is 2.0 rad of r^4 at r=w (design willow
     carries 9.2 rad on its final leg)."""
     _groups, _w_c, _w_last, f4 = _stand_in()
     tab = _surface_stack()
@@ -614,15 +630,15 @@ def test_the_stand_in_is_a_corrected_relay():
     assert lost[0] > 5e-6, lost           # measured 10.15 um
 
 
-def test_na_progression_climbs_like_design_121():
+def test_na_progression_climbs_like_design_willow():
     """The structural premise: several groups, exit NA climbing to the
     ~0.15-0.2 class, and the EXACT high-NA final leg engaged -- the same
-    route design 121 takes.
+    route design willow takes.
 
     Measured 2026-07-29 at N=1024: per-group exit NA (|w| / |R_out|) =
     0.0000 / 0.0783 / 0.0000 / 0.1890, final-leg ``na_exit`` = 0.2021, i.e.
     35 % above the ``na_exact_threshold`` = 0.15 that ``final_leg='auto'``
-    branches on.  Design 121 reads 0.039 / ~0 / ~0 / ~0 / 0.023 / 0.080 /
+    branches on.  Design willow reads 0.039 / ~0 / ~0 / ~0 / 0.023 / 0.080 /
     0.148 with ``na_exit`` = 0.405."""
     _need_ram()
     _m, stages = _run(1024, 4)
@@ -715,12 +731,12 @@ def test_the_focus_lands_on_axis_at_every_grid():
 # 4. Teeth.  The SAME gate must reject every reverted leg of the v5.29 triple.
 # ===========================================================================
 @pytest.mark.parametrize('tag,chain_kw,traced_kw,ladder', [
-    ('parabola', {'carrier_reference': 'parabola'}, None,
+    ('parabola', {'carrier_reference': 'parabola', **_PARABOLA_GAP}, None,
      ((512, 2), (1024, 4))),
     ('pip_true', None, {'preserve_input_phase': True}, ((1024, 4),)),
     ('pip_false', None, {'preserve_input_phase': False}, ((1024, 4),)),
     ('paraxial_leg', {'final_leg': 'paraxial'}, None, ((1024, 4),)),
-    ('legacy', {'carrier_reference': 'parabola'},
+    ('legacy', {'carrier_reference': 'parabola', **_PARABOLA_GAP},
      {'amplitude_model': 'screen', 'preserve_input_phase': True,
       'remap_sampling': 'lattice'}, ((1024, 4),)),
 ])
@@ -749,6 +765,27 @@ def test_gate_has_teeth(tag, chain_kw, traced_kw, ladder):
     bad = dx_flatness_gate(rows, _oracle())
     assert bad, rows
     assert any('independent oracle' in b for b in bad), bad
+
+
+def test_the_reverted_parabola_frame_is_refused_at_the_gap_by_default():
+    """s1-gap-guard: run with only ``carrier_reference='parabola'`` named, the
+    chain refuses the G3 recollimate leg at the default knobs (Q_eff 0.20 >
+    0.15; the leg is measured 72.9 % off in field against the exact leg)."""
+    _need_ram()
+    env, dx, R1, _P_in = _launch(512)
+    groups, _w_c, _w_last, f4 = _stand_in()
+    with pytest.raises(RuntimeError, match='on_gap_q_eff') as ei:
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore')
+            la.propagate_traced_carrier_chain(
+                env, groups, _WL, dx, r_in=R1, ray_subsample=2, n_workers=1,
+                final_distance=f4, carrier_reference='parabola',
+                focus_readout={'dx_out': _DXO, 'N_out': _NOUT,
+                               'n_fine_cap': _NFC, 'window_factor': _WFAC,
+                               'on_replica': 'ignore',
+                               'on_focus_containment': 'ignore'},
+                final_leg='auto')
+    assert 'G3 recollimate' in str(ei.value), str(ei.value)[:300]
 
 
 def test_dx_flatness_alone_is_not_sufficient():
@@ -798,7 +835,7 @@ def test_dx_flatness_alone_is_not_sufficient():
     numpy + ``scipy.special.j0`` with no lumenairy in the call, and it reads
     FWHM 2.743288 um / EE1 33.18 / EE2 82.45 / EE4 101.87 on both sides of
     the change.  Measured 2026-08-01 by
-    ``validation/repro_traced_carrier_121/recon_d5_oracle.py``:
+    ``validation/repro_traced_carrier_willow/recon_d5_oracle.py``:
 
         configuration        N     FWHM um   /oracle    EE2    window
         parabola, C6 OFF   1024   10.06708    3.6697   6.189   75.085
@@ -839,7 +876,7 @@ def test_dx_flatness_alone_is_not_sufficient():
     rung the assertion has always used."""
     _need_ram()
     rows = _ladder('parabola', {'carrier_reference': 'parabola',
-                                'transport': 'sziklas'}, None,
+                                'transport': 'sziklas', **_PARABOLA_GAP}, None,
                    ((512, 2), (1024, 4)))
     fw = [r['fwhm'] for r in rows]
     spread = (max(fw) - min(fw)) / np.mean(fw)
@@ -862,8 +899,13 @@ def test_dx_flatness_alone_is_not_sufficient():
     assert any('independent oracle' in b for b in bad), bad
     # The FWHM bar this case was CALIBRATED on, kept word for word on the
     # forward path -- see the docstring for why it moved there.
-    rows_fwd = _ladder('parabola_fwd', {'carrier_reference': 'parabola'},
-                       {'inverse_map': False}, ((1024, 4),))
+    # on_poly_fit_residual='ignore' (refactor 1b poly-fit guard): the 2.5 bar
+    # was calibrated on the forward POLYNOMIAL path; 'auto' swaps in the
+    # spline where that fit misses and reads 2.06 there.
+    rows_fwd = _ladder('parabola_fwd', {'carrier_reference': 'parabola',
+                                        **_PARABOLA_GAP},
+                       {'inverse_map': False, 'on_poly_fit_residual': 'ignore'},
+                       ((1024, 4),))
     assert rows_fwd[-1]['fwhm'] / oracle['fwhm'] > 2.5, (rows_fwd, oracle)
 
 
@@ -946,6 +988,38 @@ def test_the_level_gap_is_the_traced_fit_radius_cliff():
     build in which the model silently stops engaging here brings the cliff back
     LOUDLY instead of quietly."""
     _need_ram(2.5)
+    E_in, kw, resid_at_w, e_gbd = _level_gap_case()
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        # on_poly_fit_residual='ignore' on the forward arms (refactor 1b
+        # poly-fit guard): they measure the POLYNOMIAL fit's cliff (6.63 waves
+        # rms unrestricted), which 'auto' would replace with the spline.
+        e_def = resid_at_w(la.apply_real_lens_traced(
+            E_in, inverse_map=False, on_poly_fit_residual='ignore', **kw))
+        e_fit = resid_at_w(la.apply_real_lens_traced(
+            E_in, fit_radius_beam_factor=1.5, inverse_map=False,
+            on_poly_fit_residual='ignore', **kw))
+        # the inverse-map route with the polynomial incumbent, policy stated;
+        # the shipped default is pinned by the test below.
+        e_map = resid_at_w(la.apply_real_lens_traced(
+            E_in, on_poly_fit_residual='ignore', **kw))
+    # GBD reproduces the exact (Fermat) spherical exit wavefront ...
+    assert e_gbd < 0.2, (e_gbd, e_def, e_fit)
+    # ... the traced element's FIT does not, unless the ray-fit disc is
+    # restricted.
+    assert e_def > 10 * e_gbd, (e_def, e_gbd)
+    assert e_fit < 0.4 * e_def, (e_fit, e_def)
+    # ... and on the inverse-map route the OPL does not come from that fit, so
+    # there is no cliff to restrict: 1.2e-08 rad against GBD's 3.1e-02.
+    assert e_map < 0.1 * e_gbd, (e_map, e_gbd, e_def)
+
+
+_LEVEL_GAP = {}
+
+
+def _level_gap_case():
+    """The stigmatic conic singlet of the level-gap test: ``(E_in, kw,
+    resid_at_w, e_gbd)``; the GBD reference is computed once."""
     n = _n_glass()
     w = 0.9665e-3
     f = w / 0.20
@@ -966,22 +1040,42 @@ def test_the_level_gap_is_the_traced_fit_radius_cliff():
     kw = dict(prescription=presc, wavelength=_WL, dx=dx, ray_subsample=4,
               n_workers=1, amplitude_model='ray_density',
               preserve_input_phase='remap', remap_sampling='full')
+    if 'gbd' not in _LEVEL_GAP:
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore')
+            _LEVEL_GAP['gbd'] = resid_at_w(la.apply_real_lens_gbd(
+                E_in, prescription=presc, wavelength=_WL, dx=dx,
+                beamlets_per_aperture=64))
+    return E_in, kw, resid_at_w, _LEVEL_GAP['gbd']
+
+
+def test_the_shipped_default_has_no_level_gap_cliff():
+    """The level-gap test's SHIPPED-PATH claim, at the shipped default:
+    with the inverse-characteristic evaluator engaged the OPL does not come
+    from the forward fit, so the cliff does not occur.
+
+    REFACTOR 1b, BEFORE / AFTER (exit wavefront error at r = w against the
+    exact sphere).  The forward polynomial misses by 6.63 waves rms.  Under
+    the first 'auto' rule the guard judged that polynomial and swapped in the
+    spline up front; with the spline as G8's incumbent the inverse map
+    refused to build and the coarse Newton + upsample returned **1.566e-02
+    rad** (strict xfail).  Under the coordinator's rule the guard judges the
+    map the call CONSUMES: the inverse map engages and is judged at OPL
+    1.0e-06 waves rms / entrance position 7.9e-04 px rms (intensity-weighted
+    over the 99 illuminated of G8's 788 off-lattice probes), and the call
+    returns **2.610e-05 rad** (GBD 3.17e-02)."""
+    _need_ram(2.5)
+    E_in, kw, resid_at_w, e_gbd = _level_gap_case()
+    diag = {}
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
-        e_def = resid_at_w(la.apply_real_lens_traced(
-            E_in, inverse_map=False, **kw))
-        e_fit = resid_at_w(la.apply_real_lens_traced(
-            E_in, fit_radius_beam_factor=1.5, inverse_map=False, **kw))
-        e_map = resid_at_w(la.apply_real_lens_traced(E_in, **kw))
-        e_gbd = resid_at_w(la.apply_real_lens_gbd(
-            E_in, prescription=presc, wavelength=_WL, dx=dx,
-            beamlets_per_aperture=64))
-    # GBD reproduces the exact (Fermat) spherical exit wavefront ...
-    assert e_gbd < 0.2, (e_gbd, e_def, e_fit)
-    # ... the traced element's FIT does not, unless the ray-fit disc is
-    # restricted.
-    assert e_def > 10 * e_gbd, (e_def, e_gbd)
-    assert e_fit < 0.4 * e_def, (e_fit, e_def)
-    # ... and on the SHIPPED path the OPL does not come from that fit, so
-    # there is no cliff to restrict: 1.2e-08 rad against GBD's 3.1e-02.
-    assert e_map < 0.1 * e_gbd, (e_map, e_gbd, e_def)
+        with la.recording_numerics() as recs:
+            e_map = resid_at_w(la.apply_real_lens_traced(
+                E_in, _remap_launch_out=diag, **kw))
+    assert e_map < 0.1 * e_gbd, (e_map, e_gbd)
+    g = [x for x in recs[0]['guards']
+         if x['guard'] == 'traced:poly_fit_residual']
+    assert len(g) == 1 and g[0]['detail']['judged_model'] == 'inverse_map'
+    assert g[0]['fired'] is False and g[0]['disposition'] == 'none'
+    assert g[0]['detail']['forward_fit_missed'] is True     # 6.63 waves
+    assert diag['poly_fit_judged']['model'] == 'inverse_map'

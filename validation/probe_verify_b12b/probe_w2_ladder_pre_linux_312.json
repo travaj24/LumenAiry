@@ -5,7 +5,7 @@
   "numpy": "2.4.6",
   "scipy": "1.17.1",
   "lumenairy_version": "5.47.0",
-  "lumenairy_file": "/mnt/c/tmp/lum_vgbd_pre/lumenairy/__init__.py",
+  "lumenairy_file": "<scratch>/lum_vgbd_pre/lumenairy/__init__.py",
   "mem_budget": "4096",
   "threads": [
    "1",

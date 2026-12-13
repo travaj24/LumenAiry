@@ -1,6 +1,6 @@
 {
  "label": "HEAD-WIN",
- "lumenairy_file": "C:\\tmp\\vc3_head\\lumenairy\\__init__.py",
+ "lumenairy_file": "<scratch>\\vc3_head\\lumenairy\\__init__.py",
  "transport_default": "collins",
  "fixture": {
   "N": 128,

@@ -757,7 +757,7 @@
  "B3_best_plus": 0.2855688953635616,
  "wall_s": 23.18765163421631,
  "build": {
-  "lumenairy": "/mnt/c/tmp/lum_slant/lumenairy/__init__.py",
+  "lumenairy": "<scratch>/lum_slant/lumenairy/__init__.py",
   "version": "5.43.0",
   "python": "3.12.3",
   "numpy": "2.4.6",

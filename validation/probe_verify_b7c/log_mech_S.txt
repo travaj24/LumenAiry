@@ -1,5 +1,5 @@
 {
- "lumenairy_file": "C:\\tmp\\lum_vmb\\lumenairy\\__init__.py",
+ "lumenairy_file": "<scratch>\\lum_vmb\\lumenairy\\__init__.py",
  "python": "3.14.6",
  "numpy": "2.4.4",
  "fixture": "S",

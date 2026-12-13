@@ -75,8 +75,8 @@
   "pre_smallest_manifesting_closure_te": 3.5638920732328216e-06
  },
  "_stamp": {
-  "lumenairy_file": "/mnt/c/tmp/lum_vbc2/lumenairy/__init__.py",
-  "tree": "/mnt/c/tmp/lum_vbc2",
+  "lumenairy_file": "<scratch>/lum_vbc2/lumenairy/__init__.py",
+  "tree": "<scratch>/lum_vbc2",
   "arm": "post",
   "n_sqrt_decay_definitions": 1,
   "sqrt_decay_sites": [

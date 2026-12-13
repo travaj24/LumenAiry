@@ -5,7 +5,7 @@ were displaced diagonally toward the (-x, -y) grid corner (and radially
 mis-scaled) whenever ``ray_subsample`` did NOT divide ``N``, because the
 ``map_coordinates`` coordinate stack used ``ii * Ns / N`` (``Ns =
 ceil(N/sub)``) instead of the exact ``ii / sub``.  The displacement is
-``(N/2) * (Ns*sub - N) / N`` fine pixels -- measured on the design-121
+``(N/2) * (Ns*sub - N) / N`` fine pixels -- measured on the design-willow
 final-leg conditions: -6.100 um at N=8192 / sub=50 (predicted -6.11),
 -12.187 at sub=48 (predicted -12.22), -14.467 at sub=51 (predicted -14.51),
 and EXACTLY 0 for divisor subs.  This drove the traced carrier chain's
@@ -100,6 +100,24 @@ def test_default_screen_exit_centroid_on_axis(rs, _setup):
     assert abs(cy) < 0.25 * dx, (rs, cy / dx)
 
 
+def _LATTICE_PHASOR(pip):
+    """2026-12-05: these pins compare 'remap' with ``pip=False`` on the SAME
+    coarse-lattice |E_in| sampling, i.e. on the historical lattice transport.
+    Under the default field transport 'lattice' samples the residual -- which
+    then carries |E_in| -- at wave-grid resolution (audit D3), so its
+    amplitude differs from ``pip=False``'s coarse bilinear |E_in| by that
+    upsample's own error, which is not what these pins are about.
+
+    NEW DEFAULT NUMBERS (refactor rule), measured 2026-12-05: the
+    no-double-count ratio reads 1.5095e-02 (bar 1e-3 on the historical
+    transport) and the C6-off amplitude identity of the injected-residual
+    test deviates by 3.16e-02 of peak (historical: 0 to the last bit).  Both
+    are the difference between the field transport's EXACT full-resolution
+    pullback of |E_in| and ``pip=False``'s coarse (rs = 8) bilinear |E_in| --
+    i.e. the error of the comparison arm, not of the remap."""
+    return {'remap_interp': 'phasor'} if pip == 'remap' else {}
+
+
 def test_remap_no_double_count_on_pure_sphere(_setup):
     """preserve_input_phase='remap' (audit S6.7): for a PURE carrier-sphere
     input the de-chirped residual is ~0, so 'remap' must coincide with
@@ -114,7 +132,8 @@ def test_remap_no_double_count_on_pure_sphere(_setup):
                 E_in, prescription=presc, wavelength=_WL, dx=dx,
                 carrier=R_in, ray_subsample=8, n_workers=1,
                 on_undersample='silent', on_noncollimated='silent',
-                amplitude_model='ray_density', preserve_input_phase=pip))
+                amplitude_model='ray_density', preserve_input_phase=pip,
+                **_LATTICE_PHASOR(pip)))
     num = np.linalg.norm(outs['remap'] - outs[False])
     den = np.linalg.norm(outs[False])
     assert num / den < 1e-3, num / den
@@ -135,7 +154,7 @@ def test_remap_requires_ray_density(_setup):
 #: closed-form input phase, exit amplitude ``|E_in|/sqrt(|det dX/dp|)`` from
 #: the exact landing map: no fit, no Newton inverse, no coarse lattice, no
 #: upsample, no ``preserve_input_phase`` code path.  Measured 2026-08-01 by
-#: ``validation/repro_traced_carrier_121/recon_remap_residual_oracle.py``;
+#: ``validation/repro_traced_carrier_willow/recon_remap_residual_oracle.py``;
 #: the worst pointwise value over the same mask is 2.921e-04 of peak.
 _EXACT_REMAP_DAMP_RMS_REL = 3.353e-04
 
@@ -203,7 +222,8 @@ def test_remap_carries_injected_residual(_setup):
                     E_res, prescription=presc, wavelength=_WL, dx=dx,
                     carrier=R_in, ray_subsample=8, n_workers=1,
                     on_undersample='silent', on_noncollimated='silent',
-                    amplitude_model='ray_density', preserve_input_phase=pip))
+                    amplitude_model='ray_density', preserve_input_phase=pip,
+                    **_LATTICE_PHASOR(pip)))
         finally:
             LT.REMAP_STATIONARY_PHASE_LAUNCH = old
 

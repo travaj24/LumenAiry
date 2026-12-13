@@ -1,7 +1,7 @@
 import os, sys, json
-sys.path.insert(0, r'C:/tmp/lum_vhyg2/validation/probe_verify_wave5_hyg2')
+sys.path.insert(0, r'<scratch>/lum_vhyg2/validation/probe_verify_wave5_hyg2')
 import vlib
-vlib.anchor(r'C:/tmp/lum_vhyg2/lumenairy')
+vlib.anchor(r'<scratch>/lum_vhyg2/lumenairy')
 import numpy as np
 from scipy.fft import next_fast_len
 from lumenairy.propagators._bluestein import _bluestein_2d, _clear_h_fft_cache
@@ -44,4 +44,4 @@ for (n_, m_) in ((192, 96), (256, 128)):
                          decades=float(np.log10(bar/err)), signal=sig,
                          bar_over_signal=bar/sig))
         print(f"N={n_} M={m_} {method:10s} err={err:.4e} bar={bar:.4e} dec={np.log10(bar/err):.3f} bar/sig={bar/sig:.2e}", flush=True)
-json.dump(rows, open(r'C:/tmp/lum_vhyg2/validation/probe_verify_wave5_hyg2/v0_bigN_win.json','w'), indent=1)
+json.dump(rows, open(r'<scratch>/lum_vhyg2/validation/probe_verify_wave5_hyg2/v0_bigN_win.json','w'), indent=1)

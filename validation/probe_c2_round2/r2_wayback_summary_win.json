@@ -134,16 +134,16 @@
   }
  },
  "post": {
-  "lumenairy_file": "C:\\tmp\\lum_c2b\\lumenairy\\__init__.py",
+  "lumenairy_file": "<scratch>\\lum_c2b\\lumenairy\\__init__.py",
   "numpy": "2.4.4",
   "python": "3.14.6",
-  "root": "C:\\tmp\\lum_c2b"
+  "root": "<scratch>\\lum_c2b"
  },
  "pre": {
-  "lumenairy_file": "C:\\tmp\\lum_c2b_pre\\lumenairy\\__init__.py",
+  "lumenairy_file": "<scratch>\\lum_c2b_pre\\lumenairy\\__init__.py",
   "numpy": "2.4.4",
   "python": "3.14.6",
-  "root": "C:\\tmp\\lum_c2b_pre"
+  "root": "<scratch>\\lum_c2b_pre"
  },
  "way_back": {
   "apply_real_lens_maslov": {

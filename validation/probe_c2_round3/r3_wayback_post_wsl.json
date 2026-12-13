@@ -24,7 +24,7 @@
     }
   },
   "field_sha256": "1db7bb5aea7bc058407789bbe628b503f3c95624f4cf2a2f181e8e6b44788c28",
-  "lumenairy_file": "/mnt/c/tmp/lum_c2c/lumenairy/__init__.py",
+  "lumenairy_file": "<scratch>/lum_c2c/lumenairy/__init__.py",
   "numpy": "2.4.6",
   "python": "3.12.3",
   "signature_defaults": {

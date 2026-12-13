@@ -3,7 +3,7 @@
 **2026-08-10.  REPORT ONLY: no library, test, validation or doc file was
 edited; no git command that writes was run.  Every probe lives in the session
 scratchpad
-(`C:\Users\Tesla\AppData\Local\Temp\claude\C--Users-Tesla\372a2d1f-...\scratchpad`).
+(`<home>\AppData\Local\Temp\claude\C--Users-<user>\372a2d1f-...\scratchpad`).
 The verifier had no part in the work under test.**
 
 Claims list: `FIX_PERF_POLY_LOCALS_2026_08_09.md`,
@@ -59,17 +59,17 @@ Linux arm: WSL `~/lumen_venv`, python 3.12.3 / numpy 2.4.6.
 | 2b | 16.25 full-grid equivalents freed from the frame | my own `sys.settrace` census at the element's return | **CONFIRMED**: 44 arrays / 769.59 MB -> 30 / 224.33 MB = -545.26 MB = **exactly -16.25** float64 grid equivalents; what remains is `E_in`, `E_out`, `amp`, `_cW` as claimed |
 | 2c | the `del` sites really free the arrays | weakref taken at each of the 12 `del` sites, checked at element return | **DEFECT (D2)**: 11 of 12 freed, **`E_analytic` STILL ALIVE** |
 | 2d | honest caveat -- the whole-process peak lives in the readout | RSS sampled at 20 Hz with stage markers | **CONFIRMED**: fine leg max 1.2812 GB, readout max **1.6972 GB**, peak stage = `readout` |
-| 3a | clamp model is an upper bound within 1.5x | fresh `kladder_121.py` run at the doc's own sec 3.1 configuration, `NFC=4096`, 2 orders, `RAMB=inf` | **DEFECT (D4)**: measured **6.648 GB**, model 10.238 GB, ratio **1.540** |
+| 3a | clamp model is an upper bound within 1.5x | fresh `kladder_willow.py` run at the doc's own sec 3.1 configuration, `NFC=4096`, 2 orders, `RAMB=inf` | **DEFECT (D4)**: measured **6.648 GB**, model 10.238 GB, ratio **1.540** |
 | 3b | `_H_FFT_CACHE` byte caps bind under eviction pressure, values unchanged, cache still hits | 20 distinct alphas under 3-entry / 1-entry / half-entry total caps; per-entry cap below the entry | **CONFIRMED**: 3 entries / 15.925 MB vs 84.935 MB under the count cap alone; byte-identical in every cap regime; 0 hits on 3 distinct orders, 1 hit on a repeat |
 | 3c | an over-cap entry "is NOT stored at all" | `tracemalloc` around `_h_fft_cache_store` with the per-entry cap at 1 B | **DEFECT (D3)**: retained 0.000 MB but traced peak rose the **full 67.109 MB** -- the copy happens before the cap check |
 | 3d | pyFFTW per-entry copy-decision closes the aliasing hazard | cap set below a shape's workspace with the GLOBAL ping-pong still ON; two calls at the same key, all four dispatchers | **CONFIRMED**: `_fft2` / `_ifft2` / `_fft2_nd` / `_ifft2_nd` all survive; results do not share memory; first result still correct to 1e-12; cap round-trips through `snapshot`/`restore_fft_state` |
 | 3e | `estimate_asm_memory` now reads the same predicate | direct probe, Windows + WSL | **DEFECT (D1)**: wrong dtype code; no-op on Windows, under-estimate on Linux |
 | 4a | #7 banner digits + energy, flag on vs off | my own decentred + tilted readout, 3 geometries (V3 axis readout of a decentred congruence; chief-ray readout; on-axis) | **CONFIRMED**: banner identical to every printed digit; worst `rel L2` **2.96e-16**, worst \|power ratio - 1\| **2.2e-16** vs a 4e-5 bar |
 | 4b | V3 replica-guard message is character-identical under both routes | period read from the run (2177.1240 um), windows straddling it, `on_replica` = warn and error | **CONFIRMED**: guard text and `RuntimeError` text character-identical under both routes on all three geometries |
-| 5a | k-ladder outputs are bit-identical across k | my own `kladder_121.py` arms, `NFC=8192 RAMB=48`, orders `(0,0)`,`(+1,0)`, k=1 vs k=3 | **CONFIRMED**: field sha256 identical; 2 orders x 14 fields (13 scalars + tile sha) at `rel=0 abs=0`, 0 mismatches; `np.array_equal` True on both 1024^2 tiles -- and the tile shas `d7fc7c2f3b8619ca` / `0b7ef51f19266129` are **the same two the doc printed** |
+| 5a | k-ladder outputs are bit-identical across k | my own `kladder_willow.py` arms, `NFC=8192 RAMB=48`, orders `(0,0)`,`(+1,0)`, k=1 vs k=3 | **CONFIRMED**: field sha256 identical; 2 orders x 14 fields (13 scalars + tile sha) at `rel=0 abs=0`, 0 mismatches; `np.array_equal` True on both 1024^2 tiles -- and the tile shas `d7fc7c2f3b8619ca` / `0b7ef51f19266129` are **the same two the doc printed** |
 | 5b | the clamp's chosen k vs its own model arithmetic | `_fine_grid_peak_bytes` + `_multi_resolve_workers` arithmetic at the doc's stated 105.1 GB free | **DOC MISMATCH**: shipped model 26.344 GB -> **2/3/3/3/3/3**; doc sec 3.4 says 24.14 GB -> 2/3/4/4/4/4.  Chosen k = 3 either way |
-| 6a | budget-binding run exits nonzero with numbers named | `RAMB=30 focus_scan_121.py` | **CONFIRMED**: **exit 2**, names 8192 -> 4096, "needs 42.9 GB", "the leg will see 30.00 GB", "modelled at 27.5 GB", 4 remedies |
-| 6b | auto-budget run is banner-identical to HEAD~1's | `git show 0097e5a:.../focus_scan_121.py` vs the tip, both auto | **CONFIRMED**: all 36 metric lines byte-identical (`AT-PLANE`, 33 `dz=` rows, both `BEST-FOCUS`); the ONLY differing line is `chain done 190s` vs `209s` |
+| 6a | budget-binding run exits nonzero with numbers named | `RAMB=30 focus_scan_willow.py` | **CONFIRMED**: **exit 2**, names 8192 -> 4096, "needs 42.9 GB", "the leg will see 30.00 GB", "modelled at 27.5 GB", 4 remedies |
+| 6b | auto-budget run is banner-identical to HEAD~1's | `git show 0097e5a:.../focus_scan_willow.py` vs the tip, both auto | **CONFIRMED**: all 36 metric lines byte-identical (`AT-PLANE`, 33 `dz=` rows, both `BEST-FOCUS`); the ONLY differing line is `chain done 190s` vs `209s` |
 | 6c | the silent degradation reproduces (fail-before) | HEAD~1 script + `set_max_ram(30e9)`, warnings tee'd | **CONFIRMED, stronger than claimed**: identical scored digits (3.350 / 90.3 / 99.7 / 99.8), 96 s vs 190 s, `pk` 5.529e+03 -> 5.505e+03, and **0 warnings reached the tee** |
 | 7a | fix docs' suite counts reproduce (spot 3) | see sec 4 | **CONFIRMED** 3/3 |
 | 7b | `ruff` | `ruff check` on all 6 library files + 4 test files | **CONFIRMED** All checks passed (`validation/` is excluded by `pyproject.toml`) |
@@ -158,7 +158,7 @@ grid equivalents, `E_analytic` is 2 of them, so the memory that actually
 returns to the allocator is **-14.25 equivalents = -30.6 GB at
 `n_fine = 16384`, not -34.9 GB**.  It is not a regression -- the array was held
 before too -- but the doc's headline number is over-stated by one complex128
-full grid, on the route design 121 ships.
+full grid, on the route design willow ships.
 
 ### D3 -- an over-cap `_H_FFT_CACHE` entry is copied before it is rejected  (P2)
 
@@ -191,7 +191,7 @@ Fix: read `H_FFT.nbytes` before the `np.copy`.
 
 `test_niche_d8_congruence_workers.py::test_the_cost_model_is_an_upper_bound_on_the_measured_peak`
 pins six absolute byte values and asserts `model <= 1.5 * measured`.  I re-ran
-the doc's OWN sec 3.1 configuration (`kladder_121.py`, `CW=1`, orders
+the doc's OWN sec 3.1 configuration (`kladder_willow.py`, `CW=1`, orders
 `(0,0)`+`(+1,0)`, `RN=1024 RS=4 NW=1 DXO=0.2um NOUT=8192 TILE=1024 WF=4.0
 LEG=auto RAMB=inf`, 1 Hz whole-tree sampler) at `NFC=4096`:
 
@@ -213,7 +213,7 @@ are tight (1.015).  Reported because the bound as written is not reproducible.
 
 ### D5 -- `_FINE_GRID_BASE_BYTES` is applied outside its own stated envelope  (P2)
 
-The constant carries: *"ENVELOPE: this is a design-121-CLASS congruence
+The constant carries: *"ENVELOPE: this is a design-willow-CLASS congruence
 process, not a universal python floor."*  `_multi_resolve_workers` now prices
 EVERY worker with `_fine_grid_peak_bytes(int(n_fine_cap or 0), n_px=n_px)`,
 and the comment says the paraxial case "builds no fine grid but still pays the
@@ -226,7 +226,7 @@ floor".  Measured effect on worker approval (8 GB reserve):
 
 A paraxial multi-congruence run on a 16 GB-free box now gets ONE worker where
 it got 21, on the strength of a 4.5 GB floor measured on a six-order EXACT-leg
-design-121 congruence.  Nothing in the three docs measures a paraxial worker.
+design-willow congruence.  Nothing in the three docs measures a paraxial worker.
 This is a throughput regression, not a correctness one, but it is the exact
 shape the envelope note exists to prevent.
 
@@ -386,7 +386,7 @@ it.  The acceptance -- bit-identity -- is what I checked, and it holds
 completely.  The largest child at 25.95 GB against the shipped model's
 26.344 GB (1.015x) independently corroborates `FIX_PERF_PARALLEL` sec 4.4.
 
-`focus_scan_121.py`, four runs:
+`focus_scan_willow.py`, four runs:
 
 | run | script | budget | AT-PLANE banner | pk | wall | warnings seen | exit |
 |---|---|---|---|---|---|---|---|
@@ -407,22 +407,22 @@ swallow.
 
 **Class A -- harness scripts without a `__main__` guard and/or with a blanket
 `filterwarnings('ignore')`.**  The fix hardened 2.  There are 16 scripts under
-`validation/repro_traced_carrier_121/` that drive the traced chain with no
+`validation/repro_traced_carrier_willow/` that drive the traced chain with no
 guard; **9** also carry a bare `filterwarnings('ignore')` and **7** pass
 `n_workers=8` (which `_script_has_main_guard` silently forces serial).  The
 ones carrying BOTH -- i.e. able to reproduce the silent-8192 failure exactly as
-`focus_scan_121.py` did -- are:
+`focus_scan_willow.py` did -- are:
 
 ```
   capstone_stageB.py            n_workers=8 + blanket ignore
-  carrier_chain_121.py          n_workers=8 + blanket ignore
+  carrier_chain_willow.py          n_workers=8 + blanket ignore
   repro_dx_scaling.py           n_workers=8 + blanket ignore
   review_real_chain_convention.py  n_workers=8 + blanket ignore
   traced_group_dx_probe.py      n_workers=8 + blanket ignore
   traced_group_oracle.py        n_workers=8 + blanket ignore
   ablate_exitna_transpose.py    blanket ignore
-  review_carrier_convention_2x2.py, stigmatic_control_121.py   blanket ignore
-  _c14_pre_baseline_lens_traced.py, _d121_common.py, approx_common.py,
+  review_carrier_convention_2x2.py, stigmatic_control_willow.py   blanket ignore
+  _c14_pre_baseline_lens_traced.py, _d_willow_common.py, approx_common.py,
   wfe_probe_common.py, adjudicate_nfc_8192.py, capstone_stageC.py,
   p2diag_capture.py            unguarded (no blanket filter)
 ```
@@ -451,7 +451,7 @@ bounded only by a count of 8.
 
 Stated so nothing in this report reads as coverage it is not.
 
-1. **The 32-order design-121 fan, at either cap.**  I re-derived every headline
+1. **The 32-order design-willow fan, at either cap.**  I re-derived every headline
    number of `ADJUDICATION_NFC_8192` from its committed CSV, but I did not
    re-run a shard.  The CSV is the harness's own output, so this checks the
    document against its data, not the data against the physics.
@@ -491,7 +491,7 @@ Stated so nothing in this report reads as coverage it is not.
    `_cache_registry` already exists for exactly this).
 4. **D3** -- move the `np.copy` after the size check.
 5. **D5 / D4** -- decide whether the paraxial worker should pay a
-   design-121-class floor, and re-derive the 4096 row or widen its bar with a
+   design-willow-class floor, and re-derive the 4096 row or widen its bar with a
    reason.
 6. **The unfilled traced-niche-set row**, which the branch's own document names
    as a merge precondition.

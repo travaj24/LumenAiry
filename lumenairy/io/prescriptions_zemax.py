@@ -58,7 +58,7 @@ def _reassign_stop_off_coordbrk(surfaces_raw, filepath):
 
 # ---------------------------------------------------------------------------
 # DGRATING (diffractive) import -- niche D4, roadmap
-# ROADMAP_DESIGN121_FULL_CONFIGURATION_2026_07_27 P2
+# ROADMAP_DESIGN_WILLOW_FULL_CONFIGURATION_2026_07_27 P2
 # ---------------------------------------------------------------------------
 # A ``DGRATING`` surface imports as a flat/conic optical surface -- its
 # GEOMETRY, not its diffraction; its PARM table is NOT aspheric
@@ -73,7 +73,7 @@ def _reassign_stop_off_coordbrk(surfaces_raw, filepath):
 # sees has never contained the DOE", forcing a consumer to hand-build the
 # grating, hand-split the chain at the DOE plane and hand-fold its axial
 # gaps into a neighbouring group -- the manual fold that produced a wrong
-# answer once in the design-121 study
+# answer once in the design-willow study
 # (docs/history/lumenairy.io.prescriptions_zemax.md).
 #
 # Two rules make that drop-in safe, both learned the hard way:
@@ -86,14 +86,18 @@ def _reassign_stop_off_coordbrk(surfaces_raw, filepath):
 #     because the chain adds ``gap_before + gap_after`` per entry.  See the
 #     GAP CONVENTION in :func:`_collect_diffractives`.
 #
-# Zemax convention notes, both load-bearing:
+# Zemax convention notes, all load-bearing:
+#   * The lines are ruled PARALLEL TO LOCAL x, so the grating vector (and the
+#     fan) is along LOCAL y: ``angle_deg`` is 90 for positive lines/um before
+#     any coordinate-break roll.  Until the fix that pinned it against ZOS-API
+#     landings the loader used 0, which transposed every imported fan.
 #   * PARM 1 is in LINES PER MICROMETRE regardless of the file's ``UNIT``
 #     record (unlike every length field here, which scales with it).  Its SIGN
 #     carries the grating-vector direction, which this loader folds into
 #     ``angle_deg`` so ``period`` is always the positive physical pitch.
 #   * PARM 2 is the single order Zemax's sequential trace follows.  A fan
 #     (Dammann, beam splitter, ...) has many orders and the .zmx names only
-#     the one it traces -- typically the extreme corner, e.g. design 121's
+#     the one it traces -- typically the extreme corner, e.g. design willow's
 #     ``-4`` / ``-2`` on an 8x4 fan.  It is imported as ``order`` and used as
 #     the chain DOE entry's DEFAULT order, so a bare drop-in reproduces the
 #     Zemax nominal trace rather than silently picking order 0.
@@ -123,12 +127,142 @@ def _raw_surface_is_dgrating(s):
 # BEFORE the unsupported-SURFTYPE branch can warn.  Measured: a ``PARAXIAL
 # f=100 mm`` + STOP ahead of a glass singlet imports as the singlet alone,
 # ``stop_index=None``, zero warnings.
+# s1-apertures step 2 (coordinator ruling): the surface TYPEs this loader
+# imports WITH their optical effect.  Any other type inside the imported
+# window is REFUSED by default (a new type stays refused until someone adds it
+# here), unless the caller names it in ``ignore_surface_types``.  DGRATING is
+# listed because its grating data is carried in ``'diffractives'`` (applied by
+# the chain's DOE entries; that hand-off is unchanged).
+_ZEMAX_FULLY_IMPORTED_TYPES = frozenset({
+    'STANDARD', 'EVENASPH', 'COORDBRK', 'DGRATING',
+})
+#: s1-surface-types review C1: type names this loader decodes by ITS OWN
+#: convention (Forbes Q-bfs / Q-con: PARM 0 = normalisation radius, PARM n =
+#: a_(n-1), DIAM as the fallback radius).  OpticStudio 2023 R1 never writes
+#: these names (its Q types are QED_TYPE and QFREEFORM, both refused), so the
+#: decode is not verified against OpticStudio.  They still load (no behaviour
+#: change), with one warning and ``'library_convention_surface_types'``.
+_ZEMAX_LIBRARY_CONVENTION_TYPES = frozenset({'QBFS', 'QCON'})
+#: What the loader drops for the types it knows it cannot import (for the
+#: refusal text); any other type: its parameters, undecoded.
+_ZEMAX_DROPPED_EFFECT = {
+    'BINARY_1': 'the binary-optic diffractive phase (XDAT coefficient rows)',
+    'BINARY_2': ('the radial diffractive phase (XDAT coefficient rows) and '
+                 'its even-asphere sag terms (PARM 1..8)'),
+    'BINARY_3': 'the zoned diffractive phase (XDAT coefficient rows)',
+    'BINARY_4': 'the zoned diffractive phase (XDAT coefficient rows)',
+    'PARAXIAL': 'the ideal-lens focal length (PARM 1)',
+    'PARAXIALXY': 'the ideal-lens x / y focal lengths (PARM table)',
+    'PARAX_XY': 'the ideal-lens x / y focal lengths (PARM table)',
+    'TOROIDAL': 'the second radius of the toric sag (PARM table)',
+    'BICONICX': 'the x radius and x conic of the biconic sag (PARM table)',
+    'BICONIC': 'the x radius and x conic of the biconic sag (PARM table)',
+    'QED_TYPE': ('the rotationally symmetric Q-type asphere terms '
+                 '(PARM / XDAT)'),
+    'USERSURF': 'the user-defined (DLL) sag / phase and its PARM table',
+    'HOLOGRM1': 'the hologram phase (PARM table)',
+    'GRID_PHA': 'the grid phase (its grid data)',
+    'SZERNPHA': 'the Zernike standard phase terms (PARM / XDAT)',
+    'FZERNPHA': 'the Zernike fringe phase terms (PARM / XDAT)',
+    'RGRATING': 'the radial grating phase (PARM table)',
+    'ZONEPLAT': 'the zone-plate phase (PARM table)',
+    'GRINSUR1': 'the gradient-index medium (PARM table; no GLAS row)',
+}
+
+
+# The ``.txt`` (PRESCRIPTION DATA) loader's air-powered list -- unchanged from
+# before the s1 packages; the ``.zmx`` loader no longer uses it (see below).
 _ZEMAX_AIR_POWERED_TYPES = frozenset({
     'PARAXIAL', 'PARAXIALXY', 'PARAXIALX', 'PARAXIALY', 'IDEAL', 'IDEAL2',
     'ABCD', 'BINARY_1', 'BINARY_2', 'BINARY_3', 'BINARY_4', 'BINARYOPT',
     'GRID_PHASE', 'GRIDPHASE', 'ZERNPHASE', 'HOLOGRAM1', 'HOLOGRAM2',
     'DIFF_GRATING', 'TILTSURF',
 })
+
+# s1-surface-types review C2 (coordinator ruling: invert the list).  In the
+# ``.zmx`` loader a surface OUTSIDE the glass span (air on both sides) is left
+# out of the automatic window, with only the window warning, when its TYPE is
+# known to be INERT between equal media: STANDARD and COORDBRK, plus the
+# pure-sag types the review MEASURED as inert in air.
+#
+# A type goes on this list ONLY with a non-zero-parameter measurement in air
+# (no effect, <= 1.8e-15 mm) AND a visible effect of the same parameters in
+# glass (>= 1e-4 mm).  The evidence is vendored in
+# tests/unit/data/zemax_inert_in_air_measured.json.
+#
+# Measurement (the s1-surface-types review, OpticStudio 2023 R1): base
+# radius 30 mm, every free parameter cell set (two values per type, 1e-3 /
+# 1e-4); largest change of four real pupil rays at the image against the
+# same system with that surface STANDARD of the same radius, in mm -- (in
+# air 20 mm behind an N-BK7 singlet, as the front surface of the glass
+# singlet).  ODDCOSIN from a second run with coefficients 1e-7 (1e-3 failed a
+# ray in air).  A glass change of 5.022 mm is a ray OpticStudio failed on the
+# strongly shaped surface: it shows the parameters changed the surface, but
+# it is not a ray-deviation measurement.
+# NOT listed (refused in air): XASPHERE / XOSPHERE / XPOLYNOM / OFFAXISCF --
+# no coefficient was reached in either run, so nothing shows them inert;
+# PERIODIC -- its glass change of 3.3e-6 mm does not show its parameters
+# acted.
+_ZEMAX_INERT_IN_AIR_MEASURED_MM = {
+    'ALTERNAO': (4.441e-16, 8.659),       # alternate odd asphere
+    'AZERNSAG': (6.661e-16, 5.022),       # annular Zernike sag
+    'CONJUGAT': (4.441e-16, 7.359),       # conjugate (two-foci) sag
+    'CUSPLINE': (4.441e-16, 5.678),       # cubic spline sag
+    'EVENASPH': (6.661e-16, 5.022),       # even asphere
+    'FZERNSAG': (6.661e-16, 5.022),       # Zernike fringe sag
+    'GRID_SAG': (4.441e-16, 5.022),       # grid sag
+    'IRREGULA': (1.776e-15, 0.07678),     # irregular
+    'ODDASPHE': (4.441e-16, 27.50),       # odd asphere
+    'ODDCOSIN': (4.441e-16, 5.022),       # odd cosine (1e-7 run)
+    'POLYNOMI': (4.441e-16, 87.99),       # polynomial sag
+    'QED_TYPE': (1.110e-15, 20.88),       # Q-type asphere
+    'QFREEFORM': (1.332e-15, 1.448e-3),   # Q-type freeform
+    'RADNURBS': (6.661e-16, 5.677),       # radial NURBS sag
+    'SUPERCON': (6.661e-16, 0.01850),     # superconic
+    'SZERNSAG': (6.661e-16, 5.022),       # Zernike standard sag
+    'TILTSURF': (8.882e-16, 5.674),       # tilted plane
+    'XCUSPLIN': (6.661e-16, 5.678),       # extended cubic spline sag
+}
+_ZEMAX_INERT_IN_AIR_TYPES = frozenset(
+    {'STANDARD', 'COORDBRK'} | set(_ZEMAX_INERT_IN_AIR_MEASURED_MM))
+# The ONE named exception (coordinator's decision, pending the user's answer
+# on what those surfaces do): a user-defined DLL surface (USERSURF; the
+# us_gskew surfaces of designs birch / larch) outside the glass span is left out
+# with the window warning; its effect is unknown to the loader.
+_ZEMAX_AIR_EXCEPTION_TYPES = frozenset({'USERSURF'})
+
+
+def _undecoded_types_note(surfaces):
+    """Review point b: name the surface TYPEs among ``surfaces`` that the
+    ``.zmx`` loader does not decode (e.g. a gradient-index GRINSUR1, whose
+    medium is in its PARM table, not a GLAS row), for an early error."""
+    und = [f"surface {s['surf_num']} TYPE "
+           f"{(s.get('type') or 'STANDARD').upper()}"
+           for s in surfaces
+           if (s.get('type') or 'STANDARD').upper() not in
+           _ZEMAX_FULLY_IMPORTED_TYPES]
+    if not und:
+        return ''
+    return (f"; the file carries {'; '.join(und)} -- not decoded by this "
+            f"loader"
+            + (" (a gradient-index GRINSUR1 keeps its medium in the PARM "
+               "table, not a GLAS row)"
+               if any('GRINSUR' in u for u in und) else ""))
+
+
+def _zmx_surface_acts_in_air(s):
+    """``.zmx`` window predicate (review C2, inverted list): True for a RAW
+    surface with no glass on it whose TYPE is NOT known to be inert between
+    equal media -- every type name, known or unknown, except
+    ``_ZEMAX_INERT_IN_AIR_TYPES``, DGRATING (its own predicate) and the
+    USERSURF exception.  Such a surface extends the automatic window, and the
+    type rule then refuses it unless the caller names it in
+    ``ignore_surface_types``."""
+    if s.get('glass') is not None or s.get('is_mirror'):
+        return False    # already admitted by the glass/mirror predicate
+    stype = (s.get('type') or 'STANDARD').upper()
+    return not (stype in _ZEMAX_INERT_IN_AIR_TYPES or stype == 'DGRATING'
+                or stype in _ZEMAX_AIR_EXCEPTION_TYPES)
 
 
 def _raw_surface_curvature(s):
@@ -172,9 +306,10 @@ def _raw_surface_is_air_powered(s):
     unsupported-SURFTYPE warning further down, which these surfaces now reach
     instead of being deleted first.
 
-    Shared by ``load_zemax_zmx`` and ``load_zemax_prescription_data_txt``
-    (VERIFY-A10 V7): the I2 fix originally landed on the ``.zmx`` side only,
-    which is the one-side-only pattern the partition report flags.
+    Used by ``load_zemax_prescription_data_txt`` (VERIFY-A10 V7).  The
+    ``.zmx`` loader used it too until the s1-surface-types review (C2): it
+    now uses :func:`_zmx_surface_acts_in_air`, the inverted (inert-type)
+    rule; the ``.txt`` loader is left exactly as it was.
     """
     if s.get('glass') is not None or s.get('is_mirror'):
         return False    # already admitted by the glass/mirror predicate
@@ -194,14 +329,17 @@ def _raw_surface_is_air_powered(s):
 
 
 def _warn_window_excluded_powered(optical_surfaces, lens_surfaces,
-                                  s_first, s_last, filepath):
+                                  s_first, s_last, filepath,
+                                  stop_reported=False):
     """Name every optical surface the imported window EXCLUDED that still
-    carries curvature, a PARM table or the STOP flag.
+    carries curvature, a PARM table, the STOP flag or a surface aperture.
 
     I2 / VERIFY-A10 V7.  The window is a heuristic and the air-powered
     predicate cannot know every OpticStudio SURFTYPE, so whatever it drops is
     said out loud once -- belt and braces.  Shared verbatim by both Zemax
-    loaders so the diagnostic cannot drift between them.
+    loaders so the diagnostic cannot drift between them.  (The excluded STOP
+    and apertures are still kept in ``prescription['stop']`` /
+    ``['surface_apertures']`` by the ``.zmx`` loader.)
     """
     kept = {ls['surf_num'] for ls in lens_surfaces}
     dropped = []
@@ -210,17 +348,24 @@ def _warn_window_excluded_powered(optical_surfaces, lens_surfaces,
             continue
         curv = _raw_surface_curvature(os_)
         parms = _raw_surface_nonzero_parms(os_)
-        if curv != 0.0 or parms or os_.get('is_stop'):
+        aps = [r.split()[0] for r in (os_.get('aperture_records') or [])]
+        # ``stop_reported``: the caller reports an excluded STOP itself (the
+        # .zmx loader's stop block and its own warning), so a surface whose
+        # ONLY reason is the STOP flag is not repeated here.
+        stop = os_.get('is_stop') and not (
+            stop_reported and not (curv != 0.0 or parms or aps))
+        if curv != 0.0 or parms or stop or aps:
             dropped.append(
                 f"SURF {os_['surf_num']} (TYPE {(os_.get('type') or 'STANDARD')}"
                 + (f", CURV {curv:g}" if curv else "")
                 + (f", PARM {parms}" if parms else "")
-                + (", STOP" if os_.get('is_stop') else "") + ")")
+                + (", STOP" if stop else "")
+                + (f", aperture {' '.join(aps)}" if aps else "") + ")")
     if dropped:
         warnings.warn(
             f"{filepath}: the imported surface window ({s_first}, {s_last}) "
             f"EXCLUDES {len(dropped)} optical surface(s) that carry "
-            f"curvature, a PARM table or the STOP flag: "
+            f"curvature, a PARM table, the STOP flag or a surface aperture: "
             f"{'; '.join(dropped)}.  They are NOT part of the "
             f"returned prescription, so the imported system is not the one in "
             f"the file.  Pass surface_range=(first, last) to include them, or "
@@ -234,7 +379,9 @@ def _dgrating_surface_data(s, filepath):
     Returns the grating description in LumenAiry canonical form -- ``period``
     in metres (always positive), ``order`` the Zemax design diffraction order,
     ``angle_deg`` the azimuth of the grating vector in the SURFACE's own local
-    frame (the enclosing coordinate-break frame is folded in later by
+    frame: 90 deg for positive lines/um, 270 deg for negative, because Zemax
+    rules the lines parallel to local x so the orders fan along local y (the
+    enclosing coordinate-break frame is folded in later by
     :func:`_dgrating_frame`).  ``None`` when the surface carries no usable
     ``PARM 1``, in which case it stays a plain flat/conic surface."""
     parms = s.get('aspheric_params', {}) or {}
@@ -257,12 +404,19 @@ def _dgrating_surface_data(s, filepath):
         'lines_per_um': lines_per_um,
         'period': _DGRATING_LINE_UNIT / abs(lines_per_um),
         'order': (int(order) if float(order).is_integer() else order),
-        'angle_deg': 0.0 if lines_per_um > 0.0 else 180.0,
+        # Zemax rules a DGRATING's lines PARALLEL TO LOCAL x, so its grating
+        # vector -- and every order -- points along LOCAL +y for positive
+        # lines/um (order m: M -> M + m lambda T).  Azimuth 90 deg, not 0:
+        # azimuth 0 transposed the whole imported fan (it was Zemax's rotated
+        # by -90 deg).  Pinned against ZOS-API landings in
+        # tests/unit/test_dgrating_zemax_landing.py.
+        'angle_deg': 90.0 if lines_per_um > 0.0 else 270.0,
         'origin': (0.0, 0.0),
     }
 
 
-def _dgrating_frame(surfaces_raw, surf_num, unit_scale, filepath):
+def _dgrating_frame(surfaces_raw, surf_num, unit_scale, filepath,
+                    warn=True):
     """Transverse frame a surface sits in, accumulated over every ``COORDBRK``
     ahead of it: ``(angle_deg, origin_x_m, origin_y_m)``.
 
@@ -270,30 +424,26 @@ def _dgrating_frame(surfaces_raw, surf_num, unit_scale, filepath):
     transverse decenter (``PARM 1/2``) -- which is EXACT for that subgroup
     (rigid motions of the transverse plane compose as an ordinary SE(2)
     product, honouring each break's ``PARM 6`` order flag).  That is precisely
-    the pattern a crossed DOE uses: design 121 rolls +90 deg before its second
+    the pattern a crossed DOE uses: design willow rolls +90 deg before its second
     DGRATING and -90 deg after it, which is what makes the second grating fan
-    along y instead of x.  Without this the second grating would import with
-    the same azimuth as the first and the whole fan would collapse onto one
-    axis.
+    along x while the first (unrolled, lines parallel to x) fans along y.
+    Without this the second grating would import with the same azimuth as the
+    first and the whole fan would collapse onto one axis.  A +theta roll turns
+    the local axes counter-clockwise: after +90 deg, local +y is global -x.
 
     Tilt-x / tilt-y breaks are NOT representable this way (they take the
     surface out of the transverse plane entirely); they are reported so the
-    caller knows the DOE orientation is only approximate."""
+    caller knows the DOE orientation is only approximate.
+
+    Per-surface tilt / decenter records (``SCBD``) whose transverse part was
+    APPLIED (``'status': 'applied'``, see :func:`_check_tilt_decenter_records`)
+    enter the same product at their place: a before-surface record on this
+    surface or an earlier one, an after-surface record on an earlier one."""
     theta = 0.0
     ox = oy = 0.0
     out_of_plane = False
-    for s in surfaces_raw:
-        if s['surf_num'] >= surf_num:
-            break
-        if not s.get('is_coordbrk'):
-            continue
-        p = s.get('aspheric_params', {}) or {}
-        dcx = float(p.get(1, 0.0) or 0.0) * unit_scale
-        dcy = float(p.get(2, 0.0) or 0.0) * unit_scale
-        if float(p.get(3, 0.0) or 0.0) or float(p.get(4, 0.0) or 0.0):
-            out_of_plane = True
-        tz = float(p.get(5, 0.0) or 0.0)
-        tilt_first = bool(int(float(p.get(6, 0.0) or 0.0)))
+
+    def _step(theta, ox, oy, dcx, dcy, tz, tilt_first):
         if tilt_first:
             theta += tz
         if dcx or dcy:
@@ -303,7 +453,31 @@ def _dgrating_frame(surfaces_raw, surf_num, unit_scale, filepath):
             oy += sn * dcx + c * dcy
         if not tilt_first:
             theta += tz
-    if out_of_plane:
+        return theta, ox, oy
+
+    for s in surfaces_raw:
+        if s['surf_num'] > surf_num:
+            break
+        for r in _applied_records(s, 'before'):
+            theta, ox, oy = _step(theta, ox, oy, r['decenter_x_m'],
+                                  r['decenter_y_m'], r['tilt_z_deg'],
+                                  bool(r['order']))
+        if s['surf_num'] == surf_num:
+            break
+        if s.get('is_coordbrk'):
+            p = s.get('aspheric_params', {}) or {}
+            dcx = float(p.get(1, 0.0) or 0.0) * unit_scale
+            dcy = float(p.get(2, 0.0) or 0.0) * unit_scale
+            if float(p.get(3, 0.0) or 0.0) or float(p.get(4, 0.0) or 0.0):
+                out_of_plane = True
+            tz = float(p.get(5, 0.0) or 0.0)
+            tilt_first = bool(int(float(p.get(6, 0.0) or 0.0)))
+            theta, ox, oy = _step(theta, ox, oy, dcx, dcy, tz, tilt_first)
+        for r in _applied_records(s, 'after'):
+            theta, ox, oy = _step(theta, ox, oy, r['decenter_x_m'],
+                                  r['decenter_y_m'], r['tilt_z_deg'],
+                                  bool(r['order']))
+    if out_of_plane and warn:
         warnings.warn(
             f"{filepath}: the DGRATING at surface {surf_num} sits behind a "
             f"COORDBRK with a non-zero tilt-x / tilt-y (PARM 3 / PARM 4).  "
@@ -315,12 +489,893 @@ def _dgrating_frame(surfaces_raw, surf_num, unit_scale, filepath):
     return theta, ox, oy
 
 
+# ---------------------------------------------------------------------------
+# Per-surface tilt / decenter (OpticStudio's Tilt/Decenter tab)
+# ---------------------------------------------------------------------------
+# Any surface may carry its own tilt and decenter.  OpticStudio 2023 R1 writes
+# BOTH the before-surface and the after-surface values as ``SCBD`` records
+# (finding A-4 of the s1-dgrating review; ``SCAD`` is not what it writes, but
+# an ``SCAD`` line is still read, as an after-surface record):
+#     SCBD <where> <order> <flag> <decenter x> <decenter y> <tilt x> <tilt y>
+#          <tilt z>
+# ``where`` is 1 = before the surface, 2 = after it; ``order`` is the
+# COORDBRK PARM 6 flag (0 = decenter then tilt, 1 = tilt then decenter);
+# decenters are in lens units, tilts in degrees.  The field positions are
+# confirmed on an OpticStudio-written file (every field set to a distinct
+# value and saved: ``SCBD 1 1 0 0.11 0.22 0.33 0.44 0.55`` and
+# ``SCBD 2 0 0 -0.66 -0.77 -0.88 -0.99 -1.11``).  The third flag has not been
+# decoded; it was 0 in every saved file.
+#
+# What is IMPLEMENTED (s1-apertures step 1): the transverse part -- a roll
+# about z and a decenter -- of a before- or after-surface record.  It enters
+# the DGRATING frame (``_dgrating_frame``: azimuth and origin, the same exact
+# SE(2) product a COORDBRK roll / decenter gets) and the lens-axis check
+# (``_check_lens_axis``), which refuses a decenter that leaves a lens surface
+# off the flat prescription's axis.  A roll leaves a rotationally symmetric
+# lens surface unchanged.  Checked against OpticStudio on the review's saved
+# variant with a 30 deg roll before the second grating: the loader's kicks,
+# traced through the file's relay with the exact ray tracer, land on the
+# ZOS-API landings to 1 nm
+# (tests/unit/test_zemax_loader_keeps_file_records.py).
+#
+# What stays REFUSED unless ``ignore_surface_tilt_decenter=True``: a tilt about
+# x or y (it takes the surface out of the transverse plane; nothing in the
+# flat prescription or the DGRATING frame can carry it), a non-zero third
+# flag, a record on a COORDBRK row, an after-surface record that combines a
+# roll with a decenter (its composition order has not been confirmed against
+# an OpticStudio landing, and for that combination the order matters), and a
+# record whose fields are not in the layout above.
+#
+# The records are NOT put into ``coord_breaks``: the consumers of that list
+# (world_surfaces_from_prescription, trace(include_coord_breaks=True), the
+# .zmx exporter) each place an entry by its integer ``surf_num`` in their own
+# way, and an entry that shares a surface's number is placed before the
+# surface by some and after it by others.  Carrying them there is engine
+# plumbing (a later step).  They are listed in
+# ``prescription['surface_tilt_decenter']`` with what was done to each.
+_TILT_DECENTER_RECORDS = ('SCBD', 'SCAD')
+_TILT_DECENTER_FIELDS = ('decenter_x', 'decenter_y', 'tilt_x', 'tilt_y',
+                         'tilt_z')
+_TILT_DECENTER_KEEP = ('surf_num', 'record', 'position', 'order', 'raw',
+                       'decenter_x_m', 'decenter_y_m', 'tilt_x_deg',
+                       'tilt_y_deg', 'tilt_z_deg')
+
+
+def _tilt_decenter_record(keyword, tokens, raw, unit_scale):
+    """One ``SCBD`` / ``SCAD`` line as a dict, with ``'nonzero'`` saying
+    whether it moves the surface and ``'position'`` whether it acts before or
+    after the surface.  A record whose layout is not the expected 3 flags + 5
+    values keeps the named fields ``None`` and counts as non-zero when ANY
+    numeric field is non-zero (the conservative reading)."""
+    vals = []
+    numeric = True
+    for t in tokens[1:]:
+        try:
+            vals.append(float(t))
+        except ValueError:
+            numeric = False
+            vals.append(t)
+    rec = {'record': keyword, 'raw': raw, 'values': vals,
+           'position': 'after' if keyword == 'SCAD' else 'unknown',
+           'order': None, 'flag': None, 'layout_ok': False}
+    if numeric and len(vals) >= 8:
+        geo = vals[3:8]
+        rec['nonzero'] = any(v != 0.0 for v in geo)
+        dx, dy, tx, ty, tz = geo
+        rec.update({'decenter_x_m': dx * unit_scale,
+                    'decenter_y_m': dy * unit_scale,
+                    'tilt_x_deg': tx, 'tilt_y_deg': ty, 'tilt_z_deg': tz})
+        if keyword == 'SCBD':
+            rec['position'] = {1.0: 'before', 2.0: 'after'}.get(vals[0],
+                                                               'unknown')
+        rec['order'] = int(vals[1]) if float(vals[1]).is_integer() else None
+        rec['flag'] = vals[2]
+        rec['layout_ok'] = (rec['position'] != 'unknown'
+                            and rec['order'] in (0, 1))
+        rec['text'] = (f"decenter x {dx:g}, decenter y {dy:g} (lens units), "
+                       f"tilt x {tx:g}, tilt y {ty:g}, tilt z {tz:g} deg")
+    else:
+        rec['nonzero'] = any(isinstance(v, float) and v != 0.0 for v in vals)
+        rec.update({k + ('_m' if k.startswith('decenter') else '_deg'): None
+                    for k in _TILT_DECENTER_FIELDS})
+        rec['text'] = 'fields not in the expected layout'
+    if (keyword == 'SCBD' and numeric and 1 <= len(vals) < 8
+            and vals[0] == 3.0):
+        # ``SCBD 3 <mode> <surface>``: OpticStudio's COORDINATE RETURN on a
+        # COORDBRK row (review N6: written for a coordinate break whose
+        # coordinate return is set; its solved values are in the row's PARMs
+        # and DISZ, which this loader reads anyway).  Checked on an
+        # OpticStudio-saved file: with the record carrying no transform the
+        # loaded geometry equals OpticStudio's frames.
+        rec['position'] = 'coordinate_return'
+        rec['text'] = (f"coordinate return (mode {vals[1]:g}"
+                       + (f", to surface {vals[2]:g}" if len(vals) > 2 else '')
+                       + "); the solved values are in the PARMs / DISZ")
+    return rec
+
+
+def _tilt_decenter_not_implemented(rec, on_coordbrk):
+    """Why a non-zero record cannot be carried, or ``None`` when its
+    transverse part (roll about z + decenter) is implemented."""
+    if not rec['layout_ok']:
+        return 'fields not in the expected layout'
+    if on_coordbrk:
+        return 'record on a COORDBRK row'
+    if rec['tilt_x_deg'] or rec['tilt_y_deg']:
+        return 'tilt about x / y is not implemented'
+    if rec['flag']:
+        return f"third flag {rec['flag']:g} is not decoded"
+    if (rec['position'] == 'after' and rec['tilt_z_deg']
+            and (rec['decenter_x_m'] or rec['decenter_y_m'])):
+        return ('an after-surface record that combines a roll with a '
+                'decenter (composition order not confirmed against '
+                'OpticStudio)')
+    return None
+
+
+def _record_label(r):
+    """``'before surface 12 SCBD'`` / ``'after surface 14 SCBD'``."""
+    where = (r['position'] if r['position'] in ('before', 'after')
+             else 'coordinate return at' if r['position'] == 'coordinate_return'
+             else 'at')
+    return f"{where} surface {r['surf_num']} {r['record']}"
+
+
+def _check_tilt_decenter_records(surfaces_raw, filepath, ignore):
+    """Classify every per-surface tilt / decenter record.
+
+    Sets ``'status'`` on each record in ``surfaces_raw`` -- ``'zero'`` (an
+    all-zero record, changes nothing), ``'applied'`` (its roll / decenter is
+    carried, see the module note), ``'ignored'`` (on request) -- and refuses a
+    non-zero record that cannot be carried unless ``ignore``.
+
+    Returns ``(ignored, listed)``: the ignored records (the historical
+    ``'ignored_tilt_decenter_records'`` entries, now with ``'position'`` and
+    ``'order'``) and every record with its status, for
+    ``'surface_tilt_decenter'``."""
+    found, bad = [], []
+    for s in surfaces_raw:
+        for r in s.get('tilt_decenter_records', ()):
+            r['surf_num'] = s['surf_num']
+            if r['position'] == 'coordinate_return' and s.get('is_coordbrk'):
+                # carried by the COORDBRK's own (solved) PARMs and DISZ
+                r['status'] = 'coordinate_return'
+                continue
+            if not r['nonzero']:
+                r['status'] = 'zero'
+                continue
+            found.append(r)
+            why = _tilt_decenter_not_implemented(r, s.get('is_coordbrk'))
+            if why is not None:
+                bad.append((r, why))
+            r['status'] = 'ignored' if ignore else 'applied'
+
+    def _desc(rows):
+        return '; '.join(
+            f"{_record_label(r)} ({r['text']}; line {r['raw']!r}"
+            + (f"; {why}" if why else '') + ")" for r, why in rows)
+
+    if bad and not ignore:
+        raise NotImplementedError(
+            f"{filepath}: the file carries per-surface tilt / decenter that "
+            f"load_zemax_zmx cannot carry: {_desc(bad)}.  Only the transverse "
+            f"part (a roll about z and a decenter) is implemented.  Imported "
+            f"without it, the surface would sit untilted and undecentred, and "
+            f"every ray, grating order and landing after it would be wrong "
+            f"with no symptom.  Pass ignore_surface_tilt_decenter=True to "
+            f"import the file as if ALL its per-surface tilt / decenter "
+            f"records were absent (they are then listed in "
+            f"prescription['ignored_tilt_decenter_records']).")
+    ignored = []
+    if found and ignore:
+        warnings.warn(
+            f"{filepath}: per-surface tilt / decenter IGNORED on request "
+            f"(ignore_surface_tilt_decenter=True): "
+            f"{_desc([(r, None) for r in found])}.  The prescription places "
+            f"these surfaces untilted and undecentred; the records are listed "
+            f"in prescription['ignored_tilt_decenter_records'].",
+            UserWarning, stacklevel=3)
+        ignored = [{k: r[k] for k in _TILT_DECENTER_KEEP} for r in found]
+    listed = [dict({k: r[k] for k in _TILT_DECENTER_KEEP},
+                   status=r['status'])
+              for s in surfaces_raw
+              for r in s.get('tilt_decenter_records', ())]
+    return ignored, listed
+
+
+def _applied_records(s, position):
+    """The applied per-surface records of raw surface ``s`` at ``position``
+    (``'before'`` / ``'after'``), in file order."""
+    return [r for r in s.get('tilt_decenter_records', ())
+            if r.get('status') == 'applied' and r['position'] == position]
+
+
+# ---------------------------------------------------------------------------
+# Lens surfaces off the flat prescription's axis (review finding A-5)
+# ---------------------------------------------------------------------------
+# The flat prescription (``surfaces`` / ``thicknesses`` / ``elements``, what
+# apply_real_lens and the traced chain read) puts every lens surface centred
+# and untilted on ONE axis -- the first lens surface's axis, which is the
+# frame of the returned prescription.  A pure transverse decenter between the
+# object and the first lens surface, never undone, is an off-axis SOURCE
+# (design cedar) and is returned as ``object_offset_m``, not refused.  A COORDBRK decenter or tilt (or a per-surface
+# decenter) that is not undone before a lens surface used to vanish from it
+# with no warning: on the design file a 0.5 mm decenter on S13 imported the
+# whole relay centred.  The check below walks the file's frames in 3-D and
+# refuses, unless the caller passes ``ignore_lens_decenter_tilt=True``, a
+# lens surface (glass boundary, mirror, powered air surface) whose vertex is
+# off the axis or whose axis is tilted -- in the UNFOLDED frame, so a proper
+# mirror fold (COORDBRK tilt, MIRROR, COORDBRK tilt, negative DISZ), which the
+# flat prescription represents correctly, is not refused: each mirror's
+# reflection is undone about its vertex tangent plane.  A mirror's own tilt is
+# its fold and is not judged; its vertex position is.  Rolls about z never
+# matter for the rotationally symmetric surfaces this loader imports.
+# Frames use the library's canonical COORDBRK convention
+# (``raytrace.world._apply_coord_break``).
+_AXIS_TOL_M = 1e-12        # vertex offset [m]: round-off is ~1e-17 m
+_AXIS_TOL_SIN = 1e-12      # sine of the axis tilt: round-off is ~1e-16
+
+
+def _cb_dict_from_raw(s, unit_scale):
+    p = s.get('aspheric_params', {}) or {}
+    return {'decenter_x_m': float(p.get(1, 0.0) or 0.0) * unit_scale,
+            'decenter_y_m': float(p.get(2, 0.0) or 0.0) * unit_scale,
+            'tilt_x_deg': float(p.get(3, 0.0) or 0.0),
+            'tilt_y_deg': float(p.get(4, 0.0) or 0.0),
+            'tilt_z_deg': float(p.get(5, 0.0) or 0.0),
+            'order': int(float(p.get(6, 0.0) or 0.0))}
+
+
+def _moves_axis(cb):
+    """True when a frame step carries a decenter or a tilt about x / y."""
+    return any(float(cb.get(k) or 0.0) for k in
+               ('decenter_x_m', 'decenter_y_m', 'tilt_x_deg', 'tilt_y_deg'))
+
+
+def _cb_text(cb):
+    return (f"decenter x {cb['decenter_x_m'] * 1e3:g} mm, decenter y "
+            f"{cb['decenter_y_m'] * 1e3:g} mm, tilt x {cb['tilt_x_deg']:g}, "
+            f"tilt y {cb['tilt_y_deg']:g}, tilt z {cb['tilt_z_deg']:g} deg")
+
+
+def _raw_is_powered(s, before, after):
+    """A surface that acts on a ray (mirror, glass boundary, curvature, an
+    air-powered SURFTYPE).  A DGRATING alone is not counted (flat; its frame
+    is carried by its own origin / azimuth)."""
+    return bool(s.get('is_mirror')
+                or (before or 'air').lower() != 'air'
+                or (after or 'air').lower() != 'air'
+                or _raw_surface_curvature(s) != 0.0
+                or _zmx_surface_acts_in_air(s))
+
+
+def _frame_walk(surfaces_raw, kept, unit_scale, stop_surf_num=None):
+    """Walk the file's frames in 3-D.
+
+    Returns ``(anchors, stop_frame)``: one entry per lens surface in the
+    window ``kept`` (Zemax surface numbers) with its UNFOLDED vertex
+    ``'pu'``, rotation ``'Ru'`` (``Ru[:, 2]`` is the surface axis), whether
+    it is a mirror, and the frame STEPS before it (each COORDBRK / applied
+    per-surface record that is not the identity: ``{'text', 'kind'
+    ('COORDBRK' / 'record'), 'surf_num', 'record', 'moves'`` (a decenter or a
+    tilt about x / y), ``'roll'``, ``'after_powered'`` (the last powered
+    surface of the FILE before the step, or ``None``)``}``); and the unfolded
+    ``(vertex, rotation)`` of the STOP surface (``None`` when there is
+    none).  The object (SURF 0) sits at the origin of the walk."""
+    from ..raytrace.world import _apply_coord_break
+
+    origin = np.zeros(3)
+    R = np.eye(3)
+    A = np.eye(3)          # unfolding map p -> A p + b (mirrors undone)
+    b = np.zeros(3)
+    medium = None
+    last_powered = None
+    steps = []
+    anchors = []
+    stop_frame = None
+
+    def _step(kind, sn, cb, text, rec=None):
+        moves = _moves_axis(cb)
+        roll = bool(float(cb.get('tilt_z_deg') or 0.0))
+        if moves or roll:
+            steps.append({'text': text, 'kind': kind, 'surf_num': sn,
+                          'record': rec, 'moves': moves, 'roll': roll,
+                          'after_powered': last_powered})
+
+    for s in surfaces_raw:
+        if s.get('is_coordbrk'):
+            cb = _cb_dict_from_raw(s, unit_scale)
+            origin, R = _apply_coord_break(origin, R, cb)
+            _step('COORDBRK', s['surf_num'], cb,
+                  f"COORDBRK {s['surf_num']} ({_cb_text(cb)})")
+        else:
+            for r in _applied_records(s, 'before'):
+                cb = dict(r, tilt_x_deg=0.0, tilt_y_deg=0.0)
+                origin, R = _apply_coord_break(origin, R, cb)
+                _step('record', s['surf_num'], cb,
+                      f"{_record_label(r)} ({r['text']})", r)
+            before = medium
+            after = before if s.get('is_mirror') else s.get('glass')
+            medium = after
+            if s['surf_num'] == stop_surf_num:
+                stop_frame = (A @ origin + b, A @ R)
+            powered = _raw_is_powered(s, before, after)
+            if (s['surf_num'] in kept and not _raw_surface_is_dgrating(s)
+                    and powered):
+                anchors.append({'surf_num': s['surf_num'],
+                                'is_mirror': bool(s.get('is_mirror')),
+                                'pu': A @ origin + b, 'Ru': A @ R,
+                                'steps': list(steps)})
+            if powered:
+                last_powered = s['surf_num']
+            if s.get('is_mirror'):
+                n = R[:, 2]
+                A_s = np.eye(3) - 2.0 * np.outer(n, n)
+                b_s = 2.0 * n * float(n @ origin)
+                b = A @ b_s + b
+                A = A @ A_s
+            for r in _applied_records(s, 'after'):
+                cb = dict(r, tilt_x_deg=0.0, tilt_y_deg=0.0)
+                origin, R = _apply_coord_break(origin, R, cb)
+                _step('record', s['surf_num'], cb,
+                      f"{_record_label(r)} ({r['text']})", r)
+        t = s.get('thickness', 0.0)
+        if t is not None and np.isfinite(t):
+            origin = origin + float(t) * unit_scale * R[:, 2]
+    return anchors, stop_frame
+
+
+def _off_axis(anchors, o1, R1):
+    """Anchors off the axis of the frame ``(o1, R1)``: vertex offset and axis
+    tilt expressed in that frame (a mirror's tilt is its fold: not judged)."""
+    out = []
+    for an in anchors:
+        q = R1.T @ (an['pu'] - o1)
+        d = R1.T @ an['Ru'][:, 2]
+        off = float(np.hypot(q[0], q[1]))
+        sin_t = float(np.hypot(d[0], d[1]))
+        if off > _AXIS_TOL_M or (not an['is_mirror'] and sin_t > _AXIS_TOL_SIN):
+            out.append({
+                'surf_num': an['surf_num'],
+                'offset_x_m': float(q[0]), 'offset_y_m': float(q[1]),
+                'tilt_deg': (None if an['is_mirror'] else float(
+                    np.degrees(np.arcsin(min(sin_t, 1.0))))),
+                'sources': [st['text'] for st in an['steps'] if st['moves']]})
+    return out
+
+
+def _check_lens_axis(surfaces_raw, kept, unit_scale, filepath, ignore,
+                     stop_surf_num=None):
+    """Judge the file's lens geometry against the flat prescription.
+
+    Cases (coordinator rulings, s1-apertures step 1):
+
+    * (b) every lens surface coaxial with the FIRST lens surface of the
+      window, that axis parallel to the object's, and every displacement in
+      front of it lying between the OBJECT and the first powered surface of
+      the file (nothing powered in between): an OFF-AXIS SOURCE.  Accepted:
+      the prescription returned is centred on the lens, and the object's
+      (x, y) in that frame is returned as ``object_offset_m`` (with the
+      frame's roll from the object's, ``frame_roll_deg``).
+    * (a) a lens surface off the first lens surface's axis (a decenter / tilt
+      between powered surfaces, or one undone after some of them) -- also a
+      displacement in front of a window that starts AFTER a powered surface
+      (loading group by group must not turn a lens-to-lens decenter into a
+      "source offset"): REFUSED.
+    * (d) the first lens surface's axis tilted from the object's: REFUSED.
+
+    ``ignore=True`` imports the centred flat prescription in the refused
+    cases, warns, and lists the surfaces off the OBJECT's axis.
+
+    Returns a dict: ``'ignored'`` (the ignored list), ``'object_offset_m'`` /
+    ``'frame_roll_deg'`` (``None`` when refused and ignored), ``'stop_centre'``
+    ((x, y) of the STOP in the returned frame, or ``None``), ``'frame_surf'``
+    (the Zemax surface whose axis IS that frame; ``None`` when ignored --
+    the DGRATING frames then stay in the object's frame), ``'steps'`` (the
+    frame steps in front of the first lens surface, which ``object_offset_m``
+    / ``frame_roll_deg`` express)."""
+    anchors, stop_frame = _frame_walk(surfaces_raw, kept, unit_scale,
+                                      stop_surf_num)
+    # the reference is the first LENS surface; a mirror's tilt is its fold,
+    # so an all-mirror window is judged in the object's frame
+    lens = [an for an in anchors if not an['is_mirror']]
+    if lens:
+        o1, R1 = lens[0]['pu'], lens[0]['Ru']
+        front = lens[0]['steps']
+    else:
+        o1, R1, front = np.zeros(3), np.eye(3), []
+    rel = _off_axis(anchors, o1, R1)
+    sys_tilt = float(np.hypot(R1[0, 2], R1[1, 2]))
+    v = R1.T @ (np.zeros(3) - o1)
+    stop_centre = None
+    if stop_frame is not None:
+        c = R1.T @ (stop_frame[0] - o1)
+        stop_centre = tuple(0.0 if abs(x) <= _AXIS_TOL_M else float(x)
+                            for x in c[:2])
+    obj = tuple(0.0 if abs(x) <= _AXIS_TOL_M else float(x) for x in v[:2])
+    late = [st for st in front if st['moves'] and st['after_powered'] is not None]
+    if (not rel and sys_tilt <= _AXIS_TOL_SIN
+            and not (late and obj != (0.0, 0.0))):
+        roll = float(np.degrees(np.arctan2(R1[1, 0], R1[0, 0])))
+        if abs(roll) <= 1e-9:
+            roll = 0.0
+        return {'ignored': [], 'object_offset_m': obj,
+                'frame_roll_deg': roll, 'stop_centre': stop_centre,
+                'frame_surf': lens[0]['surf_num'] if lens else None,
+                'steps': front}
+
+    if rel:
+        off = rel
+        kind = (("a lens surface sits off the axis of the first lens surface "
+                 f"(surface {lens[0]['surf_num']}): a decenter / tilt between "
+                 f"powered surfaces, or one undone after some of them")
+                if lens else
+                "a mirror vertex sits off the object's axis (unfolded)")
+    elif sys_tilt > _AXIS_TOL_SIN:
+        off = [{'surf_num': lens[0]['surf_num'], 'offset_x_m': float(-v[0]),
+                'offset_y_m': float(-v[1]),
+                'tilt_deg': float(np.degrees(np.arcsin(min(sys_tilt, 1.0)))),
+                'sources': [st['text'] for st in front if st['moves']]}]
+        kind = ("the whole lens is tilted from the object's axis (a tilt "
+                "between the object and the first lens surface, alone or with "
+                "a decenter)")
+    else:
+        off = [{'surf_num': lens[0]['surf_num'], 'offset_x_m': float(-v[0]),
+                'offset_y_m': float(-v[1]), 'tilt_deg': 0.0,
+                'sources': [st['text'] for st in late]}]
+        kind = (f"the window's first lens surface (surface "
+                f"{lens[0]['surf_num']}) sits behind a decenter that FOLLOWS "
+                f"powered surface {late[0]['after_powered']} outside the "
+                f"window: a lens-to-lens decenter, not an off-axis source "
+                f"(that needs nothing powered between the object and the "
+                f"displacement)")
+
+    def _one(o):
+        tilt = ('' if o['tilt_deg'] is None
+                else f", axis tilt {o['tilt_deg']:.6g} deg")
+        return (f"surface {o['surf_num']} (vertex offset "
+                f"({o['offset_x_m'] * 1e3:+.9f}, {o['offset_y_m'] * 1e3:+.9f})"
+                f" mm{tilt})")
+
+    srcs = []
+    for o in off:
+        for x in o['sources']:
+            if x not in srcs:
+                srcs.append(x)
+    shown = ', '.join(_one(o) for o in off[:6])
+    if len(off) > 6:
+        shown += (f", and {len(off) - 6} more (surfaces "
+                  f"{', '.join(str(o['surf_num']) for o in off[6:])})")
+    desc = (shown + '; moved by: '
+            + ('; '.join(srcs) if srcs else 'the mirror geometry'))
+    if not ignore:
+        raise NotImplementedError(
+            f"{filepath}: the flat prescription ('surfaces' / 'thicknesses' "
+            f"/ 'elements', what apply_real_lens and the traced chain read) "
+            f"places every lens surface centred and untilted on one axis, but "
+            f"in this file {kind}: {desc}.  Imported, these surfaces would "
+            f"sit on the axis and every ray, grating order and landing "
+            f"through them would be wrong with no symptom.  (Rolls about z, "
+            f"proper mirror folds and a pure decenter of the source between "
+            f"the object and the first powered surface -- returned as "
+            f"object_offset_m -- are not affected.)  Pass "
+            f"ignore_lens_decenter_tilt=True to import the centred flat "
+            f"prescription anyway: the offsets from the object's axis are "
+            f"then listed in prescription['ignored_lens_decenter_tilt'], and "
+            f"the COORDBRK geometry stays in prescription['coord_breaks'] for "
+            f"trace(include_coord_breaks=True).")
+    ign = _off_axis(anchors, np.zeros(3), np.eye(3))
+    warnings.warn(
+        f"{filepath}: lens surfaces off the flat prescription's axis, "
+        f"IGNORED on request (ignore_lens_decenter_tilt=True): {kind}: "
+        f"{desc}.  The flat prescription places them centred and untilted; "
+        f"their offsets from the object's axis are listed in "
+        f"prescription['ignored_lens_decenter_tilt'].",
+        UserWarning, stacklevel=3)
+    return {'ignored': ign, 'object_offset_m': None, 'frame_roll_deg': None,
+            'stop_centre': stop_centre, 'frame_surf': None, 'steps': []}
+
+
+def _object_offset_by_config(surfaces_raw, kept, unit_scale, rows):
+    """``{config: (x, y) or None}`` recomputed from the captured named
+    multi-configuration rows that drive a COORDBRK's PARM (``PRAM <surface>
+    <config> <value> 0 <PARM number> ...``: ``index`` = the surface,
+    ``fields_provisional[1]`` = the PARM number, ``value`` in lens units /
+    degrees).  ``None`` per configuration whose geometry is refused; the
+    whole result is ``None`` when no such row exists.  Only PRAM rows on
+    COORDBRK rows are applied (THIC and the other operands are not)."""
+    cb_surfs = {s['surf_num']: k for k, s in enumerate(surfaces_raw)
+                if s.get('is_coordbrk')}
+    drive = []
+    for r in rows:
+        if r.get('layout') != 'named' or r.get('operand') != 'PRAM':
+            continue
+        prov = r.get('fields_provisional') or []
+        if r.get('index') not in cb_surfs or len(prov) < 2:
+            continue
+        try:
+            parm = int(prov[1])
+            val = float(r['value'])
+        except (TypeError, ValueError):
+            continue
+        if 1 <= parm <= 6:
+            drive.append((int(r['config']), r['index'], parm, val))
+    if not drive:
+        return None
+    out = {}
+    for c in sorted({d[0] for d in drive}):
+        raw = list(surfaces_raw)
+        for _c, sn, parm, val in drive:
+            if _c != c:
+                continue
+            k = cb_surfs[sn]
+            s2 = dict(raw[k])
+            s2['aspheric_params'] = dict(s2.get('aspheric_params') or {})
+            s2['aspheric_params'][parm] = val
+            raw[k] = s2
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore')
+            try:
+                res = _check_lens_axis(raw, kept, unit_scale, '', False)
+                out[c] = res['object_offset_m']
+            except NotImplementedError:
+                out[c] = None
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Surface apertures (CLAP / OBSC / SQAP / SQOB / ELAP / ELOB / FLAP / OBDC)
+# and the mechanical semi-diameter (MEMA)
+# ---------------------------------------------------------------------------
+# OpticStudio clips rays at a surface's APERTURE record, not at its DIAM (the
+# DIAM is usually the beam footprint Zemax computes).  These records used to
+# be dropped with no warning (design larch: CLAP 9.8 mm on the stop surface,
+# SQAP 12.71 mm half-widths on S15 / S16, FLAP 12.7 mm on S29 / S30).  They
+# now land on per-surface keys whose names say radius / half-width and
+# metres, plus ``prescription['surface_apertures']``, which also keeps the
+# ones outside the imported window.  Layout (lens units):
+#     CLAP <min radius> <max radius> <pickup surface>   circular aperture
+#     OBSC <min radius> <max radius> <pickup surface>   circular obscuration
+#     SQAP <x half-width> <y half-width> <pickup>       rectangular aperture
+#     SQOB <x half-width> <y half-width> <pickup>       rectangular obscur.
+#     ELAP <x half-width> <y half-width> <pickup>       elliptical aperture
+#     ELOB <x half-width> <y half-width> <pickup>       elliptical obscur.
+#     FLAP <first field> <radius> <pickup>              floating aperture
+#     OBDC <decenter x> <decenter y>                    aperture decenter
+#     MEMA <radius> ...                                 mechanical semi-dia.
+# The pickup field is a surface number when non-zero: design larch's S16 SQAP
+# carries 15 and the same half-widths as S15 (OpticStudio saves the evaluated
+# values).  A record that does not decode this way -- or a user-defined /
+# spider aperture -- warns and is listed; nothing is applied by any engine in
+# this step.
+_APERTURE_RECORDS = {
+    'CLAP': ('clear_aperture_min_radius_m', 'clear_aperture_radius_m'),
+    'OBSC': ('obscuration_min_radius_m', 'obscuration_radius_m'),
+    'SQAP': ('rectangular_aperture_half_width_x_m',
+             'rectangular_aperture_half_width_y_m'),
+    'SQOB': ('rectangular_obscuration_half_width_x_m',
+             'rectangular_obscuration_half_width_y_m'),
+    'ELAP': ('elliptical_aperture_half_width_x_m',
+             'elliptical_aperture_half_width_y_m'),
+    'ELOB': ('elliptical_obscuration_half_width_x_m',
+             'elliptical_obscuration_half_width_y_m'),
+    'FLAP': (None, 'floating_aperture_radius_m'),
+    'OBDC': ('aperture_decenter_x_m', 'aperture_decenter_y_m'),
+}
+#: Aperture records recognised but not decoded (user-defined apertures /
+#: obscurations, spiders): warned and listed.
+_APERTURE_UNDECODED = frozenset({'UDAP', 'UDOB', 'SPID', 'SPDR'})
+#: Every per-surface key the aperture block can add (metres unless named).
+_APERTURE_KEYS = tuple(k for pair in _APERTURE_RECORDS.values()
+                       for k in pair if k) + ('aperture_pickup_surf',
+                                              'mechanical_radius_m')
+
+
+def _parse_aperture_record(surf, keyword, tokens, raw):
+    """Decode one aperture / MEMA line onto raw surface ``surf`` (lens units;
+    scaled to metres when the elements are built).  Undecodable lines are
+    kept under ``'aperture_unparsed'``."""
+    if keyword == 'MEMA':
+        try:
+            surf['mechanical_radius'] = float(tokens[1])
+        except (IndexError, ValueError):
+            surf.setdefault('aperture_unparsed', []).append(raw)
+        return
+    surf.setdefault('aperture_records', []).append(raw)
+    if keyword in _APERTURE_UNDECODED:
+        surf.setdefault('aperture_unparsed', []).append(raw)
+        return
+    names = _APERTURE_RECORDS[keyword]
+    try:
+        a, b_ = float(tokens[1]), float(tokens[2])
+        pick = None
+        if keyword != 'OBDC' and len(tokens) > 3:
+            pv = float(tokens[3])
+            if pv != 0.0:
+                if not pv.is_integer():
+                    raise ValueError('pickup field is not a surface number')
+                pick = int(pv)
+    except (IndexError, ValueError):
+        surf.setdefault('aperture_unparsed', []).append(raw)
+        return
+    if keyword == 'FLAP' and a != 0.0:
+        # the first field of a floating aperture has not been decoded
+        surf.setdefault('aperture_unparsed', []).append(raw)
+    ap = surf.setdefault('aperture', {})
+    if names[0] is not None:
+        ap[names[0]] = a
+    ap[names[1]] = b_
+    if pick is not None:
+        surf['aperture_pickup_surf'] = pick
+
+
+def _aperture_keys_m(s, unit_scale):
+    """Per-surface aperture keys of raw surface ``s``, in metres."""
+    out = {k: float(v) * unit_scale
+           for k, v in (s.get('aperture') or {}).items()}
+    if s.get('aperture_pickup_surf') is not None:
+        out['aperture_pickup_surf'] = int(s['aperture_pickup_surf'])
+    if s.get('mechanical_radius') is not None:
+        out['mechanical_radius_m'] = float(s['mechanical_radius']) * unit_scale
+    return out
+
+
+def _collect_surface_apertures(surfaces_raw, kept, unit_scale, filepath):
+    """``prescription['surface_apertures']``: every surface of the FILE with
+    an aperture record (in the imported window or not), and the warning for
+    the records that could not be decoded."""
+    out = []
+    unparsed = []
+    for s in surfaces_raw:
+        recs = s.get('aperture_records') or []
+        bad = list(s.get('aperture_unparsed') or [])
+        if not recs and not bad:
+            continue
+        keys = _aperture_keys_m(s, unit_scale)
+        keys.pop('mechanical_radius_m', None)
+        entry = {'surf_num': s['surf_num'],
+                 'in_window': s['surf_num'] in kept,
+                 'raw': list(recs), 'unparsed_records': bad}
+        entry.update(keys)
+        out.append(entry)
+        unparsed += [f"surface {s['surf_num']} {r!r}" for r in bad]
+    if unparsed:
+        warnings.warn(
+            f"{filepath}: surface aperture record(s) that could not be "
+            f"decoded: {'; '.join(unparsed)}.  They are listed under "
+            f"prescription['surface_apertures'][...]['unparsed_records'] and "
+            f"are NOT represented by any per-surface key.",
+            UserWarning, stacklevel=3)
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Multi-configuration rows (MNUM block)
+# ---------------------------------------------------------------------------
+# Two layouts.  The old one writes ``MCON <operand> ...`` rows.  OpticStudio
+# 2022+ writes one column-0 row per operand and configuration, NAMED after the
+# operand: ``PRAM 10 2 -4 0 2 0 2 1 ...`` = operand PRAM, surface (or wave /
+# field) number 10, configuration 2, value -4 (design larch: PRAM 10 / 12 carry
+# the grating orders 0 / -4 and 0 / -2 of configurations 1 / 2, which is what
+# its file name says).  Those rows were not captured (review finding A-6: "2
+# configurations, 0 MCON operand row(s)"), and a row named after a surface
+# keyword (``CONI``) was read as the last surface's conic.
+
+
+def _named_mce_row(line, tokens):
+    """The decoded row when ``line`` is a named multi-configuration row (a
+    column-0 line ``<OPERAND> <int> <int> <value> ...``), else ``None``."""
+    if not line or line[0].isspace() or len(tokens) < 4:
+        return None
+    op = tokens[0]
+    if not (op.isalnum() and op.isupper()) or op in ('SURF', 'MCON', 'MNUM'):
+        return None
+    try:
+        index, config = int(tokens[1]), int(tokens[2])
+    except ValueError:
+        return None
+    try:
+        value = float(tokens[3])
+    except ValueError:
+        value = tokens[3]
+    prov = []
+    for tok in tokens[4:]:
+        try:
+            prov.append(float(tok))
+        except ValueError:
+            prov.append(tok)
+    return {'raw': line.strip(), 'operand': op, 'layout': 'named',
+            'index': index, 'config': config, 'value': value,
+            'fields_provisional': prov}
+
+
+def _check_surface_types(lens_surfaces, filepath, ignore):
+    """Refuse (default) a surface INSIDE the imported window whose TYPE this
+    loader imports without its optical effect; with the type named in
+    ``ignore`` import it as its base conic and record what was not read.
+
+    Returns the ``'ignored_surface_types'`` list: ``{'surf_num', 'type',
+    'type_args', 'lost', 'unread': {'PARM': n, 'XDAT': n}}`` per ignored
+    surface (``unread`` counts the PARM rows with a non-zero value and the
+    XDAT rows that were NOT read, so nobody later takes the conic for the
+    whole surface), and the ``'library_convention_surface_types'`` list:
+    ``{'surf_num', 'type'}`` per QBFS / QCON surface, decoded by this
+    library's own convention (warned once per load, never refused)."""
+    ign = {str(t).upper() for t in (ignore or ())}
+    bad, kept, conv = [], [], []
+    for s in lens_surfaces:
+        t = (s.get('type') or 'STANDARD').upper()
+        if t in _ZEMAX_FULLY_IMPORTED_TYPES:
+            continue
+        if t in _ZEMAX_LIBRARY_CONVENTION_TYPES:
+            conv.append({'surf_num': s['surf_num'], 'type': t})
+            continue
+        lost = _ZEMAX_DROPPED_EFFECT.get(
+            t, 'its PARM / XDAT parameters (a type this loader does not '
+               'decode)')
+        rec = {'surf_num': s['surf_num'], 'type': t,
+               'type_args': s.get('type_args'),
+               'lost': lost,
+               'unread': {'PARM': len(_raw_surface_nonzero_parms(s)),
+                          'XDAT': int(s.get('xdat_rows', 0))}}
+        (kept if t in ign else bad).append(rec)
+
+    def _desc(rows):
+        return '; '.join(
+            f"surface {r['surf_num']} TYPE {r['type']}"
+            + (f" ({r['type_args']})" if r['type_args'] else '')
+            + f" -- loses {r['lost']}"
+            + (f" [{r['unread']['XDAT']} XDAT row(s) unread]"
+               if r['unread']['XDAT'] else '')
+            for r in rows)
+
+    if bad:
+        types = sorted({r['type'] for r in bad})
+        raise NotImplementedError(
+            f"{filepath}: the imported window holds surface(s) whose optical "
+            f"effect load_zemax_zmx cannot import: {_desc(bad)}.  Imported, "
+            f"each would be its base conic only, and every ray, field and "
+            f"result through it would be wrong with no symptom.  Pass "
+            f"ignore_surface_types={types!r} to import them as their base "
+            f"conic anyway (then listed with the unread rows in "
+            f"prescription['ignored_surface_types']), or narrow the window "
+            f"with surface_range.")
+    if conv:
+        warnings.warn(
+            f"{filepath}: "
+            + '; '.join(f"surface {r['surf_num']} TYPE {r['type']}"
+                        for r in conv)
+            + " -- decoded by this library's own convention (Forbes Q-bfs / "
+              "Q-con: PARM 0 = normalisation radius, PARM n = a_(n-1), DIAM "
+              "as the fallback radius), not an OpticStudio type name "
+              "(OpticStudio writes its Q types as QED_TYPE / QFREEFORM) and "
+              "not verified against OpticStudio.  Listed in "
+              "prescription['library_convention_surface_types'].",
+            UserWarning, stacklevel=3)
+    return kept, conv
+
+
+def _as_loaded_surfaces(surfaces):
+    """s1-layout R1: the identity of a lens-only surface list -- enough to
+    tell "this is still the list the loader returned, starting at the same
+    surface": the number of surfaces, and the first and last surface's
+    radius [m], conic and the medium behind / in front of it.  Stored as
+    ``prescription['as_loaded_surfaces']``; compared by
+    :func:`_as_loaded_surfaces_mismatch`."""
+    def one(s, glass_key):
+        r = s.get('radius')
+        return {'radius': float(r) if r is not None else None,
+                'conic': float(s.get('conic') or 0.0),
+                glass_key: s.get(glass_key)}
+    if not surfaces:
+        return {'n_surfaces': 0, 'first': None, 'last': None}
+    return {'n_surfaces': len(surfaces),
+            'first': one(surfaces[0], 'glass_after'),
+            'last': one(surfaces[-1], 'glass_before')}
+
+
+def _as_loaded_surfaces_mismatch(prescription):
+    """``None`` when ``prescription['surfaces']`` is still the list recorded
+    in ``prescription['as_loaded_surfaces']`` (or no record exists: a
+    hand-built / ``.txt`` prescription); else a short description of what
+    differs.  Only the FIRST surface is compared (s1-layout L1: the object
+    keys describe the object side; a tail cut or a removed middle group
+    keeps them valid).  Radii compare to 1e-12 relative (scale_prescription
+    scales the record with the surfaces).  Defeated only by a front cut
+    whose new first surface matches the old one."""
+    rec = prescription.get('as_loaded_surfaces')
+    if not isinstance(rec, dict):
+        return None
+    now = _as_loaded_surfaces(prescription.get('surfaces') or [])
+
+    def same(a, b):
+        if a is None or b is None:
+            return a is b
+        for k, va in a.items():
+            vb = b.get(k)
+            if k in ('radius', 'conic') and va is not None and vb is not None:
+                va, vb = float(va), float(vb)
+                if va == vb or (np.isfinite(va) and np.isfinite(vb) and abs(
+                        va - vb) <= 1e-12 * max(abs(va), abs(vb))):
+                    continue
+                return False
+            if va != vb:
+                return False
+        return True
+
+    # s1-layout L1: the object keys describe the OBJECT SIDE only, so only
+    # the first surface decides.  A copy that keeps the front of the system
+    # (a tail cut, a middle group removed) is still described correctly; the
+    # count and the last surface are recorded but never refused on.
+    if not same(rec.get('first'), now['first']):
+        def desc(e):
+            e = e or {}
+            r = e.get('radius')
+            rs = '%.6g mm' % (float(r) * 1e3) if r is not None else 'none'
+            return f"R = {rs}, glass behind it {e.get('glass_after')!r}"
+        return (f"the first surface is now {desc(now['first'])}; as loaded "
+                f"{desc(rec.get('first'))}")
+    return None
+
+
+def _object_distance(surfaces_raw, first_lens_surf_num):
+    """The LEGACY ``object_distance``: the plane the legacy consumers launch
+    their source from, as a distance in front of the first lens surface
+    (lens units / metres, as ``surfaces_raw`` carries them).  Never ``inf``.
+
+    * object at INFINITY (SURF 0 DISZ INFINITY): exactly what the loader
+      returned before s1-apertures -- the sum from the STOP when there is one
+      (0 when the stop lies behind the first lens), else from SURF 0, with
+      the infinite DISZ contributing 0.  The canonical / HF fits, HFPI and the
+      subaperture propagator put their source plane there; 0 means "on the
+      first surface", a valid input plane for a collimated field.
+    * FINITE object: the sum from the STOP when it lies AT or BEFORE the first
+      lens surface (the TX-plane convention), else from SURF 0 (s1-apertures:
+      a stop behind the first lens used to give 0 and drop the leading gaps,
+      47.80 mm on design larch).
+
+    The true conjugate -- object to first lens vertex, ``inf`` for an object
+    at infinity -- is :func:`_object_to_first_vertex`.  ``.zmx`` loader
+    only: the ``.txt`` loader keeps its own rule."""
+    first = next((i for i, s in enumerate(surfaces_raw)
+                  if s['surf_num'] == first_lens_surf_num), None)
+    if first is None:
+        return 0.0
+    stop = next((i for i, s in enumerate(surfaces_raw) if s.get('is_stop')),
+                None)
+    if not np.isfinite(surfaces_raw[0].get('thickness', 0.0)):
+        start = stop if stop is not None else 0          # the old rule
+    else:
+        start = stop if (stop is not None and stop <= first) else 0
+    total = 0.0
+    for i in range(start, first):
+        t = surfaces_raw[i].get('thickness', 0.0)
+        if np.isfinite(t):
+            total += t
+    return total
+
+
+def _object_to_first_vertex(surfaces_raw, first_lens_surf_num):
+    """The true object conjugate: the sum of every thickness (DISZ, coordinate
+    breaks included) from SURF 0 to the first lens surface -- the object to
+    first-vertex distance along a straight axis -- and ``inf`` when SURF 0's
+    DISZ is INFINITY."""
+    first = next((i for i, s in enumerate(surfaces_raw)
+                  if s['surf_num'] == first_lens_surf_num), None)
+    if first is None:
+        return 0.0
+    if not np.isfinite(surfaces_raw[0].get('thickness', 0.0)):
+        return float('inf')
+    return float(sum(surfaces_raw[i].get('thickness', 0.0) or 0.0
+                     for i in range(0, first)))
+
+
 def _element_is_optical_anchor(e):
     """True when an element actually does something to a ray -- a mirror, a
     glass boundary, or a diffractive surface.
 
     Everything else (flat air-to-air dummy planes, the ``truncate here`` stop
-    plane of design 121, reference surfaces) contributes only its axial gap,
+    plane of design willow, reference surfaces) contributes only its axial gap,
     which is exactly how a consumer collapses them by hand.  Used to measure
     a DOE's ``gap_before`` / ``gap_after`` to the neighbouring REAL elements
     so the chain can bookkeep them."""
@@ -334,7 +1389,7 @@ def _element_is_optical_anchor(e):
 
 
 def _collect_diffractives(elements, thicknesses, surfaces_raw, unit_scale,
-                          filepath):
+                          filepath, frame_surf=None):
     """Top-level ``'diffractives'`` list: every imported DGRATING, in surface
     order, with its transverse frame resolved and its axial gaps to the
     neighbouring optical elements measured.
@@ -360,7 +1415,7 @@ def _collect_diffractives(elements, thicknesses, surfaces_raw, unit_scale,
     as DOE_k's ``gap_after``, once as DOE_(k+1)'s ``gap_before``) and the
     documented drop-in transports it twice: measured on a
     lens -20mm- DOE -10mm- DOE -7mm- lens layout, 47 mm instead of 37 mm, a
-    31.6% chief-ray error at the target.  Design 121's crossed pair sits at
+    31.6% chief-ray error at the target.  Design willow's crossed pair sits at
     DISZ 0.0, so it could never expose it.
 
     ``gap_after`` is also 0.0 for a DGRATING that is the LAST element of the
@@ -410,7 +1465,21 @@ def _collect_diffractives(elements, thicknesses, surfaces_raw, unit_scale,
         d = elements[i]['diffractive']
         theta, ox, oy = _dgrating_frame(
             surfaces_raw, elements[i]['surf_num'], unit_scale, filepath)
-        d['angle_deg'] = float(d['angle_deg'] + theta)
+        if frame_surf is not None:
+            # s1-apertures: express the frame in the RETURNED prescription's
+            # frame, the first lens surface's axis (it differs from the
+            # object's by a source decenter / roll; see object_offset_m)
+            t1, x1, y1 = _dgrating_frame(surfaces_raw, frame_surf,
+                                         unit_scale, filepath, warn=False)
+            c1 = np.cos(np.deg2rad(t1))
+            s1 = np.sin(np.deg2rad(t1))
+            dx, dy = ox - x1, oy - y1
+            theta = theta - t1
+            ox, oy = c1 * dx + s1 * dy, -s1 * dx + c1 * dy
+        # local azimuth + the enclosing z-roll (a +theta roll turns the local
+        # axes counter-clockwise, so local +y lands on global -x at +90 deg),
+        # reported in [0, 360)
+        d['angle_deg'] = float((d['angle_deg'] + theta) % 360.0)
         d['origin'] = (float(d['origin'][0] + ox), float(d['origin'][1] + oy))
         d['surf_num'] = elements[i]['surf_num']
         d['comment'] = elements[i].get('comment', '')
@@ -480,13 +1549,23 @@ def _collect_diffractives(elements, thicknesses, surfaces_raw, unit_scale,
 
 def load_zemax_zmx(filepath: str,
                    surface_range: Optional[Tuple[int, int]] = None,
-                   name: Optional[str] = None) -> Dict[str, Any]:
+                   name: Optional[str] = None, *,
+                   ignore_surface_tilt_decenter: bool = False,
+                   ignore_lens_decenter_tilt: bool = False,
+                   ignore_surface_types: Sequence[str] = ()
+                   ) -> Dict[str, Any]:
     """Parse a Zemax ``.zmx`` text file and return a lens prescription dict.
 
     Reads the surface table from a Zemax sequential lens file and builds a
     prescription dict compatible with :func:`apply_real_lens`.  Handles
     standard spherical surfaces, even-aspheric surfaces (EVENASPH), and
-    Forbes Q-type freeforms (QBFS / QCON, v4.15.1+).  Q-type surfaces
+    Forbes Q-type surfaces under the type names QBFS / QCON (v4.15.1+).
+    QBFS / QCON are THIS LIBRARY'S OWN convention (PARM 0 = normalisation
+    radius, PARM n = a_(n-1), DIAM as the fallback radius), not OpticStudio
+    type names -- OpticStudio writes its Q types as QED_TYPE / QFREEFORM,
+    which are refused -- and the decode is not verified against
+    OpticStudio; such surfaces load with one warning and are listed in
+    ``'library_convention_surface_types'``.  Q-type surfaces
     are emitted with the canonical LumenAiry freeform keys
     ``freeform_type``, ``q_bfs_coeffs`` / ``q_con_coeffs`` and
     ``r_max`` -- consult :func:`surface_sag_q_bfs` /
@@ -503,13 +1582,178 @@ def load_zemax_zmx(filepath: str,
         between the first and last glass surfaces are automatically detected.
     name : str, optional
         Human-readable label.  If *None*, derived from the filename.
+    ignore_surface_tilt_decenter : bool, default False
+        Per-surface tilt / decenter (OpticStudio's Tilt/Decenter tab).
+        OpticStudio 2023 writes the before-surface record as ``SCBD 1 ...``
+        and the AFTER-surface record as ``SCBD 2 ...`` (an ``SCAD`` line is
+        read as an after-surface record too).  The transverse part -- a roll
+        about z and a decenter -- is implemented: it is folded into the
+        DGRATING azimuth / origin and judged by the lens-axis check (see
+        ``ignore_lens_decenter_tilt``).  A record the loader cannot carry (a
+        tilt about x / y, an undecoded flag, an after-surface record that
+        combines a roll with a decenter, a record on a COORDBRK row, an
+        unexpected layout) raises ``NotImplementedError`` naming the surface,
+        the position (before / after) and the record.  ``True`` imports the
+        file as if ALL non-zero per-surface records were absent (surfaces
+        untilted and undecentred, the historical behaviour), warns, and lists
+        them under ``'ignored_tilt_decenter_records'``.  All-zero records are
+        accepted either way.
+    ignore_lens_decenter_tilt : bool, default False
+        The flat prescription (``'surfaces'`` / ``'thicknesses'`` /
+        ``'elements'``) places every lens surface centred and untilted on one
+        axis.  A file whose COORDBRK decenters / tilts (or per-surface
+        decenters) put a lens surface off that axis -- not undone before it,
+        in the frame unfolded at each mirror -- raises
+        ``NotImplementedError`` naming the surfaces, their offsets and the
+        records that moved them (review finding A-5: such a geometry used to
+        be dropped with no warning).  Refused: a lens surface off the FIRST
+        lens surface's axis (a decenter / tilt between powered surfaces, or
+        one undone after some of them), and a tilt of the whole lens from the
+        object (alone or with a decenter).  NOT refused: rolls about z,
+        proper mirror folds, and a pure transverse decenter between the
+        object and the first lens surface that is never undone -- an
+        off-axis SOURCE: the prescription returned is centred on the lens
+        and the offset is returned as ``'object_offset_m'`` (warned once).
+        ``True`` imports the centred flat prescription in the refused cases,
+        warns, and lists the surfaces off the OBJECT's axis under
+        ``'ignored_lens_decenter_tilt'``; the COORDBRK geometry stays in
+        ``'coord_breaks'``.  It also accepts a STOP that lies on the source
+        side of a source decenter inside the surface window (refused
+        otherwise: as a lens-only surface it would be applied centred on the
+        lens axis).
+    ignore_surface_types : sequence of str, default ()
+        A surface INSIDE the imported window whose TYPE this loader imports
+        without its optical effect (BINARY_2 / BINARY_1 phase, PARAXIAL /
+        PARAX_XY focal lengths, TOROIDAL / BICONICX second radius, the
+        QED_TYPE Q-type asphere, GRINSUR1 gradient index, USERSURF, and any
+        type not in the fully-imported list STANDARD / EVENASPH / COORDBRK /
+        DGRATING or the library-convention QBFS / QCON) raises
+        ``NotImplementedError`` naming the surface, the type, what is lost
+        and this keyword.  Naming the type here (e.g.
+        ``ignore_surface_types=['BINARY_2']``) imports such surfaces as their
+        base conic, lists each one, with the PARM / XDAT rows that were NOT
+        read, under ``'ignored_surface_types'``, and marks the surface itself
+        (element and lens-only surface) with ``'ignored_surface_type'``: the
+        TYPE name.  The automatic window (no ``surface_range``) works from a
+        list of types known to be INERT between equal media: STANDARD,
+        COORDBRK and the pure-sag types measured inert in air against
+        OpticStudio (EVENASPH, ODDASPHE, IRREGULA, QED_TYPE, ... -- see
+        ``_ZEMAX_INERT_IN_AIR_MEASURED_MM``).  A surface in air on both
+        sides, in front of or behind the glass, is left out with only the
+        window warning when its type is on that list (DGRATING keeps its own
+        handling).  Known limit: an inert-listed sag type in air that carries
+        extra PARM / XDAT rows loads with the window warning naming it -- a
+        phase hidden in such rows of a hand-edited file cannot be caught by a
+        type rule.  EVERY other type name, known or unknown, counts as acting
+        in air -- the window extends to it and it is refused as above.  A
+        surface with glass on one side is inside the glass span and always
+        falls under the rule above.  One exception, made by the coordinator
+        pending the user's answer on what those surfaces do: a user-defined
+        DLL surface (USERSURF; the us_gskew surfaces of designs birch / larch)
+        outside the glass span is left out with the window warning -- its
+        effect is unknown to the loader.
 
     Returns
     -------
     result : dict
         ``'name'`` : str -- human-readable label
 
-        ``'aperture_diameter'`` : float -- clear aperture [m]
+        ``'aperture_diameter'`` : float -- clear aperture [m], a DIAMETER:
+        2 x the stop surface's DIAM, or 2 x the largest DIAM in the window
+        when the window holds no STOP (compatibility key; see ``'stop'``)
+
+        ``'stop'`` : dict or None -- the file's STOP, kept even when the
+        surface window excludes it: ``{'surf_num'`` (Zemax surface number),
+        ``'declared_surf_num'`` (where the file put the flag; differs when a
+        STOP on a COORDBRK was moved to the next optical surface),
+        ``'in_window'``, ``'diam_radius_m'`` (the stop surface's DIAM, a
+        RADIUS), ``'clear_aperture_radius_m'`` (its CLAP outer radius, or
+        ``None``), ``'element_index'`` (into ``'elements'``, ``None`` outside
+        the window), ``'lens_index'`` (into ``'surfaces'``; equals
+        ``'stop_index'``), ``'on_mirror'``, ``'centre_m'`` (where the stop is
+        centred, (x, y) [m]) and ``'centre_frame'`` (``'lens axis of the
+        returned prescription'``)``}``.  A stop on the source side of a
+        source decenter is centred on the source: design cedar's STOP (SURF 1,
+        in front of the COORDBRK that shifts the lens +0.6 mm in y) has
+        ``centre_m == (0.0, -0.0006)``.  ``None`` when the file has no STOP.
+
+        ``'object_offset_m'`` : tuple or None -- the object's (x, y) [m]
+        relative to the lens axis, in the frame of the returned prescription
+        (which is centred on the lens): launch the source there.  ``(0.0,
+        0.0)`` for a coaxial file.  Sign by example, measured with ZOS-API:
+        design cedar shifts everything after its object by +0.6 mm in y
+        (COORDBRK decenter y 0.6 on SURF 2), and its on-axis chief ray
+        crosses the first lens surface at y = -0.6 mm, so
+        ``object_offset_m == (0.0, -0.0006)``.  ``None`` when a refused
+        geometry was imported with ``ignore_lens_decenter_tilt=True``.
+        DGRATING ``angle_deg`` / ``origin`` are given in the same frame.
+        ONE DISPLACEMENT, TWO DESCRIPTIONS: the COORDBRK (or per-surface
+        record) that makes the offset stays in ``'coord_breaks'`` (or
+        ``'surface_tilt_decenter'``) and is marked ``'expressed_by':
+        ('object_offset_m', ...)`` -- apply ``object_offset_m`` OR that
+        coordinate break, never both (both together put the source twice as
+        far off: -1.2 mm instead of -0.6 mm at design cedar's first lens).  The
+        STOP block's ``centre_m`` of a source-side stop is the same
+        displacement again.  Only a displacement with nothing powered
+        between the object and it is a source offset; one in front of a
+        window that starts after a powered surface is refused (loading group
+        by group does not turn a lens-to-lens decenter into a source offset).
+        For a multi-configuration file the offset is that of the saved
+        configuration (``configurations['current_config']``); the warning
+        says so, and ``configurations['object_offset_m_by_config']`` has
+        it per configuration.
+
+        ``'frame_roll_deg'`` : float or None -- the roll of the returned
+        frame from the object's frame [deg], counter-clockwise positive: the
+        returned x axis is the object's x axis turned by this angle about z.
+        By example, checked against OpticStudio: a COORDBRK roll +30 deg
+        with decenter x +0.2 mm in front of the first lens gives
+        ``frame_roll_deg == 30`` and ``object_offset_m == (-0.1732, +0.1)``
+        mm (the object at (-0.2, 0) mm in the object frame, turned by -30
+        deg into the returned one).  ``0.0`` without a roll; ``None`` when a
+        refused geometry was ignored.  A source array's orientation must be
+        turned into this frame.
+
+        ``'surface_apertures'`` : list -- every surface of the FILE with a
+        surface-aperture record (CLAP / OBSC / SQAP / SQOB / ELAP / ELOB /
+        FLAP / OBDC, or an undecoded one), in or out of the window:
+        ``{'surf_num', 'in_window', 'raw'`` (the record lines),
+        ``'unparsed_records'`` (lines that could not be decoded; warned)``}``
+        plus the decoded per-surface keys below.  Empty when there are none.
+        Per-surface keys (on ``'elements'`` and on ``'surfaces'``, present
+        only when the file carries the record; metres): CLAP ->
+        ``clear_aperture_min_radius_m`` / ``clear_aperture_radius_m``; OBSC
+        -> ``obscuration_min_radius_m`` / ``obscuration_radius_m``; SQAP ->
+        ``rectangular_aperture_half_width_x_m`` / ``..._y_m``; SQOB ->
+        ``rectangular_obscuration_half_width_x_m`` / ``..._y_m``; ELAP ->
+        ``elliptical_aperture_half_width_x_m`` / ``..._y_m``; ELOB ->
+        ``elliptical_obscuration_half_width_x_m`` / ``..._y_m``; FLAP ->
+        ``floating_aperture_radius_m``; OBDC -> ``aperture_decenter_x_m`` /
+        ``aperture_decenter_y_m``; the pickup field -> ``aperture_pickup_surf``
+        (a Zemax surface number); MEMA -> ``mechanical_radius_m``.  No engine
+        applies them yet (s1-apertures step 3); ``semi_diameter`` is still the
+        DIAM.
+
+        ``'surface_tilt_decenter'`` : list -- every per-surface tilt /
+        decenter record of the file, ``{'surf_num', 'record', 'position'
+        ('before' / 'after'), 'order', 'raw', 'decenter_x_m', 'decenter_y_m',
+        'tilt_x_deg', 'tilt_y_deg', 'tilt_z_deg', 'status'}`` with
+        ``'status'`` ``'applied'`` / ``'zero'`` / ``'ignored'``.  NOT in
+        ``'coord_breaks'`` (whose consumers place entries by surface number in
+        ways that disagree for an entry sharing a surface's number).
+
+        ``'ignored_tilt_decenter_records'`` : list -- per-surface tilt /
+        decenter records ignored on request (see
+        ``ignore_surface_tilt_decenter``); each ``{'surf_num', 'record'
+        ('SCBD' / 'SCAD'), 'position', 'order', 'raw', 'decenter_x_m',
+        'decenter_y_m', 'tilt_x_deg', 'tilt_y_deg', 'tilt_z_deg'}``.  Empty
+        when there were none.
+
+        ``'ignored_lens_decenter_tilt'`` : list -- lens surfaces off the flat
+        axis, imported centred on request (see ``ignore_lens_decenter_tilt``):
+        ``{'surf_num', 'offset_x_m', 'offset_y_m'`` (vertex offset in the
+        unfolded frame), ``'tilt_deg'`` (axis tilt; ``None`` for a mirror,
+        whose tilt is its fold), ``'sources'}``.  Empty when there were none.
 
         ``'surfaces'`` : list -- refracting surfaces only (for ``apply_real_lens``)
 
@@ -523,8 +1767,10 @@ def load_zemax_zmx(filepath: str,
         ``'diffractives'`` : list -- imported ``DGRATING`` surfaces (v5.32,
         niche D4); empty when the file has none.  Each entry is a ready-made
         DOE spec: ``period`` [m, positive], ``order`` (the Zemax design
-        diffraction order, PARM 2), ``angle_deg`` (grating-vector azimuth with
-        every enclosing ``COORDBRK`` z-roll folded in), ``origin`` [m],
+        diffraction order, PARM 2), ``angle_deg`` (grating-vector azimuth in
+        [0, 360) with every enclosing ``COORDBRK`` z-roll folded in; Zemax
+        rules the lines parallel to local x, so an unrolled grating with
+        positive lines/um has azimuth 90 and fans along y), ``origin`` [m],
         ``lines_per_um`` (signed, as the file carries it), ``surf_num``,
         ``comment``, ``semi_diameter``, plus the axial gaps to the
         neighbouring optical elements, ``gap_before`` / ``gap_after`` [m]
@@ -553,9 +1799,107 @@ def load_zemax_zmx(filepath: str,
         not been confirmed against an OpticStudio-written file (VERIFY-A10 V6
         measured an earlier named decode assigning the same configuration
         number to all three rows of a three-configuration fixture).  Do not
-        build on it; read ``raw``.  Only the BASE lens-data-editor state is
+        build on it; read ``raw``.  The OpticStudio 2022+ layout -- one
+        column-0 row per operand and configuration, named after the operand
+        (``PRAM 10 2 -4 ...``) -- is captured too (review finding A-6), as
+        ``{'raw', 'operand', 'layout': 'named', 'index'`` (surface / wave /
+        field number), ``'config'``, ``'value'``, ``'fields_provisional'}``;
+        ``index`` / ``config`` / ``value`` are checked on the design-larch
+        file (its PRAM 10 / 12 rows hold the grating orders of
+        configurations 1 and 2).  Only the BASE lens-data-editor state is
         imported either way, and the loader warns when this key is not
-        ``None``.
+        ``None``.  ``'object_offset_m_by_config'``: ``{config: (x, y) or
+        None}``, the object offset of every configuration, recomputed from
+        the named ``PRAM`` rows that drive a COORDBRK PARM (``index`` = the
+        surface, ``fields_provisional[1]`` = the PARM number, ``value`` = the
+        PARM value in lens units / degrees; e.g. design cedar's ``PRAM 2 c v 0
+        2 ...`` rows set COORDBRK 2's decenter y to 0 / +0.2 / -0.4 / +0.6 mm,
+        giving offsets (0, 0) / (0, -0.2) / (0, +0.4) / (0, -0.6) mm, which
+        OpticStudio confirms); ``None`` per refused configuration, and the
+        key is ``None`` when no such row exists.  Only PRAM rows on COORDBRK
+        rows are applied.
+
+        ``'object_distance'`` : float -- the LEGACY launch plane [m]: the
+        distance in front of the first lens surface from which the legacy
+        consumers (the canonical / HF polynomial fits, HFPI, the subaperture
+        propagator) launch their source; ``plot_lens_layout`` reads the
+        conjugate keys below when present.  It is NOT the
+        object conjugate and is never ``inf``.  For a FINITE object: the
+        thicknesses from the STOP when it lies at or before the first lens
+        surface (the TX-plane convention; design cedar: 81.43 mm from its STOP
+        on SURF 1), else from SURF 0 (designs willow / birch / larch, stop behind
+        the first lens: 47.906 / 47.804 / 47.804 mm).  For an object at
+        INFINITY: exactly the pre-s1-apertures value -- 0 with the stop
+        behind the first lens (the source plane on the first surface), the
+        stop-to-lens distance with the stop in front of it.
+
+        ``'object_to_first_vertex_m'`` : float -- the TRUE object conjugate
+        [m]: the sum of every thickness from SURF 0 to the first lens
+        surface (coordinate breaks included), i.e. the object to first-vertex
+        distance along a straight axis; ``inf`` for an object at infinity.
+        Examples: design cedar, object 4 mm in front of its STOP -> 85.43 mm
+        (``object_distance`` 81.43 mm); an object at INFINITY -> ``inf``
+        wherever the stop is (``object_distance`` 0 or the stop distance).
+        ``eval_image_plane_wfe`` and ``field_of_view`` take the conjugate
+        from this key and ``object_at_infinity`` when they are present.  To
+        study another conjugate on a loaded prescription, edit THESE (or
+        remove both to fall back to ``object_distance``, as for a
+        prescription built by hand); editing ``object_distance`` instead is
+        REFUSED by those two functions, never silently ignored.  The two
+        keys must agree: to try a finite conjugate on an infinite-object
+        file, set ``object_at_infinity`` False AND
+        ``object_to_first_vertex_m`` to the distance -- one without the
+        other is refused.
+
+        ``'object_at_infinity'`` : bool -- SURF 0's DISZ is INFINITY, for
+        every file, wherever the stop is.
+
+        ``object_to_first_vertex_m``, ``object_at_infinity``,
+        ``object_distance_as_loaded`` and ``object_offset_m`` describe the
+        prescription AS LOADED: a caller who cuts or reorders its surfaces
+        (e.g. keeps only the relay after a DOE) must remove or recompute
+        them.  The consumers notice when they are not:
+
+        ``'as_loaded_surfaces'`` : dict -- which surface list those keys
+        describe: ``{'n_surfaces', 'first': {'radius', 'conic',
+        'glass_after'}, 'last': {'radius', 'conic', 'glass_before'}}`` of
+        ``'surfaces'`` as returned.  The object keys describe the object side
+        only, so the check compares the FIRST surface (radius, conic, the
+        medium behind it): a prescription still carrying the object keys
+        whose first surface no longer matches (a front cut, a reorder or
+        reversal, an element added in front) is stale --
+        ``eval_image_plane_wfe`` and ``field_of_view`` refuse, and
+        ``plot_lens_layout`` draws no object plane and warns.  A copy that
+        keeps the front of the system (a tail cut, a middle group removed)
+        is not stale.  The count and the last surface are recorded but not
+        checked.  One contrived way defeats it: a front cut whose new first
+        surface is made to match the old one (same radius, conic and glass
+        behind it); likewise a symmetric system reversed, and an exact copy
+        of the first element put in front of it (not flagged: the first
+        surface, and the object distance to it, are unchanged).
+        ``scale_prescription`` scales its radii with the surfaces'; the
+        library's save / load and ``normalize_prescription`` keep it.
+
+        ``'ignored_surface_types'`` : list -- one entry per surface of a type
+        named in ``ignore_surface_types``, imported as its base conic:
+        ``{'surf_num', 'type', 'type_args', 'lost', 'unread': {'PARM': n,
+        'XDAT': n}}`` -- the PARM rows with a value and the XDAT rows that
+        were NOT read (the conic is not the whole surface).  Empty otherwise.
+        Each such surface also carries ``'ignored_surface_type'`` (the TYPE
+        name) on its element and its lens-only surface entry.
+
+        ``'library_convention_surface_types'`` : list -- ``{'surf_num',
+        'type'}`` per QBFS / QCON surface in the window: decoded by this
+        library's own Forbes Q convention, not an OpticStudio type name and
+        not verified against OpticStudio (warned once per load).  Empty
+        otherwise.
+
+        ``'object_distance_as_loaded'`` : float -- the ``object_distance``
+        returned together with the conjugate keys.  ``eval_image_plane_wfe``
+        / ``field_of_view`` compare ``object_distance`` with it exactly and
+        refuse when it was changed after loading.  ``scale_prescription``
+        scales it (and ``object_to_first_vertex_m``) together with
+        ``object_distance``; the library's save / load keeps it.
 
     Notes
     -----
@@ -668,6 +2012,17 @@ def load_zemax_zmx(filepath: str,
 
         keyword = tokens[0]
 
+        # A-6: after ``MNUM``, OpticStudio 2022+ writes one column-0 row per
+        # operand and configuration, named after the operand (``PRAM 10 2 -4
+        # ...``).  Capture it, and keep it away from the surface dispatch: a
+        # row named after a surface keyword (``CONI``) used to overwrite the
+        # last surface's conic.
+        if mnum_header is not None:
+            _named = _named_mce_row(line, tokens)
+            if _named is not None:
+                mcon_rows.append(_named)
+                continue
+
         # Wrap the per-line keyword dispatch so a malformed or truncated line
         # (e.g. a bare '  CURV' from a partial file copy) raises a clear
         # ValueError naming the file, line number, and offending text instead
@@ -695,8 +2050,18 @@ def load_zemax_zmx(filepath: str,
                 if keyword == 'TYPE':
                     stype = tokens[1] if len(tokens) > 1 else 'STANDARD'
                     current_surf['type'] = stype
+                    if len(tokens) > 2:
+                        # e.g. ``TYPE USERSURF us_gskew.dll``
+                        current_surf['type_args'] = ' '.join(tokens[2:])
                     if stype == 'COORDBRK':
                         current_surf['is_coordbrk'] = True
+
+                elif keyword == 'XDAT':
+                    # extra-data rows (BINARY_2 phase coefficients, ...): not
+                    # decoded by this loader; counted so an ignored surface
+                    # type can say what was not read.
+                    current_surf['xdat_rows'] = (
+                        current_surf.get('xdat_rows', 0) + 1)
 
                 elif keyword == 'STOP':
                     current_surf['is_stop'] = True
@@ -749,6 +2114,19 @@ def load_zemax_zmx(filepath: str,
                 elif keyword == 'COMM':
                     current_surf['comment'] = stripped[5:].strip().strip('"')
 
+                elif keyword in _TILT_DECENTER_RECORDS:
+                    current_surf.setdefault('tilt_decenter_records', []).append(
+                        _tilt_decenter_record(keyword, tokens, stripped,
+                                              unit_scale))
+
+                elif (keyword in _APERTURE_RECORDS or keyword == 'MEMA'
+                      or keyword in _APERTURE_UNDECODED):
+                    # Surface apertures + mechanical semi-diameter: kept, not
+                    # dropped (s1-apertures step 1).  Never raises: a line
+                    # that does not decode is listed and warned about.
+                    _parse_aperture_record(current_surf, keyword, tokens,
+                                           stripped)
+
             if keyword == 'MNUM':
                 # I7: ``MNUM n_configs current_config``.
                 mnum_header = tuple(tokens[1:3])
@@ -785,9 +2163,18 @@ def load_zemax_zmx(filepath: str,
     if current_surf is not None:
         surfaces_raw.append(current_surf)
 
+    # Per-surface tilt / decenter (SCBD / SCAD): the transverse part is
+    # carried; anything else is refused unless the caller opted out (then
+    # every non-zero record is listed and ignored).
+    ignored_tilt_decenter, tilt_decenter_listed = (
+        _check_tilt_decenter_records(
+            surfaces_raw, filepath, ignore_surface_tilt_decenter))
+
     # ------------------------------------------------------------------
     # Filter out coordinate breaks (non-optical surfaces)
     # ------------------------------------------------------------------
+    _declared_stop = next((s['surf_num'] for s in surfaces_raw
+                           if s['is_stop']), None)
     _reassign_stop_off_coordbrk(surfaces_raw, filepath)
     optical_surfaces = [s for s in surfaces_raw if not s['is_coordbrk']]
 
@@ -830,7 +2217,7 @@ def load_zemax_zmx(filepath: str,
         # ``_collect_diffractives`` ever runs, leaving ``'diffractives'``
         # EMPTY for two perfectly ordinary DOE layouts (a fan-out behind a
         # collimator; a fan-out at the output, behind the last glass).
-        # Design 121 does not show it because both its DGRATINGs sit
+        # Design willow does not show it because both its DGRATINGs sit
         # between glass surfaces.
         # I2: air-to-air POWERED types (PARAXIAL / ABCD / phase surfaces) join
         # the predicate for exactly the reason DGRATING did -- otherwise they
@@ -838,13 +2225,14 @@ def load_zemax_zmx(filepath: str,
         active = [s for s in optical_surfaces
                   if s['glass'] is not None or s['is_mirror']
                   or _raw_surface_is_dgrating(s)
-                  or _raw_surface_is_air_powered(s)]
+                  or _zmx_surface_acts_in_air(s)]
         if not active:
             raise ValueError(
                 f"No glass/mirror/diffractive/powered surfaces found in "
                 f"{filepath} (looked for: a GLAS row, a mirror, a DGRATING "
-                f"with PARM 1, or an air-to-air powered SURFTYPE "
-                f"{sorted(_ZEMAX_AIR_POWERED_TYPES)}).")
+                f"with PARM 1, or an air-to-air surface of a TYPE not known "
+                f"to be inert in air)"
+                + _undecoded_types_note(optical_surfaces) + ".")
         s_first = active[0]['surf_num']
         # Only extend the range by +1 when the last active surface is
         # refractive glass (the +1 exists to capture that glass's EXIT
@@ -889,7 +2277,8 @@ def load_zemax_zmx(filepath: str,
     # drops silently is the failure mode this finding is about, and the
     # predicate above cannot know every OpticStudio SURFTYPE.
     _warn_window_excluded_powered(optical_surfaces, lens_surfaces,
-                                  s_first, s_last, filepath)
+                                  s_first, s_last, filepath,
+                                  stop_reported=True)
 
     # A single terminal mirror is a legitimate one-element system
     # (elements-only prescription for apply_mirror); the >= 2 requirement
@@ -899,7 +2288,8 @@ def load_zemax_zmx(filepath: str,
             len(lens_surfaces) == 1 and lens_surfaces[0]['is_mirror']):
         raise ValueError(
             f"Need at least 2 surfaces, got {len(lens_surfaces)} "
-            f"in range ({s_first}, {s_last})")
+            f"in range ({s_first}, {s_last})"
+            + _undecoded_types_note(lens_surfaces))
 
     # ------------------------------------------------------------------
     # Object-space distance
@@ -921,29 +2311,71 @@ def load_zemax_zmx(filepath: str,
     # Convention for ``object_distance``: the sum of DISZ values from
     # the STOP surface (treated as the TX / source plane) up to but not
     # including the first refractive surface of ``lens_surfaces``.  If
-    # no STOP is present, sum from SURF 0 onward.  Non-finite DISZ
-    # values (``INFINITY``) contribute 0 since Zemax uses INFINITY for
-    # collimated-source configurations where the object is at infinity.
-    stop_idx_in_raw = None
-    for _idx, _s in enumerate(surfaces_raw):
-        if _s.get('is_stop'):
-            stop_idx_in_raw = _idx
-            break
-    # Find the index of the first lens surface in surfaces_raw.
-    first_lens_surf_num = lens_surfaces[0]['surf_num']
-    first_lens_idx_in_raw = next(
-        (_idx for _idx, _s in enumerate(surfaces_raw)
-         if _s['surf_num'] == first_lens_surf_num),
-        None)
-    obj_distance = 0.0
-    if first_lens_idx_in_raw is not None:
-        _start = stop_idx_in_raw if stop_idx_in_raw is not None else 0
-        if _start < first_lens_idx_in_raw:
-            for _idx in range(_start, first_lens_idx_in_raw):
-                _t = surfaces_raw[_idx].get('thickness', 0.0)
-                if np.isfinite(_t):
-                    obj_distance += _t
-    obj_distance *= unit_scale
+    # no STOP is present -- or, for a FINITE object, it lies AFTER the first
+    # lens surface (s1-apertures item f; design larch's stop is S9, its first
+    # lens S4) -- sum from SURF 0 onward.  Non-finite DISZ values
+    # (``INFINITY``) contribute 0, and for an object at infinity the old rule
+    # is kept exactly (review round 2, C1): ``object_distance`` is the LEGACY
+    # launch plane and never inf; the true conjugate is the separate
+    # ``object_to_first_vertex_m`` (inf for an object at infinity) together
+    # with ``object_at_infinity``.
+    object_to_first_vertex_m = _object_to_first_vertex(
+        surfaces_raw, lens_surfaces[0]['surf_num']) * unit_scale
+    obj_distance = _object_distance(
+        surfaces_raw, lens_surfaces[0]['surf_num']) * unit_scale
+
+    # ------------------------------------------------------------------
+    # Lens surfaces off the flat axis (A-5), surface apertures, STOP block
+    # ------------------------------------------------------------------
+    _kept = {ls['surf_num'] for ls in lens_surfaces}
+    _stop_sn = next((s['surf_num'] for s in surfaces_raw if s['is_stop']),
+                    None)
+    _axis = _check_lens_axis(surfaces_raw, _kept, unit_scale, filepath,
+                             ignore_lens_decenter_tilt, _stop_sn)
+    ignored_lens_decenter_tilt = _axis['ignored']
+    object_offset_m = _axis['object_offset_m']
+    frame_roll_deg = _axis['frame_roll_deg']
+    _stop_centre = _axis['stop_centre']
+    _frame_surf = _axis['frame_surf']
+    # A STOP centred off the lens axis of the returned prescription (design
+    # cedar: STOP on SURF 1, in front of the COORDBRK that decenters the lens;
+    # or a stop behind a decenter that follows the lens).  Inside the window
+    # it would become a lens-only surface with stop_index set, and
+    # apply_real_lens would apply it centred on the axis -- refuse that
+    # rather than centre it silently.
+    if (_stop_sn is not None and _stop_sn in _kept and _stop_centre
+            and _stop_centre != (0.0, 0.0)):
+        _src_side = _frame_surf is not None and _stop_sn < _frame_surf
+        _why = ("it lies in front of the first lens surface, on the source "
+                "side of the decenter that separates the source from the "
+                "lens, so it is centred on the source"
+                if _src_side else
+                "it lies behind a decenter / tilt that follows the lens, so "
+                "it is centred off the lens axis")
+        _msg = (
+            f"{filepath}: the STOP on SURF {_stop_sn} is centred at "
+            f"({_stop_centre[0] * 1e3:+.6f}, {_stop_centre[1] * 1e3:+.6f}) mm "
+            f"from the lens axis of the returned prescription ({_why}), but "
+            f"inside the surface window it becomes a lens-only surface with "
+            f"stop_index set, and apply_real_lens applies such a stop centred "
+            f"on the lens axis.  Start the window at the first lens surface "
+            f"(surface_range) so the stop stays in prescription['stop'] with "
+            f"its centre"
+            + ("; or, if the source decenter will be REMOVED downstream (a "
+               "runner that masks the coordinate break and simulates the "
+               "source on axis), the stop is then centred on the lens axis "
+               "for that simulation: pass ignore_lens_decenter_tilt=True"
+               if _src_side else
+               "; or pass ignore_lens_decenter_tilt=True to import it "
+               "centred anyway")
+            + ".  Note that ignore_lens_decenter_tilt=True also switches off "
+              "the lens-to-lens decenter / tilt check for the WHOLE window.")
+        if not ignore_lens_decenter_tilt:
+            raise NotImplementedError(_msg)
+        warnings.warn(_msg + "  (IGNORED on request.)", UserWarning,
+                      stacklevel=2)
+    surface_apertures = _collect_surface_apertures(
+        surfaces_raw, _kept, unit_scale, filepath)
 
     # ------------------------------------------------------------------
     # Build glass sequence: track current medium between surfaces
@@ -956,6 +2388,17 @@ def load_zemax_zmx(filepath: str,
             medium_between.append(s['glass'])
         else:
             medium_between.append(None)
+
+    # ------------------------------------------------------------------
+    # Surface types imported without their optical effect (step 2 ruling)
+    # ------------------------------------------------------------------
+    ignored_surface_types, library_convention_surface_types = (
+        _check_surface_types(lens_surfaces, filepath, ignore_surface_types))
+    # per-surface marker on each surface imported under the override (review
+    # point d): the TYPE name, not a length, so it rides unchanged through
+    # scale_prescription and save / load
+    _ignored_type_by_surf = {r['surf_num']: r['type']
+                             for r in ignored_surface_types}
 
     # ------------------------------------------------------------------
     # Build the output element list
@@ -1066,8 +2509,9 @@ def load_zemax_zmx(filepath: str,
                 (s.get('aspheric_params') or {}).items() if pn >= 1}
             warnings.warn(
                 f"Zemax surface {s['surf_num']} has unsupported SURFTYPE "
-                f"'{stype_u}' (supported: STANDARD, EVENASPH, QBFS, QCON, "
-                f"COORDBRK). Importing it as a plain conic "
+                f"'{stype_u}' (decoded: STANDARD, EVENASPH, COORDBRK, "
+                f"DGRATING; QBFS / QCON by this library's own convention). "
+                f"Importing it as a plain conic "
                 f"(curvature + conic only)"
                 + (f"; its PARM table {_dropped_parms} was DROPPED, not "
                    f"interpreted as aspheric coefficients"
@@ -1104,7 +2548,7 @@ def load_zemax_zmx(filepath: str,
             # -- via the unit_scale**(power-1) rescale -- inflates each
             # value by unit_scale**2 = 1e6, turning a ~few-um asphere into
             # a ~tens-of-um monster on the wrong order.  Measured on the
-            # poc1-19/20 designs: +2.8 mm image defocus, smeared spots.
+            # proto-19/20 designs: +2.8 mm image defocus, smeared spots.
             #
             # Library canonical form: dict keyed by TOTAL power {2: a1,
             # 4: a2, 6: a3, ...}; consumed by elements.lenses.surface_sag.
@@ -1130,6 +2574,12 @@ def load_zemax_zmx(filepath: str,
         # "flat optical surface" there (nothing in those paths diffracts).
         if dg_data is not None:
             q_extra['diffractive'] = dg_data
+        # s1-apertures: the surface's aperture records + MEMA, in metres
+        # (present only when the file carries them).
+        q_extra.update(_aperture_keys_m(s, unit_scale))
+        if s['surf_num'] in _ignored_type_by_surf:
+            q_extra['ignored_surface_type'] = (
+                _ignored_type_by_surf[s['surf_num']])
 
         if s['is_mirror']:
             elements.append({
@@ -1268,6 +2718,13 @@ def load_zemax_zmx(filepath: str,
             'is_stop': bool(e.get('is_stop', False)),
             'semi_diameter': e.get('semi_diameter'),
         }
+        # s1-apertures: the aperture keys ride on the lens-only surfaces too
+        # (nothing reads them yet; the engines are a later step).
+        for _akey in _APERTURE_KEYS:
+            if _akey in e:
+                ps_entry[_akey] = e[_akey]
+        if 'ignored_surface_type' in e:
+            ps_entry['ignored_surface_type'] = e['ignored_surface_type']
         # Forward Forbes Q-type freeform keys so the lens-only prescription
         # consumed by apply_real_lens_traced / surface_sag_freeform sees
         # the coefficients and r_max; without them a Q-bfs / Q-con SURFTYPE
@@ -1336,7 +2793,7 @@ def load_zemax_zmx(filepath: str,
     #
     # Downstream callers (wave-optics simulations) should iterate this
     # list and apply each break at its z-position in the propagation
-    # chain -- see tx_design_study_sim.py's _apply_coord_break for an
+    # chain -- see lens_design_study_sim.py's _apply_coord_break for an
     # example implementation.
     coord_breaks = []
     for s in surfaces_raw:
@@ -1356,6 +2813,26 @@ def load_zemax_zmx(filepath: str,
                 else 1.0),
         }
         coord_breaks.append(cb)
+    # B1 (s1-apertures review): a frame step in front of the first lens
+    # surface is the SAME displacement that object_offset_m / frame_roll_deg
+    # return; mark it so a consumer applies one or the other, never both.
+    _expressing = {}
+    for _st in _axis['steps']:
+        _keys = tuple(k for k, on in (('object_offset_m', _st['moves']),
+                                      ('frame_roll_deg', _st['roll'])) if on)
+        if _st['kind'] == 'COORDBRK':
+            _expressing[_st['surf_num']] = _keys
+        else:
+            _st['record']['expressed_by'] = _keys
+    for _cb in coord_breaks:
+        if _cb['surf_num'] in _expressing:
+            _cb['expressed_by'] = _expressing[_cb['surf_num']]
+    for _r in tilt_decenter_listed:
+        for _s in surfaces_raw:
+            for _rr in _s.get('tilt_decenter_records', ()):
+                if (_rr['raw'] == _r['raw'] and _rr['surf_num'] == _r['surf_num']
+                        and 'expressed_by' in _rr):
+                    _r['expressed_by'] = _rr['expressed_by']
 
     # ------------------------------------------------------------------
     # Diffractive (DGRATING) surfaces -- niche D4, roadmap P2
@@ -1364,7 +2841,8 @@ def load_zemax_zmx(filepath: str,
     # above; every other key of the returned dict is untouched by this block,
     # so a prescription without a DGRATING is unchanged.
     diffractives = _collect_diffractives(
-        elements, thicknesses, surfaces_raw, unit_scale, filepath)
+        elements, thicknesses, surfaces_raw, unit_scale, filepath,
+        frame_surf=_frame_surf)
 
     # ZX-3: expose the explicit stop index at the top level (index into the
     # lens-only ``surfaces`` list) so consumers that key on 'stop_index'
@@ -1372,6 +2850,61 @@ def load_zemax_zmx(filepath: str,
     # defaulting to surface 0.
     _stop_index = next((i for i, ps in enumerate(prescription_surfaces)
                         if ps.get('is_stop')), None)
+
+    # s1-apertures (a): the STOP block, kept even when the window excludes
+    # the stop surface.  ``stop_index`` / ``aperture_diameter`` above are
+    # unchanged for compatibility.
+    stop_block = None
+    _stop_raw = next((s for s in surfaces_raw if s['is_stop']), None)
+    if _stop_raw is not None:
+        _ssn = _stop_raw['surf_num']
+        _el_idx = next((k for k, e in enumerate(elements)
+                        if e['surf_num'] == _ssn), None)
+        _clap = (_stop_raw.get('aperture') or {}).get(
+            'clear_aperture_radius_m')
+        stop_block = {
+            'surf_num': _ssn,
+            'declared_surf_num': _declared_stop,
+            'in_window': _ssn in _kept,
+            'diam_radius_m': float(_stop_raw['semi_diameter']) * unit_scale,
+            'clear_aperture_radius_m': (None if _clap is None
+                                        else float(_clap) * unit_scale),
+            'element_index': _el_idx,
+            'lens_index': _stop_index if _ssn in _kept else None,
+            'on_mirror': bool(_stop_raw['is_mirror']),
+            # where the stop is centred: (x, y) [m] in the frame of the
+            # returned prescription (the lens axis); non-zero for a stop on
+            # the source side of a source decenter (see object_offset_m)
+            'centre_m': _stop_centre,
+            'centre_frame': 'lens axis of the returned prescription',
+        }
+        _stop_out_text = (
+            f"the STOP on SURF {_ssn} lies outside the imported surface "
+            f"window ({s_first}, {s_last}): stop_index is None and "
+            f"aperture_diameter is {aperture * 1e3:.6g} mm (2 x the largest "
+            f"DIAM in the window), not the stop's "
+            f"{2.0 * stop_block['diam_radius_m'] * 1e3:.6g} mm; it is kept "
+            f"in prescription['stop'] (in_window False, centre_m "
+            f"({(_stop_centre or (0.0, 0.0))[0] * 1e3:+.6f}, "
+            f"{(_stop_centre or (0.0, 0.0))[1] * 1e3:+.6f}) mm)")
+        _fold_stop = (_ssn not in _kept and _frame_surf is not None
+                      and _ssn < _frame_surf
+                      and (object_offset_m not in (None, (0.0, 0.0))
+                           or frame_roll_deg not in (None, 0.0)))
+        if _ssn not in _kept and not _fold_stop:
+            warnings.warn(
+                f"{filepath}: the STOP on SURF {_ssn} lies outside the "
+                f"imported surface window ({s_first}, {s_last}), so it is not "
+                f"part of the returned surfaces: stop_index is None and "
+                f"aperture_diameter is {aperture * 1e3:.6g} mm (2 x the "
+                f"largest DIAM in the window), not the stop's "
+                f"{2.0 * stop_block['diam_radius_m'] * 1e3:.6g} mm.  The stop "
+                f"is kept in prescription['stop'] (in_window False): DIAM "
+                f"radius {stop_block['diam_radius_m'] * 1e3:.6g} mm"
+                + ("" if stop_block['clear_aperture_radius_m'] is None else
+                   f", CLAP radius "
+                   f"{stop_block['clear_aperture_radius_m'] * 1e3:.6g} mm")
+                + ".", UserWarning, stacklevel=2)
 
     # I7: surface the multi-configuration rows this loader now collects, and
     # say out loud that only the base (LDE) state was imported.  Without
@@ -1391,12 +2924,22 @@ def load_zemax_zmx(filepath: str,
                                if mnum_header and len(mnum_header) > 1
                                else None),
             'operands': mcon_rows,
+            # N1: the object offset per configuration, recomputed from the
+            # named PRAM rows that drive a COORDBRK PARM (None when there are
+            # none); see the docstring.
+            'object_offset_m_by_config': (
+                _object_offset_by_config(surfaces_raw, _kept, unit_scale,
+                                         mcon_rows)
+                if object_offset_m is not None else None),
         }
         _ops = sorted({str(r.get('operand', '')) for r in mcon_rows})
+        _n_named = sum(1 for r in mcon_rows if r.get('layout') == 'named')
         warnings.warn(
             f"{filepath}: the file carries Zemax MULTI-CONFIGURATION data "
             f"({_n_cfg if _n_cfg is not None else '?'} configurations, "
-            f"{len(mcon_rows)} MCON operand row(s): {_ops}).  Only the BASE "
+            f"{len(mcon_rows)} operand row(s) "
+            f"({len(mcon_rows) - _n_named} MCON, {_n_named} named): "
+            f"{_ops}).  Only the BASE "
             f"lens-data-editor state was imported -- the other configurations "
             f"are NOT in this prescription.  The raw rows are available under "
             f"prescription['configurations']['operands'] (read the 'raw' "
@@ -1404,6 +2947,60 @@ def load_zemax_zmx(filepath: str,
             f"see the docstring); build the zoom positions explicitly with "
             f"lumenairy.optimize.create_zoom_configs.",
             UserWarning, stacklevel=2)
+
+    # The ONE warning for an off-axis source / a rolled frame (B1, N1, N5 and
+    # the source-side stop outside the window).
+    if object_offset_m not in (None, (0.0, 0.0)) or frame_roll_deg not in (
+            None, 0.0):
+        _cbs_expr = [cb['surf_num'] for cb in coord_breaks
+                     if cb.get('expressed_by')]
+        _recs_expr = [r for r in tilt_decenter_listed
+                      if r.get('expressed_by')]
+        _moved = '; '.join(st['text'] for st in _axis['steps'])
+        _parts = [
+            f"{filepath}: the object (source) sits OFF the lens axis: "
+            f"object_offset_m = ({object_offset_m[0]:+.9g}, "
+            f"{object_offset_m[1]:+.9g}) m, i.e. "
+            f"({object_offset_m[0] * 1e3:+.6f}, "
+            f"{object_offset_m[1] * 1e3:+.6f}) mm in the frame of the "
+            f"returned prescription, which is centred on the lens "
+            f"(moved by: {_moved}).  Launch the source at that offset; the "
+            f"prescription itself needs no change."]
+        if frame_roll_deg not in (None, 0.0):
+            _parts.append(
+                f"That frame is ROLLED from the object's: frame_roll_deg = "
+                f"{frame_roll_deg:+.9g} (the returned x axis is the object's "
+                f"x axis turned by {frame_roll_deg:+.6g} deg about z, "
+                f"counter-clockwise positive); turn a source array's "
+                f"coordinates into it.")
+        if _cbs_expr or _recs_expr:
+            _parts.append(
+                "ONE displacement, two descriptions: "
+                + ', '.join([f"COORDBRK {n}" for n in _cbs_expr]
+                            + [_record_label(r) for r in _recs_expr])
+                + " in prescription"
+                + ("['coord_breaks']" if not _recs_expr else
+                   "['surface_tilt_decenter']" if not _cbs_expr else
+                   "['coord_breaks'] / ['surface_tilt_decenter']")
+                + " (marked 'expressed_by') is the same displacement as "
+                  "object_offset_m"
+                + (" / frame_roll_deg" if frame_roll_deg not in (None, 0.0)
+                   else "")
+                + " -- apply one or the other, never both (both together "
+                  "put the source twice as far off).")
+        _byc = (configurations or {}).get('object_offset_m_by_config')
+        if _byc:
+            _parts.append(
+                f"The displacement is a MULTI-CONFIGURATION operand: this "
+                f"offset belongs to configuration "
+                f"{configurations.get('current_config')} of "
+                f"{configurations.get('n_configs')} (the one the file was "
+                f"saved in); per configuration see "
+                f"prescription['configurations']"
+                f"['object_offset_m_by_config'].")
+        if stop_block is not None and _fold_stop:
+            _parts.append(_stop_out_text[0].upper() + _stop_out_text[1:] + ".")
+        warnings.warn('  '.join(_parts), UserWarning, stacklevel=2)
 
     return {
         'name': name,
@@ -1430,7 +3027,10 @@ def load_zemax_zmx(filepath: str,
         # ``decenter_y_m``, ``tilt_x_deg``, ``tilt_y_deg``,
         # ``tilt_z_deg``, ``order``, ``thickness_m``.  Empty list when
         # the prescription has no COORDBRK surfaces.  Sorted in
-        # .zmx surface order.
+        # .zmx surface order.  An entry in front of the first lens surface
+        # also carries ``expressed_by`` (('object_offset_m', ...)): the SAME
+        # displacement object_offset_m / frame_roll_deg return -- apply one
+        # or the other, never both.
         'coord_breaks': coord_breaks,
         # List of imported DGRATING (diffractive) surfaces, in .zmx surface
         # order; empty when the file has none.  Each entry is a DOE spec
@@ -1439,6 +3039,41 @@ def load_zemax_zmx(filepath: str,
         # above ``_dgrating_surface_data`` for the Zemax conventions and
         # that function's docstring for the keys.
         'diffractives': diffractives,
+        # Per-surface tilt / decenter records (SCBD / SCAD) the caller asked
+        # to ignore; empty when there were none (a non-zero one is otherwise
+        # refused -- see ``_check_tilt_decenter_records``).
+        'ignored_tilt_decenter_records': ignored_tilt_decenter,
+        # s1-apertures step 1: what the file says about the stop, the surface
+        # apertures and the per-surface tilt / decenter, kept (see the
+        # docstring), and the lens surfaces imported centred on request.
+        'stop': stop_block,
+        'surface_apertures': surface_apertures,
+        'surface_tilt_decenter': tilt_decenter_listed,
+        'ignored_lens_decenter_tilt': ignored_lens_decenter_tilt,
+        # the object's (x, y) [m] relative to the lens axis, in the frame of
+        # the returned (centred) prescription; launch the source there
+        'object_offset_m': object_offset_m,
+        # the roll [deg] of that frame from the object's (counter-clockwise
+        # positive: the returned x axis is the object's turned by this angle)
+        'frame_roll_deg': frame_roll_deg,
+        # SURF 0's DISZ is INFINITY (see object_distance)
+        # the TRUE conjugate: object to first lens vertex [m], inf for an
+        # object at infinity (object_distance keeps its legacy meaning)
+        'object_to_first_vertex_m': object_to_first_vertex_m,
+        # the object_distance returned WITH the conjugate keys (exact): the
+        # conjugate consumers refuse when object_distance was edited later
+        'object_distance_as_loaded': obj_distance,
+        # s1-layout R1: WHICH surface list the conjugate / offset keys
+        # describe, so a consumer can tell a sliced / reordered copy
+        'as_loaded_surfaces': _as_loaded_surfaces(prescription_surfaces),
+        # step 2: surfaces of a type the caller chose to ignore
+        # (ignore_surface_types), imported as their base conic -- each with
+        # the rows that were NOT read
+        'ignored_surface_types': ignored_surface_types,
+        'library_convention_surface_types': library_convention_surface_types,
+        'object_at_infinity': bool(np.isinf(
+            surfaces_raw[0].get('thickness', 0.0) or 0.0)) if surfaces_raw
+        else False,
     }
 
 
@@ -1522,7 +3157,7 @@ def load_zemax_prescription_data_txt(filepath: str,
 
     Examples
     --------
-    >>> rx = load_zemax_prescription_data_txt('TXdesign-prescription.txt')
+    >>> rx = load_zemax_prescription_data_txt('lens_design-prescription.txt')
     >>> print(f"Found {len(rx['elements'])} elements")
     >>> print(f"Wavelength: {rx.get('wavelength', 0)*1e9:.0f} nm")
     """
@@ -1800,6 +3435,8 @@ def load_zemax_prescription_data_txt(filepath: str,
     # Sum ``thickness`` values from the STOP surface (treated as the
     # source plane) up to but not including the first refractive
     # surface.  If no STOP is present, sum from SURF 0 onward.
+    # Unchanged by s1-apertures: the .txt loader's values are read by callers
+    # outside the library (its .zmx twin's rule moved; see _object_distance).
     stop_idx_in_raw = None
     for _idx, _s in enumerate(surfaces_raw):
         if _s.get('is_stop'):

@@ -9,7 +9,7 @@ B5b  the fail-before at the OBSERVABLE level: monkeypatch ``_STAG_BLOCK_TOL``
      Jones against ``symmetry=False``.
 
 Run:
-  cd /c/tmp/lum_oopfast && PYTHONPATH=/c/tmp/lum_oopfast OMP_NUM_THREADS=1 \\
+  cd <scratch>/lum_oopfast && PYTHONPATH=<scratch>/lum_oopfast OMP_NUM_THREADS=1 \\
     OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \\
     python validation/probe_pmm2d_staggered_oop_blockeig/b3_residual.py
 """

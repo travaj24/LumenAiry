@@ -38,7 +38,7 @@ view plus the `re_reference` docstring verbatim.
 
 NOT covered: the CuPy/JAX arms of `_exact_tf_2d_xp` / `_tf_phase_to_H` / `_asm_axis` could
 only be desk-checked (no GPU/cupy here); the zarr round trip was not executed; I did not
-reproduce the design-121 fixtures in `validation/repro_traced_carrier_122/` (they need the
+reproduce the design-willow fixtures in `validation/repro_traced_carrier_birch/` (they need the
 untracked `.zmx`/`.npy` assets and hours of runtime) — I built independent fixtures instead;
 `propagate_traced_carrier_chain_multi` was read but not run end-to-end (each chain leg on
 this box costs ~30–90 s, so a K-congruence run was out of budget); the `readout_tile='auto'`

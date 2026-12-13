@@ -3,4 +3,4 @@
   M=6 n=900 e146f4ea1bec712b 12.3s
   M=7 n=1296 440fbcedf6e75df5 34.1s
   M=8 n=1764 0969041c94aa32ad 91.8s
-wrote C:\tmp\vmortar3_operands.npz and v3_operand_hashes_gen.json
+wrote <scratch>\vmortar3_operands.npz and v3_operand_hashes_gen.json

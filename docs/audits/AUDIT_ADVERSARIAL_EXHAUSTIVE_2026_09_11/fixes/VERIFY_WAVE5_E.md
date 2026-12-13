@@ -1,9 +1,9 @@
 # VERIFY-WAVE5-E -- independent adversarial re-verification of Wave-5 item E
 
-Branch `verify/wave5-item-e`, worktree `C:/tmp/lum_ve` at
+Branch `verify/wave5-item-e`, worktree `<scratch>/lum_ve` at
 `fix/wave5-item-e-leftovers` (`e4a3c304`); base `ede07f30`.  PRE trees are my
-own `git archive` extractions -- `C:/tmp/lum_ve_pre` at `ede07f30` (E5) and
-`C:/tmp/lum_ve_b14pre` at `96cb2096` (E4/D2).  The builder's PRE worktrees were
+own `git archive` extractions -- `<scratch>/lum_ve_pre` at `ede07f30` (E5) and
+`<scratch>/lum_ve_b14pre` at `96cb2096` (E4/D2).  The builder's PRE worktrees were
 not used.
 
 Every number below was **re-measured here**, on both builds, on fixtures I
@@ -16,7 +16,7 @@ whether it reproduced.  Probes and per-arm JSON:
 | | Windows | WSL (the CI condition) | third interpreter |
 |---|---|---|---|
 | interpreter | CPython **3.14.6** (MSC v.1944) | CPython **3.12.3** | CPython 3.14.6 (MSC v.1944) |
-| numpy | 2.4.4 | 2.4.6 | **2.4.6**, clean venv `C:/tmp/ve_np246` |
+| numpy | 2.4.4 | 2.4.6 | **2.4.6**, clean venv `<scratch>/ve_np246` |
 | jax | 0.11.0 | 0.11.0 | -- |
 
 `OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1` on the command
@@ -450,7 +450,7 @@ reproduces.  Characterisation is in D2 below.
 
 ## 7. Durability -- the mutation matrix
 
-Every mutation is applied to a **copy** of the tree (`C:/tmp/lum_ve_mut`); the
+Every mutation is applied to a **copy** of the tree (`<scratch>/lum_ve_mut`); the
 verification worktree's `lumenairy/` was never edited
 (`git status --porcelain lumenairy/` empty).  `validation/probe_verify_wave5_e/
 mutate.py` restores every mutable file from the pristine tree before each arm

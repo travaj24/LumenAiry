@@ -5,9 +5,9 @@
 #   sh _run_tests_par.sh win HASWELL PRESCOTT NEHALEM SANDYBRIDGE
 BUILD="$1"; shift
 if [ "$BUILD" = "wsl" ]; then
-  ROOT=/mnt/c/tmp/lum_sliver4; PY=$HOME/lumvenv/bin/python
+  ROOT=<scratch>/lum_sliver4; PY=$HOME/lumvenv/bin/python
 else
-  ROOT=/c/tmp/lum_sliver4; PY=python
+  ROOT=<scratch>/lum_sliver4; PY=python
 fi
 cd "$ROOT" || exit 1
 FILES="tests/unit/test_fix_pmmstack_sliver_walls.py

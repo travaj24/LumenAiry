@@ -1,6 +1,6 @@
 {
  "label": "BASE-WSL",
- "lumenairy_file": "/mnt/c/tmp/vc3_base/lumenairy/__init__.py",
+ "lumenairy_file": "<scratch>/vc3_base/lumenairy/__init__.py",
  "transport_default": "sziklas",
  "python": "3.12.3",
  "numpy": "2.4.6",

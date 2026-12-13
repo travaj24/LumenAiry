@@ -1,9 +1,9 @@
 #!/bin/sh
 # the verifier's mutation matrix against the E1 unit tests + the verifier's
 # decision tests; one log per kind.  chitrap runs the UNMAPPED suites.
-cd /c/tmp/lum_vcurved_e1
+cd <scratch>/lum_vcurved_e1
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
-export PYTHONPATH="C:/tmp/lum_vcurved_e1;C:/tmp/lum_vcurved_e1/validation/probe_pmm2d_curved/verify_e1"
+export PYTHONPATH="<scratch>/lum_vcurved_e1;<scratch>/lum_vcurved_e1/validation/probe_pmm2d_curved/verify_e1"
 OUT=validation/probe_pmm2d_curved/verify_e1/mut_logs
 mkdir -p $OUT
 for k in $*; do

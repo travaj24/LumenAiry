@@ -1,7 +1,7 @@
 # VERIFY-WP-B11c -- independent adversarial re-verification of the Wave-5.3 structural refactors
 
 Branch under test: `refactor/wp-b11c-structure`, HEAD `5268041e`, base `96cb2096`.
-Verification branch: `verify/wp-b11c` in the worktree `C:/tmp/lum_vhyg1`.
+Verification branch: `verify/wp-b11c` in the worktree `<scratch>/lum_vhyg1`.
 I did not write WP-B11c.  Nothing in `lumenairy/` was edited by this verification.
 
 **This is a REFACTOR verification.**  The contract is two things and only two
@@ -38,8 +38,8 @@ no code with `validation/probe_wp_b11c/`.
 
 ## 1. What I measured, and with what
 
-Worktrees: `C:/tmp/lum_vhyg1` (branch `verify/wp-b11c` off `refactor/wp-b11c-structure`)
-and `C:/tmp/lum_vhyg1_pre` (detached at `96cb2096`).  **Neither was used as a
+Worktrees: `<scratch>/lum_vhyg1` (branch `verify/wp-b11c` off `refactor/wp-b11c-structure`)
+and `<scratch>/lum_vhyg1_pre` (detached at `96cb2096`).  **Neither was used as a
 measurement arm.**  Both arms of every bit-identity comparison are
 `git archive` extractions into the scratch directory, so a concurrent edit in
 any checkout on this shared box cannot move a number underneath the

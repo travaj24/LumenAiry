@@ -1,6 +1,6 @@
 {
- "tree": "/mnt/c/tmp/vc3b_one",
- "lumenairy": "/mnt/c/tmp/vc3b_one/lumenairy/__init__.py",
+ "tree": "<scratch>/vc3b_one",
+ "lumenairy": "<scratch>/vc3b_one/lumenairy/__init__.py",
  "python": "3.12.3",
  "numpy": "2.4.6",
  "default_transport": "collins",

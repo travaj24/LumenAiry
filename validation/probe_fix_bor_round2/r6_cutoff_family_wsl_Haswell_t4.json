@@ -22,7 +22,7 @@
   "python": "3.12.3",
   "requested_coretype": "HASWELL",
   "threads": 4,
-  "tree": "/mnt/c/tmp/lum_bor2/lumenairy/__init__.py",
+  "tree": "<scratch>/lum_bor2/lumenairy/__init__.py",
   "version": "5.44.0"
  },
  "counts_single_per_m": false,

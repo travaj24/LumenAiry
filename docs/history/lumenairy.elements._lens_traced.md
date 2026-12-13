@@ -1,7 +1,7 @@
 <!-- lumenairy-history-doc
 module: lumenairy/elements/_lens_traced.py
-ast_sha256: 3047c97c1bc9ce8191e05d7c2018048d762ac948a2fd2cb96e892cba7e2dd67a
-token_sha256: fa1ffe5449d4af5b7f9fa4bc4583a8d29dd2ae8ccb96ffeb5d1f44dad41187cb
+ast_sha256: 13c50d50f4e85a67f65a6db47cabd2816501b3b3b81242d6a850f3ed3be247e6
+token_sha256: 2d2214f7ed9b3916bc73e058815f9e9005a4b6425928a84584c6023543720e7a
 pre_relocation_lines: 14898
 recorded_by: WP-A17 SWEEP-4 (audit AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11, finding P2-4 / sec. 14 V6)
 checker: tests/unit/test_audit2609_a17_history_relocation.py
@@ -18,7 +18,77 @@ re_recorded: 2026-09-15 -- merge of verify/wp-b13 into wave5/audit-leftovers: th
 re_recorded: 2026-09-19 -- WP-B13 follow-ups D2/D3/D4: _shutdown_pool_bounded drops its executor from _ABANDONED_POOLS when the teardown returns (census, not ledger, with the expiry boundary ordered); _get_persistent_worker_pool's idle-worker footprint re-measured in the state the ceiling rule leaves behind; _POOL_INFLIGHT documented as a DISPATCH count
 re_recorded: 2026-09-19 -- VERIFY-WP-B13-FOLLOWUPS round 2: VD2 -- _shutdown_pool_bounded's helper removes its _ABANDONED_POOLS entry only when its own caller added it (a caller-set 'added' flag under _ABANDONED_POOLS_LOCK), so a bounded teardown that completes inside its bound can no longer drop an entry _abandon_pool's reaper is still outstanding on (6/6 -> 0/6 by construction, both builds).  The publish-before-lock ordering is unchanged.  VD5 (docstring only) -- _get_persistent_worker_pool no longer calls the never-served worker 'the SURPLUS of a pool wider than the clamp': ProcessPoolExecutor spawns lazily (0 processes after construction, 4 after a 4-chunk dispatch, both builds), so that column prices a worker the labelling step created; the served figure is restated as the measured range over two independent measurements.
 re_recorded: 2026-09-20 -- WP-C2 round 2 (VERIFY-WP-C2 D4): this module's exported internally-tracing entry point(s) take the tracer's own sphere_normal= / renormalize= keywords (default None, which stamps nothing) and forward them verbatim to the trace call, so the pre-WP-C2 arithmetic is one keyword away; 742/742 arrays byte-identical archive to archive on both builds
+re_recorded: 2026-12-04 -- perf/traced-pipeline: readout prefix/zoom split + multi-window readout (code motion), threaded row-band evaluation of elementwise phase builders (bit-identical), narrowed two broad excepts
+re_recorded: 2026-12-05 -- refactor 1a: numerics fingerprint instrumentation (records_numerics decorator on public entry points, guard/substitution/resolution notes, FFT backend counters); also covers the inherited drift of the merged remap_interp fix (fix/fastpath-field-curvature eebd7611), which did not re-record
+re_recorded: 2026-12-05 -- refactor 1b: refusing guards (multi-congruence detector C at every group, stationary-phase launch refusal, source-window refusal, announced retrace cap / exact n_fine_retrace, on_aliased / on_aperture_beam fatal, real_lens element key validation, pyFFTW import fallback)
+re_recorded: 2026-12-05 -- refactor 1b audit: residual-spread and congruence detectors read y increments per dy (anamorphic leg)
+re_recorded: 2026-12-05 -- refactor 1b: on_undersample gated up front, one guard vocabulary
+re_recorded: 2026-12-05 -- refactor 1b: detector D (spatially separated congruences) joins the multi-congruence verdict
+re_recorded: 2026-12-05 -- refactor 1a review fixes: guard verdicts recorded whatever the disposition, worker records adopted, pyFFTW probe cached, material tables readable in one place; no numerical change (bitwise identical on 11 cases)
+re_recorded: 2026-12-05 -- merge of the 1a review fixes into refactor 1b (union of both branches); 1b: multi-chain worker clamp prices the probe-measured fine grid, inverse-map probe Newton verdicts recorded separately, per-tile local de-chirp in the congruence detector, ray-fit residual record
+re_recorded: 2026-12-05 -- remap transports the complex residual field linearly (remap_interp='field', cubic B-spline, stencil guard); polynomial ray-map fit residual measured where the beam is, published, and acted on per POLY_FIT_RESIDUAL_ACTION
+re_recorded: 2026-12-05 -- merge of fix/fastpath-field-curvature (polynomial ray-map fit residual measured where the beam is) into the integration branch carrying the numerics fingerprint
+re_recorded: 2026-12-05 -- merge of the integration head (debug branch: polynomial fit residual measured where the beam is) into refactor 1b; 1b turns it into the per-call guard on_poly_fit_residual (default auto: spline fallback where valid, refusal where not) and removes the superseded record-only ray-fit residual
+re_recorded: 2026-12-05 -- apply_real_lens_traced refuses a field whose beam is not at its decentred TiltedCarrier's (x0, y0) (on_carrier_frame, default 'error')
+re_recorded: 2026-12-05 -- apply_real_lens_traced_multi: unprepared path does not apply the beam-position check (consistent with the prepared path)
+re_recorded: 2026-12-05 -- merge of fix/fastpath-field-curvature (frame guard: refuse a field whose beam is not where its decentred carrier says) into the integration branch
+re_recorded: 2026-12-05 -- merge of the integration head (decentred-carrier frame guard) into refactor 1b; 1b: apply_real_lens_traced_multi checks each emitter field against its own carrier on both paths, prepare_real_lens_traced's probe field skips the frame check
+re_recorded: 2026-12-05 -- audit D1: inverse-map output support = traced landing hull; ring outside the model's restricted domain filled by the element's Newton inversion (REMAP_RING_FILL)
+re_recorded: 2026-12-05 -- audit D1 ring fill; D3 lattice residual sampled at wave-grid resolution under field transport; D4 band-limited pre-upsample of the residual; one complex resampler (lumenairy._math.complex_resample); prepare placeholder skips the beam-position check
+re_recorded: 2026-12-05 -- merge of fix/fastpath-field-curvature (D1 ring fill, D3 one complex resampler, D4 residual pre-upsample, refined frame guard) into refactor 1b; the fit-residual check stays the per-call guard on_poly_fit_residual
+re_recorded: 2026-12-05 -- merge resolution: one probe-field frame opt-out in prepare_real_lens_traced
+re_recorded: 2026-12-05 -- refactor 1b: the ray-fit design matrix is bounded by the RAM budget (MemoryError with size and remedy instead of a silent process death)
+re_recorded: 2026-12-05 -- refactor D8: apply_real_lens_traced takes a LaunchedBeam whole (full lab field built on its own grid, carrier from the beam); dx optional; a bare LaunchedBeam envelope is refused; the 2-D field guard stays first and inspects the beam's envelope; no numerical change for bare-array calls
+re_recorded: 2026-12-05 -- audit D1 ring fill by Newton on a spline of the full traced map (basis-independent, one sheet, stop-passing); D4 residual mean-phase demodulation instead of a DFT pre-upsample; on_carrier_frame validated up front
+re_recorded: 2026-12-05 -- ring fill: band = C8 plateau; the model's own relax band is filled from the traced map where traced data exists
+re_recorded: 2026-12-05 -- audit D4 redone field-independent: fixed quintic B-spline (REMAP_RESIDUAL_QUINTIC), no field-derived demodulation; ring-fill Newton converges per pixel (banded == whole-grid)
+re_recorded: 2026-12-05 -- 2026-12-05 -- merge of fix/fastpath-field-curvature (audit D1 ring fill, field-independent quintic residual transport, displaced remap bilinear default, private beam-position helper) into the integration branch
+re_recorded: 2026-12-05 -- merge of the integration head (fixed-order quintic residual transport, private beam-position helper) into refactor 1b
+re_recorded: 2026-12-05 -- refactor 1b: poly-fit spline fallback reads the traced arrays (fit-disc-masked nodes are not dead); per-emitter frame keywords consumed before the prepared-screen keyword screen
+re_recorded: 2026-12-05 -- refactor 1b: the fit-residual guard judges the map the call consumes (inverse map when it engages, intensity-weighted on G8's probes; forward fit otherwise); spline fallback built from the full traced map
+re_recorded: 2026-12-05 -- forward Newton path fills the ring between a hard-masked fit disc's image and the traced landing hull from the traced map (REMAP_FORWARD_RING_FILL), as the inverse-map path already did; no light beyond the traced hull's plateau there
+re_recorded: 2026-12-05 -- POLY_FIT_RESIDUAL_ACTION='spline' fallback builds its spline from the full traced map, not the hard-masked arrays
+re_recorded: 2026-12-05 -- 2026-12-05 -- merge of fix/fastpath-field-curvature (per-axis Collins legs kept, chain final leg sphere-referenced, forward-Newton ring fill, residual-guard spline fallback from the full traced map) into the integration branch
+re_recorded: 2026-12-05 -- merge of the integration head (debug fallback / forward ring fill / final-leg sphere frame / per-axis Collins legs, invariants) into refactor 1b
+re_recorded: 2026-12-05 -- refactor 1b: a deferred spline fallback disarms the forward ring armed for the polynomial (as on the explicit-spline route)
+re_recorded: 2026-12-05 -- apply_real_lens_traced: the config block runs before the LaunchedBeam resolution, so the config resolver reads the caller's own parameters
+re_recorded: 2026-12-05 -- C6 residual-slope samples span the decimation step (RESID_SLOPE_SPAN_STRIDE); C6 gets the beam-relative ray-fit disc when the caller set none (C6_BEAM_FIT_DISC); both registered and recorded on the call
+re_recorded: 2026-12-05 -- review follow-ups: forward ring not gated on the Newton backend (solved on the host under use_gpu); forward ring engagement recorded on the call; the 12-05 switches registered in _traced_flags; import order
+re_recorded: 2026-12-05 -- 2026-12-05 -- merge of fix/fastpath-field-curvature (stationary-phase launch slope samples span the step, beam fit disc; GPU ring on the host; switches registered; ring engagement recorded; screen-model chief-ray check) into the integration branch
+re_recorded: 2026-12-05 -- merge of the integration head (numerics record 1c, config-block order, stationary-phase launch slope span and beam fit disc, GPU ring on host) into refactor 1b
+re_recorded: 2026-12-06 -- refactor 1b: on_input_sampling -- an input whose phase its grid does not resolve (over 1 % of its power at phase advances >= 0.5 pi rad/px, the smaller of the phase-step and per-axis spectral readings of the residual with the carrier and global tilt removed) is refused at the traced element and chain entry points
+re_recorded: 2026-12-06 -- numba kernels take cache= from _numba_cache.kernel_cache(): no on-disk cache when no machine-local folder is usable, never the source tree
+re_recorded: 2026-12-06 -- merge of the integration head (numba compile cache kept on the local machine: kernel_cache import beside guard_policy; history-lint wording) into refactor 1b
+re_recorded: 2026-12-06 -- one-congruence check before the stationary-phase launch is used (C6_CONGRUENCE_CHECK); ray-fit disc record states the launch outcome
+re_recorded: 2026-12-06 -- one-congruence check: intensity-beat confirmation (a strongly aberrated single beam no longer refused), per-call policy from the chain, fit-quality number recorded
+re_recorded: 2026-12-06 -- one-congruence check: ring-versus-lobe test replaces the intensity-beat confirmation (a vortex ring passes); memory budget on the padded spectrum; disc and launch recorded on a refused call; limits documented
+re_recorded: 2026-12-06 -- one-congruence check: decimated spectrum (C6_CHECK_RANGE_THD), separable residual evaluation, under-resolved / not-checked verdicts, documented ring-test floor
+re_recorded: 2026-12-06 -- one-congruence check: band cut by cropping the field's own FFT (no folding), power beyond the checked band measured and refused
+re_recorded: 2026-12-06 -- one-congruence check: band cut by cropping the field's own FFT (no folding), power beyond the checked band measured, refused and named in the refusal
+re_recorded: 2026-12-06 -- merge of fix/fastpath-field-curvature (one-congruence check before the stationary-phase launch: lobe metric, ring vs lobe, memory budget, not-checked / under-resolved verdicts, band cut by FFT crop with power beyond the checked band refused) into the integration branch carrying the numba kernel cache and the history-lint wording
+re_recorded: 2026-12-06 -- merge of the integration head (one-congruence check) into refactor 1b: ONE check before the stationary-phase launch (the integration branch's lobe check); the element's on_multi_congruence selects its policy (warn = launch off, ignore = not measured, error = module default); 1b's launch-site spectral-purity check removed
+re_recorded: 2026-12-06 -- refactor 1b: the ray-fit memory guard also refuses the fit's predicted peak (design matrix, retained-row copy, QR step-down working copies; measured 4.8x the matrix on a weighted decentred fit) when it exceeds the RAM budget, before anything large is allocated
+re_recorded: 2026-12-06 -- refactor 1b review condition 8: the one-congruence check records its resolved policy and 'not checked (<reason>)' when it does not run
+re_recorded: 2026-12-06 -- refactor 1b review condition 1c: congruence refusal messages state the measurement, then the readings (a second beam; a field damaged upstream, GAP-FOCUS), then the keyword
+re_recorded: 2026-12-06 -- refactor 1b review condition 6: non-finite input refused at the entry (count and first index); the multi element's per-emitter frame check reads y with dy
+re_recorded: 2026-12-07 -- refactor 1b: one explicit fit_route record per traced call (newton_fit states the forward fit built); the fine re-trace is labelled as such; record only, no numerical path
+re_recorded: 2026-12-07 -- refactor 1b review: a non-finite carrier (NaN radius, NaN / infinite tilt or offset) is refused at the element, multi element and chain entries, naming the carrier; chain docstring states what 'ignore' does to the elements' check
+re_recorded: 2026-12-07 -- refactor 1b G2 follow-up: an explicit newton_fit='polynomial' overridden by on_poly_fit_residual='auto' is announced (warning names the override and the keywords) and recorded; message and record only
+re_recorded: 2026-12-07 -- refactor 1b G2 follow-up: wording of the explicit-override warning keeps the 'Rebuilt with' phrase of the default-route warning
+re_recorded: 2026-12-07 -- s1-pool-start: the Newton pool uses the bounded-start spawn context (lumenairy._pool_start); its serial fallback is unchanged (bit-identical) and now recorded once as pool:newton_workers with the reason and the worker's exit code; healthy pools unchanged
+re_recorded: 2026-12-08 -- s1-opl-upsample: one coarse-to-fine OPL upsample (_opl_upsample, prefiltered cubic) for every input -- the order-1 branch for an unengaged carrier (collimated / plane-wave input, tilt-aware launch) and the backward-trace route's own order-1 copy are removed (a lattice-periodic phase ripple, h^2 OPL'' t(1-t)/2 with a period of ray_subsample px, on those inputs); the 'evaluator OFF' warning and the ray_subsample docstring quote the cubic route's measured error
+re_recorded: 2026-12-09 -- s1-opl-upsample review F1: the coarse OPL upsample subtracts the least-squares paraxial quadratic and fills NaN cells with the nearest residual before the cubic prefilter (_opl_upsample_prepare), so a 0-filled NaN cell's transient no longer reaches a lit support edge; every coarse-lattice call moves (interior at rounding level)
+re_recorded: 2026-12-09 -- s1-opl-upsample review: the OPL reference fit goes through the thread-safe least-squares solve (no gelsd), plane / constant fallbacks for a small lit support recorded in the numerics fingerprint, one spline prefilter per call shared by the row bands
 re_recorded: 2026-12-08 -- _get_array_module asks _is_cupy_array (which answers a NumPy input without importing CuPy) instead of importing cupy on every call
+re_recorded: 2026-12-11 -- merge of main into the integration line: _get_array_module asks _is_cupy_array (main, 2026-12-08) joins the opl-upsample and earlier refactor changes
+re_recorded: 2026-12-09 -- s1-lattice-amplitude: the ray-density lattice no longer forms the entrance stop or |E_in| (both read per wave-grid pixel at the upsampled pullback); one lattice finisher for whole-grid and row-band assembly; stop-continuity no-answer rule; forward ring hands the amplitude consumer a stop-free placement; notes re-measured
+re_recorded: 2026-12-09 -- s1-lattice-amplitude review round 1: no-answer stencil count recorded and warned; plain-path no-answer edge reproduces the previous lattice exactly; sampler, screen-model and exit-mask documentation
+re_recorded: 2026-12-09 -- s1-lattice-amplitude on the filled-cubic OPL route: the Jacobian factor and the entrance pullback go through _opl_upsample_prepare / _opl_upsample (no-answer nodes as NaN; fills recorded as traced:ray_density_upsample_fill, the shared prepare taking the guard name as a keyword); one entrance-stop tie rule _rd_stop_passes (closed disc, relative tolerance 1e-9 on R^2) at every computed pullback
+re_recorded: 2026-12-12 -- s1-lattice-amplitude, filled cubic withdrawn on the four-arm measurement: the Jacobian factor and the entrance pullback back on the round-1 bilinear finisher (_rd_lattice_upsample_prepare, the traced:ray_density_upsample_fill records and the _opl_upsample_prepare guard keyword removed); the stop tie rule _rd_stop_passes kept
+re_recorded: 2026-12-12 -- s1-lattice-amplitude: the no-answer stencil warning tied to the measured light at that edge (_rd_edge_level, edge_amplitude_over_peak recorded on every lattice call, warned above _RD_HALO_AMAX_TOL); the census is reported on the finished field
+re_recorded: 2026-12-12 -- the C8 exit-support taper is taken at the coarse nodes on the plain-path no-answer edge, as before the lattice-amplitude package; per pixel after the interpolation it lit plateau cells next to a node beyond the traced support
+re_recorded: 2026-12-12 -- s1-lattice-amplitude review round 2: the stop is the closed disc compared exactly (tie tolerance removed), the four launch-grid stop tests go through _rd_stop_passes, a pixel whose stencil touches a node without a finite entrance is dark; comment and docstring corrections
+re_recorded: 2026-12-13 -- project-wide name change: identifiers and string literals renamed, no logic change
 -->
 
 # Version history -- `lumenairy/elements/_lens_traced.py`
@@ -400,7 +470,7 @@ below as *Left in the source*.
 
 ```text
 #: SHIPPED ON since 5.32.1 (2026-08-03), by an EXPLICIT DECISION, and the
-#: trade it takes is stated rather than buried.  On design 121 the arbiter
+#: trade it takes is stated rather than buried.  On design willow the arbiter
 #: improves four of the five tilted orders (by 0.017 / 0.052 / 0.110 / 0.082
 #: points), takes the worst-case residual from 0.152 to 0.069 and removes the
 #: residual's growth with field angle -- and makes ONE order, (-1,0), worse by
@@ -429,7 +499,7 @@ below as *Left in the source*.
 *Left in the source:* the present-tense WHY 6 (the r^4/r^6 form argument), the fail-before, and the live degree-4-vs-6 C8 table that follows it
 
 ```text
-#: WHY 4.  Measured on design 121's last group at order (-4,-2), the worst
+#: WHY 4.  Measured on design willow's last group at order (-4,-2), the worst
 #: case -- the element pass scored pointwise against the exact-ray oracle, and
 #: the same setting scored END TO END through the whole post-DOE chain:
 #:
@@ -449,13 +519,13 @@ below as *Left in the source*.
 #: an r^4-dominant correction (see ``remap_sampling``), and degree 4 spans that
 #: EXACTLY: on a synthetic fixture whose residual IS r^4 the corrected launch
 #: reads 2e-5 waves against 0.021 uncorrected, a factor of 1000, where degree 3
-#: reads 0.014 and removes only a third.  Degree 3 happens to fit design 121's
+#: reads 0.014 and removes only a third.  Degree 3 happens to fit design willow's
 #: particular group-5 residual better (90 % of its slope) but cannot represent
 #: the generic case at all.  Degrees 5-6 buy nothing and start self-caustiking
 #: in the 2-3 w skirt.
 #:
 #: KNOWN COST OF THIS CHOICE, measured and NOT fixed: at degree 4 the ON-AXIS
-#: design-121 call gains **0.103 % of the input power** as a far ghost lobe
+#: design-willow call gains **0.103 % of the input power** as a far ghost lobe
 #: (exit power 0.9959 -> 0.9970), where degree 3 gains none.  It appears only
 #: on the CONCENTRIC fit branch (hard NaN mask, ``newton_poly_order=6``); the
 #: off-centre branch (weighted, ``_DECENTRED_FIT_POLY_ORDER=10``) is clean at
@@ -479,7 +549,7 @@ below as *Left in the source*.
 #: own slope residual keeps improving) is an artefact of the PROBE's 2 %-of-
 #: peak amplitude threshold, not of the fit and not -- as was guessed here --
 #: of the oracle's band-limited representation of ``a``.  Measured
-#: (validation/repro_traced_carrier_121/probe_c6_degree_oracle.py): the
+#: (validation/repro_traced_carrier_willow/probe_c6_degree_oracle.py): the
 #: oracle's own upsample factor is converged (4 / 8 / 16 move degree 4 by
 #: 1.8 % and never reorder anything), the scored patch size is irrelevant, and
 #: raising the amplitude threshold to 10 % of peak REVERSES the ordering to
@@ -494,7 +564,7 @@ below as *Left in the source*.
 #:
 #: ---------------------------------------------------------------------------
 #: 2026-08-02 -- RAISED TO 6.  THE ONLY THING KEEPING IT AT 4 WAS A GHOST THAT
-#: NICHE C8 NOW BOUNDS.  docs/audits/D121_RESIDUAL_CLOSURE_2026_08_02.md.
+#: NICHE C8 NOW BOUNDS.  docs/audits/D_WILLOW_RESIDUAL_CLOSURE_2026_08_02.md.
 #:
 #: The fail-before is this constant: setting it back to ``4`` restores the
 #: v5.32.0 / niche-C9 behaviour exactly, since it is the ONLY thing that
@@ -508,7 +578,7 @@ below as *Left in the source*.
 #: predate ``REMAP_INVERSE_SUPPORT_BOUND`` (niche C8, 2026-08-01), whose whole
 #: job is to stop the library CLAIMING amplitude outside the traced ray
 #: support.  The degree-6 ghost is exactly such a claim.  Re-measured on the
-#: post-C9 tree through ``energy_stage_audit_121.py`` (unedited), design 121
+#: post-C9 tree through ``energy_stage_audit_willow.py`` (unedited), design willow
 #: order (-4,-2), ``RN=1024``, ``rs=4``, six post-DOE groups:
 ```
 
@@ -719,7 +789,7 @@ below as *Left in the source*.
 
 ```text
         **The POINT GAIN is gone once niche C6 lands; the CONVERGENCE argument
-        is not (2026-07-31).**  On the worst tilted order of design 121,
+        is not (2026-07-31).**  On the worst tilted order of design willow,
         `(-4,-2)`, end to end against the landed C6 launch, ``'lattice'``
         measures **+0.0988 EE3 points** -- i.e. marginally BETTER than
         ``'full'``, against **-17.73 points** for the same substitution on

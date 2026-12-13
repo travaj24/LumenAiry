@@ -9,10 +9,10 @@ commands) and in the tables below; every number in this document is printed by
 one of those scripts.
 
 **Mount.**  Windows 11, python 3.14.6, numpy 2.4.4, scipy 1.17.1,
-scipy-openblas, tesla-ryzen (24 cores / 128 GB).  Every probe exported
+scipy-openblas, box-a (24 cores / 128 GB).  Every probe exported
 `OMP_NUM_THREADS = OPENBLAS_NUM_THREADS = MKL_NUM_THREADS = 1` **before**
 python started and asserted `lumenairy.__file__` --
-`C:\tmp\lum_aniso_oop\lumenairy\__init__.py`, version 5.42.1.
+`<scratch>\lum_aniso_oop\lumenairy\__init__.py`, version 5.42.1.
 
 ---
 
@@ -1183,8 +1183,8 @@ asserts `lumenairy.__file__` starts with the worktree path.
 | `run_all.sh` | driver; logs to `logs/`, JSON to `results/` |
 
 ```bash
-cd /c/tmp/lum_aniso_oop
-export PYTHONPATH=/c/tmp/lum_aniso_oop
+cd <scratch>/lum_aniso_oop
+export PYTHONPATH=<scratch>/lum_aniso_oop
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
 bash validation/probe_pmm2d_staggered_oop/run_all.sh m0 m1 m2 m3 m4 m5 m6 m7
 ```

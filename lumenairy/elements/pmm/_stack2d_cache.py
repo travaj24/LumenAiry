@@ -3,7 +3,7 @@ lumenairy.elements.pmm._stack2d_cache -- the priced, bounded, thread-safe
 per-layer cache behind :class:`~lumenairy.elements.pmm.stack2d.PMM2DStackHybrid`.
 =========================================================================
 
-Why this module exists (measured, 2026-08-16, tesla-ryzen 24-core,
+Why this module exists (measured, 2026-08-16, box-a 24-core,
 OpenBLAS 0.3.31, ``OPENBLAS_NUM_THREADS=1``, numpy 2.4.4):
 
 * The stack's previous ``_geom_cache`` was a bare ``dict`` that grew WITHOUT

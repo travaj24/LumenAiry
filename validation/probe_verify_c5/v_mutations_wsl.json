@@ -158,6 +158,6 @@
    "summary": "2 failed, 41 passed in 142.45s (0:02:22)"
   }
  },
- "python": "/home/travaj/lumvenv/bin/python",
- "tree": "/mnt/c/tmp/vc5_mut_wsl"
+ "python": "<home>/lumvenv/bin/python",
+ "tree": "<scratch>/vc5_mut_wsl"
 }

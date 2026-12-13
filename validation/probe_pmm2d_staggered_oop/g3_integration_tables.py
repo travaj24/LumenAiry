@@ -17,7 +17,7 @@ Six blocks, all two-arm, all on this build:
   T10 cost: dimension, wall time and peak RSS, out-of-plane vs in-plane.
 
 Run:
-  cd /c/tmp/lum_aniso_oopint && PYTHONPATH=/c/tmp/lum_aniso_oopint \
+  cd <scratch>/lum_aniso_oopint && PYTHONPATH=<scratch>/lum_aniso_oopint \
     OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
     python validation/probe_pmm2d_staggered_oop/g3_integration_tables.py
 """

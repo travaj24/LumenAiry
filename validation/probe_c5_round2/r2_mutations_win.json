@@ -163,6 +163,6 @@
    "summary": "2 failed, 46 passed in 179.38s (0:02:59)"
   }
  },
- "python": "C:/Users/Tesla/AppData/Local/Programs/Python/Python314/python.exe",
- "tree": "C:/tmp/c5b_mut"
+ "python": "<home>/AppData/Local/Programs/Python/Python314/python.exe",
+ "tree": "<scratch>/c5b_mut"
 }

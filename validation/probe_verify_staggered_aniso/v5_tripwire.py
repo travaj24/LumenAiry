@@ -28,7 +28,7 @@ import numpy as np  # noqa: E402
 
 import lumenairy  # noqa: E402
 
-_ROOT = os.path.abspath("C:/tmp/lum_aniso")
+_ROOT = os.path.abspath("<scratch>/lum_aniso")
 assert os.path.abspath(lumenairy.__file__).startswith(_ROOT), lumenairy.__file__
 
 import lumenairy.elements.pmm.stack2d_pure as SP  # noqa: E402
@@ -105,7 +105,7 @@ OUT["engineered_on_mild_cell_M8"] = {
     f"s{s:g}": dict(zip(("dev", "fired"), solve_lc(8, s)))
     for s in (0.0, 1e-3, 1e-2, 0.1, 0.3)}
 
-fn = ("C:/tmp/lum_aniso/validation/probe_verify_staggered_aniso/"
+fn = ("<scratch>/lum_aniso/validation/probe_verify_staggered_aniso/"
       "out_v5_tripwire.json")
 json.dump(OUT, open(fn, "w"), indent=1, default=float)
 print(json.dumps(OUT, indent=1, default=float))

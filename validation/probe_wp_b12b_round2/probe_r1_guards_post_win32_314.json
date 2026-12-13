@@ -192,10 +192,10 @@
    "MKL_NUM_THREADS": "1",
    "OMP_NUM_THREADS": "1",
    "OPENBLAS_NUM_THREADS": "1",
-   "PYTHONPATH": "C:/tmp/lum_gbd2;C:/tmp/lum_gbd2/validation/probe_wp_b12b_round2",
-   "R2_TREE": "C:/tmp/lum_gbd2"
+   "PYTHONPATH": "<scratch>/lum_gbd2;<scratch>/lum_gbd2/validation/probe_wp_b12b_round2",
+   "R2_TREE": "<scratch>/lum_gbd2"
   },
-  "lumenairy_file": "C:\\tmp\\lum_gbd2\\lumenairy\\__init__.py",
+  "lumenairy_file": "<scratch>\\lum_gbd2\\lumenairy\\__init__.py",
   "lumenairy_version": "5.47.1",
   "numpy": "2.4.4",
   "platform": "Windows-11-10.0.26200-SP0",

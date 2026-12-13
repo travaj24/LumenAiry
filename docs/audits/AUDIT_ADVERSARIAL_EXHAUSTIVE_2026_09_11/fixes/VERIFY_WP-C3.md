@@ -1,7 +1,7 @@
 # VERIFY-WP-C3 — independent adversarial verification of `transport='collins'` as the carrier chain's default
 
 Branch under test `feat/c3-collins-default`, HEAD **4d87ff48**, base **49ddf4bd**.
-Verification branch `verify/c3-collins-default`, worktree `C:/tmp/lum_vc3`.
+Verification branch `verify/c3-collins-default`, worktree `<scratch>/lum_vc3`.
 Package diff: `lumenairy/propagators/carrier.py` only, +334/-75.
 
 Everything below was RE-MEASURED on this machine with
@@ -65,7 +65,7 @@ mechanism itself survived every attack this verification made on it.
 | 6 | the three internal call sites pinned to `'sziklas'` | **PARTIAL** | Reproduced to 13 digits (half-width **8.533333333333342 um** against amplitude radius **4.639119050017086 um**).  **But the physics adjudication goes AGAINST the pin.**  Against a converged dense Fresnel oracle (self-consistency 4.47e-05, convergence 5.14e-07) the COLLINS standoff leg reads relL2 **4.73e-05** and the pinned Sziklas one **2.40** (5.14x in peak).  Over 5 geometries x 6 standoffs: pinned **6/30 RAISE** and three more return silently wrong (1.1e-01, 1.3e-01, 4.2e-01); unpinned **0/30 raise** and relL2 <= 3.8e-03 everywhere.  Two of the four sites (the leg's own fallback, and the two `!= 'collins'` arms) are correct and one is mandatory; the readout's standoff leg is the one that should take the default with the containment test restated.  **The AST census fires for 2 of 6 placements** — see D9. |
 | 7 | the stop-plane keys SELECT, two-sided | **CONFIRMED** | Base refuses, branch does not.  On a K1 <= 1 fixture (K1 = 0.9672040627727245) the `'collins'` baseline really takes the one-step route and differs from `'sziklas'`; naming `standoff` flips it back to **bit-identical to `'sziklas'` with the same key**, `reason='stop_plane_key'`, `readout_route_k1 is None`, and K1 is genuinely not computed (a call counter reads 1 on every no-key run and **0** on every key run).  The stop-plane key correctly WINS over the K1 test.  Note the branch's own b4 test asserts the field arm at `final_distance=8e-3`, where K1 = 82.36 and both routes coincide, so that one arm is vacuous; its route/reason/`k1 is None` arms are not. |
 | 8 | the CuPy arm: one implementation, three censuses, <= 0.71 ULP, the broken-cuFFT decision | **PARTIAL** | Every NUMBER reproduces and survives harder stress than the package applied (positive R, an offset, 2.5e5 rad phase, a 0.31/0.22 tilt; `_exact_dispersion_phase` bitwise 0.0 on all six cells).  ONE implementation CONFIRMED (no `_cupy`/`_jax` twin of any Collins helper).  The substituted-module test CONFIRMED, including on a build with no CuPy, with no leakage.  **Two structural claims REFUTED**: the public CHAIN with a device array dies with **exactly the implicit-conversion `TypeError`** the report says must not happen (`_chain_entry_congruence_stats:6377`), and the host-demotion census **misses 9 of 13** injected demotions, 4 of them real device breaks.  The device run is confirmed unmeasurable here for the stated reason. |
-| 9 | the design-121 gate; K1 = 0.99958 sits 4e-4 below the bar | **CONFIRMED on the numbers, FRAMING REFUTED** | All six rows reproduce to every printed digit on Windows and N = 512 / 1024 to every digit on WSL including both K1 values; zero Kelly warnings.  Measured K1 spread over **13 build settings** (2 builds x 6 OpenBLAS coretypes x 3 thread counts) is **3.885780586188048e-15 = 17.5 ULP of 1**, ratio 1.08e11 to the margin, and the discrete containment index `j = 504` never moved — so **the route is stable**.  But the margin is the wrong number: see §2. |
+| 9 | the design-willow gate; K1 = 0.99958 sits 4e-4 below the bar | **CONFIRMED on the numbers, FRAMING REFUTED** | All six rows reproduce to every printed digit on Windows and N = 512 / 1024 to every digit on WSL including both K1 values; zero Kelly warnings.  Measured K1 spread over **13 build settings** (2 builds x 6 OpenBLAS coretypes x 3 thread counts) is **3.885780586188048e-15 = 17.5 ULP of 1**, ratio 1.08e11 to the margin, and the discrete containment index `j = 504` never moved — so **the route is stable**.  But the margin is the wrong number: see §2. |
 | 10 | 21 Collins calls, 0 Kelly warnings after the resolution, 5 before | **CONFIRMED for its own fixtures, with an arithmetic correction, and it does NOT generalise** | Re-run on three pinned trees, both builds: base **21 calls, 5 with Kelly, 8 WARNINGS**; branch and merged **21 / 0 / 0**; the Sziklas side 18 calls / 0 on every tree.  So §6's "the same 21 calls fired FIVE warnings" should read "**five CALLS fired EIGHT warnings**" — its own enumeration (1+4+1+1+1) already sums to 8.  The guard is confirmed not dead (a caller-NAMED `dx_out` or `carrier_out` still warns; an unnamed lattice does not).  **But the zero does not generalise**: over 192 ordinary chains the branch emits **74 warnings across 51 cells** where the base emits 0 — see §4/D5. |
 | 11 | C3 x C5: `_GAP_KERNEL_ACCURACY_TAU` "ships OFF and stays off" | **REFUTED**, plus a new merge-only red | **§5** — the sibling branch ships it at `1e-4`; `carrier.py` merges with zero conflicts so nothing flags it; and a real 3-way merge turns `test_wave5_h2_near_focus_table.py` from 24/25 passed into **1 failed, 24 passed** |
 | 12 | the restatements are decisions, not loosenings | **CONFIRMED** (13 sampled + 5 read here) | **No sampled restatement is a loosened bar.**  Each either names a precondition the test already depended on, replaces a retired pin with its successor, or asserts strictly more.  Three corrections: the report calls `d3::_mux_chain_field` "a test silently becoming VACUOUS" when it FAILS loudly (`moved = 0.0` against a bar of `> 1.0` — measured); one `b4` arm is vacuous as written (§7.1b); and `_SZIKLAS_STANDOFF`'s docstring mis-describes three of its nine uses. |
@@ -104,7 +104,7 @@ for even `N` is exactly `1/(2 dx)`.  So
 
 ### What that does to the package's own headline margin
 
-| quantity, design-121 N = 1024 | value |
+| quantity, design-willow N = 1024 | value |
 |---|---|
 | reported K1 | 0.9995812250283026 |
 | `space_term` | 0.015206225028302638 |
@@ -123,7 +123,7 @@ Measured headroom at N = 1024: **1.0240e-07 relative (4.61e8 ULP of the
 total) UP** — the direction that flips the route — and 2.2559e-08 DOWN.
 
 **This is a stronger safety argument than the one the package makes, not a
-weaker one**, and it should replace it.  At **N = 512 the design-121 exit
+weaker one**, and it should replace it.  At **N = 512 the design-willow exit
 field is grid-CLIPPED** (`angle_term` exactly 1.0, j = 256 = N/2, headroom-up
 equal to the tail fraction itself): the Sziklas route there is
 **structurally forced**, and no value of `space_term` could have made it pass.
@@ -231,11 +231,11 @@ Nothing below was applied to `lumenairy/`.
 **Reproducer** (both builds):
 
 ```
-cd /c/tmp/lum_vc3 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
-  MKL_NUM_THREADS=1 VC3_TREE=C:/tmp/lum_vc3 \
-  VC3_OUT=C:/tmp/lum_vc3/validation/probe_verify_c3 VC3_TAG=branch_win \
+cd <scratch>/lum_vc3 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+  MKL_NUM_THREADS=1 VC3_TREE=<scratch>/lum_vc3 \
+  VC3_OUT=<scratch>/lum_vc3/validation/probe_verify_c3 VC3_TAG=branch_win \
   python validation/probe_verify_c3/probe_vc3_newraise_indep.py
-# and the same from /c/tmp/vc3_base with VC3_TREE=C:/tmp/vc3_base
+# and the same from <scratch>/vc3_base with VC3_TREE=<scratch>/vc3_base
 ```
 
 Fixture chosen for being ordinary: collimated launch `r_in=inf`, two identical
@@ -674,7 +674,7 @@ value is a bare `Name` in `_ENTRY_POINTS`, and no `globals()[...]` /
 
 **(a) The public CHAIN host-demotes a device field, with exactly the signature
 the report forbids.**  Reproducer:
-`cd /c/tmp/vc3_head && PYTHONPATH=/c/tmp/vc3_head python validation/probe_verify_c3/v_cupy_chain.py …`
+`cd <scratch>/vc3_head && PYTHONPATH=<scratch>/vc3_head python validation/probe_verify_c3/v_cupy_chain.py …`
 → `TypeError: Implicit conversion to a NumPy array is not allowed.` at
 `carrier.py:10537` → `:6411 _check_chain_entry_congruence` →
 `:6377 _chain_entry_congruence_stats`.  On the default
@@ -758,11 +758,11 @@ complex relL2 **0.09451**, amplitude-only **0.02477**, centre |ratio|
 * §6's zero-warning census is over this package's own fixtures; on chain legs
   that resolve a flat reference the guard fires (K1 = 29.1734 / 14.4718 /
   7.6621).  Scope the sentence.
-* `validation/probe_c3_collins_default/probe_d121_acceptance.py` cannot run as
+* `validation/probe_c3_collins_default/probe_d_willow_acceptance.py` cannot run as
   committed — it dies on `AssertionError … LUMENAIRY_ROOT` unless that
-  variable is already exported, so the d121 rows are not reproducible from the
+  variable is already exported, so the d_willow rows are not reproducible from the
   repository.  Add `os.environ['LUMENAIRY_ROOT'] = _TREE` after
-  `sys.path.insert(0, _D121)`.
+  `sys.path.insert(0, _D_willow)`.
 * The branch did not splice its 26 new ids into `.test_durations` (0 of 26
   present).  Below the staleness gate's 2 % bar, but it degrades the shard
   balance the gate exists to protect.
@@ -841,7 +841,7 @@ while the source has it on.
 **The ledger itself was superseded and C3 never synced it.**
 `MAINTAINER_DECISIONS_2026_09.md` has **no section 0** in the C3 or C5
 worktrees (identical md5 across 12 trees); section 0 exists only in
-`C:/tmp/lum_wave5`, and it records "**Decided 2026-09-20 (later the same
+`<scratch>/lum_wave5`, and it records "**Decided 2026-09-20 (later the same
 day), also shipping in 5.49.0:** the near-focus kernel switch ON (0.1)".
 C3's copy still carries only §1.5/§4.3, whose recommendation was "shipped
 behind a switch defaulting off" — so C3 cites, in a caller-facing document, a
@@ -966,7 +966,7 @@ fires on LARGE `|z_eff|`.
   cupy's lazy `__getattr__` → `import_module`, so every library path that
   transforms on device dies there.  WSL has no CuPy.  The debt stands exactly
   as §5.6 states it.
-* **The shipped design-121 acceptance** (3.450 / 88.8 / 99.6 and the 8x4
+* **The shipped design-willow acceptance** (3.450 / 88.8 / 99.6 and the 8x4
   Dammann fan) — it hard-codes `sys.path.insert(0, r"D:\…\Lumenairy")`.  A
   through-focus scan shows something the report does not say: **K1 > 1 at
   every Δz except the MSoP plane**, so on the acceptance's own configuration
@@ -1087,7 +1087,7 @@ shipped suite catches inside `test_c3_collins_default.py`**, one of which
 (moving the routing bar itself) nothing in the wider suite catches either.
 Every one of those is caught by `tests/unit/test_verify_c3_collins_default.py`
 as committed.  Each mutation was applied to a private copy of the branch tree
-(`/c/tmp/vc3_mutX = git archive HEAD` plus the one edit), never to the
+(`<scratch>/vc3_mutX = git archive HEAD` plus the one edit), never to the
 worktree:
 
 | mutation | shipped `test_c3_collins_default.py` | **this verification's file** |
@@ -1147,7 +1147,7 @@ the independent new-`RuntimeError` reproducer; the 192-cell blast-width sweep;
 and the sub-task harnesses (the 103-key archive-to-archive way-back set, the
 validated analytic-Gaussian oracle and its converged upsampled Fresnel
 reference, the fallback/recursion/standoff probes, the CuPy censuses and
-mutations, and the design-121 driver with its 13-setting build sweep).
+mutations, and the design-willow driver with its 13-setting build sweep).
 
 Decision tests: `tests/unit/test_verify_c3_collins_default.py` — nine passing
 and four strict xfails (D5, D4, D1, D2), the repository's own instrument for a

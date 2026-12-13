@@ -1,4 +1,4 @@
-lumenairy: c:\tmp\lum_mortarp\lumenairy\__init__.py
+lumenairy: <scratch>\lum_mortarp\lumenairy\__init__.py
 BUILD: {'tag': 'win', 'python': '3.14.6', 'numpy': '2.4.4', 'scipy': '1.17.1', 'platform': 'Windows-11-10.0.26200-SP0', 'blas': 'scipy-openblas'}
 
 [A] M1 conforming identity (forced mortar vs shipped union cascade)
@@ -53,4 +53,4 @@ BUILD: {'tag': 'win', 'python': '3.14.6', 'numpy': '2.4.4', 'scipy': '1.17.1', '
   M6 taper (2,3,6)     M=4 worst rcond 3.267e-05
   M6 taper (2,3,6)     M=5 worst rcond 1.087e-05
 
-wrote C:\tmp\lum_mortarp\validation\probe_pmm2d_staggered_mortar\f1_crossbuild_win.json
+wrote <scratch>\lum_mortarp\validation\probe_pmm2d_staggered_mortar\f1_crossbuild_win.json

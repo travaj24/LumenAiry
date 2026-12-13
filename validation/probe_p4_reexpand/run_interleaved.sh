@@ -3,7 +3,7 @@
 # concurrent load.  Interleaved because a sequential "alone, then loaded" run
 # measures the box's mood as much as the load.
 cd "$(dirname "$0")"
-export LUMENAIRY_ROOT="C:/tmp/lum_p4"
+export LUMENAIRY_ROOT="<scratch>/lum_p4"
 export OMP_NUM_THREADS=8 OPENBLAS_NUM_THREADS=8 MKL_NUM_THREADS=8
 N=${1:-3}
 for rep in 1 2; do

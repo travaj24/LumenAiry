@@ -1,11 +1,11 @@
 # The decentred beam's ray-fit branch, DERIVED: the lens's own spectral tail
 
-Niche C12, 2026-08-03.  Branch `feat/d121-final-closure`, on top of the C11
+Niche C12, 2026-08-03.  Branch `feat/d_willow-final-closure`, on top of the C11
 tree (`_lens_traced.py 8b13259592233b52`).
 
 Predecessors: `C11_PHYSICAL_DECENTRE_GATE_2026_08_03` (the whole thing),
 `ARCH_TRACED_ENCAPSULATION_2026_08_03` S3.2 (UNIT B),
-`C6_FIT_GUARD_DECISION_2026_07_31`, `D121_RESIDUAL_CLOSURE_2026_08_02`.
+`C6_FIT_GUARD_DECISION_2026_07_31`, `D_WILLOW_RESIDUAL_CLOSURE_2026_08_02`.
 
 ---
 
@@ -52,13 +52,13 @@ therefore disagree on `0.5453 < u < 0.5717`, and the oracle backs the PREDICTOR
 across all but the last 2e-4 of that band -- four measured rows in S3.3, at
 separations nine orders above the reference's own floor.
 
-**On design 121 the spectral half does not apply, and the predictor says so.**
+**On design willow the spectral half does not apply, and the predictor says so.**
 Its groups' launch square is 47 mm against a 6.3 mm beam (7.5:1) with ~0.5 % of
 it carrying no ray at all, and the launch-box Chebyshev expansion does not
 converge there: the shells sit flat at ~1e-3 out to degree 20 and the order-14
 box fit leaves 1e-5 m over the beam, four decades ABOVE the candidate residuals
 it would have to rank.  The predictor tests exactly that and falls back to the
-measured pair, so on all **26** of design 121's arbitrated element calls it
+measured pair, so on all **26** of design willow's arbitrated element calls it
 reproduces the arbiter's 26 decisions with **zero** disagreement warnings -- and
 the per-order table is C11's, bit for bit.
 
@@ -75,7 +75,7 @@ the per-order table is C11's, bit for bit.
   `|c|/w`.  `_DECENTRED_FIT_SCORE_FLOOR` ships **0.0**, and its note records
   the sweep.
 * **No per-call selector can meet a per-order "improve or hold" bar on design
-  121.**  Proven, not asserted (S5): group 2 is preferred CONCENTRIC by
+  willow.**  Proven, not asserted (S5): group 2 is preferred CONCENTRIC by
   **4.77x** at (-1,0) (`u` = 0.062) and by **4.24x** at (-2,0) (`u` = 0.125),
   and the chain wants OFF-CENTRE at the first and CONCENTRIC at the second.
   No rule monotone in the margin, in `u` or in `u/u*` can produce that pair.
@@ -103,8 +103,8 @@ gate, bit for bit, on the design (S7.1).
 
 | | |
 |---|---|
-| repo | `<workspace>\Python_Test_Scripts\Free_Space_Optics\Lumenairy` |
-| branch | `feat/d121-final-closure` |
+| repo | `<repo>` |
+| branch | `feat/d_willow-final-closure` |
 | `lumenairy` | 5.32.0 |
 | `_lens_traced.py` BEFORE | `8b13259592233b52` (the C11 hash) |
 | `_lens_traced.py` AFTER | `d0d8da8d494e95f7` |
@@ -116,7 +116,7 @@ gate, bit for bit, on the design (S7.1).
 Every runner forces `LUMEN_PIN=0`.  `CHANGELOG.md` and `lumenairy/elements/pmm/**`
 are untouched.
 
-**The intermediate hash, stated rather than glossed.**  The design-121 arms
+**The intermediate hash, stated rather than glossed.**  The design-willow arms
 table (S7.1) was taken at `dafdf9b27a6bb214`; the file then gained two things
 that are not on any numeric path and cannot be -- an `np.isfinite(_sp_resid)`
 conjunct in the resolution guard (true whenever the box fit was built at all,
@@ -124,7 +124,7 @@ which is the only state in which the guard is reached), and two extra FIELDS in
 the disagreement warning's text.  It is checked rather than argued: S7.2
 re-runs the hardest order at the final hash and compares intensity shas.
 
-**Environment note.**  An unrelated 85 GiB `fan_multi_121.py` belonging to
+**Environment note.**  An unrelated 85 GiB `fan_multi_willow.py` belonging to
 another session was resident for the whole of this study's measurement window.
 It moves wall-clock times (the arms table's per-order 269-295 s against a
 ~150 s baseline) and it is why some RAM-guarded tests skipped on the first
@@ -134,11 +134,11 @@ Windows pass; it cannot move a number.
 
 | instrument | null | reading |
 |---|---|---|
-| `c12_gate_arms_121.py`, `default` arm | vs C11's recorded `default`/`v532` shas, a different runner in a different process on the pre-C12 tree | **6 of 6 bit-identical** (S7.1) |
+| `c12_gate_arms_willow.py`, `default` arm | vs C11's recorded `default`/`v532` shas, a different runner in a different process on the pre-C12 tree | **6 of 6 bit-identical** (S7.1) |
 | `c12_predict_synth.py`, traced-map invariance | the same lens captured at `u` = 0.2 and `u` = 1.0 | **`array_equal` True** on all three geometries -- the decentre-freedom the whole derivation rests on is a measurement, not an argument |
 | `c11_synth_sweep.py` spline reference | its own residual gate dependence | **2.6e-18 waves** (C11 S1.2, unchanged) |
 | sampling adequacy | power-weighted p99.9 wrapped nearest-neighbour step of every scored residual | **0.000 rad** against `pi` on every oracle row taken here |
-| campaign estimator noise | `D121_RESIDUAL_CLOSURE` S1.3 | **0.003-0.015 points** |
+| campaign estimator noise | `D_WILLOW_RESIDUAL_CLOSURE` S1.3 | **0.003-0.015 points** |
 
 ---
 
@@ -215,9 +215,9 @@ whatever the shells above it carry.  Measured it is **8.000** on all three
 synthetic geometries (the first EVEN shell above `newton_poly_order = 6`; a
 centred spherical singlet's OPL is even in both launch coordinates, so odd
 shells are at round-off -- also pinned as a test), and **7.15 - 8.05** on all
-26 of design 121's arbitrated element calls.  It is set mainly by the BUDGET
+26 of design willow's arbitrated element calls.  It is set mainly by the BUDGET
 rather than by the lens: the f/3 and f/6 spectra differ by two decades in decay
-rate and give the same 8.000, and design 121 -- whose off-axis groups DO carry
+rate and give the same 8.000, and design willow -- whose off-axis groups DO carry
 odd shells -- moves it by at most 11 %.  That stability is why the inflation
 law is transferable at all.
 
@@ -338,9 +338,9 @@ decentres per geometry, of which the two straddling the f/3 crossover are 0.50
 and 0.60.  Both selectors are right at both.  **It takes a bisection to see the
 difference, and this is the first time one was run.**
 
-### 3.4 Design 121: the spectral arm does not apply, and the predictor knows it
+### 3.4 Design willow: the spectral arm does not apply, and the predictor knows it
 
-`c12_arb_trace_121.py` captures the arbiter's OWN arguments in process, with
+`c12_arb_trace_willow.py` captures the arbiter's OWN arguments in process, with
 the flag ON.  The launch lattice there is 231x231 .. 265x265 over a 47 mm
 launch square, against a 6.3 mm beam, with ~0.5 % of the lattice carrying no
 finite OPL.  The box expansion does not converge:
@@ -368,10 +368,10 @@ would rank.  Measured:
 | f/3, `u` = 0.5 | 2.75e-13 | 4.92e-13 / 6.76e-13 | **yes** |
 | f/6w, `u` = 1.0 | 1.95e-16 | 1.51e-12 / 4.88e-16 | **yes** |
 | f/6, `u` = 0.5 | 8.53e-14 | 7.23e-15 / 2.05e-16 | no |
-| 121 (-1,0) grp 2 | 1.77e-06 | 1.77e-06 / 4.29e-07 | no |
-| 121 (-4,0) grp 4 | 2.66e-06 | 2.74e-06 / 2.76e-07 | no |
+| willow (-1,0) grp 2 | 1.77e-06 | 1.77e-06 / 4.29e-07 | no |
+| willow (-4,0) grp 4 | 2.66e-06 | 2.74e-06 / 2.76e-07 | no |
 
-**All 26 of design 121's arbitrated calls read UNRESOLVED**, so the predictor
+**All 26 of design willow's arbitrated calls read UNRESOLVED**, so the predictor
 falls back to the measured pair there.  Its per-call crossover, from the closed
 form, then reads:
 
@@ -512,7 +512,7 @@ flag is opt-in on cost grounds as well as on physics grounds, and why
 
 ### 5.1 The floor sweep
 
-`c12_arb_trace_121.py` captures the shipped arbiter's own `(xs, opl, weight,
+`c12_arb_trace_willow.py` captures the shipped arbiter's own `(xs, opl, weight,
 disc, weights, order)` for all 26 arbitrated calls; `c12_scorer_sweep.py`
 re-scores those exact inputs under a family of weights.  Concentric/off-centre
 score ratio, `< 1` picks concentric:
@@ -552,7 +552,7 @@ note.  It exists so the next reader does not re-run it.
 
 ### 5.2 The deeper reason: the chain is not separable across groups
 
-`c12_group_arms_121.py` forces the branch PER ARBITRATED CALL -- at the
+`c12_group_arms_willow.py` forces the branch PER ARBITRATED CALL -- at the
 decision, by returning the two scores as 0/1 in the wanted direction, so both
 candidates are still built exactly as shipped and everything upstream of the
 fit site (including niche C6's residual-eikonal domain, which is committed
@@ -615,7 +615,7 @@ wants OFF-CENTRE at the first and CONCENTRIC at the second.  No rule monotone
 in the margin, in `u`, or in `u/u*` can produce that pair.
 
 **So "improve or hold at every order" and "keep the C11 gains" are mutually
-exclusive on design 121, for any per-call selector.**  That is the reason
+exclusive on design willow, for any per-call selector.**  That is the reason
 `DECENTRED_FIT_PREDICTOR` ships `False`, and it is a stronger reason than
 C11's: not "the proxy is imperfect near a tie" but "no per-call proxy exists".
 
@@ -631,7 +631,7 @@ C11's: not "the proxy is imperfect near a tie" but "no per-call proxy exists".
 > fit.**
 
 Its premise is "at (-1,0) all six groups pick concentric".  Instrumented in
-process (`c12_arb_trace_121.py`), **only four groups are arbitrated at (-1,0)**
+process (`c12_arb_trace_willow.py`), **only four groups are arbitrated at (-1,0)**
 -- groups 0 and 1 sit below niche C1's null gate -- **and one of the four picks
 OFF-CENTRE** (group 5, at a 1.126 ratio).  So the arm C11 labels "CONCENTRIC,
 beam-centred C6" is not the all-concentric arm.
@@ -645,7 +645,7 @@ decision forced (S5.2):
 | C11's own verdict (`ccco`) | as shipped | **+0.0552** |
 | concentric, all four (`cccc`) | **as shipped** | **-0.0985** |
 
-`-0.0985` is `rc_gate_121.py`'s forced-concentric arm to four decimals -- and
+`-0.0985` is `rc_gate_willow.py`'s forced-concentric arm to four decimals -- and
 that arm ALSO moves the C6 domain to origin-referenced.  The two agree, so **the
 C6 domain moves (-1,0)'s EE3 by less than 0.0001 points and the whole 0.154 is
 the ray-fit branch**, specifically group 5's.
@@ -659,9 +659,9 @@ weighting defect.
 
 ## 7. Acceptance
 
-### 7.1 Per-order table, design 121
+### 7.1 Per-order table, design willow
 
-`c12_gate_arms_121.py` (`c11_gate_arms_121.py` with only `ARMS` changed, so the
+`c12_gate_arms_willow.py` (`c11_gate_arms_willow.py` with only `ARMS` changed, so the
 instrument, readout and scoring are the campaign's own), `RN=1024`, `rs=4`,
 `NLO=321`, EE3 area-exact against the exact-ray `CARRY=1` ceiling, every arm
 pinned EXPLICITLY so none depends on what the defaults happen to be:
@@ -713,7 +713,7 @@ on a tree where no C12 code existed: **6 of 6 and 6 of 6.**
 ### 7.2 The intermediate-hash check -- bit-identical
 
 The table above was taken at `dafdf9b27a6bb214`; the file's final state is
-`d0d8da8d494e95f7` (S1.1).  `c12_gate_arms_121.py` re-run for (-1,0) -- the
+`d0d8da8d494e95f7` (S1.1).  `c12_gate_arms_willow.py` re-run for (-1,0) -- the
 order that carries the acceptance question -- at the FINAL hash:
 
 ```text
@@ -727,7 +727,7 @@ Four arms, four intensity shas, **all four bit-identical to the
 
 ### 7.3 Production acceptance -- unchanged, to every printed digit
 
-`focus_scan_121.py` **unedited**, pure library defaults (`CREF`/`AM`/`PIP`
+`focus_scan_willow.py` **unedited**, pure library defaults (`CREF`/`AM`/`PIP`
 unset), N=2048, `rs=4`, NFC=8192, WF=4.0, NOUT=2048, run through
 `c12_with_predictor.py` with both flags pinned EXPLICITLY so neither arm
 depends on what the defaults happen to be:
@@ -747,14 +747,14 @@ predictor/arbiter disagreement warnings and zero self-check failures in either
 scan.
 
 That it is IDENTICAL rather than merely close is structural and was checked
-from a second direction: `focus_scan_121.py` runs the single ON-AXIS beam,
+from a second direction: `focus_scan_willow.py` runs the single ON-AXIS beam,
 where the chief ray is on the grid centre, niche C1's null gate never opens and
 neither selector ever runs -- and the (0,0) row of S7.1 is the same statement
 through a different instrument, `4e9effd4` on all four arms.
 
 ### 7.4 Conservation and the self-checks -- 6 of 6
 
-`energy_stage_audit_121.py` **unedited**, through `c12_with_predictor.py` with
+`energy_stage_audit_willow.py` **unedited**, through `c12_with_predictor.py` with
 `PRED=1 ARBITER=0`, `RN=1024`, `rs=4`, six post-DOE groups,
 `final_leg='paraxial'`, all six orders (C11 ran four):
 
@@ -776,7 +776,7 @@ through a different instrument, `4e9effd4` on all four arms.
 
 **The predictor and the arbiter agreed on all 26 arbitrated calls**:
 `grep -c "PREDICTOR and the niche-C11 ARBITER disagree"` reads **0** across the
-whole audit, which is the design-121 fall-back of S3.4 measured end to end
+whole audit, which is the design-willow fall-back of S3.4 measured end to end
 rather than asserted.
 
 **(d) The C7 halo self-check and the element energy self-check stay silent.**
@@ -840,14 +840,14 @@ build-invariant to four digits while the arbiter's moves 1.9 % and the oracle's
 
 ## 8. What remains unresolved
 
-1. **The spectral arm does not reach design 121, and the fix is named but not
-   built.**  The surrogate is measured on the LAUNCH BOX, and on 121 that box
+1. **The spectral arm does not reach design willow, and the fix is named but not
+   built.**  The surrogate is measured on the LAUNCH BOX, and on willow that box
    is 7.5x the beam with 0.5 % of it unfilled, so the expansion does not
    converge (S3.4).  The obvious repair is to normalise the surrogate's basis
    to a BEAM-scale domain instead -- the projection identity of S2.1 holds for
    any degree-`<= m` subtraction, so the surrogate is free to be built on a
    better-conditioned domain than the one the candidates' basis uses.  Not
-   attempted here.  Until it is, C12 on design 121 is C11 with a number
+   attempted here.  Until it is, C12 on design willow is C11 with a number
    attached.
 2. **The order-`q` box fit is paid even when its answer is thrown away.**  Nine
    evaluator builds where C11 makes five and the pure gate makes three, and on
@@ -901,7 +901,7 @@ build-invariant to four digits while the arbiter's moves 1.9 % and the oracle's
 
 ## 9. Reproduction
 
-All commands from `validation/repro_traced_carrier_121/`.  Every runner forces
+All commands from `validation/repro_traced_carrier_willow/`.  Every runner forces
 `LUMEN_PIN=0` and prints the library version, path and file hashes.
 
 ```bash
@@ -911,29 +911,29 @@ GEOMS=f6,f3,f6w python c12_predict_synth.py
 # S3.2 -- THE TABLE: oracle vs arbiter vs predictor, bisected in one process
 GEOMS=f6,f3,f6w python c12_oracle_crossover.py
 
-# S3.4 -- the arbiter's OWN arguments on design 121, captured in process
-ORDERS='-1,0 -2,0 -3,0 -4,0 -4,-2' python c12_arb_trace_121.py
-python c12_predict_121.py
+# S3.4 -- the arbiter's OWN arguments on design willow, captured in process
+ORDERS='-1,0 -2,0 -3,0 -4,0 -4,-2' python c12_arb_trace_willow.py
+python c12_predict_willow.py
 
 # S5.1 -- the scorer floor sweep, replayed on those captures (no ray trace)
 TAGS='m1_0 m2_0 m3_0 m4_0 m4_m2' python c12_scorer_sweep.py
-ORDERS='-1,0 -2,0' python c12_scorer_121.py        # the same, from live calls
+ORDERS='-1,0 -2,0' python c12_scorer_willow.py        # the same, from live calls
 
 # S5.2 -- the per-group branch patterns, priced at the chain level
 ORDERS='-1,0' PATTERNS='v532=OFF,C11=-,allc=cccc,allo=oooo' \
-    python c12_group_arms_121.py
+    python c12_group_arms_willow.py
 ORDERS='-2,0' PATTERNS='cccco=cccco,ccooo=ccooo,coooo=coooo' \
-    python c12_group_arms_121.py
+    python c12_group_arms_willow.py
 
 # S7.1 / S7.2 -- the per-order table, all four arms pinned explicitly
-ORDERS='0,0 -1,0 -2,0 -3,0 -4,0 -4,-2' python c12_gate_arms_121.py
-ORDERS='-1,0' python c12_gate_arms_121.py          # the hash re-check
+ORDERS='0,0 -1,0 -2,0 -3,0 -4,0 -4,-2' python c12_gate_arms_willow.py
+ORDERS='-1,0' python c12_gate_arms_willow.py          # the hash re-check
 
 # S7.3 / S7.4 -- production acceptance and conservation, both arms pinned
-PRED=1 ARBITER=0 python c12_with_predictor.py focus_scan_121.py
-PRED=0 ARBITER=0 python c12_with_predictor.py focus_scan_121.py
+PRED=1 ARBITER=0 python c12_with_predictor.py focus_scan_willow.py
+PRED=0 ARBITER=0 python c12_with_predictor.py focus_scan_willow.py
 PRED=1 ARBITER=0 ORDERS='0,0 -1,0 -2,0 -3,0 -4,0 -4,-2' CONFIGS=ship NULL=0 \
-    python c12_with_predictor.py energy_stage_audit_121.py
+    python c12_with_predictor.py energy_stage_audit_willow.py
 
 # S7.5 -- the suites, on both builds
 python -m pytest tests/unit/test_niche_{p2_guards,d3_guards,d7_decentred_fit,\
@@ -942,22 +942,22 @@ wsl -e bash -lc "cd <repo> && LUMEN_PIN=0 ~/lumvenv/bin/python -m pytest \
     tests/unit/test_niche_c12_physics_fit_selection.py -q"
 
 # S7.6 -- the crossovers in the CI proxy (this is what caught the pinned band)
-wsl -e bash -lc "cd <repo>/validation/repro_traced_carrier_121 && \
+wsl -e bash -lc "cd <repo>/validation/repro_traced_carrier_willow && \
     LUMEN_PIN=0 GEOMS=f3 ~/lumvenv/bin/python c12_oracle_crossover.py"
 ```
 
 ### Files added by this study
 
 ```
-validation/repro_traced_carrier_121/c12_predict_synth.py     the model vs the measurement
-validation/repro_traced_carrier_121/c12_oracle_crossover.py  oracle / arbiter / predictor
-validation/repro_traced_carrier_121/c12_arb_trace_121.py     the arbiter's own inputs, in process
-validation/repro_traced_carrier_121/c12_predict_121.py       the model on those inputs
-validation/repro_traced_carrier_121/c12_scorer_121.py        the floor sweep, from live calls
-validation/repro_traced_carrier_121/c12_scorer_sweep.py      the floor sweep, from captures
-validation/repro_traced_carrier_121/c12_group_arms_121.py    per-group branch patterns
-validation/repro_traced_carrier_121/c12_gate_arms_121.py     the per-order table
-validation/repro_traced_carrier_121/c12_with_predictor.py    the flag-pinning wrapper
+validation/repro_traced_carrier_willow/c12_predict_synth.py     the model vs the measurement
+validation/repro_traced_carrier_willow/c12_oracle_crossover.py  oracle / arbiter / predictor
+validation/repro_traced_carrier_willow/c12_arb_trace_willow.py     the arbiter's own inputs, in process
+validation/repro_traced_carrier_willow/c12_predict_willow.py       the model on those inputs
+validation/repro_traced_carrier_willow/c12_scorer_willow.py        the floor sweep, from live calls
+validation/repro_traced_carrier_willow/c12_scorer_sweep.py      the floor sweep, from captures
+validation/repro_traced_carrier_willow/c12_group_arms_willow.py    per-group branch patterns
+validation/repro_traced_carrier_willow/c12_gate_arms_willow.py     the per-order table
+validation/repro_traced_carrier_willow/c12_with_predictor.py    the flag-pinning wrapper
 tests/unit/test_niche_c12_physics_fit_selection.py
 docs/audits/C12_PHYSICS_FIT_SELECTION_2026_08_03.md          this document
 ```

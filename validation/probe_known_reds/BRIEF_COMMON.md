@@ -5,15 +5,15 @@ sets.  Read this whole file before touching anything.
 
 ## Where you are
 
-* Worktree: `C:/tmp/lum_reds`, branch `fix/known-reds-and-stacklevels`, base
+* Worktree: `<scratch>/lum_reds`, branch `fix/known-reds-and-stacklevels`, base
   `96cb2096` (the 5.47.0 release commit `4bf26c5e` plus the Wave-5 plan doc).
-* **Every shell command MUST start with `cd /c/tmp/lum_reds && `.**  Agent
+* **Every shell command MUST start with `cd <scratch>/lum_reds && `.**  Agent
   threads reset their cwd between bash calls.
 * A `pip -e` install points at `D:\...\Lumenairy`, a DIFFERENT branch.  Pin the
-  tree on every python invocation with `PYTHONPATH=/c/tmp/lum_reds` and, in any
+  tree on every python invocation with `PYTHONPATH=<scratch>/lum_reds` and, in any
   probe you write, print/assert `lumenairy.__file__` contains `lum_reds`.
 * Windows interpreter: `python` (3.14.6, numpy 2.4.4, OpenBLAS 0.3.31 built
-  Haswell).  WSL: `wsl -e bash -lc 'cd /mnt/c/tmp/lum_reds && ~/lumvenv/bin/python ...'`.
+  Haswell).  WSL: `wsl -e bash -lc 'cd <scratch>/lum_reds && ~/lumvenv/bin/python ...'`.
 
 ## Invocation rules (non-negotiable)
 
@@ -41,8 +41,8 @@ threads {1, 4}.  (`ZEN` aliases Haswell on this box; `SKYLAKEX` crashes -- do
 not use it.)  Confirm the kernel actually changed with `threadpoolctl`:
 
 ```
-cd /c/tmp/lum_reds && OPENBLAS_CORETYPE=NEHALEM OMP_NUM_THREADS=1 \
-  OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONPATH=/c/tmp/lum_reds \
+cd <scratch>/lum_reds && OPENBLAS_CORETYPE=NEHALEM OMP_NUM_THREADS=1 \
+  OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONPATH=<scratch>/lum_reds \
   python -c "import threadpoolctl,json;print(json.dumps(threadpoolctl.threadpool_info()))"
 ```
 
@@ -79,7 +79,7 @@ Report the ladder as a table: arm x outcome x the measured number.
 ## The evidence you are working from
 
 The 5.47.0 commit is RED on CI run 34914295323.  Every completed job's log is
-at `C:/tmp/ci_5470/<job>/unit_test_output.txt` (17 jobs: py3.10 shards 1-5,
+at `<scratch>/ci_5470/<job>/unit_test_output.txt` (17 jobs: py3.10 shards 1-5,
 py3.11 shards 1-5, py3.12 shards 1-2, py3.13 shards 1-3, py3.14 shards 4-5).
 **Read the logs for your files first** -- they carry the CI-side numbers you
 must reproduce or bound.  Note py3.11 aborted at `--maxfail=10`, so the 3.11

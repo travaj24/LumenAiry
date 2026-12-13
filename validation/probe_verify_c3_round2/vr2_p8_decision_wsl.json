@@ -1,6 +1,6 @@
 {
- "tree": "/mnt/c/tmp/lum_vc3b",
- "lumenairy": "/mnt/c/tmp/lum_vc3b/lumenairy/__init__.py",
+ "tree": "<scratch>/lum_vc3b",
+ "lumenairy": "<scratch>/lum_vc3b/lumenairy/__init__.py",
  "python": "3.12.3",
  "numpy": "2.4.6",
  "fixture": {

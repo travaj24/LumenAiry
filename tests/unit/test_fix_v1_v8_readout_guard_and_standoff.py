@@ -132,13 +132,13 @@ class TestV3ReplicaGuardSeesCentreOut:
                         replica_fill='repeat')
         ghost = _read(env, dx, dx_out, N_out, (per, 0.0), 'ignore',
                       replica_fill='repeat')
-        # ... and the SHIPPED default returns zeros there instead, which is
-        # the two-sided half of the same demonstration
-        ghost_default = _read(env, dx, dx_out, N_out, (per, 0.0), 'ignore')
-        assert float(np.max(np.abs(ghost_default))) == 0.0, (
-            "the default fill no longer blanks a window one whole period off "
-            "the chief ray; the 5.49.0 decision was that a readout does not "
-            "return copies it never measured")
+        # ... and under the SHIPPED default fill the same window is REFUSED,
+        # which is the two-sided half of the same demonstration.
+        # s1-readout-guards (i), old -> new: 5.49.0 returned an all-ZERO array
+        # here (every sample outside one period, blanked); that is no
+        # reading at all, so it is now refused whatever on_replica says.
+        msg0 = _refuses(_read, env, dx, dx_out, N_out, (per, 0.0), 'ignore')
+        assert msg0 is not None and 'NO measured sample' in msg0, msg0
         assert np.max(np.abs(ghost)) == pytest.approx(
             np.max(np.abs(on_axis)), rel=1e-12), (
             "one period off axis must reproduce the on-axis peak exactly -- "
@@ -222,16 +222,26 @@ class TestV3ReplicaGuardSeesCentreOut:
         assert 'NO window is faithful at this offset' in msg
 
     def test_ignore_and_warn_still_escape(self):
+        """s1-readout-guards (i), old -> new: this window (one whole period
+        off) holds NO measured sample, so under the default replica_fill
+        ('zero') it is now refused whatever on_replica says -- it used to
+        return an all-zero array.  on_replica still waives the REPLICAS: the
+        escape is asserted on replica_fill='repeat', the fill that returns
+        them, and the refusal on the default fill beside it."""
         env, dx, w0 = _build(0.10, 3.0)
         per = _period(env, dx)
-        F = _read(env, dx, w0 / 12.0, 96, (per, 0.0), 'ignore')
-        assert np.isfinite(F).all()
+        F = _read(env, dx, w0 / 12.0, 96, (per, 0.0), 'ignore',
+                  replica_fill='repeat')
+        assert np.isfinite(F).all() and np.max(np.abs(F)) > 0.0
         with pytest.warns(RuntimeWarning, match='ALIASES'):
             with warnings.catch_warnings():
                 warnings.simplefilter('always')
                 C.carrier_referenced_focus_readout(
                     env, -_RMAG, _RMAG, _WL, dx, dx_out=w0 / 12.0, N_out=96,
-                    centre_out=(per, 0.0), on_replica='warn')
+                    centre_out=(per, 0.0), on_replica='warn',
+                    replica_fill='repeat')
+        msg = _refuses(_read, env, dx, w0 / 12.0, 96, (per, 0.0), 'ignore')
+        assert msg is not None and 'NO measured sample' in msg, msg
 
     def test_the_y_axis_is_guarded_too(self):
         env, dx, w0 = _build(0.10, 3.0)
@@ -302,7 +312,20 @@ def _chain(fx, L, centre_out, on_replica='error', n_out=128,
 
 
 def _chain_state(fx, L):
-    res = _chain(fx, L, (0.0, 0.0), 'ignore', n_out=16)
+    # This probe reads only the chief ray and the period off the stages.  Its
+    # 16-px window is centred on the chief ray's landing, from the library's
+    # one chief-ray closure (_chain_chief_ray_at_target, the one the multi
+    # chain places its tiles with and cross-checks against the chain's own
+    # stages): the chain takes centre_out as an ABSOLUTE position, and a
+    # window left on the axis sits 2.8 mm = 3.3 periods from the beam, holds
+    # no measured sample, and is refused (s1-readout-guards (i); it used to
+    # return zeros, which this probe never looked at).  The period is a
+    # property of the stop plane, not of the window, and the x_c returned is
+    # the chain's own, so nothing below is checked against this placement.
+    x_land = C._chain_chief_ray_at_target(
+        [fx['g']], _CHAIN_WL, fx['TC'](np.inf, L, 0.0, 0.0, 0.0), fx['fd'],
+        'probe')[0]
+    res = _chain(fx, L, (x_land, 0.0), 'ignore', n_out=16)
     st = res.stages[-1]
     return float(st['x_c']), min(st['readout_period'])
 
@@ -345,12 +368,11 @@ class TestV3ChainScope:
                        replica_fill='repeat')
         assert np.max(np.abs(ghost.field)) == pytest.approx(
             np.max(np.abs(true_.field)), rel=1e-12)
-        # two-sided: under the shipped default the same window is blank
-        ghost_default = _chain(chain_fixture, 0.046, (x_c + per, 0.0),
-                               'ignore')
-        assert float(np.max(np.abs(ghost_default.field))) == 0.0, (
-            "the chain's readout no longer blanks a window one whole period "
-            "off the chief ray under the default fill")
+        # two-sided: under the shipped default the same window is REFUSED.
+        # s1-readout-guards (i), old -> new: it used to come back blank (all
+        # zero); a window with no measured sample is no reading at all.
+        with pytest.raises(RuntimeError, match='NO measured sample'):
+            _chain(chain_fixture, 0.046, (x_c + per, 0.0), 'ignore')
         # and the real spot is untouched by the default: the faithful window
         # is returned by identity, so the fill costs the measurement nothing
         true_default = _chain(chain_fixture, 0.046, (x_c, 0.0), 'ignore')
@@ -390,13 +412,16 @@ class TestV3ExactReadout:
         return np.exp(-((X - cx) ** 2 + Y ** 2) / w ** 2).astype(
             np.complex128), dx, cx
 
+    # on_field_kind='ignore' (refactor 1b field-kind guard): the fixture is a
+    # carrier-free Gaussian, i.e. an envelope, and the subject is the period /
+    # chief-ray-residual bookkeeping, which does not read the field's kind.
     def _call(self, env, dx, cx, centre_out, on_replica='error', n_out=64):
         with warnings.catch_warnings():
             warnings.simplefilter('ignore')
             return C.carrier_referenced_exact_focus_readout(
                 env, -20e-3, 20e-3, _WL, dx, dx_out=0.3e-6, N_out=n_out,
                 centre=(cx, 0.0), centre_out=centre_out,
-                on_replica=on_replica)
+                on_replica=on_replica, on_field_kind='ignore')
 
     def test_on_the_chief_ray_costs_no_period_however_far_off_axis(self):
         env, dx, cx = self._env()
@@ -411,7 +436,8 @@ class TestV3ExactReadout:
             C.carrier_referenced_exact_focus_readout(
                 env, -20e-3, 20e-3, _WL, dx, dx_out=0.3e-6, N_out=16,
                 centre=(cx, 0.0), centre_out=(cx, 0.0),
-                on_replica='ignore', _period_out=po)
+                on_replica='ignore', _period_out=po,
+                on_field_kind='ignore')      # envelope fixture, see _call
         per = min(po['period'])
         with pytest.raises(RuntimeError) as ei:
             self._call(env, dx, cx, (cx + per, 0.0), 'error')

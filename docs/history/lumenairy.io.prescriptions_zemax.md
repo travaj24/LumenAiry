@@ -1,11 +1,25 @@
 <!-- lumenairy-history-doc
 module: lumenairy/io/prescriptions_zemax.py
-ast_sha256: f7024711a11c4cb8eaae610eaac39d9beaf2b226def1be3db87931696317e538
-token_sha256: a73a0c91fb74138dc46ddf96bf5984f0619c39b0b98c0acbd655bf22770294bf
+ast_sha256: dc132c80618826c1322b751dc96454156ca95d09d51a027020bb968e13b1990f
+token_sha256: 791ec1ddeacfc75bd95577cc2f47ff4718446ba5e5e28b76c6bae3c8f0a68d06
 pre_relocation_lines: 2830
 recorded_by: WP-A17 SWEEP-3 (audit AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11, finding P2-4 / sec. 14 V6)
 checker: tests/unit/test_audit2609_a17_history_relocation.py
 re_recorded: 2026-09-14 -- Wave-5 item D (CI run 34914295323): DIGEST-SCHEME change, not a code change -- token_fingerprint now feeds an f-string to the digest as ONE STRING record holding its exact source text instead of the running tokenizer's FSTRING_START/FSTRING_MIDDLE/FSTRING_END run, so the recorded value is a property of the file rather than of the interpreter that read it; PEP 701 made CPython 3.12 tokenize f-strings differently from 3.11, these digests were recorded on 3.12+, and all five py3.11 CI shards read a different token_sha256 for byte-identical sources (110 of 123 documents, measured).  The module source is unchanged and ast_sha256 is unchanged.
+re_recorded: 2026-12-05 -- DGRATING import: grating vector along LOCAL y (angle_deg 90, 270 for negative lines/um) plus the coordinate-break roll, azimuth reported in [0, 360); was local x, which rotated every imported fan by -90 deg against Zemax (pinned against ZOS-API landings)
+re_recorded: 2026-12-05 -- per-surface tilt / decenter (SCBD / SCAD) records were dropped silently; a non-zero one is now refused (NotImplementedError naming surface and record) unless ignore_surface_tilt_decenter=True, which records them in ignored_tilt_decenter_records
+re_recorded: 2026-12-06 -- s1-apertures step 1: the loader keeps what the file says -- STOP block (prescription['stop']), surface apertures CLAP/OBSC/SQAP/SQOB/ELAP/ELOB/FLAP/OBDC/MEMA on per-surface metre keys + surface_apertures, SCBD roll/decenter implemented (DGRATING frame + lens-axis check; SCBD 2 = after, A-4), COORDBRK/SCBD decenter or tilt leaving a lens surface off the flat axis refused unless ignore_lens_decenter_tilt=True (A-5), named multi-configuration rows captured (A-6), object_distance not summed from a STOP after the first lens
+re_recorded: 2026-12-06 -- s1-apertures step 1 rulings: a pure source decenter in front of the first lens surface is returned as object_offset_m (lens-frame, sign measured with ZOS-API on design cedar) instead of refused; lens-to-lens and whole-system tilts stay refused; STOP block carries centre_m / centre_frame and a source-side stop inside the window is refused; DGRATING frames in the lens frame; all-mirror windows judged in the object frame
+re_recorded: 2026-12-06 -- s1-apertures step 1 review round 1: source-decenter coordinate breaks marked expressed_by (one displacement, apply one never both); object at infinity -> object_distance inf + object_at_infinity (.txt loader unchanged); case (b) only with nothing powered between the object and the displacement (group windows); object_offset_m_by_config from named PRAM rows; frame_roll_deg; SCBD 3 coordinate return on COORDBRK decoded; true in-window stop refusal texts; one combined offset warning
+re_recorded: 2026-12-06 -- s1-apertures review round 2 (C1): object_distance keeps its legacy meaning (launch plane, never inf; base value for an object at infinity) and the true conjugate is the new object_to_first_vertex_m (+ object_at_infinity); refusal text no longer recommends world_surfaces_from_prescription (C2)
+re_recorded: 2026-12-07 -- s1-apertures round 3: the .zmx loader stores object_distance_as_loaded (the object_distance returned with the conjugate keys) so the conjugate consumers can refuse a later edit of object_distance
+re_recorded: 2026-12-07 -- s1-apertures step 2 (coordinator ruling): a surface TYPE imported without its optical effect is refused inside the window (default for unknown types; explicit fully-imported list), override ignore_surface_types records the surfaces and their unread PARM / XDAT rows
+re_recorded: 2026-12-07 -- s1-surface-types review conditions: QBFS / QCON labelled as the library's own Q convention (warning + library_convention_surface_types key); OpticStudio air-phase type names extend the auto window; per-surface ignored_surface_type marker; GRINSUR1 named; wording fixes; zero-distance behaviour documented
+re_recorded: 2026-12-07 -- s1-surface-types review C2 (coordinator ruling): the .zmx automatic window uses a list of types measured inert in air (STANDARD, COORDBRK, 20 pure-sag types); every other type in air extends the window and is refused; USERSURF exception; .txt loader keeps its original list
+re_recorded: 2026-12-07 -- s1-surface-types final pass: inert-in-air list carries the review's second-run (air, glass) numbers; XASPHERE / XOSPHERE / XPOLYNOM / OFFAXISCF removed (never measured with non-zero coefficients); ALTERNAO / FZERNSAG / SZERNSAG added; known-limit sentence
+re_recorded: 2026-12-07 -- s1-surface-types: PERIODIC off the inert-in-air list (glass effect 3.3e-6 mm does not show its parameters acted); evidence vendored in tests/unit/data; failed-ray wording for the 5.022 mm glass values
+re_recorded: 2026-12-07 -- s1-layout R1: the loader records which surface list its object keys describe (as_loaded_surfaces); consumers refuse / warn on a stale copy; scale_prescription scales the record
+re_recorded: 2026-12-07 -- s1-layout last pass L1: the stale-object-key check compares the first surface only (the object side); tail cuts and removed middle groups keep the keys valid
 -->
 
 
@@ -25,7 +39,7 @@ fixed it, and the description of the code that used to be there, move here.**
 So "the pre-fix loader used `power = 2 + 2*parm_num`, which shifted every
 coefficient up one even power" became "getting this wrong by one even power
 shifts every coefficient up one power", and the measured consequence
-(+2.8 mm defocus on poc1-19/20) stayed with it.
+(+2.8 mm defocus on proto-19/20) stayed with it.
 
 Two things were deliberately NOT touched:
 
@@ -106,7 +120,7 @@ stood BEFORE the relocation.
 # prescription the wave chain sees "has never contained the DOE", so a
 # consumer had to hand-build the grating, hand-split the chain at the DOE
 # plane, and hand-fold the DOE's axial gaps into a neighbouring group -- the
-# manual fold that produced a wrong answer once in the design-121 study.
+# manual fold that produced a wrong answer once in the design-willow study.
 #
 # The geometry import is UNCHANGED (a DGRATING is still a flat/conic optical
 # surface, and its PARM table is still NOT aspheric coefficients).  What is
@@ -225,7 +239,7 @@ stood BEFORE the relocation.
 
 ### L834-841 -- `load_zemax_zmx` -- the release tag and the past-tense framing of the window clip
 
-*Left in the source:* the failure mode in full, re-stated in the present tense, including both DOE layouts it hit and why design 121 never showed it.
+*Left in the source:* the failure mode in full, re-stated in the present tense, including both DOE layouts it hit and why design willow never showed it.
 
 ```text
         # v5.32 (niche D4): a DGRATING is an air-to-air flat, so the pre-fix
@@ -234,7 +248,7 @@ stood BEFORE the relocation.
         # before ``_collect_diffractives`` ever ran, so ``'diffractives'``
         # came back EMPTY for two perfectly ordinary DOE layouts (a fan-out
         # behind a collimator; a fan-out at the output, behind the last
-        # glass).  Design 121 never saw it because both its DGRATINGs sit
+        # glass).  Design willow never saw it because both its DGRATINGs sit
         # between glass surfaces.
 ```
 
@@ -316,7 +330,7 @@ stood BEFORE the relocation.
 
 ### L1112-1118 -- `load_zemax_zmx / EVENASPH` -- the pre-fix `power = 2 + 2*parm_num` loader
 
-*Left in the source:* the same arithmetic as a live hazard (getting the power wrong by one shifts and inflates every coefficient), with both measured consequences kept: the 1e6 inflation and the +2.8 mm defocus on poc1-19/20.
+*Left in the source:* the same arithmetic as a live hazard (getting the power wrong by one shifts and inflates every coefficient), with both measured consequences kept: the 1e6 inflation and the +2.8 mm defocus on proto-19/20.
 
 ```text
             # The pre-fix loader used power = 2 + 2*parm_num, which shifted
@@ -325,7 +339,7 @@ stood BEFORE the relocation.
             # by unit_scale**2 = 1e6.  On a real Zemax import this turned a
             # ~few-um asphere into a ~tens-of-um monster on the wrong order,
             # destroying the traced-lens wavefront (observed: +2.8 mm image
-            # defocus + smeared spots on the poc1-19/20 designs).
+            # defocus + smeared spots on the proto-19/20 designs).
 ```
 
 ### L1131-1131 -- `load_zemax_zmx` -- the release and audit tag

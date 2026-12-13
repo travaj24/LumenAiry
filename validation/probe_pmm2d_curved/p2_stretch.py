@@ -17,8 +17,8 @@ eps 4 in air, normal incidence, BOTH polarizations):
            oracle = the unmapped a = 0 solve at the top of the ladder)
 a in {0, 0.05, 0.15} x px   (0.15 px: f' spans 0.058 .. 1.94, a 33:1 stretch)
 
-Run:  cd /c/tmp/lum_curved && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
-        MKL_NUM_THREADS=1 PYTHONPATH=C:/tmp/lum_curved \
+Run:  cd <scratch>/lum_curved && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+        MKL_NUM_THREADS=1 PYTHONPATH=<scratch>/lum_curved \
         python validation/probe_pmm2d_curved/p2_stretch.py stripe 4 11
         (... p2_stretch.py film   -> the uniform-film gate, p2_stretch_film.json)
 Output: p2_stretch_<fixture>.json

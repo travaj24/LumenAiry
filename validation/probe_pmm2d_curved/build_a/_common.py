@@ -5,8 +5,8 @@ Every probe here drives the LIBRARY (``pmm_jones_2d_staggered(cmap=)`` /
 ``lumenairy`` is imported from the worktree it runs in.  Run every probe with
 BLAS pinned on the command line:
 
-  cd /c/tmp/lum_curved && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
-    MKL_NUM_THREADS=1 PYTHONPATH=C:/tmp/lum_curved \
+  cd <scratch>/lum_curved && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+    MKL_NUM_THREADS=1 PYTHONPATH=<scratch>/lum_curved \
     python validation/probe_pmm2d_curved/build_a/<probe>.py
 
 Fixture (the planning probes' P2 fixture): lambda = 1, square period 1.2,
@@ -26,7 +26,7 @@ import numpy as np
 
 import lumenairy
 
-ROOT = os.path.normcase(os.path.abspath(r"C:\tmp\lum_curved"))
+ROOT = os.path.normcase(os.path.abspath(r"<scratch>\lum_curved"))
 assert os.path.normcase(os.path.abspath(lumenairy.__file__)).startswith(ROOT), (
     f"lumenairy imported from {lumenairy.__file__}, not the worktree {ROOT}")
 

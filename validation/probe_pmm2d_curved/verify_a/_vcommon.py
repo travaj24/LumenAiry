@@ -21,8 +21,8 @@ import numpy as np
 
 import lumenairy
 
-_DEF = (r"C:\tmp\lum_vcurved_a" if os.name == "nt"
-        else "/mnt/c/tmp/lum_vcurved_a")
+_DEF = (r"<scratch>\lum_vcurved_a" if os.name == "nt"
+        else "<scratch>/lum_vcurved_a")
 ROOT = os.path.normcase(os.path.abspath(os.environ.get("VA_ROOT", _DEF)))
 assert os.path.normcase(os.path.abspath(lumenairy.__file__)).startswith(ROOT), (
     f"lumenairy imported from {lumenairy.__file__}, not {ROOT}")

@@ -12,8 +12,8 @@ builds, every time: Windows py3.14.6 / numpy 2.4.4 / jax 0.11.0 / CuPy 14.0.1
 and WSL py3.12.3 / numpy 2.4.6 / jax 0.10.2, both scipy-openblas, both with
 `OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1` on the command
 line and `lumenairy.__file__` printed by every probe.  The PRE trees are this
-re-verification's own `git archive 49ddf4bd` (pre-C1) at `C:/tmp/lum_vc1b_pre49`
-and `git archive 7ea01ede` (pre-round-2) at `C:/tmp/lum_vc1b_pre7e`, each run
+re-verification's own `git archive 49ddf4bd` (pre-C1) at `<scratch>/lum_vc1b_pre49`
+and `git archive 7ea01ede` (pre-round-2) at `<scratch>/lum_vc1b_pre7e`, each run
 from inside itself; nothing is compared against a working copy.  Every mutant
 is a fresh `git archive 59a284dd` extraction with one edit, run from its own
 tree.

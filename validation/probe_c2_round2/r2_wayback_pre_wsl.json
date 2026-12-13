@@ -777,11 +777,11 @@
  },
  "errors": {},
  "kwargs": {},
- "lumenairy_file": "/mnt/c/tmp/lum_c2b_pre/lumenairy/__init__.py",
+ "lumenairy_file": "<scratch>/lum_c2b_pre/lumenairy/__init__.py",
  "mode": "pre",
  "n_entry_points": 16,
  "numpy": "2.4.6",
  "python": "3.12.3",
- "root": "/mnt/c/tmp/lum_c2b_pre",
+ "root": "<scratch>/lum_c2b_pre",
  "version": "5.48.1"
 }

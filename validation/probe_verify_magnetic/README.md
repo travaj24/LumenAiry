@@ -10,7 +10,7 @@ be checked without running anything.
 Run each from THIS directory (some import their siblings) with
 
 ```
-cd /c/tmp/lum_vmag && PYTHONPATH=/c/tmp/lum_vmag OMP_NUM_THREADS=1 \
+cd <scratch>/lum_vmag && PYTHONPATH=<scratch>/lum_vmag OMP_NUM_THREADS=1 \
   OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
   python validation/probe_verify_magnetic/<probe>.py
 ```

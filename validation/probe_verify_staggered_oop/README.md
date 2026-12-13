@@ -20,9 +20,9 @@ to 1 before importing numpy unless the caller overrides them.
 Run pattern (from the worktree root):
 
 ```
-PYTHONPATH=/c/tmp/lum_aniso OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+PYTHONPATH=<scratch>/lum_aniso OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
   MKL_NUM_THREADS=1 python validation/probe_verify_staggered_oop/<probe>.py \
-  /c/tmp/lum_aniso validation/probe_verify_staggered_oop/results/<out>.json
+  <scratch>/lum_aniso validation/probe_verify_staggered_oop/results/<out>.json
 ```
 
 | probe | what it measures |

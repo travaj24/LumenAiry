@@ -1,7 +1,7 @@
 {
  "_stamp": {
-  "lumenairy_file": "C:\\tmp\\lum_borscope\\lumenairy\\__init__.py",
-  "node": "Tesla_Ryzen",
+  "lumenairy_file": "<scratch>\\lum_borscope\\lumenairy\\__init__.py",
+  "node": "Box_A",
   "numpy": "2.4.4",
   "platform": "Windows",
   "python": "3.14.6",

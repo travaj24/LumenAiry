@@ -17,8 +17,8 @@ This probe proves the refusal is a FALSE POSITIVE, not the guard working:
     with the union arm;
   * on the round-2 tree the same call RAISES.
 
-    V8_TAG=with PYTHONPATH=/c/tmp/lum_vmortar2 python v8_oop_regression.py
-    V8_TAG=pre  PYTHONPATH=/c/tmp/lum_prem2 V8_EXPECT_ROOT=/c/tmp/lum_prem2 \
+    V8_TAG=with PYTHONPATH=<scratch>/lum_vmortar2 python v8_oop_regression.py
+    V8_TAG=pre  PYTHONPATH=<scratch>/lum_prem2 V8_EXPECT_ROOT=<scratch>/lum_prem2 \
                 python v8_oop_regression.py
     python v8_oop_regression.py compare
 """

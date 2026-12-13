@@ -364,7 +364,7 @@ is a one-line change:
    already does -- and score both arms against exact truth there.  This is the
    S6 oracle's own principle at build time, and it is the symmetric one.
 
-Either changes G8's ACCEPTANCE BAR on every call, including design 121's.
+Either changes G8's ACCEPTANCE BAR on every call, including design willow's.
 That needs the oracle race, the banner and the full suite behind it -- its own
 piece of work with its own evidence, exactly as S6.5a said of the fix S6.5b
 then went on to refute.  **A guard is not re-architected inside a fix whose
@@ -390,7 +390,7 @@ not as a re-baseline case; the case itself is S6.4 of
 `BUILD_INVERSE_MAP_2026_08_11` and stands exactly as written there.  **This
 fix does not edit the acceptance line, and no acceptance line moves.**
 
-`validation/repro_traced_carrier_121/imap_banner_arm.py`, N=2048 / NFC=8192 /
+`validation/repro_traced_carrier_willow/imap_banner_arm.py`, N=2048 / NFC=8192 /
 WF=4.0, on this tree:
 
 | arm | FWHM | EE3 | EE6 | EE12 | peak | offset |
@@ -405,8 +405,8 @@ fail-before arm reproduces the shipped acceptance line, which is the
 system-level statement of S8.1's byte-identity; the flag-on arm reproduces
 S6.5a's post-`det J`-fix reading, which says this fix does not move the
 re-baseline case either -- it neither improves nor damages it, because design
-121's production route is the polynomial basis and nothing on that basis
-changed.  The acceptance line in `focus_scan_121.py` is untouched.
+willow's production route is the polynomial basis and nothing on that basis
+changed.  The acceptance line in `focus_scan_willow.py` is untouched.
 
 ---
 
@@ -472,7 +472,7 @@ No `xfail`, no `skip`, no `CHANGELOG` entry, and no acceptance line edited.
 2. **The 34.5x / 1.0x probe-bias figures are from ONE fixture** (niche C6's
    free leg).  The mechanism is basis-level (`s=0` interpolates) and does not
    depend on the prescription, but the SIZE of the bias does, and a guard
-   redesign should measure it on design 121 as well.
+   redesign should measure it on design willow as well.
 3. **The C12 predictor can now emit its disagreement warning on a spline
    call** that builds the model, where before it could not run at all.  That
    is honest (the branch really is being selected there) but it is a new
@@ -510,12 +510,12 @@ python scripts/_d5_probe5.py
 python scripts/_d5_probe6.py
 
 # byte-identity of the shipped path, against a worktree at origin/main
-python scripts/_d5_byteid.py C:/tmp/fix.npz
-python scripts/_d5_spl.py    C:/tmp/spl_fix.npz
-python scripts/_d5_byteid.py --compare C:/tmp/base.npz C:/tmp/fix.npz
+python scripts/_d5_byteid.py <scratch>/fix.npz
+python scripts/_d5_spl.py    <scratch>/spl_fix.npz
+python scripts/_d5_byteid.py --compare <scratch>/base.npz <scratch>/fix.npz
 
 # the shipping banner, one arm per invocation
-cd validation/repro_traced_carrier_121
+cd validation/repro_traced_carrier_willow
 ARM_IMAP=0 python imap_banner_arm.py
 ARM_IMAP=1 python imap_banner_arm.py
 ```
@@ -543,11 +543,11 @@ open item.  The full record is
 * **S7's acceptance item (1) is now MET at the level of the verdict too.**
   The c6 backend spread with the flag on went `1.0600e-02 -> 0.000000e+00`;
   both bases ENGAGE and return the same bytes.  The 1.0x / 34.5x probe-bias
-  table in S6.3 is what the fix acts on, and it is reproduced on design 121:
+  table in S6.3 is what the fix acts on, and it is reproduced on design willow:
   the re-architected probe reads the polynomial arm's numbers to three digits
   (6.667e-03 w against the node probe's 6.736e-03 on order (-4,-2)), i.e. the
   bar moved only where the incumbent was exact by construction.
 * **`TRACED_INVERSE_MAP` now defaults to `True`.**  S7's statement that item
   (5) "is not run" is superseded; the guard was satisfied rather than
   weakened, and it still refuses -- the S6.5b pre-restriction model at 622x
-  and the exit-degree-8 underfit at 2.17x on design 121's order (-4,-2).
+  and the exit-degree-8 underfit at 2.17x on design willow's order (-4,-2).

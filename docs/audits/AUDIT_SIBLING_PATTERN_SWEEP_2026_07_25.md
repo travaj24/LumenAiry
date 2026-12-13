@@ -7,7 +7,7 @@ carrier.py; B: carrier.py, elements/, validation/).  Discipline: measure-first (
 CONFIRMED has a repro with numbers, prediction-vs-measurement where possible),
 bit-identical fixes wherever the old path was correct, a regression pin per fix,
 explicit CLEAN verdicts.  **16 confirmed fixes landed** (commits `17c0ad7` sweep A,
-`fd78ad2` sweep B; 77 new pins; combined-tree gates 180 pins green + the design-121
+`fd78ad2` sweep B; 77 new pins; combined-tree gates 180 pins green + the design-willow
 acceptance unchanged at best-focus FWHM 3.550 µm / EE3 88.2 / EE6 99.3, on-axis).
 The full per-site tables with repro numbers are in the two commit messages and the
 S9/S10 test files' docstrings.  This document records what is NOT in the commits:
@@ -50,7 +50,7 @@ Separately, the S12 budget pass measured the remaining-accuracy gap
 exact; 1.37 EE3 of the nominal gap was focus-selection methodology) and
 found+fixed the real residual mechanism — the `'remap'` coarse-lattice
 phasor alias (predicted r_alias=1.52w, measured break at 1.5w) — via
-`remap_sampling='full'`, now a chain default: design-121 pure defaults =
+`remap_sampling='full'`, now a chain default: design-willow pure defaults =
 **best-focus FWHM 3.450 µm (the ideal-field ceiling) / EE3 88.8 / EE6 99.6 /
 EE12 99.8, on-axis, dx- and rs-flat**.
 

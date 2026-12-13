@@ -1,10 +1,10 @@
 # VERIFY -- curved cells for the pure staggered 2-D PMM, Phase E2 (per-layer curved maps joined by the non-separable curved mortar)
 
 Date: 2026-10-03.  Verifier: Opus 5.5 (claude-opus-5-5), independent of the
-builder.  Worktree `C:/tmp/lum_vcurved_e2`, branch `verify/pmm2d-curved-e2`,
+builder.  Worktree `<scratch>/lum_vcurved_e2`, branch `verify/pmm2d-curved-e2`,
 built on `a785c511` (Phase E2 tip: `cbacae71 .. a785c511` on Phase D
 `eae470d9`, Phase C verifier branch merged).  PRE tree: `git archive eae470d9`
-extracted to `C:/tmp/vcurved_e2_pre`.  Two builds: Windows 11 (CPython
+extracted to `<scratch>/vcurved_e2_pre`.  Two builds: Windows 11 (CPython
 3.14.6, numpy 2.4.4, scipy 1.17.1) and WSL Ubuntu (CPython 3.12.3, numpy
 2.4.6, scipy 1.17.1); BLAS pinned to one thread on every command line;
 `lumenairy.__file__` asserted under the tree being measured in every probe

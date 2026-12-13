@@ -20,7 +20,7 @@ import numpy as np
 import lumenairy
 from lumenairy.elements.pmm.stack2d_pure import PMM2DStackPure
 
-_ARMS = {"main": "D:", "wt": "C:\\tmp\\lum_vmag"}
+_ARMS = {"main": "D:", "wt": "<scratch>\\lum_vmag"}
 
 
 def _h(a):

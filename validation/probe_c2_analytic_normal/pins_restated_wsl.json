@@ -3,7 +3,7 @@
   "python": "3.12.3 (main, Mar 23 2026, 19:04:32) [GCC 13.3.0]",
   "numpy": "2.4.6",
   "lumenairy": "5.48.1",
-  "lumenairy_file": "/mnt/c/tmp/lum_c2b/lumenairy/__init__.py",
+  "lumenairy_file": "<scratch>/lum_c2b/lumenairy/__init__.py",
   "platform": "linux",
   "shipped_defaults": [
    "exit",

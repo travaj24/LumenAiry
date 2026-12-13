@@ -23,6 +23,6 @@
   "outcome": "raised",
   "type": "TracerArrayConversionError"
  },
- "tree": "C:/tmp/r2_arch/base",
+ "tree": "<scratch>/r2_arch/base",
  "version": "5.47.0"
 }

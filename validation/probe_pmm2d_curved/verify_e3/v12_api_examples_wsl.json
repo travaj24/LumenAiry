@@ -34,7 +34,7 @@
   "python": "3.12.3",
   "numpy": "2.4.6",
   "jax": "0.10.2",
-  "lumenairy": "/mnt/c/tmp/lum_vcurved_e3/lumenairy/__init__.py",
+  "lumenairy": "<scratch>/lum_vcurved_e3/lumenairy/__init__.py",
   "platform": "linux",
   "build": "wsl"
  }

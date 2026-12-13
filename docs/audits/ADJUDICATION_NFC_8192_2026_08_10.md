@@ -1,4 +1,4 @@
-# ADJUDICATION -- is `n_fine_cap = 8192` safe as the production setting on the design-121 32-order fan?
+# ADJUDICATION -- is `n_fine_cap = 8192` safe as the production setting on the design-willow 32-order fan?
 
 Branch `perf/traced-hotpath` @ `6464384` (checked out, not modified).
 Question, as posed: **does `n_fine_cap=8192` lower accuracy on ANY of the 32
@@ -51,13 +51,13 @@ python 3.14.6   numpy 2.4.4   scipy 1.17.1
 lumenairy 5.33.1 (working tree = perf/traced-hotpath @ 6464384, clean)
 ```
 
-Both arms run `validation/repro_traced_carrier_121/fan_multi_121.py`
+Both arms run `validation/repro_traced_carrier_willow/fan_multi_willow.py`
 **unmodified**, on the runner's own defaults and the capstone's own full-fan
 common grid:
 
 ```
 RN=1024  RS=4  DXO=0.2 um  NOUT=32768  TILE=1024  LEG=auto  WF=4.0
-NW=1 (Newton pool serial -- CAPSTONE_D121 sec 5: the shipped 8-worker pool
+NW=1 (Newton pool serial -- CAPSTONE_D_WILLOW sec 5: the shipped 8-worker pool
       does not fit this 128 GB box)
 OTEG=warn (see 2.3)
 ```
@@ -134,8 +134,8 @@ changes the disposition when the condition is met.
 
 ## 3. HARNESS
 
-`validation/repro_traced_carrier_121/adjudicate_nfc_8192.py` (new; no library
-edit, no edit to `fan_multi_121.py`).  It:
+`validation/repro_traced_carrier_willow/adjudicate_nfc_8192.py` (new; no library
+edit, no edit to `fan_multi_willow.py`).  It:
 
 1. injects `output_grid['ram_budget']`;
 2. installs the `_memory_bounded_n_fine` recorder (2.2);
@@ -149,9 +149,9 @@ edit, no edit to `fan_multi_121.py`).  It:
    the table below is the runner's own, not a reimplementation of it**;
 7. appends per-order rows to a CSV and dumps a per-shard JSON.
 
-`validation/repro_traced_carrier_121/adj_rebuild_csv.py` rebuilds the CSV from
+`validation/repro_traced_carrier_willow/adj_rebuild_csv.py` rebuilds the CSV from
 the JSONs.  Full 64-row output:
-`validation/repro_traced_carrier_121/_adj_nfc_8192_rows.csv`.
+`validation/repro_traced_carrier_willow/_adj_nfc_8192_rows.csv`.
 
 **Sharding.**  16 shards of 2 orders each, in the runner's own lexsort order
 (`my` then `mx`), `NOUT` pinned to 32768 so every shard runs on the same
@@ -199,7 +199,7 @@ between arms, so it was re-run clean rather than argued about.  It reproduced
 bit-identically; the contention moved wall time and RSS, not bits.  (It could
 not have: `ram_budget=inf` removes the only branch in this path that reads
 free RAM.)  The calibration shard also reproduced
-`CAPSTONE_D121_2026_08_06.md` sec 6.3's published `(-4,-2)` row exactly.
+`CAPSTONE_D_WILLOW_2026_08_06.md` sec 6.3's published `(-4,-2)` row exactly.
 
 ---
 
@@ -209,7 +209,7 @@ free RAM.)  The calibration shard also reproduced
 |---|---|---|
 | encircled energy EE3 / EE6 / EE12 | 0.1 point | campaign bar |
 | energy honesty (throughput, capture, per-frame power, `power_exit`) | 4e-5, RELATIVE | chain's own energy honesty |
-| banner digits | exact string match on the frame table's own format specs | `fan_multi_121.py:528` |
+| banner digits | exact string match on the frame table's own format specs | `fan_multi_willow.py:528` |
 | FWHM | 1 nm printed (metric itself quantised to `2*dx_out` = 0.4 um) | banner |
 | halo amax | 5 % relative | this document |
 
@@ -489,7 +489,7 @@ does (6.2), so here is the rule:
 > upper quantisation step -- equivalently when the SIZED margin
 > `lambda/(2*na_exit) / (win/8192) < 1.055` -- and at 8192 otherwise.
 
-On design 121 that selects 18 of 32 orders, and costs
+On design willow that selects 18 of 32 orders, and costs
 `18*526.7 + 14*141.6 = 11463 s = 3.18 h` against 4.68 h for all-16384: a
 **32 % saving**.
 
@@ -510,7 +510,7 @@ Not changed by this document (it makes no library or runner edits), but flagged:
   3.52e-04 over the full fan; the 3.0e-5 figure is order `(-2,+0)`, the
   mildest member of the affected class.  Its own stated limit ("two orders, not
   thirty-two") is exactly where it went wrong, and it said so.
-* `fan_multi_121.py:455` -- "with NFC >= 16384 on design 121" is CORRECT and
+* `fan_multi_willow.py:455` -- "with NFC >= 16384 on design willow" is CORRECT and
   should stay; this document supplies the evidence it previously lacked.
 * Anything that treats a silent `on_tilt_exact_grid` as evidence that the
   retrace grid is adequate (6.3).
@@ -520,9 +520,9 @@ Not changed by this document (it makes no library or runner edits), but flagged:
 ## APPENDIX -- artifacts
 
 * Per-order rows, 64 x 65 columns:
-  `validation/repro_traced_carrier_121/_adj_nfc_8192_rows.csv`
-* Harness: `validation/repro_traced_carrier_121/adjudicate_nfc_8192.py`
-* CSV rebuild: `validation/repro_traced_carrier_121/adj_rebuild_csv.py`
+  `validation/repro_traced_carrier_willow/_adj_nfc_8192_rows.csv`
+* Harness: `validation/repro_traced_carrier_willow/adjudicate_nfc_8192.py`
+* CSV rebuild: `validation/repro_traced_carrier_willow/adj_rebuild_csv.py`
 * Per-shard JSON dumps (clamp records, warning inventory, progress marks),
   shard logs, and the v1 copies of the two re-run shards: session scratchpad
   `nfc_adj/`.

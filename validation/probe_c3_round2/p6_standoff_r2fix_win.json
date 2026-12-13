@@ -1,6 +1,6 @@
 {
  "label": "r2fix_win",
- "lumenairy_file": "C:\\tmp\\lum_c3b\\lumenairy\\__init__.py",
+ "lumenairy_file": "<scratch>\\lum_c3b\\lumenairy\\__init__.py",
  "transport_default": "collins",
  "fixture": {
   "N": 128,

@@ -9,7 +9,7 @@
   "extend": true,
   "get_fft_threads": 8,
   "lumenairy": "5.47.0",
-  "lumenairy_file": "C:\\tmp\\lum_hyg2\\lumenairy\\__init__.py",
+  "lumenairy_file": "<scratch>\\lum_hyg2\\lumenairy\\__init__.py",
   "numpy": "2.4.4",
   "platform": "win32",
   "python": "3.14.6",
@@ -22,7 +22,7 @@
    "OMP_NUM_THREADS": "1",
    "OPENBLAS_NUM_THREADS": "1"
   },
-  "tree": "C:\\tmp\\lum_hyg2"
+  "tree": "<scratch>\\lum_hyg2"
  },
  "extension": [
   {

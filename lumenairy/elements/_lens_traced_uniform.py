@@ -64,7 +64,10 @@ from typing import Any, Dict
 
 import numpy as np
 
-from .. import raytrace as rt
+from .. import (
+    _fingerprint as _fpr,  # numerics fingerprint (census H1/H6)
+    raytrace as rt,
+)
 
 # ``_lens_kernels`` is a leaf (stdlib + numpy only); the helper attributes a
 # notice to the caller's frame on every call path.
@@ -1160,6 +1163,7 @@ def _build_pearcey_cusp_field(E_mb, geom, dx):
     return E_out
 
 
+@_fpr.records_numerics
 def apply_real_lens_traced_uniform(
     E_in: np.ndarray,
     *,

@@ -42,7 +42,7 @@
   "resample_field/captured/nokw": "65c01cf32f66e93ad7151ecda64de2c0c1a6693f7f5dd40f6d09b1a2c0086a75",
   "resample_field/refused/nokw": "5b1e8dea7b6dfe5a761342ed9309a8e279281fb8467f6fed4ad27cb0686a2ef8"
  },
- "lumenairy_file": "/mnt/c/tmp/lum_vc4/lumenairy/__init__.py",
+ "lumenairy_file": "<scratch>/lum_vc4/lumenairy/__init__.py",
  "notes": {
   "propagate_through_system/fresnel_leg": "1 warning(s): propagate_through_system: the fresnel leg evaluated the integral on the chain window (N=128 at dx=4.0000e-06 m, extent 5.1200e-04 m) and only 92.20% of the inpu"
  },
@@ -53,6 +53,6 @@
   "refused_512_128": false,
   "system_128_128": false
  },
- "tree": "/mnt/c/tmp/lum_vc4",
+ "tree": "<scratch>/lum_vc4",
  "version": "5.48.1"
 }

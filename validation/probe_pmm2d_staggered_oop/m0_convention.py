@@ -13,7 +13,7 @@ Four measurements, each of which a sign error would break:
   0.4  the probe's STRONG H-partner vs the shipped Eq.-25 H-partner.
 
 Run:
-  cd /c/tmp/lum_aniso_oop && PYTHONPATH=/c/tmp/lum_aniso_oop \
+  cd <scratch>/lum_aniso_oop && PYTHONPATH=<scratch>/lum_aniso_oop \
     OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
     python validation/probe_pmm2d_staggered_oop/m0_convention.py
 """

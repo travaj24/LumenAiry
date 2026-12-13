@@ -2,7 +2,7 @@
  "bar": 120.0,
  "idle_worker_mb_max": 75.7,
  "idle_worker_mb_mean": 61.7,
- "lumenairy": "/mnt/c/tmp/lum_vpool/lumenairy/__init__.py",
+ "lumenairy": "<scratch>/lum_vpool/lumenairy/__init__.py",
  "margin_x": 53.6,
  "mode": "ladder",
  "post_chunk_worker_mb_max": 75.7,

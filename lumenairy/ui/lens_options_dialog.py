@@ -239,12 +239,13 @@ LENS_KWARG_REGISTRY = {
           'tooltip': 'Compute the Maslov integral on a (N/sub)² grid '
                      'then bilinearly upsample.  Useful when only the '
                      'envelope matters.'}),
-        ('normalize_output', 'enum', 'power',
+        ('normalize_output', 'enum', 'none',
          {'label': 'Normalisation',
-          'choices': ['power', 'amplitude', 'none'],
-          'tooltip': 'Output normalisation: power conservation (default), '
-                     'amplitude conservation, or no normalisation '
-                     '(report raw integrand).'}),
+          'choices': ['none', 'power', 'peak'],
+          'tooltip': 'Output normalisation: none (default -- the raw, '
+                     'absolutely scaled integral, so lost power stays '
+                     'visible), rescale to the input power, or rescale '
+                     'to the input peak amplitude.'}),
     ],
 }
 

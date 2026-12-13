@@ -18,7 +18,7 @@ for (ny, mx) in ((64, 2), (128, 4), (256, 8), (96, 3)):
 # MEASURED 2026-09-20 on this box (broken cuFFT DLL), run from a neutral cwd
 # with PYTHONPATH naming the BASE extraction:
 #
-#   bound: C:\tmp\lum_c4_base\lumenairy\__init__.py
+#   bound: <scratch>\lum_c4_base\lumenairy\__init__.py
 #   has rule: False
 #   BASE 64->2:  ImportError: DLL load failed while importing cufft
 #   BASE 128->4: ImportError: DLL load failed while importing cufft

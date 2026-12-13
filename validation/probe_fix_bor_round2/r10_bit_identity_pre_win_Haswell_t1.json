@@ -8,7 +8,7 @@
   "python": "3.14.6",
   "requested_coretype": "(unset)",
   "scipy": "1.17.1",
-  "tree": "C:\\tmp\\lum_bor2_pre"
+  "tree": "<scratch>\\lum_bor2_pre"
  },
  "bor": {
   "aniso_fd": {
@@ -785,5 +785,5 @@
    "warnings": []
   }
  },
- "tree": "C:\\tmp\\lum_bor2_pre"
+ "tree": "<scratch>\\lum_bor2_pre"
 }

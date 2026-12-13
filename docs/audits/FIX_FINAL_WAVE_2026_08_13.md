@@ -1,7 +1,7 @@
 # FIX FINAL WAVE -- the P1, the four P2s, and four more of the P1's class
 
 **2026-08-13.  Branch `fix/final-wave` off `origin/main` (`3154fa7`), worktree
-`C:/tmp/lum_fw` (checkout only -- nothing committed, nothing pushed).  Closes
+`<scratch>/lum_fw` (checkout only -- nothing committed, nothing pushed).  Closes
 the ONE P1 and the P2s of `docs/audits/VERIFY_FINAL_2026_08_12.md`, plus the
 four further members of the P1's class that the mandated whole-family sweep
 turned up.  No `xfail`, no `skip`, no `importorskip`, no tolerance moved, no
@@ -270,7 +270,7 @@ Not part of the mandated family, run because this wave touched
 ### 2.-1 THE SECOND MOUNT
 
 WSL / Ubuntu / py3.12.3 / numpy 2.4.6 / scipy-openblas 0.3.31, same worktree
-over `/mnt/c`, `D121_ROOT` pointed at the design assets.  A representative
+over `/mnt/c`, `D_WILLOW_ROOT` pointed at the design assets.  A representative
 half was run there; **every file green, and the counts are identical to the
 Windows ones**:
 
@@ -426,7 +426,7 @@ returned bit.
 | 1 | `validation/pipeline/doe_rcwa.py` :255 | `n_orders` "default 12; the convergence ladder and its chosen headroom are in the build note" | DEFAULT 6, stated as a CEILING and as NOT CONVERGED, in the same words the default's own site (:154) already used, with the build-note reference |
 | 2 | `lumenairy/elements/_lens_real.py` :2896 | the guard fires "when **40%** of it still does" | **10%**, naming `_SCREEN_OBLIQUITY_RESIDUAL_FRAC` and the R1 term that took it 0.40 -> 0.10 |
 | 3 | `lumenairy/elements/_lens_imap.py` `_incumbent_fingerprint` | G8 accepts "on **held-out samples**"; quotes a refusal string `G8: held-out OPL error ...` | OFF-LATTICE probe points, with the site references (:1521, :1531, :1537) and the real refusal string; the retired probe is named as retired and the scar is recorded as a scar |
-| 4 | `validation/repro_traced_carrier_121/imap_prod_121.py` :11, :156 | "held-out ray samples" (prose AND the printed report line) | "off-lattice probe points", both places |
+| 4 | `validation/repro_traced_carrier_willow/imap_prod_willow.py` :11, :156 | "held-out ray samples" (prose AND the printed report line) | "off-lattice probe points", both places |
 | 5 | `lumenairy/elements/_traced_flags.py` `ERAS` block | "``v5.32.1`` is the current tree"; "``pyproject.toml`` and ``__init__.py`` both still say ``5.32.0``" | rewritten: `v5.34` is the current tree, both files read 5.34.0, and the source-only-era note now covers BOTH names |
 | 6 | `tests/unit/test_niche_c15_inverse_map.py` :779 (found by this wave) | "the map is accepted only if it beats the INCUMBENT on held-out samples" -- present tense, same scar | off-lattice probe points, with the retirement named |
 
@@ -463,9 +463,9 @@ liveness check is untouched.
 `_SCREEN_OBLIQUITY_RESIDUAL_FRAC` moved 0.40 -> 0.10 in the LOOSENING
 direction (the guard fires on `estimate * FRAC > TOL`, so a smaller FRAC warns
 less) on rotationally symmetric surfaces only, with a claimed 2x of margin.
-Re-measured here with `validation/repro_traced_carrier_121/screen_obliquity_derive.py`
+Re-measured here with `validation/repro_traced_carrier_willow/screen_obliquity_derive.py`
 in modes `sphere` (the symmetric single-surface ladder: N-BK7 / N-SF11,
-R = +-25 / 50 mm, 10 / 30 / 54.87 / 100 mrad) and `d121` (the six design-121
+R = +-25 / 50 mm, 10 / 30 / 54.87 / 100 mrad) and `d_willow` (the six design-willow
 groups at each group's own extreme-order carrier, 1 / 2 / 3 mm pupils).
 
 **Six configurations, two mounts, three thread settings each:**
@@ -476,7 +476,7 @@ groups at each group's own extreme-order carrier, 1 / 2 / 3 mm pupils).
 | WSL (Ubuntu) | 3.12.3 | 2.4.6 | scipy-openblas 0.3.31 | 1, 2, 8 | every printed digit identical, and identical to Windows |
 
 Stronger than the printed digits: both runs regenerate
-`_screen_obl_d121.json` and `_screen_obl_sphere.json`, and a full-precision
+`_screen_obl_d_willow.json` and `_screen_obl_sphere.json`, and a full-precision
 field-by-field comparison of the WSL-regenerated files against the committed
 (Windows-generated) ones reads **max relative difference exactly 0.000e+00**.
 The only textual difference is the line ending.  The number is not an
@@ -484,7 +484,7 @@ arithmetic accident.
 
 ### 4.2 The ratios, exactly
 
-From `_screen_obl_d121.json` rather than its printed 5 decimals:
+From `_screen_obl_d_willow.json` rather than its printed 5 decimals:
 
 | case | r = 1 mm | r = 2 mm | r = 3 mm |
 |---|---|---|---|
@@ -513,7 +513,7 @@ flips (`fires iff estimate * FRAC > 0.05`):
 | fixture | estimate (waves) | requirement | boundary |
 |---|---|---|---|
 | `_out_of_envelope_case` (must fire) | 1.00880 | `FRAC > 0.05 / 1.00880` | **0.0496** |
-| design 121 group 5 (must NOT fire) | 0.23910 | `FRAC < 0.05 / 0.23910` | **0.2091** |
+| design willow group 5 (must NOT fire) | 0.23910 | `FRAC < 0.05 / 0.23910` | **0.2091** |
 | `_steep_case` (must NOT fire) | 0.12860 | `FRAC < 0.05 / 0.12860` | 0.3888 |
 
 Every disposition the suite pins is unchanged for any FRAC in
@@ -522,7 +522,7 @@ geometric centre**, `sqrt(0.0496 * 0.2091) = 0.1018`.
 
 The safer value was derived rather than merely declined: **FRAC = 0.15** would
 buy 2.72x over the worst measured ratio, still fire on the out-of-envelope
-case and still stay silent on design 121 group 5 -- but it spends the other
+case and still stay silent on design willow group 5 -- but it spends the other
 side, moving the design-of-record false alarm from 2.09x away to 1.39x away.
 It was NOT taken, because no value inside the window addresses the actual open
 item, which the comment already names and this wave leaves open: **the leftover
@@ -555,7 +555,7 @@ No returned bit changed: `_SCREEN_OBLIQUITY_RESIDUAL_FRAC` is still `0.10`.
 
 ## 6. UNCOMMITTED FILES (this branch, nothing committed, nothing pushed)
 
-`git status --porcelain` on `C:/tmp/lum_fw` (branch `fix/final-wave`, base
+`git status --porcelain` on `<scratch>/lum_fw` (branch `fix/final-wave`, base
 `3154fa7`).  12 modified + 1 new; `git diff --stat` = **440 insertions, 80
 deletions**.
 
@@ -571,14 +571,14 @@ deletions**.
  M tests/unit/test_niche_d5_dx_flatness_gate.py            two pins scoped + two new default-arm assertions
  M tests/unit/test_niche_d7_decentred_fit.py               three pins scoped + exact-identity arm (P1)
  M validation/pipeline/doe_rcwa.py                         n_orders default 12 -> 6 (P2-3 #1)
- M validation/repro_traced_carrier_121/imap_prod_121.py    held-out -> off-lattice, prose + report (P2-3 #4)
+ M validation/repro_traced_carrier_willow/imap_prod_willow.py    held-out -> off-lattice, prose + report (P2-3 #4)
 ?? docs/audits/FIX_FINAL_WAVE_2026_08_13.md                this file
 ```
 
 **Every edit under `lumenairy/` is a comment or a docstring.**  Nothing was
 committed, nothing was pushed, no tag was touched, and the two regenerable
 JSON artefacts the obliquity probes rewrite
-(`_screen_obl_d121.json`, `_screen_obl_sphere.json`) were restored to their
+(`_screen_obl_d_willow.json`, `_screen_obl_sphere.json`) were restored to their
 committed line endings after the cross-mount runs, so they do not appear
 above.
 
@@ -597,7 +597,7 @@ above.
    and the era rename that the bump makes natural.  The orchestrator's step.
 4. **The decentred / tilted / biconic / freeform obliquity residual** -- see
    S4.3.  It is the open item P2-2 is really about and it is still open.
-5. **The 32-order design-121 fan and the RCWA-vs-scalar A/B** were not re-run.
+5. **The 32-order design-willow fan and the RCWA-vs-scalar A/B** were not re-run.
 6. **No GPU / CuPy path**, and no JAX-guarded file was separately verified.
 7. **The banner was not re-run.**  Nothing in this wave can move it -- every
    library edit is a comment -- but it is stated rather than assumed.

@@ -118,5 +118,5 @@
   "2181: S = fft2(_as_c_order(env_a, np.complex128, xp))",
   "2244: _as_c_order(g, cdt, xp), alpha_x, alpha_y,"
  ],
- "tree": "/mnt/c/tmp/lum_vhyg2"
+ "tree": "<scratch>/lum_vhyg2"
 }

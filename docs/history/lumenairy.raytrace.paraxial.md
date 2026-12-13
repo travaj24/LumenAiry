@@ -1,10 +1,17 @@
 <!-- lumenairy-history-doc
 module: lumenairy/raytrace/paraxial.py
-ast_sha256: 9065a4a64c9b653df35955a0f88143ea0056713f36fa6dc08aaa6974cfce18a4
-token_sha256: d680af7d9577f8a2670edf41f919d6ec96b9a1464dcd2a53a96c49a605c9304a
+ast_sha256: 9466b40deeb3656c548ce627fda786ec4c0a70861df4db9befe95fa396c3aeb6
+token_sha256: 064fed3d88959b7c07adc0b96a969fa7017ca9443270ee1ad1674fc85f72cb00
 pre_relocation_lines: 306
 recorded_by: WP-A17 SWEEP-3 (audit AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11, finding P2-4 / sec. 14 V6)
 checker: tests/unit/test_audit2609_a17_history_relocation.py
+re_recorded: 2026-12-06 -- s1-apertures review round 2 (C1): field_of_view takes the object conjugate from a loaded .zmx's object_at_infinity / object_to_first_vertex_m (new _object_conjugate helper), falling back to object_distance; an infinite conjugate takes the infinite branch
+re_recorded: 2026-12-07 -- s1-apertures round 3 (coordinator ruling, no silent ignore): the object-conjugate helper refuses a loaded prescription whose object_distance no longer equals object_distance_as_loaded (exact comparison); edit object_to_first_vertex_m / object_at_infinity or remove them
+re_recorded: 2026-12-07 -- s1-apertures review round 3 (R3-B1): the object-conjugate helper refuses disagreeing conjugate keys (object_at_infinity True with a finite object_to_first_vertex_m, or False with inf) instead of a hidden precedence; docstring says to set both
+re_recorded: 2026-12-07 -- s1-apertures (coordinator nit after round 3): the object-conjugate helper refuses a nan object_to_first_vertex_m as a corrupted key, whatever object_at_infinity says
+re_recorded: 2026-12-07 -- s1-surface-types (coordinator ruling): the object-conjugate helper refuses object_to_first_vertex_m = -inf as not a valid distance, like nan; a finite negative distance (virtual object) stays legal
+re_recorded: 2026-12-07 -- s1-surface-types (coordinator ruling): field_of_view refuses a virtual object (negative finite conjugate) and a loaded object_to_first_vertex_m of 0 with object_at_infinity False, instead of the object-at-infinity answer; legacy object_distance 0 / absent stays object-at-infinity
+re_recorded: 2026-12-07 -- s1-layout R1: the loader records which surface list its object keys describe (as_loaded_surfaces); consumers refuse / warn on a stale copy; scale_prescription scales the record
 -->
 
 

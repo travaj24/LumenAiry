@@ -1,7 +1,7 @@
 """Build the SYNTHETIC CI arm of the kernel census from the 5.45.0 matrix logs.
 
 Nothing here is measured on this machine.  Every value is either transcribed
-from a failure message in ``C:/tmp/ci_5450b/`` (the downloaded artifacts of
+from a failure message in ``<scratch>/ci_5450b/`` (the downloaded artifacts of
 run 34566427386) or inferred from the ABSENCE of a mismatch in the
 consistency test's own failure message, which named exactly three disagreeing
 rows out of every cheap row it re-took.  Which of the two applies is recorded
@@ -83,7 +83,7 @@ doc = {
             "therefore carried the same period*1e-5 this probe now pins",
     "provenance":
         "TRANSCRIBED from the 5.45.0 release matrix (GitHub Actions run "
-        "34566427386, artifacts under C:/tmp/ci_5450b/), NOT measured.  "
+        "34566427386, artifacts under <scratch>/ci_5450b/), NOT measured.  "
         "ubuntu-latest runner, AMD EPYC 7763 (Zen 3), BLAS unpinned in the "
         "environment; the consistency test's own module sets "
         "OMP/OPENBLAS/MKL_NUM_THREADS=1 at import, so t1 is the REQUESTED "

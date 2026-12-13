@@ -385,7 +385,7 @@ class TestEM6RayDensityEnergySelfCheck:
         silence one: the bound only ever zeroes amplitude OUTSIDE the convex
         hull of the alive stop-passing exit landings, whereas a fold lives
         where the rays ARE.  Measured by
-        ``validation/repro_traced_carrier_121/recon_em6_stimulus.py``:
+        ``validation/repro_traced_carrier_willow/recon_em6_stimulus.py``:
 
         * The fixture DOES fold, and the diagnostic still says so.  Central
           differences on the EXACT traced landing lattice (no fit, no Newton,
@@ -429,11 +429,17 @@ class TestEM6RayDensityEnergySelfCheck:
             try:
                 with warnings.catch_warnings(record=True) as rec:
                     warnings.simplefilter('always')
+                    # on_poly_fit_residual='ignore' (refactor 1b poly-fit
+                    # guard): the folding fixture misses by 5.39 waves rms
+                    # with 524 of 961 illuminated launch nodes vignetted, so
+                    # 'auto' rightly refuses; the subject is the energy
+                    # self-check on the polynomial's output.
                     E = la.apply_real_lens_traced(
                         E0, prescription=presc, wavelength=_WL, dx=dx,
                         amplitude_model='ray_density', ray_subsample=8,
                         n_workers=1, parallel_amp=False,
-                        on_undersample='silent', on_aperture_beam='silent')
+                        on_undersample='silent', on_aperture_beam='silent',
+                        on_poly_fit_residual='ignore')
             finally:
                 _lens_traced.REMAP_INVERSE_SUPPORT_BOUND = old
             texts = [str(r.message) for r in rec]

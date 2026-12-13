@@ -158,7 +158,7 @@ def _dispatcher_product_sites(pkg_dir):
 #: that pairing is the whole point of pinning the count: the note's list
 #: cannot go stale silently again (VERIFY-WAVE5-E D6, where it named six of
 #: the ten and said "every").
-_EXPECTED_PRODUCT_SITES = {'asm.py': 4, 'carrier.py': 2, 'fresnel.py': 1,
+_EXPECTED_PRODUCT_SITES = {'asm.py': 4, 'carrier.py': 3, 'fresnel.py': 1,
                            'rs.py': 3}
 
 

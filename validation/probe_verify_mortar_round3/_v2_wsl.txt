@@ -1,18 +1,18 @@
 Traceback (most recent call last):
-  File "/mnt/c/tmp/lum_vmortar3/validation/probe_verify_mortar_round3/v2_populations.py", line 379, in <module>
+  File "<scratch>/lum_vmortar3/validation/probe_verify_mortar_round3/v2_populations.py", line 379, in <module>
     main(sys.argv[1] if len(sys.argv) > 1 else "win")
-  File "/mnt/c/tmp/lum_vmortar3/validation/probe_verify_mortar_round3/v2_populations.py", line 355, in main
+  File "<scratch>/lum_vmortar3/validation/probe_verify_mortar_round3/v2_populations.py", line 355, in main
     broken(rows, A, B)
-  File "/mnt/c/tmp/lum_vmortar3/validation/probe_verify_mortar_round3/v2_populations.py", line 327, in broken
+  File "<scratch>/lum_vmortar3/validation/probe_verify_mortar_round3/v2_populations.py", line 327, in broken
     rows.append(_facts(A2, B, "broken/zero_column", pop="broken"))
                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/mnt/c/tmp/lum_vmortar3/validation/probe_verify_mortar_round3/v2_populations.py", line 58, in _facts
+  File "<scratch>/lum_vmortar3/validation/probe_verify_mortar_round3/v2_populations.py", line 58, in _facts
     X = np.linalg.solve(A, B)
         ^^^^^^^^^^^^^^^^^^^^^
-  File "/home/travaj/lumvenv/lib/python3.12/site-packages/numpy/linalg/_linalg.py", line 451, in solve
+  File "<home>/lumvenv/lib/python3.12/site-packages/numpy/linalg/_linalg.py", line 451, in solve
     r = gufunc(a, b, signature=signature)
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/home/travaj/lumvenv/lib/python3.12/site-packages/numpy/linalg/_linalg.py", line 144, in _raise_linalgerror_singular
+  File "<home>/lumvenv/lib/python3.12/site-packages/numpy/linalg/_linalg.py", line 144, in _raise_linalgerror_singular
     raise LinAlgError("Singular matrix")
 numpy.linalg.LinAlgError: Singular matrix
 d(s)   6.5s

@@ -1,10 +1,10 @@
 """Niche D6 -- the EXACT high-NA final leg under a TILTED carrier.
 
-Roadmap ``ROADMAP_DESIGN121_FULL_CONFIGURATION_2026_07_27`` P1a, closing the
+Roadmap ``ROADMAP_DESIGN_WILLOW_FULL_CONFIGURATION_2026_07_27`` P1a, closing the
 last capability gap left by D1/D2: until v5.32
 :func:`~lumenairy.propagate_traced_carrier_chain` RAISED ``NotImplementedError``
 whenever a tilted congruence routed onto the exact high-NA final leg, so a
-design-121-class DOE fan had to run ``final_leg='paraxial'`` and every per-order
+design-willow-class DOE fan had to run ``final_leg='paraxial'`` and every per-order
 spot was capped far below the single-beam acceptance.
 
 **The obstacle, measured.**  ``_fine_trace_group_exit`` re-traces the last group
@@ -13,7 +13,7 @@ chain stores its envelope in the CHIEF-RAY-TRACKING frame, so that crop is
 already chief-ray-centred in absolute terms -- but ``apply_real_lens_traced``
 builds its own grid symmetrically about the OPTICAL AXIS (it traces the beam
 through the surfaces at the beam's physical transverse position), so one
-axis-centred window has to hold the axis AND the displaced beam.  On design 121
+axis-centred window has to hold the axis AND the displaced beam.  On design willow
 at N=1024 that is a chief ray 3.373 mm off axis against an entrance beam radius
 3.126 mm: the window grows 12.50 -> 18.54 mm (1.48x) and the fine grid must grow
 with it (``n_fine_cap`` 8192 -> 12288) to keep ``dx_fine`` below the exit
@@ -80,7 +80,7 @@ meridional trace the raw-cosine ABCD is +0.1214 um out and the converted one
 +1.1208 um, 9x worse.  A lumped group ABCD is refraction-dominated and Snell is
 linear in SINES while intra-group free transfer is linear in TANGENTS, so no
 scalar angle convention is right for it.  Exact tracing is +0.0000 um.  Design
-121's final group leaves ``L_out = 8.3e-5``, where the whole term was 6 pm --
+willow's final group leaves ``L_out = 8.3e-5``, where the whole term was 6 pm --
 invisible, which is why nothing in that study saw it before this stand-in.
 
 The tests below still centre the readout on the analytically-known Fermat focus
@@ -608,7 +608,7 @@ def test_exact_beats_paraxial_for_a_tilted_congruence_against_the_oracle():
 # ===========================================================================
 # 2b.  The DECENTRED-carrier penalty -- measured envelope, not a claim.
 #      (2026-07-29 adversarial verification.  An earlier revision of this
-#      module's roadmap note called the per-order loss on design 121 "genuine
+#      module's roadmap note called the per-order loss on design willow "genuine
 #      field-angle aberration, which is the physics".  It is not: an
 #      independent skew-ray + Debye oracle of the same .zmx says every order is
 #      equally diffraction-limited, EE6 99.9 %.
@@ -816,7 +816,7 @@ def test_the_refusal_can_be_downgraded_and_then_it_is_worse():
     defaults to ``'error'`` rather than being tuned to a tolerance: the band
     the coarse retrace throws away carries the RESIDUAL, and this stand-in is
     stigmatic, so its residual is ~0 and only the resample noise is lost.  A
-    real design's residual is not zero (design 121 carries 9.2 rad of it on
+    real design's residual is not zero (design willow carries 9.2 rad of it on
     its final leg), so the same discard is worth far more there -- and a
     warning the caller has to size for themselves is exactly the
     silent-degradation trap the roadmap's P3/P5 exist to close."""

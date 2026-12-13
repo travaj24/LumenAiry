@@ -1,8 +1,8 @@
 # VERIFY -- round 3 of the PURE staggered 2-D PMM per-layer grids (L2 mortar)
 
-**Date** 2026-09-11 · **Worktree** `C:/tmp/lum_vmortar3`, branch
+**Date** 2026-09-11 · **Worktree** `<scratch>/lum_vmortar3`, branch
 `verify/mortar-round3`, created from the fix branch tip `5f01eea` · **PRE-fix
-tree** `C:/tmp/lum_vmortar3_pre`, a second worktree detached at `1957da2`
+tree** `<scratch>/lum_vmortar3_pre`, a second worktree detached at `1957da2`
 (round 3's branch point = round 2 plus its verification)
 
 **Under verification**
@@ -106,7 +106,7 @@ REFUSED; inside it a stack WARNS; above it it is silent.
 | numpy | 2.4.4 | 2.4.6 |
 | scipy | 1.17.1 (scipy-openblas) | 1.17.1 (scipy-openblas) |
 | threads | `OMP/OPENBLAS/MKL_NUM_THREADS = 1`, set in the SHELL | same |
-| `lumenairy` | `C:\tmp\lum_vmortar3\lumenairy\__init__.py` 5.44.0 | `/mnt/c/tmp/lum_vmortar3/...` 5.44.0 |
+| `lumenairy` | `<scratch>\lum_vmortar3\lumenairy\__init__.py` 5.44.0 | `<scratch>/lum_vmortar3/...` 5.44.0 |
 
 Both link scipy-openblas, so every cross-build spread here is a LOWER bound --
 the same caveat the build, both fixes and both verifications carry.
@@ -333,7 +333,7 @@ it should be stated: the probe is a factor-2 estimator, not a factor-1.6 one.
 ### 4.3 The FAIL-BEFORE arm, reproduced against the PRE-fix tree
 
 The bit-identity battery (S7) runs the SAME four mixed stacks against
-`C:/tmp/lum_vmortar3_pre`.  They raise there and answer here:
+`<scratch>/lum_vmortar3_pre`.  They raise there and answer here:
 
 ```
 MIXED_spacer_M5   pre: _ConditioningError ... reciprocal 1-condition 8.853e-14 against a 1e-12 bar
@@ -938,7 +938,7 @@ completed it (`852ea61`).  A merge that says it succeeded is not one until
 ### 13.3 `ruff`
 
 ```
-wsl -e bash -lc 'cd /mnt/c/tmp/lum_vmortar3 && ~/lumvenv/bin/ruff check \
+wsl -e bash -lc 'cd <scratch>/lum_vmortar3 && ~/lumvenv/bin/ruff check \
   lumenairy/ tests/ validation/probe_verify_mortar_round3/'
 All checks passed!
 ```
@@ -948,7 +948,7 @@ All checks passed!
 ```sh
 # every shell command starts with the cd -- a pytest launched elsewhere
 # prints "no tests ran in 0.02s" and exits 0
-cd /c/tmp/lum_vmortar3
+cd <scratch>/lum_vmortar3
 
 # probes, both builds (the tag is the build)
 for s in v1_mechanism v7_convergence v8_hunt_ladder; do
@@ -967,19 +967,19 @@ V4_LADDER_MS=6,7,8 ... v4_band.py win ladder
 # .npz (the sha256 of every operand is recorded in both runs)
 python -u validation/probe_verify_mortar_round3/v3_cost.py gen
 python -u validation/probe_verify_mortar_round3/v3_cost.py bench win_post \
-  C:/tmp/lum_vmortar3
+  <scratch>/lum_vmortar3
 python -u validation/probe_verify_mortar_round3/v3_cost.py bench win_pre \
-  C:/tmp/lum_vmortar3_pre
+  <scratch>/lum_vmortar3_pre
 
 # bit-identity: the harness's OWN determinism first, then the comparison
 python validation/probe_verify_mortar_round3/v6_bitid.py selfcheck \
-  C:/tmp/lum_vmortar3
-python validation/probe_verify_mortar_round3/v6_bitid.py post C:/tmp/lum_vmortar3
-python validation/probe_verify_mortar_round3/v6_bitid.py pre  C:/tmp/lum_vmortar3_pre
+  <scratch>/lum_vmortar3
+python validation/probe_verify_mortar_round3/v6_bitid.py post <scratch>/lum_vmortar3
+python validation/probe_verify_mortar_round3/v6_bitid.py pre  <scratch>/lum_vmortar3_pre
 python validation/probe_verify_mortar_round3/v6_bitid.py compare post pre
 
 # WSL: the same, through the venv
-wsl -e bash -lc 'cd /mnt/c/tmp/lum_vmortar3 && OMP_NUM_THREADS=1 \
+wsl -e bash -lc 'cd <scratch>/lum_vmortar3 && OMP_NUM_THREADS=1 \
   OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 ~/lumvenv/bin/python -u \
   validation/probe_verify_mortar_round3/v1_mechanism.py wsl'
 

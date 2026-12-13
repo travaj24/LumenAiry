@@ -2,21 +2,21 @@
  "tag": "r2v_wayback_wsl",
  "arms": {
   "base": {
-   "tree": "/mnt/c/tmp/vc3b_base49",
+   "tree": "<scratch>/vc3b_base49",
    "spelling": "default",
    "build": "WSL-py3.12",
    "n_keys": 103,
    "seconds": 59.3
   },
   "fix": {
-   "tree": "/mnt/c/tmp/lum_vc3b",
+   "tree": "<scratch>/lum_vc3b",
    "spelling": "default",
    "build": "WSL-py3.12",
    "n_keys": 103,
    "seconds": 57.6
   },
   "fixsz": {
-   "tree": "/mnt/c/tmp/lum_vc3b",
+   "tree": "<scratch>/lum_vc3b",
    "spelling": "sziklas",
    "build": "WSL-py3.12",
    "n_keys": 103,
@@ -97,4 +97,4 @@
 sed] S7-carrierout-refused -> ValueError: propagate_carrier_referenced: dx_out / carrier_out are the FREELY CHOSEN output lattice and reference of the Collins transport and have no meaning on transport=
 [raised] P1-focus-readout-standoff-1mm -> RuntimeError: carrier_referenced_focus_readout: the beam does not fit the co-moving grid at the stop plane.  The grid half-width there is 8.5333 um against a measured amplitu
 [raised] P1-focus-readout-standoff-3mm -> RuntimeError: carrier_referenced_focus_readout: the beam does not fit the co-moving grid at the stop plane.  The grid half-width there is 25.2770 um against a measured amplit
-[keys] 103 keys -> /mnt/c/tmp/lum_vc3b/validation/probe_verify_c3_round2/r2v_wayback_wsl_fixsz.json
+[keys] 103 keys -> <scratch>/lum_vc3b/validation/probe_verify_c3_round2/r2v_wayback_wsl_fixsz.json

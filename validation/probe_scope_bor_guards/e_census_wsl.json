@@ -1,7 +1,7 @@
 {
  "_stamp": {
-  "lumenairy_file": "C:\\tmp\\lum_borscope\\lumenairy\\__init__.py",
-  "node": "Tesla_Ryzen",
+  "lumenairy_file": "<scratch>\\lum_borscope\\lumenairy\\__init__.py",
+  "node": "Box_A",
   "numpy": "2.4.4",
   "platform": "Windows",
   "python": "3.14.6",
@@ -15,8 +15,8 @@
  "cascade": {
   "1": {
    "_stamp": {
-    "lumenairy_file": "/mnt/c/tmp/lum_borscope/lumenairy/__init__.py",
-    "node": "TeslaRyzen",
+    "lumenairy_file": "<scratch>/lum_borscope/lumenairy/__init__.py",
+    "node": "Box-A",
     "numpy": "2.4.6",
     "platform": "Linux",
     "python": "3.12.3",
@@ -2023,8 +2023,8 @@
     }
    ],
    "_stamp": {
-    "lumenairy_file": "/mnt/c/tmp/lum_borscope/lumenairy/__init__.py",
-    "node": "TeslaRyzen",
+    "lumenairy_file": "<scratch>/lum_borscope/lumenairy/__init__.py",
+    "node": "Box-A",
     "numpy": "2.4.6",
     "platform": "Linux",
     "python": "3.12.3",
@@ -2040,8 +2040,8 @@
  "eme_flip": {
   "1": {
    "_stamp": {
-    "lumenairy_file": "/mnt/c/tmp/lum_borscope/lumenairy/__init__.py",
-    "node": "TeslaRyzen",
+    "lumenairy_file": "<scratch>/lum_borscope/lumenairy/__init__.py",
+    "node": "Box-A",
     "numpy": "2.4.6",
     "platform": "Linux",
     "python": "3.12.3",
@@ -2986,8 +2986,8 @@
     }
    ],
    "_stamp": {
-    "lumenairy_file": "/mnt/c/tmp/lum_borscope/lumenairy/__init__.py",
-    "node": "TeslaRyzen",
+    "lumenairy_file": "<scratch>/lum_borscope/lumenairy/__init__.py",
+    "node": "Box-A",
     "numpy": "2.4.6",
     "platform": "Linux",
     "python": "3.12.3",
@@ -3002,8 +3002,8 @@
  },
  "struct": {
   "_stamp": {
-   "lumenairy_file": "/mnt/c/tmp/lum_borscope/lumenairy/__init__.py",
-   "node": "TeslaRyzen",
+   "lumenairy_file": "<scratch>/lum_borscope/lumenairy/__init__.py",
+   "node": "Box-A",
    "numpy": "2.4.6",
    "platform": "Linux",
    "python": "3.12.3",
@@ -3087,7 +3087,7 @@
   "modules": {
    "lumenairy.elements._berreman_jax": {
     "guarded": [],
-    "path": "/mnt/c/tmp/lum_borscope/lumenairy/elements/_berreman_jax.py",
+    "path": "<scratch>/lum_borscope/lumenairy/elements/_berreman_jax.py",
     "raw_linalg": [
      [
       130,
@@ -3115,7 +3115,7 @@
    },
    "lumenairy.elements.berreman": {
     "guarded": [],
-    "path": "/mnt/c/tmp/lum_borscope/lumenairy/elements/berreman.py",
+    "path": "<scratch>/lum_borscope/lumenairy/elements/berreman.py",
     "raw_linalg": [
      [
       508,
@@ -3147,7 +3147,7 @@
    },
    "lumenairy.elements.coatings": {
     "guarded": [],
-    "path": "/mnt/c/tmp/lum_borscope/lumenairy/elements/coatings.py",
+    "path": "<scratch>/lum_borscope/lumenairy/elements/coatings.py",
     "raw_linalg": [],
     "sqrt": [
      [
@@ -3166,7 +3166,7 @@
    },
    "lumenairy.elements.eme.eme_2d": {
     "guarded": [],
-    "path": "/mnt/c/tmp/lum_borscope/lumenairy/elements/eme/eme_2d.py",
+    "path": "<scratch>/lum_borscope/lumenairy/elements/eme/eme_2d.py",
     "raw_linalg": [
      [
       142,
@@ -3202,7 +3202,7 @@
    },
    "lumenairy.elements.eme.eme_2d_vector": {
     "guarded": [],
-    "path": "/mnt/c/tmp/lum_borscope/lumenairy/elements/eme/eme_2d_vector.py",
+    "path": "<scratch>/lum_borscope/lumenairy/elements/eme/eme_2d_vector.py",
     "raw_linalg": [
      [
       1017,
@@ -3242,7 +3242,7 @@
    },
    "lumenairy.elements.eme.eme_diffraction": {
     "guarded": [],
-    "path": "/mnt/c/tmp/lum_borscope/lumenairy/elements/eme/eme_diffraction.py",
+    "path": "<scratch>/lum_borscope/lumenairy/elements/eme/eme_diffraction.py",
     "raw_linalg": [
      [
       192,
@@ -3279,7 +3279,7 @@
       "ci = _guarded_lstsq("
      ]
     ],
-    "path": "/mnt/c/tmp/lum_borscope/lumenairy/elements/pmm/stack.py",
+    "path": "<scratch>/lum_borscope/lumenairy/elements/pmm/stack.py",
     "raw_linalg": [
      [
       3289,
@@ -3363,7 +3363,7 @@
    },
    "lumenairy.elements.pmm.stack2d": {
     "guarded": [],
-    "path": "/mnt/c/tmp/lum_borscope/lumenairy/elements/pmm/stack2d.py",
+    "path": "<scratch>/lum_borscope/lumenairy/elements/pmm/stack2d.py",
     "raw_linalg": [
      [
       839,
@@ -3396,7 +3396,7 @@
       "cinc = _guarded_lstsq("
      ]
     ],
-    "path": "/mnt/c/tmp/lum_borscope/lumenairy/elements/pmm/stack2d_pure.py",
+    "path": "<scratch>/lum_borscope/lumenairy/elements/pmm/stack2d_pure.py",
     "raw_linalg": [
      [
       1995,
@@ -3416,7 +3416,7 @@
    },
    "lumenairy.elements.pmm.twod": {
     "guarded": [],
-    "path": "/mnt/c/tmp/lum_borscope/lumenairy/elements/pmm/twod.py",
+    "path": "<scratch>/lum_borscope/lumenairy/elements/pmm/twod.py",
     "raw_linalg": [
      [
       393,
@@ -3497,7 +3497,7 @@
       "cinc = _guarded_lstsq(                                   # (2 q^2,)"
      ]
     ],
-    "path": "/mnt/c/tmp/lum_borscope/lumenairy/elements/pmm/twod_staggered.py",
+    "path": "<scratch>/lum_borscope/lumenairy/elements/pmm/twod_staggered.py",
     "raw_linalg": [
      [
       1981,
@@ -3590,7 +3590,7 @@
       "iT22 = _guarded_inverse(T22, \"rcwa generalized interface (T22)\","
      ]
     ],
-    "path": "/mnt/c/tmp/lum_borscope/lumenairy/elements/rcwa/_core.py",
+    "path": "<scratch>/lum_borscope/lumenairy/elements/rcwa/_core.py",
     "raw_linalg": [
      [
       816,
@@ -3682,7 +3682,7 @@
    },
    "lumenairy.elements.rcwa.stack": {
     "guarded": [],
-    "path": "/mnt/c/tmp/lum_borscope/lumenairy/elements/rcwa/stack.py",
+    "path": "<scratch>/lum_borscope/lumenairy/elements/rcwa/stack.py",
     "raw_linalg": [
      [
       942,
@@ -3714,7 +3714,7 @@
    },
    "lumenairy.elements.thin_grating": {
     "guarded": [],
-    "path": "/mnt/c/tmp/lum_borscope/lumenairy/elements/thin_grating.py",
+    "path": "<scratch>/lum_borscope/lumenairy/elements/thin_grating.py",
     "raw_linalg": [],
     "sqrt": []
    }

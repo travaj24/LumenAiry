@@ -55,7 +55,7 @@
  "single_fft_spread": 3.249754757915877e-16,
  "single_fft_spread_128": 3.396547998398696e-16,
  "single_ifft_spread": 3.2574615139032457e-16,
- "tree": "C:/tmp/lum_vhyg2",
+ "tree": "<scratch>/lum_vhyg2",
  "two_sided": {
   "auto": true,
   "exact": true,

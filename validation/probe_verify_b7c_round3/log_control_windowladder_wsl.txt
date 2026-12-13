@@ -1,4 +1,4 @@
-lumenairy.__file__ = /mnt/c/tmp/lum_vmb3/lumenairy/__init__.py
+lumenairy.__file__ = <scratch>/lum_vmb3/lumenairy/__init__.py
 {"N": 192, "dx_um": 3.0, "window_um": 576.0, "reading": 0.9995041044391166, "reading_repr": "0.9995041044391166", "dev": 0.0004958955608833637}
 {"N": 256, "dx_um": 3.0, "window_um": 768.0, "reading": 0.9997614378465912, "reading_repr": "0.9997614378465912", "dev": 0.0002385621534087834}
 {"N": 384, "dx_um": 3.0, "window_um": 1152.0, "reading": 0.999927014214985, "reading_repr": "0.999927014214985", "dev": 7.298578501502284e-05}

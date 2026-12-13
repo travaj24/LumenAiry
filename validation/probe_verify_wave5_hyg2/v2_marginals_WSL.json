@@ -178,5 +178,5 @@
   "worst": "float"
  },
  "stats_signature": "(A, B, C, D, dx, dy, r_x, r_y, th_x, th_y, dx_out, dy_out, N_out_x, N_out_y, centre_out, wavelength)",
- "tree": "/mnt/c/tmp/lum_vhyg2"
+ "tree": "<scratch>/lum_vhyg2"
 }

@@ -6,8 +6,8 @@ entry.**
 
 Three things ship here, and they are one thing:
 
-1. **The two design-121 runners are import-safe.**  `fan_multi_121.py` and
-   `focus_scan_121.py` put their bodies behind `if __name__ == '__main__':`.
+1. **The two design-willow runners are import-safe.**  `fan_multi_willow.py` and
+   `focus_scan_willow.py` put their bodies behind `if __name__ == '__main__':`.
    Under `spawn` a congruence worker RE-IMPORTS `__main__`, so an unguarded
    runner ran its whole acceptance again in every child -- which is why
    `congruence_workers` could not be used from the fan AT ALL
@@ -52,7 +52,7 @@ And then the thing all three exist for: **the k-ladder, measured.**
 > therefore a REFUSAL -- from both guards, before anything is spent.**
 >
 > **The silent degradation reproduces end to end and is now fatal.**  The
-> acceptance runner `focus_scan_121.py`, run at a budget that binds, printed
+> acceptance runner `focus_scan_willow.py`, run at a budget that binds, printed
 > `FWHM=3.350um EE3=90.3% EE6=99.7% EE12=99.8%` -- **digit for digit the
 > undegraded banner** -- on HALF the grid, in 86 s instead of 164 s, with
 > **ZERO warnings emitted**, because line 34 was a bare
@@ -87,20 +87,20 @@ Four fail-befores, all on the CURRENT tree before any edit
 Asserted with the library's OWN predicate, not by reading the file:
 
 ```
-  fan_multi_121.py         _script_has_main_guard = False
-  focus_scan_121.py        _script_has_main_guard = False
+  fan_multi_willow.py         _script_has_main_guard = False
+  focus_scan_willow.py        _script_has_main_guard = False
 ```
 
 `_lens_traced._script_has_main_guard` is what forces the Newton pool to
 `n_workers = 1`, and `carrier._multi_looks_like_spawn_bootstrap` is what turns
 the resulting `BrokenProcessPool` into a message naming the fix.  Both stay.
-After the change both predicates return `True`, and `import focus_scan_121`
+After the change both predicates return `True`, and `import focus_scan_willow`
 succeeds without running a single line of science -- which is the property a
 spawn child needs and the property the guard is FOR.
 
 ### 2.2 FB2 -- the blanket filter swallows the clamp
 
-`focus_scan_121.py:34` was a bare `warnings.filterwarnings('ignore')` with no
+`focus_scan_willow.py:34` was a bare `warnings.filterwarnings('ignore')` with no
 comment.  Driving `_memory_bounded_n_fine` at a budget that binds, under three
 ambient filter states:
 
@@ -108,13 +108,13 @@ ambient filter states:
 |---|---|---|
 | `simplefilter('always')` | 1024 | **1** ("the fine grid is MEMORY-LIMITED to 1024x1024 ...") |
 | **`filterwarnings('ignore')`** -- focus_scan's own | 1024 | **0** |
-| `fan_multi_121.py`'s three targeted ignores | 1024 | **1** |
+| `fan_multi_willow.py`'s three targeted ignores | 1024 | **1** |
 
 So the degraded grid was returned identically in all three cases and only the
 runner that never blanket-silenced could see it.  The fan's three ignores --
 `prescription aperture`, `residual transverse`, `under-sampled` -- are the
 campaign's own documented suppressions and are the ones copied into
-`focus_scan_121.py`; nothing else is suppressed there any more.  Re-measured
+`focus_scan_willow.py`; nothing else is suppressed there any more.  Re-measured
 after the change, under the runner's own filter state (i.e. by importing the
 module, which the guard now makes possible): **1 warning, message present.**
 
@@ -138,7 +138,7 @@ in a SHADOW column that read 8192 on all 64 rows.
 **PASS-AFTER.**  The same configuration now refuses before the chain:
 
 ```
-GRID INTENT -- design-121 fan, 32 orders, NFC=16384 CW=1
+GRID INTENT -- design-willow fan, 32 orders, NFC=16384 CW=1
   n_fine_cap requested : 16384
   ram_budget           : auto (the box: get_ram_budget() = 104.94 GB)
   congruence workers   : 1
@@ -148,7 +148,7 @@ GRID INTENT -- design-121 fan, 32 orders, NFC=16384 CW=1
                                  22 the same line reads 189.0 GB -- the verdict
                                  and the exit code are unchanged]
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-REFUSED -- design-121 fan, 32 orders, NFC=16384 CW=1
+REFUSED -- design-willow fan, 32 orders, NFC=16384 CW=1
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
   the RAM clamp would DEGRADE the fine grid from 16384 to 8192.
   * this run would have produced a 8192x8192 answer wearing a 16384 label ...
@@ -225,7 +225,7 @@ the answer:
 
 ### 3.1 The measurement
 
-`validation/repro_traced_carrier_121/kladder_121.py` at `CW=1`, two orders
+`validation/repro_traced_carrier_willow/kladder_willow.py` at `CW=1`, two orders
 (`(0,0)`, `(+1,0)`), everything pinned -- `RN=1024 RS=4 NW=1 DXO=0.2 um
 NOUT=8192 TILE=1024 WF=4.0 LEG=auto`, `RAMB=inf` so the grid is the one asked
 for and not the one the clamp allows -- with the whole process tree sampled at
@@ -287,7 +287,7 @@ it exist at once, and by the runners' pre-flight.  It is deliberately NOT
 charged by `_fine_grid_ceiling`: that rule prices ONE process's grid against
 `frac * budget`, the remaining fraction IS the allowance for the floor, and
 charging it twice would refuse every grid down to `_FINE_GRID_MIN` on a box
-whose budget comfortably holds one.  The floor is also a design-121-CLASS
+whose budget comfortably holds one.  The floor is also a design-willow-CLASS
 figure, not a universal python floor, and the ceiling is called by everything
 -- which is also why the EXACT leg's floor is not charged to a `paraxial`
 worker (`_PARAXIAL_BASE_BYTES`, sec 3.2).
@@ -295,7 +295,7 @@ worker (`_PARAXIAL_BASE_BYTES`, sec 3.2).
 ### 3.3 The model against the measurement
 
 `_fine_grid_peak_bytes(n, n_px=1024^2)` with (22, 2.6 GB).  All eleven
-measured points, in bytes (`kladder_121.py` reports GiB under a `_gb` name;
+measured points, in bytes (`kladder_willow.py` reports GiB under a `_gb` name;
 every row here is that value x 2^30 -- reading one as decimal GB is what
 produced the 1.540x claim of `VERIFY_PERF_BRANCH` D4):
 
@@ -329,7 +329,7 @@ The PARAXIAL leg, same model with `n_fine = 0`:
 
 | input | measured worker | model | ratio |
 |---|---|---|---|
-| 1024^2, design-121 fan, largest CHILD at k=2 | 1.174 GB | 1.369 GB | **1.166** |
+| 1024^2, design-willow fan, largest CHILD at k=2 | 1.174 GB | 1.369 GB | **1.166** |
 | 1024^2, one-process stand-in | 0.951 GB | 1.369 GB | 1.440 |
 | 512^2, stand-in | 0.571 GB | 1.092 GB | 1.913 |
 | 256^2, stand-in | 0.470 GB | 1.023 GB | 2.177 |
@@ -379,8 +379,8 @@ annotated accordingly.)
 
 ### 4.1 Configuration
 
-`validation/repro_traced_carrier_121/kladder_121.py`, which runs
-`fan_multi_121.py` UNMODIFIED under an owned namespace and records the wall,
+`validation/repro_traced_carrier_willow/kladder_willow.py`, which runs
+`fan_multi_willow.py` UNMODIFIED under an owned namespace and records the wall,
 the memory and a sha256 of every output.  SIX orders, the same six at every k,
 chosen as a compact block so the common grid stays small enough that the
 parent is not the experiment:
@@ -563,9 +563,9 @@ WSL CI proxy (python 3.12.3, `~/lumvenv`), the representative arm:
 test_niche_p2_guards.py + test_niche_d8_congruence_workers.py
 + test_niche_d3_guards.py                             87 passed in 223 s
 
-fan_multi_121.py     guard=True        work arrays 20  base 4.5 GB  frac 0.50
-focus_scan_121.py    guard=True        budget 104.42 GB -> ceiling 8192
-kladder_121.py       guard=True        D8 clamp NFC=8192, requested 8 -> 3
+fan_multi_willow.py     guard=True        work arrays 20  base 4.5 GB  frac 0.50
+focus_scan_willow.py    guard=True        budget 104.42 GB -> ceiling 8192
+kladder_willow.py       guard=True        D8 clamp NFC=8192, requested 8 -> 3
   model( 8192) 26.591 GB vs measured 25.996 -> 1.023
   model(16384) 97.458 GB vs measured 84.589 -> 1.152
 ```
@@ -590,7 +590,7 @@ both builds.
    than merely a sufficient one is a question about the Newton pool's copy of
    the same constant, and that file is out of scope here.  The consequence is
    live: `NFC=16384` needs an explicit `RAMB` on any box under 172 GB.
-4. **The 2.6 GB floor is a design-121-class EXACT-LEG figure.**  It was
+4. **The 2.6 GB floor is a design-willow-class EXACT-LEG figure.**  It was
    measured on this leg, this input shape and this branch.  A process's peak
    grows with the number of orders it runs (the leg's caches do), which is why
    the SLOPE and not the floor carries that excess in the re-derived split;
@@ -620,9 +620,9 @@ In-repo:
 
 | path | what |
 |---|---|
-| `validation/repro_traced_carrier_121/_grid_intent.py` | the loud-choice module: `resolve_ram_budget`, `preflight`, `record_warnings`, `assert_no_grid_degradation` |
-| `validation/repro_traced_carrier_121/kladder_121.py` | the k-ladder driver (import-safe; runs the fan unmodified) |
-| `validation/repro_traced_carrier_121/kladder_compare.py` | the bit-identity + speed comparison |
+| `validation/repro_traced_carrier_willow/_grid_intent.py` | the loud-choice module: `resolve_ram_budget`, `preflight`, `record_warnings`, `assert_no_grid_degradation` |
+| `validation/repro_traced_carrier_willow/kladder_willow.py` | the k-ladder driver (import-safe; runs the fan unmodified) |
+| `validation/repro_traced_carrier_willow/kladder_compare.py` | the bit-identity + speed comparison |
 
 Session scratchpad `scratchpad/par/`:
 

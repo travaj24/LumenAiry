@@ -5,9 +5,9 @@ independent of the builder.
 Object: branch `feat/pmm2d-curved-e3-jax`, commits `4d56450c` .. `d4e92eb5`
 on the Phase D tip `eae470d9`; build record
 `docs/audits/BUILD_PMM2D_CURVED_E3_2026_10_03.md`.
-Mount: worktree `C:/tmp/lum_vcurved_e3`, branch `verify/pmm2d-curved-e3` at
-`d4e92eb5`; PRE tree = `git archive eae470d9` in `C:/tmp/vE3_pre`; mutant /
-fix scratch trees `C:/tmp/vE3_*` (archives of HEAD, never the worktree).
+Mount: worktree `<scratch>/lum_vcurved_e3`, branch `verify/pmm2d-curved-e3` at
+`d4e92eb5`; PRE tree = `git archive eae470d9` in `<scratch>/vE3_pre`; mutant /
+fix scratch trees `<scratch>/vE3_*` (archives of HEAD, never the worktree).
 Builds: Windows 11 (CPython 3.14.6, numpy 2.4.4, scipy 1.17.1, jax 0.11.0)
 and WSL Ubuntu (CPython 3.12.3, numpy 2.4.6, scipy 1.17.1, jax 0.10.2).
 `jax_enable_x64` on, `OMP / OPENBLAS / MKL_NUM_THREADS = 1` on every command
@@ -170,7 +170,7 @@ The build's E3-5 tested only directions in which the in-pair term vanishes
 (d/dr of the circle keeps the symmetry; d/dcx at the centre is zero by
 mirror parity), so it could not see this.
 
-**Fix (prototype measured, `C:/tmp/vE3_fix_degen`).**  In
+**Fix (prototype measured, `<scratch>/vE3_fix_degen`).**  In
 `_stag_geneig_jax`, split exact degeneracies by a fixed, deterministic, tiny
 non-symmetric perturbation before the eig, so every pair is resolved above
 the broadening and `F_ij M_ij` carries the coupling:
@@ -296,7 +296,7 @@ insert
         ok = ok & (x0 >= mx) & (y0 >= my) & (x1 <= px - mx) & (y1 <= py - my)
 ```
 
-Measured in `C:/tmp/vE3_fix_bbox`: all 8 boundary cases NaN at the event and
+Measured in `<scratch>/vE3_fix_bbox`: all 8 boundary cases NaN at the event and
 finite at the control (`v5_events_M3_fixbbox_win.json`); the strict-xfail arm
 `test_ve3_inside_the_cell_contract_is_poisoned_when_traced` XPASSes.  (A
 first version that applied the bounding-box rule to the sinusoid poisoned its
@@ -525,7 +525,7 @@ the FD's own residual, the frozen grid understood and harmless, jit once.
 
 Reproduction (from `validation/probe_pmm2d_curved/verify_e3/`, with
 `OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
-PYTHONPATH=C:/tmp/lum_vcurved_e3` on the command line): `v1_bytes.py TREE
+PYTHONPATH=<scratch>/lum_vcurved_e3` on the command line): `v1_bytes.py TREE
 LABEL [block-twin|block-jax]` in both trees then `v1_compare.py win|wsl`;
 `v2a_nq_scan.py`, `v2_frozen.py FAM M twin numpy [nofar] [pt=i]`,
 `v2b_nqswitch.py`, `v2_analyse.py win`; `v3_parity.py M`; `v4_grads.py

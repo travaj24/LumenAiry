@@ -16,10 +16,10 @@
    "MKL_NUM_THREADS": "1",
    "OMP_NUM_THREADS": "1",
    "OPENBLAS_NUM_THREADS": "1",
-   "PYTHONPATH": "/mnt/c/tmp/lum_gbd2:/mnt/c/tmp/lum_gbd2/validation/probe_wp_b12b_round2",
-   "R2_TREE": "/mnt/c/tmp/lum_gbd2"
+   "PYTHONPATH": "<scratch>/lum_gbd2:<scratch>/lum_gbd2/validation/probe_wp_b12b_round2",
+   "R2_TREE": "<scratch>/lum_gbd2"
   },
-  "lumenairy_file": "/mnt/c/tmp/lum_gbd2/lumenairy/__init__.py",
+  "lumenairy_file": "<scratch>/lum_gbd2/lumenairy/__init__.py",
   "lumenairy_version": "5.47.1",
   "numpy": "2.4.6",
   "platform": "Linux-4.4.0-26100-Microsoft-x86_64-with-glibc2.39",
@@ -69,6 +69,6 @@
   "win32_314": "8.318e-17"
  },
  "rerun_returncode": 0,
- "rerun_tail": "hase 3.442e-06 rad\nconic_k_last       beamlets   6353\n    full_vs_fs_sag_sec         relQ 6.062e-05  relAmp 7.401e-06  dPos 0.000e+00 m  dPhase 3.442e-06 rad\n    full_vs_state_only         relQ 4.333e-04  relAmp 9.859e-05  dPos 0.000e+00 m  dPhase 6.883e-06 rad\n    fs_sag_sec_vs_state_only   relQ 4.337e-04  relAmp 1.058e-04  dPos 0.000e+00 m  dPhase 3.441e-06 rad\nasphere_field      beamlets   6353\n    full_vs_fs_sag_sec         relQ 7.037e-05  relAmp 4.145e-06  dPos 0.000e+00 m  dPhase 6.868e-06 rad\n    full_vs_state_only         relQ 3.021e-04  relAmp 7.426e-05  dPos 0.000e+00 m  dPhase 9.921e-06 rad\n    fs_sag_sec_vs_state_only   relQ 3.023e-04  relAmp 7.812e-05  dPos 0.000e+00 m  dPhase 3.053e-06 rad\nasphere_flat_base  beamlets   6353\n    full_vs_fs_sag_sec         relQ 2.109e-05  relAmp 6.078e-06  dPos 0.000e+00 m  dPhase 1.787e-06 rad\n    full_vs_state_only         relQ 2.811e-04  relAmp 8.304e-05  dPos 0.000e+00 m  dPhase 3.118e-06 rad\n    fs_sag_sec_vs_state_only   relQ 2.828e-04  relAmp 8.869e-05  dPos 0.000e+00 m  dPhase 1.331e-06 rad\nflat_last_lasf9    beamlets   6565\n    full_vs_fs_sag_sec         relQ 0.000e+00  relAmp 0.000e+00  dPos 0.000e+00 m  dPhase 6.760e-17 rad\n    full_vs_state_only         relQ 0.000e+00  relAmp 0.000e+00  dPos 0.000e+00 m  dPhase 6.760e-17 rad\n    fs_sag_sec_vs_state_only   relQ 0.000e+00  relAmp 0.000e+00  dPos 0.000e+00 m  dPhase 6.760e-17 rad\n[wrote] /mnt/c/tmp/lum_gbd2/validation/probe_gbd_projection/probe_c_decompose_linux_312.json\n",
+ "rerun_tail": "hase 3.442e-06 rad\nconic_k_last       beamlets   6353\n    full_vs_fs_sag_sec         relQ 6.062e-05  relAmp 7.401e-06  dPos 0.000e+00 m  dPhase 3.442e-06 rad\n    full_vs_state_only         relQ 4.333e-04  relAmp 9.859e-05  dPos 0.000e+00 m  dPhase 6.883e-06 rad\n    fs_sag_sec_vs_state_only   relQ 4.337e-04  relAmp 1.058e-04  dPos 0.000e+00 m  dPhase 3.441e-06 rad\nasphere_field      beamlets   6353\n    full_vs_fs_sag_sec         relQ 7.037e-05  relAmp 4.145e-06  dPos 0.000e+00 m  dPhase 6.868e-06 rad\n    full_vs_state_only         relQ 3.021e-04  relAmp 7.426e-05  dPos 0.000e+00 m  dPhase 9.921e-06 rad\n    fs_sag_sec_vs_state_only   relQ 3.023e-04  relAmp 7.812e-05  dPos 0.000e+00 m  dPhase 3.053e-06 rad\nasphere_flat_base  beamlets   6353\n    full_vs_fs_sag_sec         relQ 2.109e-05  relAmp 6.078e-06  dPos 0.000e+00 m  dPhase 1.787e-06 rad\n    full_vs_state_only         relQ 2.811e-04  relAmp 8.304e-05  dPos 0.000e+00 m  dPhase 3.118e-06 rad\n    fs_sag_sec_vs_state_only   relQ 2.828e-04  relAmp 8.869e-05  dPos 0.000e+00 m  dPhase 1.331e-06 rad\nflat_last_lasf9    beamlets   6565\n    full_vs_fs_sag_sec         relQ 0.000e+00  relAmp 0.000e+00  dPos 0.000e+00 m  dPhase 6.760e-17 rad\n    full_vs_state_only         relQ 0.000e+00  relAmp 0.000e+00  dPos 0.000e+00 m  dPhase 6.760e-17 rad\n    fs_sag_sec_vs_state_only   relQ 0.000e+00  relAmp 0.000e+00  dPos 0.000e+00 m  dPhase 6.760e-17 rad\n[wrote] <scratch>/lum_gbd2/validation/probe_gbd_projection/probe_c_decompose_linux_312.json\n",
  "this_build": "linux_312"
 }

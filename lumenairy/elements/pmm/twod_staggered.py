@@ -444,7 +444,7 @@ _OOP_H_GAUGE = -1j
 #: reduction (:func:`_stag_block_eig`).  The quantity is exactly what that
 #: function computes: ``max|R A R + A| / max|A|`` (and ``max|R B R - B| /
 #: max|B|``) on the ASSEMBLED pencil.  MEASURED 2026-09-09 (py3.14.6 /
-#: numpy 2.4.4 / scipy 1.17.1 / scipy-openblas, tesla-ryzen), see
+#: numpy 2.4.4 / scipy 1.17.1 / scipy-openblas, box-a), see
 #: docs/audits/BUILD_PMM2D_STAGGERED_OOP_BLOCK_EIG_2026_09_10.md table B2:
 #: cells that carry the structure (uniform tilted uniaxial, centro-symmetric
 #: pillar, non-reciprocal, lossy; (2,2) and (3,3) grids, M 5..8) read

@@ -8,8 +8,8 @@ own.  The one thing borrowed is the discipline -- each script asserts which
 ``lumenairy`` it imported and stamps that into its JSON, because the arms of
 this verification run against different checkouts AND different builds:
 
-  * ``tip``  -- ``C:/tmp/lum_vslant`` (verify/slant @ 8b9af801), slant present;
-  * ``base`` -- ``D:/Metacept/.../Lumenairy`` (2efc7a2), the same wave-2 tree
+  * ``tip``  -- ``<scratch>/lum_vslant`` (verify/slant @ 8b9af801), slant present;
+  * ``base`` -- ``<workspace>/.../Lumenairy`` (2efc7a2), the same wave-2 tree
     with the slant REMOVED, i.e. the "without" arm of the bit-identity gate;
 
 and each of those is reachable from Windows (``C:\\...``) or from WSL
@@ -29,11 +29,11 @@ _HERE = pathlib.Path(__file__).resolve().parent
 RESULTS = _HERE / "results"
 RESULTS.mkdir(exist_ok=True)
 
-TIP_ROOTS = (str(pathlib.PureWindowsPath("C:/tmp/lum_vslant")),
-             "C:/tmp/lum_vslant", "/mnt/c/tmp/lum_vslant")
+TIP_ROOTS = (str(pathlib.PureWindowsPath("<scratch>/lum_vslant")),
+             "<scratch>/lum_vslant", "<scratch>/lum_vslant")
 _BASE = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 BASE_ROOTS = (str(pathlib.PureWindowsPath(_BASE)), _BASE,
-              "<workspace>/Python_Test_Scripts/Free_Space_Optics"
+              "<workspace>/<workspace>/<workspace>"
               "/Lumenairy")
 
 

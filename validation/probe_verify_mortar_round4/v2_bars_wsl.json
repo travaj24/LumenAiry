@@ -1,7 +1,7 @@
 {
  "env": {
   "lumenairy": "5.44.0",
-  "lumenairy_file": "/mnt/c/tmp/lum_vmortar4/lumenairy/__init__.py",
+  "lumenairy_file": "<scratch>/lum_vmortar4/lumenairy/__init__.py",
   "numpy": "2.4.6",
   "platform": "Linux-4.4.0-26100-Microsoft-x86_64-with-glibc2.39",
   "python": "3.12.3",
@@ -60,7 +60,7 @@
   "self_gap": 1.1930267470594558e-06
  },
  "l_seconds": 124.5,
- "lumenairy_file": "/mnt/c/tmp/lum_vmortar4/lumenairy/__init__.py",
+ "lumenairy_file": "<scratch>/lum_vmortar4/lumenairy/__init__.py",
  "p": {
   "bars": {
    "old_bar_max_on_worst_ctrl": 0.9263762379058831,
@@ -810,5 +810,5 @@
  },
  "p_seconds": 230.4,
  "tag": "wsl",
- "tree": "/mnt/c/tmp/lum_vmortar4"
+ "tree": "<scratch>/lum_vmortar4"
 }

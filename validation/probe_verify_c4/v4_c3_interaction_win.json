@@ -1,7 +1,7 @@
 {
  "build": "WIN-py3.14",
- "c3_lumenairy_file": "C:\\Users/Tesla/AppData/Local/Temp/claude/C--Users-Tesla/372a2d1f-acbe-4b57-a148-eeae3fe1d729/scratchpad/c3tip\\lumenairy\\__init__.py",
- "c3_tree": "C:/Users/Tesla/AppData/Local/Temp/claude/C--Users-Tesla/372a2d1f-acbe-4b57-a148-eeae3fe1d729/scratchpad/c3tip",
+ "c3_lumenairy_file": "<home>/AppData/Local/Temp/claude/C--Users-<user>/372a2d1f-acbe-4b57-a148-eeae3fe1d729/scratchpad/c3tip\\lumenairy\\__init__.py",
+ "c3_tree": "<home>/AppData/Local/Temp/claude/C--Users-<user>/372a2d1f-acbe-4b57-a148-eeae3fe1d729/scratchpad/c3tip",
  "constant": 0.03125,
  "rows": [
   {
@@ -259,5 +259,5 @@
    "shapes": []
   }
  ],
- "this_tree": "C:/tmp/lum_vc4"
+ "this_tree": "<scratch>/lum_vc4"
 }

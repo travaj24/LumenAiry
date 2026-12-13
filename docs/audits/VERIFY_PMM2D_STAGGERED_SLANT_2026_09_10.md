@@ -2,7 +2,7 @@
 
 **Date:** 2026-09-10 - **Subject:** `feat/pmm2d-staggered-slant`
 (`96374af..6546f3a`), merged into `wave2/pmm2d` at **`8b9af801`**.
-**Verification worktree:** `C:/tmp/lum_vslant`, branch `verify/slant`, HEAD
+**Verification worktree:** `<scratch>/lum_vslant`, branch `verify/slant`, HEAD
 `8b9af801`.
 **"Without" arm:** the main clone at `2efc7a2` (= everything on `wave2/pmm2d`
 EXCEPT the slant), read-only.
@@ -66,7 +66,7 @@ Two things came out of the verification that the build did not have:
 
 | | WIN | WSL | BASE (the "without" arm) |
 |---|---|---|---|
-| tree | `C:/tmp/lum_vslant` @ `8b9af801` | same, via `/mnt/c` | `D:/Metacept/.../Lumenairy` @ `2efc7a2` |
+| tree | `<scratch>/lum_vslant` @ `8b9af801` | same, via `/mnt/c` | `<workspace>/.../Lumenairy` @ `2efc7a2` |
 | interpreter | CPython 3.14.6 | CPython 3.12.3 | CPython 3.14.6 |
 | numpy / scipy | 2.4.4 / 1.17.1 | 2.4.6 / 1.17.1 | 2.4.4 / 1.17.1 |
 | threads | `OMP` = `OPENBLAS` = `MKL` = 1 | `OMP` = `OPENBLAS` = 1 | as WIN |
@@ -1125,13 +1125,13 @@ Re-running everything:
 
 ```
 cd validation/probe_verify_slant
-PYTHONPATH=C:/tmp/lum_vslant OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1   MKL_NUM_THREADS=1 python -W ignore -u v9_durability.py       # and v1..v10
+PYTHONPATH=<scratch>/lum_vslant OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1   MKL_NUM_THREADS=1 python -W ignore -u v9_durability.py       # and v1..v10
 ```
 
 and the WITHOUT arm against the read-only main clone:
 
 ```
-PYTHONPATH="D:/Metacept/.../Lumenairy" python v1_without_identity.py
+PYTHONPATH="<workspace>/.../Lumenairy" python v1_without_identity.py
 python v1_compare.py
 ```
 

@@ -3,8 +3,8 @@
 **Date** 2026-09-11 · **Subject**
 `docs/audits/FIX_PMMSTACK_SLIVER_WALLS_ROUND3_2026_09_11.md` (branch
 `fix/pmmstack-sliver-guard-round3`, merged at `4a6cf01`) · **Worktree**
-`C:/tmp/lum_vsliver3`, branch `verify/sliver-round3` · **Without-arm** a
-read-only `git worktree add --detach C:/tmp/lum_vsliver3_pre f2371e0` (round 3's
+`<scratch>/lum_vsliver3`, branch `verify/sliver-round3` · **Without-arm** a
+read-only `git worktree add --detach <scratch>/lum_vsliver3_pre f2371e0` (round 3's
 branch point: round 1 + round 2 + round 2's independent verification)
 
 **Probes** `validation/probe_verify_sliver_round3/` -- ten probes and a
@@ -90,7 +90,7 @@ next round's subject.
 | python | 3.14.6 | 3.12.3 |
 | numpy | 2.4.4 | 2.4.6 |
 | BLAS | scipy-openblas, Haswell kernel | scipy-openblas, SkylakeX kernel |
-| `lumenairy` resolved to | `C:\tmp\lum_vsliver3\lumenairy\...` | `/mnt/c/tmp/lum_vsliver3/lumenairy/...` |
+| `lumenairy` resolved to | `<scratch>\lum_vsliver3\lumenairy\...` | `<scratch>/lum_vsliver3/lumenairy/...` |
 | threads | `OMP/OPENBLAS/MKL_NUM_THREADS = 1` on the command line | same |
 
 The resolved `lumenairy` path is recorded in EVERY probe's JSON and asserted
@@ -946,7 +946,7 @@ per-layer pair in S2.4.
 
 This box carries an EDITABLE install of `lumenairy` (a `sys.meta_path` finder
 from `__editable__.lumenairy-3.7.8.pth`) pointing at
-`<workspace>\Python_Test_Scripts\Free_Space_Optics\Lumenairy`, which
+`<repo>`, which
 is a DIFFERENT checkout (at `9af9376`, with no sliver guard at all).  `python
 <probe>.py` puts the PROBE directory on `sys.path[0]` and does NOT put the
 working directory there, so a probe launched as a plain script from a worktree
@@ -954,7 +954,7 @@ root imports the OTHER checkout -- silently, with no error.  Measured: from
 `validation/probe_fix_sliver_round3/`, `import lumenairy` resolves to the D:
 tree.
 
-The fix's committed JSON records `"lumenairy": "C:\\tmp\\lum_sliver3\\..."`, so
+The fix's committed JSON records `"lumenairy": "<scratch>\\lum_sliver3\\..."`, so
 its runs were launched in a way that avoided this (`-m`, or `PYTHONPATH`), and
 no published number is affected.  But the probes do not PIN the tree and do not
 fail if it is wrong.  Every probe in
@@ -1204,7 +1204,7 @@ touched on any of them, and nothing was pushed, merged or tagged.
 
 ### S12.1 What this verification did NOT complete
 
-* the `C:/tmp/lum_vsliver3_pre` worktree (`f2371e0`, detached) was created for
+* the `<scratch>/lum_vsliver3_pre` worktree (`f2371e0`, detached) was created for
   the BEFORE arm and removed afterwards; it holds no work;
 * no `lumenairy/` change was attempted for any of V-1 .. V-5 or for R3-A /
   R3-B / R3-C.  Each carries a reproducer and, where the defect changes a

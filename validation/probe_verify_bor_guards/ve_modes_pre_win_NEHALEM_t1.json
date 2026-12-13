@@ -12,9 +12,9 @@
   "loaded_kernel": "Nehalem",
   "blas_threads": 1,
   "env_threads": "1",
-  "tree": "C:\\tmp\\lum_vbor_pre"
+  "tree": "<scratch>\\lum_vbor_pre"
  },
- "lumenairy_file": "C:\\tmp\\lum_vbor_pre\\lumenairy\\__init__.py",
+ "lumenairy_file": "<scratch>\\lum_vbor_pre\\lumenairy\\__init__.py",
  "layer_modes": [
   {
    "name": "theirs_gate_im0",

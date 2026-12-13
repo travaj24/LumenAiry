@@ -108,7 +108,7 @@
   "build": "WIN-py3.14",
   "python": "3.14.6",
   "spelling": "sziklas",
-  "tree": "C:\\tmp\\vc3_v_nopin"
+  "tree": "<scratch>\\vc3_v_nopin"
  },
  "notes": {
   "C1-bare-final": {

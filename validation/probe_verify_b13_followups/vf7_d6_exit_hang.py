@@ -23,7 +23,7 @@ unbounded ``p.terminate()`` / ``p.join()`` over the survivors.
 ``faulthandler`` is armed in the child AFTER its exit line so the parent can
 read WHERE the main thread is parked, without the dump ending the process.
 
-    wsl -e bash -lc 'cd /mnt/c/tmp/lum_vpool2 && OMP_NUM_THREADS=1 ... \
+    wsl -e bash -lc 'cd <scratch>/lum_vpool2 && OMP_NUM_THREADS=1 ... \
       python validation/probe_verify_b13_followups/vf7_d6_exit_hang.py \
       --drive --deadline 60 --out vf7_wsl.json'
 """

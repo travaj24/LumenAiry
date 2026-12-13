@@ -1,7 +1,7 @@
 # BUILD -- the tangent-facet family, row-banded with a halo
 
 **2026-08-16.  Branch `feat/tangent-facet-banded`, cut from `origin/main`
-@ `dea5e47` (the remap merge), in the worktree `C:/tmp/lum_tb`.  Commit on the
+@ `dea5e47` (the remap merge), in the worktree `<scratch>/lum_tb`.  Commit on the
 branch only -- no merge, no push, no `gh`.**
 
 `BUILD_TANGENT_FACET_2026_08_16` S4 and `BUILD_TF_REMAP_2026_08_16` S7 both
@@ -75,7 +75,7 @@ to arrive with.
 > **6. THE PULL-BACK IS REFUSED FROM THE BAND, AND THE REFUSAL IS PRICED AND
 > PRINTED.**  The remap rung's SCREEN half bands; its second half -- resample
 > the field at `x + W` -- does not.  Its halo is the WALK, which is a LENGTH:
-> measured 93.0 / 67.3 / 31.7 um on the three faces of a design-121-like
+> measured 93.0 / 67.3 / 31.7 um on the three faces of a design-willow-like
 > SSK2/SF57 doublet, i.e. **15 / 27 / 50 halo rows at dx = 8 / 4 / 2 um**
 > against a 256-row auto band.  Three further steps are globally coupled, and
 > S3 measures each rather than asserting it.  The refusal is reported through
@@ -213,7 +213,7 @@ configuration where a promotion would show.
 
 ### 3.1 The walk halo is a length, measured
 
-`_walk_tb.py`, instrumenting the shipped apply on a design-121-like SSK2/SF57
+`_walk_tb.py`, instrumenting the shipped apply on a design-willow-like SSK2/SF57
 doublet (R = 12.6 / -9.8 / -40.0 mm, 54.9 mrad carrier, 3 mm pupil):
 
 ```
@@ -541,7 +541,7 @@ the old allocation profile passes `sag_chunk_rows=0`, which is the same escape
 hatch every other screen has.  Nothing about the DEFAULT `surface_model='thin'`
 moves at all -- 640 arms, 0 differences.
 
-The runner preflight (`Reverse_Symmetric_ASM/tx_design_study_sim.py`, outside
+The runner preflight (`<designs>/lens_design_study_sim.py`, outside
 the repo, not git) needs its version-gated tangent-facet term re-pointed at the
 new coefficients; see S8.
 
@@ -581,7 +581,7 @@ Not in git, in the scratchpad: `_adv_tb.py` (S5.1), `_twotree_tb.py` (S5.2),
 
 ```
 Windows 11 Pro 10.0.26200        AMD Ryzen 9 5950X
-python 3.14.6   numpy 2.4.4      lumenairy 5.36.1 (worktree C:/tmp/lum_tb,
+python 3.14.6   numpy 2.4.4      lumenairy 5.36.1 (worktree <scratch>/lum_tb,
 scipy 1.17.1                     branch feat/tangent-facet-banded off
 numexpr 2.14.1                   origin/main dea5e47)
 ```

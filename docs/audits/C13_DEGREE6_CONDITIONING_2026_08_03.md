@@ -1,11 +1,11 @@
 # The degree-6 cliff was never about degree: the traced fits' Gram matrix
 
-Niche C13, 2026-08-03.  Branch `feat/d121-final-closure`, on top of the C12
+Niche C13, 2026-08-03.  Branch `feat/d_willow-final-closure`, on top of the C12
 tree (`_lens_traced.py 134c9e8f199c3413` before this study,
 `06c590fe1bb800b7` after; `carrier.py 5a1b0d1021969df1`, **unmodified by this study**).
 
 Predecessors: `C11_PHYSICAL_DECENTRE_GATE_2026_08_03` S9.5 (which named the
-symptom and handed it over), `D121_RESIDUAL_CLOSURE_2026_08_02` (which shipped
+symptom and handed it over), `D_WILLOW_RESIDUAL_CLOSURE_2026_08_02` (which shipped
 degree 6), `C8_INVERSE_SUPPORT_BOUND_2026_08_01` and
 `C6_FIT_GUARD_DECISION_2026_07_31` (the earlier build-divergence episodes in
 this same fit family).
@@ -67,16 +67,16 @@ the normal equations already get right returns its **historical bits**.
 | the SAME exit field across builds, after | **1.21e-10** max / 1.02e-10 p99.9 | | |
 
 The degree sweep is smooth 2..6 on both builds, degree 6's per-order closure on
-design 121 is reproduced to every printed digit on **both** builds (it had only
+design willow is reproduced to every printed digit on **both** builds (it had only
 ever been measured on one), the production acceptance line
 **3.350 um / 90.3 / 99.7 / 99.8** is unchanged including the peak, conservation
-is 6 of 6, and the fail-before reproduces all six of design 121's recorded
+is 6 of 6, and the fail-before reproduces all six of design willow's recorded
 degree-6 intensity hashes **bit for bit**.
 
 **And a scope addition** (S10, adjudicated in S11): the ray-fit branch
 selector was ordered ON for 5.32.1 mid-study -- for BOTH constants.  It lands
 here because it runs straight through the machinery C13 had just made stable:
-on design 121 the C12 spectrum is unresolved, so what the selector arbitrates
+on design willow the C12 spectrum is unresolved, so what the selector arbitrates
 is a pair of least-squares fit residuals -- exactly the numbers that were
 being answered by a null-space draw.
 
@@ -86,7 +86,7 @@ was REVERTED to `False`: it reddens 9 tests across niches D6/D7, costs **32 %**
 of the encircled energy on D6's analytic `K = -n^2` fixture (EE2/oracle 0.9819
 -> 0.6670, spot 40x further off the Fermat focus) because its closed form
 inverts the branch ranking that the arbiter measures 17,000x the other way --
-and fires **zero** disagreement warnings across four design-121 runs.  Inert
+and fires **zero** disagreement warnings across four design-willow runs.  Inert
 where it was wanted, harmful where it is live.
 
 ---
@@ -121,7 +121,7 @@ bit, in the same process and on the same tree as the "after" number.  Nothing
 is compared against a remembered value except where an earlier document's
 recorded digits are quoted, and those are quoted to be REPRODUCED (S6.1).
 
-The `A.shape[0] < m` guard in `_solve_lstsq_qr` was added after the design-121
+The `A.shape[0] < m` guard in `_solve_lstsq_qr` was added after the design-willow
 tables of S6 were taken.  It is unreachable for every fit in this library --
 every caller enforces a samples-per-term floor before it solves -- so no run in
 this document can have taken it; it exists so the helper is total.
@@ -142,7 +142,7 @@ Nothing below is reported without the floor it must beat.
 
 | null | measured |
 |---|---|
-| same build, same process, two identical chain runs (`energy_stage_audit_121.py` NULL intervention, order (0,0), all six stages) | `array_equal = True`, `max abs dE` = **0.000e+00** |
+| same build, same process, two identical chain runs (`energy_stage_audit_willow.py` NULL intervention, order (0,0), all six stages) | `array_equal = True`, `max abs dE` = **0.000e+00** |
 | same build, the D4 chain re-run in a fresh process | bit-identical (`test_it_is_deterministic`) |
 | the two builds on the **upstream** field the defect does not touch (chain A, group 1 only), after the fix | **4.08e-16** max, 2.24e-16 p99.9 -- i.e. machine precision |
 | the two builds on that same field, **before** the fix | 1.38e-05 max, 1.25e-05 p99.9 |
@@ -337,7 +337,7 @@ normal equations).  A REROUTED solve at that shape costs the QR: ~1.1 s
 Windows / ~1.3 s Linux on a loaded box, which is the cost of being right.
 
 End to end the price is modest but it is NOT free, and the screen does not
-skip most of the library: on `focus_scan_121.py` it screens 24 of 32 solves IN
+skip most of the library: on `focus_scan_willow.py` it screens 24 of 32 solves IN
 (S6.5), so the QR runs on most of them.  The measured wall-clock effect, on a
 box loaded throughout by an unrelated 5-hour job (S8.7), is the degree sweep's
 per-degree pair going **9-12 s -> 12-15 s** (Windows) and **20-27 s -> 22-25 s**
@@ -399,7 +399,7 @@ artefact of the fit.  The docstring is corrected in this change (S7.3).
 This is also the answer to the obvious objection -- *"a lower residual is not
 the same as a better answer"*.  Four independent things move the right way at
 once: two independent ROUTES to the same field agree (D4's whole point), on
-two builds; the upstream leg goes to machine precision (S1.3); design 121's
+two builds; the upstream leg goes to machine precision (S1.3); design willow's
 per-order table against an EXACT-RAY oracle is reproduced (S6.2); and
 conservation and the halo self-check do not move (S6.4).  A fit chosen to
 minimise the wrong thing does not do that.
@@ -483,11 +483,11 @@ fits do not reach.
 
 ---
 
-## 6. Design 121
+## 6. Design willow
 
 ### 6.1 The fail-before is bit-exact on the design, 6 of 6
 
-`rc_resdeg_121.py` unedited, through `c13_with_stepdown.py`, `RN=1024`,
+`rc_resdeg_willow.py` unedited, through `c13_with_stepdown.py`, `RN=1024`,
 `rs=4`, `DEGS=4,6`, all six orders, with `STEPDOWN=0`.  The degree-6 intensity
 hashes:
 
@@ -496,7 +496,7 @@ hashes:
 ```
 
 -- **exactly** the six `C11` S6.6 (b) records, and the degree-4 line reproduces
-`D121_RESIDUAL_CLOSURE` S3's `8db002a1` (on axis) and `5e855046` (at (-4,-2)).
+`D_WILLOW_RESIDUAL_CLOSURE` S3's `8db002a1` (on axis) and `5e855046` (at (-4,-2)).
 The flag's OFF state is the pre-C13 library, on the design, to the bit.
 
 ### 6.2 The per-order table, on BOTH builds
@@ -515,7 +515,7 @@ ceiling; the number is the residual left, in points (smaller is better).
 | (-4,-2) | 90.1071 | 0.2786 | 0.1517 | 0.2786 | 0.1517 | 0.279 / 0.152 |
 
 Every Linux cell equals its Windows cell **to all four decimals**, and both
-equal `D121_RESIDUAL_CLOSURE` S6.2's recorded line to the three decimals it
+equal `D_WILLOW_RESIDUAL_CLOSURE` S6.2's recorded line to the three decimals it
 printed.  C10's degree-6 closure -- the residual going from
 `0.048 / 0.934 / 0.774 / 0.527 / 0.305 / 0.279` to
 `-0.048 / 0.029 / 0.063 / 0.090 / 0.141 / 0.152`, every order inside
@@ -528,7 +528,7 @@ step-down states -- see S6.6 for why that is the honest scope of the blocker.
 
 ### 6.3 Production acceptance -- unchanged to every printed digit
 
-`focus_scan_121.py` **unedited**, pure library defaults (`CREF`/`AM`/`PIP`
+`focus_scan_willow.py` **unedited**, pure library defaults (`CREF`/`AM`/`PIP`
 unset), N=2048, `rs=4`, NFC=8192, WF=4.0, NOUT=2048, run twice through
 `c13_with_stepdown.py` with the flag pinned either way so neither arm depends
 on what the default happens to be:
@@ -542,7 +542,7 @@ on what the default happens to be:
 | `dz = +5 um` | 3.450 um / 89.6 / 99.7 / 99.8 | 3.450 um / 89.6 / 99.7 / 99.8 |
 
 **The recorded acceptance line is unchanged**, peak included -- the same line
-`C11` S6.6 (a) and `D121_RESIDUAL_CLOSURE` S6.3 (a) record, so this is the
+`C11` S6.6 (a) and `D_WILLOW_RESIDUAL_CLOSURE` S6.3 (a) record, so this is the
 campaign's own measurement rather than a new one.
 
 **It is unchanged METRICS, not untouched arithmetic**, and the difference is
@@ -555,9 +555,9 @@ the design has the flag.
 
 ### 6.4 Conservation and halo, 6 of 6, and the null is exactly zero
 
-`energy_stage_audit_121.py` **unedited**, through `c13_with_stepdown.py`,
+`energy_stage_audit_willow.py` **unedited**, through `c13_with_stepdown.py`,
 `RN=1024`, `rs=4`, six post-DOE groups, `final_leg='paraxial'`, `CONFIGS=ship`,
-`NULL=1`, step-down ON.  Against `D121_RESIDUAL_CLOSURE` S5.3 / S6.3 (b)'s
+`NULL=1`, step-down ON.  Against `D_WILLOW_RESIDUAL_CLOSURE` S5.3 / S6.3 (b)'s
 recorded degree-6 numbers (the "record" columns, as quoted by `C11` S6.6 (c)):
 
 | order | `P_out/P_in` C13 | (record) | `g4` C13 | (record) | `amax4` C13 | (record) | `r_rms` mm | NULL |
@@ -585,7 +585,7 @@ delta at all, and it is asserted here rather than assumed.
 
 **C7 and the element energy self-check stay silent.**
 `grep -c "HALO self-check FAILED"` and `grep -c "energy self-check FAILED"`
-both read **0** across the energy audit, all five `rc_resdeg_121.py` runs, both
+both read **0** across the energy audit, all five `rc_resdeg_willow.py` runs, both
 production focus scans, the solver census and every suite in S7.
 
 ### 6.5 Where the step-down actually fires on the design
@@ -594,7 +594,7 @@ production focus scans, the solver census and every suite in S7.
 every call's equilibrated Gram condition number and, for the calls that screen
 in, both candidates' fit residuals.
 
-**On `focus_scan_121.py` (N=2048): 32 solves, 24 screen in, 6 REROUTE.**  The
+**On `focus_scan_willow.py` (N=2048): 32 solves, 24 screen in, 6 REROUTE.**  The
 rerouted ones are the 28-term coordinate fits (36541 x 28, 37673 x 28,
 39381 x 28), and their normal-equations answers miss the attainable fit
 residual by ratios running **1.0000 to 1072x**, median **145x**.  The Gram
@@ -607,10 +607,10 @@ This measurement replaced an assumption.  The first draft of
 was entirely on the skip side "which is why that acceptance is unchanged to
 the bit".  It is not, and the note now says so.
 
-### 6.6 Was design 121 ever broken by this?  No -- and that is worth stating
+### 6.6 Was design willow ever broken by this?  No -- and that is worth stating
 
-`rc_resdeg_121.py` with `STEPDOWN=0` on **Linux/OpenBLAS**, the build the
-blocker fails on, all six orders (the campaign's first design-121 table taken
+`rc_resdeg_willow.py` with `STEPDOWN=0` on **Linux/OpenBLAS**, the build the
+blocker fails on, all six orders (the campaign's first design-willow table taken
 on that build at all -- S7.2):
 
 | order | deg 4 | deg 6 | Windows/OFF deg 6 |
@@ -625,10 +625,10 @@ on that build at all -- S7.2):
 **The design's own per-order table was already build-independent before the
 fix**, to 1e-4 in the worst cell.  So the correct scope of the release blocker
 is: an ill-conditioned solve that a SYNTHETIC two-route equivalence test caught
-at 8.8e-02 and that design 121's EE metrics were insensitive to.  That does not
+at 8.8e-02 and that design willow's EE metrics were insensitive to.  That does not
 make it less of a blocker -- an unstable solve under every traced fit in the
 library is a defect wherever it happens to be visible -- but the claim "design
-121 was computing the wrong answer" is NOT made, because it was measured and it
+willow was computing the wrong answer" is NOT made, because it was measured and it
 is false.
 
 ---
@@ -648,9 +648,9 @@ is false.
 | `tests/unit/test_niche_d3_guards.py` | ONE arm era-pins the step-down, assertions unchanged, PLUS a sibling asserting the new build-independence at 100x (S11.8) |
 | `tests/unit/test_niche_d7_decentred_fit.py` | TWO fail-before witnesses era-pin the step-down, assertions unchanged, PLUS a new sibling asserting the cure (S11.5) |
 | `tests/unit/test_niche_d4_dgrating.py` | ONE docstring corrected (S7.3); no assertion, fixture or bar moved |
-| `validation/repro_traced_carrier_121/c13_with_stepdown.py` | pin the step-down and the selector through any runner |
-| `validation/repro_traced_carrier_121/c13_solver_census.py` | which solves screen in, and by how much |
-| `validation/repro_traced_carrier_121/_d121_common.py` | ONE literal: `D121_ROOT` (S7.2) |
+| `validation/repro_traced_carrier_willow/c13_with_stepdown.py` | pin the step-down and the selector through any runner |
+| `validation/repro_traced_carrier_willow/c13_solver_census.py` | which solves screen in, and by how much |
+| `validation/repro_traced_carrier_willow/_d_willow_common.py` | ONE literal: `D_WILLOW_ROOT` (S7.2) |
 | `docs/audits/C13_DEGREE6_CONDITIONING_2026_08_03.md` | this document |
 
 `lumenairy/propagators/carrier.py` is **unmodified BY THIS STUDY** -- it
@@ -677,11 +677,11 @@ names itself.  That was free.
 
 ### 7.2 The design's runners now drive from the CI proxy
 
-`_d121_common.py` hard-coded the Windows dev-box root, which is why every
-design-121 measurement this campaign has taken -- including the degree-6
+`_d_willow_common.py` hard-coded the Windows dev-box root, which is why every
+design-willow measurement this campaign has taken -- including the degree-6
 per-order table C13 exists to re-check -- had been taken on ONE BLAS build.
-One `os.environ.get('D121_ROOT', <the old literal>)` removes that, and S6.2 /
-S6.6 / S10.3 are the campaign's first design-121 tables measured on both.  The
+One `os.environ.get('D_WILLOW_ROOT', <the old literal>)` removes that, and S6.2 /
+S6.6 / S10.3 are the campaign's first design-willow tables measured on both.  The
 default is the old literal, so nothing changes for a Windows run.
 
 This is the third finding in two documents (with `C11` S9.2 and S9.5) where
@@ -792,7 +792,7 @@ state.
 4. **The energy audit did not exercise the step-down**, so its 6-of-6 agreement
    with the record is a statement that C13 is INERT on that instrument, not
    that C13 was scored by it.  The instruments that DID exercise it are
-   `rc_resdeg_121.py`, `focus_scan_121.py` (S6.5) and D4 itself.
+   `rc_resdeg_willow.py`, `focus_scan_willow.py` (S6.5) and D4 itself.
 
 5. **CI has not run any of this.**  Both builds are local; the Linux one is the
    `~/lumvenv` CI proxy, not a runner, and the C11 campaign twice found a third
@@ -814,7 +814,7 @@ state.
    right instrument for it is a decentre sweep of the two-route residual rather
    than a degree sweep of one fixture.
 
-7. **A 74 GB orphan `fan_multi_121.py` was running on the box throughout**
+7. **A 74 GB orphan `fan_multi_willow.py` was running on the box throughout**
    (pid 46684, ~5 h old, 78 % of a core, 14 GB of swap in use).  It was not
    killed -- it is live work belonging to someone else -- but every wall-clock
    cost in this document was measured against it, so the ABSOLUTE timings are
@@ -842,25 +842,25 @@ python <scratch>/c13_diag5.py <route> 6
 
 # S6.1 / S6.2 / S6.6 / S10.3 -- the design's per-order table.
 # STEPDOWN=0 is C13's fail-before; SELECTOR=gate is the FLIP's fail-before.
-cd validation/repro_traced_carrier_121
+cd validation/repro_traced_carrier_willow
 STEPDOWN=1 SELECTOR=predictor ORDERS='0,0 -1,0 -2,0 -3,0 -4,0 -4,-2' \
-    DEGS='4,6' python c13_with_stepdown.py rc_resdeg_121.py
+    DEGS='4,6' python c13_with_stepdown.py rc_resdeg_willow.py
 #   ... and the same on the CI proxy, which is new:
-wsl -e bash -lc "cd <repo>/validation/repro_traced_carrier_121 && \
-    D121_ROOT=/mnt/d/.../Free_Space_Optics STEPDOWN=1 SELECTOR=predictor \
+wsl -e bash -lc "cd <repo>/validation/repro_traced_carrier_willow && \
+    D_WILLOW_ROOT=/mnt/d/.../<workspace> STEPDOWN=1 SELECTOR=predictor \
     ORDERS='0,0 -1,0 -2,0 -3,0 -4,0 -4,-2' DEGS='4,6' \
-    ~/lumvenv/bin/python c13_with_stepdown.py rc_resdeg_121.py"
+    ~/lumvenv/bin/python c13_with_stepdown.py rc_resdeg_willow.py"
 
 # S6.3 / S10.4 -- production acceptance
-STEPDOWN=1 SELECTOR=predictor python c13_with_stepdown.py focus_scan_121.py
-STEPDOWN=0 python c13_with_stepdown.py focus_scan_121.py
+STEPDOWN=1 SELECTOR=predictor python c13_with_stepdown.py focus_scan_willow.py
+STEPDOWN=0 python c13_with_stepdown.py focus_scan_willow.py
 
 # S6.4 -- conservation + halo + the null, all six orders
 STEPDOWN=1 ORDERS='0,0 -1,0 -2,0 -3,0 -4,0 -4,-2' CONFIGS='ship' NULL=1 \
-    python c13_with_stepdown.py energy_stage_audit_121.py
+    python c13_with_stepdown.py energy_stage_audit_willow.py
 
 # S6.5 -- which solves screen in, on any runner
-python c13_solver_census.py focus_scan_121.py
+python c13_solver_census.py focus_scan_willow.py
 
 # S11.1 -- WHICH default each red arm was reporting.  Every rung pinned
 # explicitly; this is what separates an era pin from a regression.
@@ -873,9 +873,9 @@ python <scratch>/c13_d6_probe.py <pred:0|1> <arb:0|1>
 # S11.5 -- the C13 cure on D7's hard-mask fixture, step-down off vs on
 python <scratch>/c13_d7ghost_probe.py <stepdown:0|1>
 
-# S11.4 -- did the predictor ever deviate on design 121?  (expect 0)
+# S11.4 -- did the predictor ever deviate on design willow?  (expect 0)
 grep -c 'PREDICTOR and the niche-C11 ARBITER disagree' \
-    validation/repro_traced_carrier_121/_c13_*_flip.txt
+    validation/repro_traced_carrier_willow/_c13_*_flip.txt
 
 # S7.1 -- the C14 registry agrees with the live defaults, checked not read
 python -c "import importlib, lumenairy.elements._traced_flags as TF; \
@@ -893,8 +893,8 @@ ruff check lumenairy/ tests/unit/
 
 ```
 tests/unit/test_niche_c13_lstsq_conditioning.py             20 tests
-validation/repro_traced_carrier_121/c13_with_stepdown.py    pin step-down + selector
-validation/repro_traced_carrier_121/c13_solver_census.py    where the step-down fires
+validation/repro_traced_carrier_willow/c13_with_stepdown.py    pin step-down + selector
+validation/repro_traced_carrier_willow/c13_solver_census.py    where the step-down fires
 docs/audits/C13_DEGREE6_CONDITIONING_2026_08_03.md          this document
 ```
 
@@ -912,7 +912,7 @@ tests/unit/test_niche_d1_tilted_carrier.py   2 witnesses era-pin selector + step
 tests/unit/test_niche_d7_decentred_fit.py    2 witnesses era-pin the step-down,
                                              + test_c13_cures_the_hard_mask_fold...
 tests/unit/test_niche_d4_dgrating.py         ONE docstring (S7.3)
-validation/repro_traced_carrier_121/_d121_common.py   D121_ROOT (S7.2)
+validation/repro_traced_carrier_willow/_d_willow_common.py   D_WILLOW_ROOT (S7.2)
 docs/audits/C11_PHYSICAL_DECENTRE_GATE_2026_08_03.md  S9.5 resolution pointer
 ```
 
@@ -974,7 +974,7 @@ both False                     ->  the v5.32 gate, bit for bit
 ```
 
 **C13 is a precondition for this flip, not merely adjacent to it.**  On design
-121 the launch-box spectrum is UNRESOLVED (C12 S3.4), so the predictor falls
+willow the launch-box spectrum is UNRESOLVED (C12 S3.4), so the predictor falls
 back to the MEASURED pair -- i.e. what this flag actually selects on the design
 is C11's comparison of two least-squares fit residuals.  Those are the very
 solves that were being answered by a null-space draw.  Flipped on before C13,
@@ -1010,7 +1010,7 @@ pin at all.
 
 ### 10.3 The per-order table, SHIPPED configuration, both builds
 
-`rc_resdeg_121.py` through `c13_with_stepdown.py` with `SELECTOR=predictor`,
+`rc_resdeg_willow.py` through `c13_with_stepdown.py` with `SELECTOR=predictor`,
 `STEPDOWN=1`, `RN=1024`, `rs=4`, `DEGS=4,6`, all six orders.  Residual left
 against the CARRY=1 exact-ray ceiling, in points; degree 6 is the shipped
 residual-eikonal degree.
@@ -1049,7 +1049,7 @@ decentre-driven model error, so the second one to be applied buys less.
 
 ### 10.4 Production acceptance, conservation, C7
 
-`focus_scan_121.py` **unedited**, pure library defaults, N=2048, `rs=4`,
+`focus_scan_willow.py` **unedited**, pure library defaults, N=2048, `rs=4`,
 NFC=8192, WF=4.0, through `c13_with_stepdown.py` with `SELECTOR=predictor`:
 
 | | **SHIPPED 5.32.1** | v5.32 selector, step-down on | step-down off |
@@ -1061,14 +1061,14 @@ NFC=8192, WF=4.0, through `c13_with_stepdown.py` with `SELECTOR=predictor`:
 | `dz = +5 um` | 3.450 um / 89.6 / 99.7 / 99.8 | same | same |
 
 **Three arms, one printed line**, peak included -- and it is the line `C11`
-S6.6 (a) and `D121_RESIDUAL_CLOSURE` S6.3 (a) already record.  C11 predicted
-this and gave the structural reason: `focus_scan_121.py` runs the single
+S6.6 (a) and `D_WILLOW_RESIDUAL_CLOSURE` S6.3 (a) already record.  C11 predicted
+this and gave the structural reason: `focus_scan_willow.py` runs the single
 ON-AXIS beam, the chief ray sits on the grid centre, the C1 null gate never
 opens, and the selector therefore never runs.  Measured here rather than
 inherited.
 
 **Conservation and the halo, 6 of 6, shipped configuration.**
-`energy_stage_audit_121.py` unedited, `CONFIGS=ship`, `NULL=1`, all six orders:
+`energy_stage_audit_willow.py` unedited, `CONFIGS=ship`, `NULL=1`, all six orders:
 
 | order | `P_out/P_in` | (C11 arbiter) | `g4` | (C11) | `amax4` | (C11) | `r_rms` mm | NULL |
 |---|---|---|---|---|---|---|---|---|
@@ -1093,7 +1093,7 @@ section.
 ### 10.5 The flip's fail-before
 
 `SELECTOR=gate` (both flags `False`) must restore the pre-flip library
-exactly.  `rc_resdeg_121.py`, `DEGS=6`, all six orders, against the SAME runner
+exactly.  `rc_resdeg_willow.py`, `DEGS=6`, all six orders, against the SAME runner
 executed before the defaults moved:
 
 ```
@@ -1233,7 +1233,7 @@ and should be checked against S5.4 specifically: they may be CURED by C13
 rather than merely rerouted by the selector, and those two facts want different
 comments.
 
-Nothing in S10.3-S10.6 depends on this.  The design-121 per-order table, the
+Nothing in S10.3-S10.6 depends on this.  The design-willow per-order table, the
 production acceptance, the conservation battery and both fail-befores were
 taken on the library, not on these tests.
 
@@ -1327,18 +1327,18 @@ D6's stand-in is a FOURTH geometry and sits at `u` = 1.0, past every crossover
 in that table. Three designs is not a validation set for a closed form that
 ships as a default, and the fourth was already in the suite.
 
-### 11.4 ... and on design 121 it does nothing at all
+### 11.4 ... and on design willow it does nothing at all
 
-C12 S3.4 says the launch-box spectrum on design 121 is UNRESOLVED, so the
+C12 S3.4 says the launch-box spectrum on design willow is UNRESOLVED, so the
 predictor falls back to the arbiter's measured pair and is algebraically the
 arbiter there. **Measured, not inferred**, and in the strongest available
 form.
 
-First, across four design-121 runs with the flag ON � `rc_resdeg_121` on both
-builds, `focus_scan_121`, `energy_stage_audit_121` � the predictor/arbiter
+First, across four design-willow runs with the flag ON � `rc_resdeg_willow` on both
+builds, `focus_scan_willow`, `energy_stage_audit_willow` � the predictor/arbiter
 disagreement warning fires **zero times**.
 
-Second, and decisively: `rc_resdeg_121.py` re-run with `SELECTOR=arbiter`
+Second, and decisively: `rc_resdeg_willow.py` re-run with `SELECTOR=arbiter`
 against the `SELECTOR=predictor` run reproduces the degree-6 intensity hashes
 **bit for bit, 6 of 6**:
 
@@ -1351,10 +1351,10 @@ against the `SELECTOR=predictor` run reproduces the degree-6 intensity hashes
 | (-4,0)  | `6744ad41` +0.0308 | `6744ad41` +0.0308 | `7ef1e5a5` +0.1410 |
 | (-4,-2) | `cd0b69d7` +0.0693 | `cd0b69d7` +0.0693 | `b0f48388` +0.1517 |
 
-So on design 121 the predictor is **byte-inert**: reverting it changes nothing
+So on design willow the predictor is **byte-inert**: reverting it changes nothing
 on the design, to the last bit, at every order. The third column is the
 arbiter doing real work against the v5.32 gate � which is why the arbiter
-ships and the predictor does not. **Every design-121 number in S10.3-S10.4 is
+ships and the predictor does not. **Every design-willow number in S10.3-S10.4 is
 therefore unaffected by the reversion, and that is a bit-identity rather than
 an argument.**
 

@@ -19,7 +19,7 @@ Windows:
 
 ```
 cd validation/probe_pmm2d_staggered_slant_build
-set PYTHONPATH=C:\tmp\lum_slant
+set PYTHONPATH=<scratch>\lum_slant
 set OMP_NUM_THREADS=1 & set OPENBLAS_NUM_THREADS=1 & set MKL_NUM_THREADS=1
 set SLANT_BUILD_TAG=win
 python g1_hash_null.py
@@ -28,8 +28,8 @@ python g1_hash_null.py
 WSL (the second build; py3.12 / numpy 2.4.6 / scipy-openblas SkylakeX):
 
 ```
-wsl.exe -e bash -lc "cd /mnt/c/tmp/lum_slant/validation/probe_pmm2d_staggered_slant_build \
-  && SLANT_BUILD_TAG=wsl PYTHONPATH=/mnt/c/tmp/lum_slant \
+wsl.exe -e bash -lc "cd <scratch>/lum_slant/validation/probe_pmm2d_staggered_slant_build \
+  && SLANT_BUILD_TAG=wsl PYTHONPATH=<scratch>/lum_slant \
      OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 ~/lumvenv/bin/python g1_hash_null.py"
 ```
 

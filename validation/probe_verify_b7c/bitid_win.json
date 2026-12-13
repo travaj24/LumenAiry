@@ -71,21 +71,21 @@
   ],
   "base": {
    "sha": "96cb2096",
-   "lumenairy_file": "C:\\Users\\Tesla\\AppData\\Local\\Temp\\claude\\C--Users-Tesla\\372a2d1f-acbe-4b57-a148-eeae3fe1d729\\scratchpad\\vb7c\\tree_96cb2096\\lumenairy\\__init__.py",
+   "lumenairy_file": "<home>\\AppData\\Local\\Temp\\claude\\C--Users-<user>\\372a2d1f-acbe-4b57-a148-eeae3fe1d729\\scratchpad\\vb7c\\tree_96cb2096\\lumenairy\\__init__.py",
    "lumenairy_version": "5.47.0",
    "python": "3.14.6",
    "numpy": "2.4.4"
   },
   "head": {
    "sha": "119b8bb6",
-   "lumenairy_file": "C:\\Users\\Tesla\\AppData\\Local\\Temp\\claude\\C--Users-Tesla\\372a2d1f-acbe-4b57-a148-eeae3fe1d729\\scratchpad\\vb7c\\tree_119b8bb6\\lumenairy\\__init__.py",
+   "lumenairy_file": "<home>\\AppData\\Local\\Temp\\claude\\C--Users-<user>\\372a2d1f-acbe-4b57-a148-eeae3fe1d729\\scratchpad\\vb7c\\tree_119b8bb6\\lumenairy\\__init__.py",
    "lumenairy_version": "5.47.0",
    "python": "3.14.6",
    "numpy": "2.4.4"
   }
  },
  "base": {
-  "lumenairy_file": "C:\\Users\\Tesla\\AppData\\Local\\Temp\\claude\\C--Users-Tesla\\372a2d1f-acbe-4b57-a148-eeae3fe1d729\\scratchpad\\vb7c\\tree_96cb2096\\lumenairy\\__init__.py",
+  "lumenairy_file": "<home>\\AppData\\Local\\Temp\\claude\\C--Users-<user>\\372a2d1f-acbe-4b57-a148-eeae3fe1d729\\scratchpad\\vb7c\\tree_96cb2096\\lumenairy\\__init__.py",
   "lumenairy_version": "5.47.0",
   "python": "3.14.6",
   "numpy": "2.4.4",
@@ -542,7 +542,7 @@
   "sha": "96cb2096"
  },
  "head": {
-  "lumenairy_file": "C:\\Users\\Tesla\\AppData\\Local\\Temp\\claude\\C--Users-Tesla\\372a2d1f-acbe-4b57-a148-eeae3fe1d729\\scratchpad\\vb7c\\tree_119b8bb6\\lumenairy\\__init__.py",
+  "lumenairy_file": "<home>\\AppData\\Local\\Temp\\claude\\C--Users-<user>\\372a2d1f-acbe-4b57-a148-eeae3fe1d729\\scratchpad\\vb7c\\tree_119b8bb6\\lumenairy\\__init__.py",
   "lumenairy_version": "5.47.0",
   "python": "3.14.6",
   "numpy": "2.4.4",

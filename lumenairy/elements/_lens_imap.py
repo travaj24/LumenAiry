@@ -3,7 +3,7 @@ evaluator for the traced-lens exit grid.
 
 WHAT THIS REPLACES.  ``apply_real_lens_traced`` does not Newton-invert every
 exit pixel.  At ``ray_subsample = sub > 1`` it Newtons the COARSE lattice
-``X[::sub, ::sub]`` -- 95 x 95 = 9 025 points at design 121's
+``X[::sub, ::sub]`` -- 95 x 95 = 9 025 points at design willow's
 ``n_fine = 8192`` retrace -- and then INTERPOLATES that answer to the wave grid
 with ``scipy.ndimage.map_coordinates``: the OPL (order 3), its NaN mask, the
 ray-density amplitude, its NaN mask, and, under ``remap_sampling='full'``, the
@@ -31,9 +31,9 @@ niche-C6 residual covered by WIDENING the source box by
 ``max|grad a_fit| x |R|`` -- i.e. by treating the C6 launch augmentation as an
 equivalent SOURCE DISPLACEMENT.  That is exact only for the part of
 ``grad a_fit`` that is CONSTANT over the launch lattice (a wavefront tilt).
-**It is not, and the shared map is not viable.**  MEASURED on design 121's real
+**It is not, and the shared map is not viable.**  MEASURED on design willow's real
 chain at the real last group, order (-4,-2)
-(``validation/repro_traced_carrier_121/imap_afit_121.py``)::
+(``validation/repro_traced_carrier_willow/imap_afit_willow.py``)::
 
     max |grad a_fit| over the union pupil        2.1753e-02 rad
       of which the mean (the TILT)               2.7668e-03 rad  (12.7 %)
@@ -89,6 +89,8 @@ from typing import Dict
 
 import numpy as np
 
+from .._numba_cache import kernel_cache as _kernel_cache
+
 # ``_lens_kernels`` is a leaf (stdlib + numpy only); the helper attributes
 # the guard's notice to the caller's frame rather than a fixed depth.
 from ._lens_kernels import caller_stacklevel as _caller_stacklevel
@@ -119,7 +121,7 @@ __all__ = [
 #: **THE ACCURACY CASE IS DECIDED AND IT FAVOURS THE MODEL, AND THE ONE GUARD
 #: THAT BLOCKED THE DEFAULT IS NOW SATISFIED RATHER THAN WEAKENED.**  The
 #: default is ``True``.  Turning it on
-#: MOVES design 121's shipping acceptance banner -- FWHM 3.350 -> 3.450 um,
+#: MOVES design willow's shipping acceptance banner -- FWHM 3.350 -> 3.450 um,
 #: peak 5.529e+03 -> 5.486e+03, with EE3 unchanged at 90.3 % and EE6 / EE12
 #: each 0.1 point BETTER.  An INDEPENDENT ORACLE decided which of the two is
 #: faithful (``BUILD_INVERSE_MAP_2026_08_11`` S6): the terminal group's exit
@@ -233,7 +235,7 @@ _IMAP_EXIT_DEGREE = 14
 #: the SAME exact ray truth.
 #: 1.0 = "parity or better".  It is deliberately not a tolerance in waves: an
 #: absolute ``lambda/100`` bar would have admitted a 24x regression on design
-#: 121 (proto S3.4), because the incumbent is 90x tighter than lambda/100.
+#: willow (proto S3.4), because the incumbent is 90x tighter than lambda/100.
 #:
 #: THE ENVELOPE RULE: all three channels (OPL max, OPL rms, entrance-position
 #: max) must hold at this factor, each of them a worst case over the same
@@ -277,7 +279,7 @@ _IMAP_PARITY_FACTOR = 1.0
 #:
 #: THE BUDGET.  One probe ray per selected launch CELL, so the cost is a
 #: fraction of a trace the element has already paid for: 1 024 rays against
-#: design 121's 52 441 (2.0 %) and the C6 fixture's 32 761 (3.1 %).  The floor
+#: design willow's 52 441 (2.0 %) and the C6 fixture's 32 761 (3.1 %).  The floor
 #: is the same 32 the node probe used -- a comparative bar decided on fewer
 #: samples than that is decided by one ray.
 _IMAP_PROBE_MAX = 1024
@@ -298,13 +300,13 @@ _IMAP_PROBE_R2 = 1.324717957244746
 
 #: G7: least-squares samples per free coefficient below which the fit is
 #: refused as under-determined.  At degree 14 (120 terms) this asks for 480
-#: retained samples; design 121's retrace lattice supplies 52 441.
+#: retained samples; design willow's retrace lattice supplies 52 441.
 _IMAP_MIN_SAMPLES_PER_TERM = 4.0
 
 #: G2: refuse when the forward Jacobian changes sign over the retained
 #: samples (a fold), and when its dynamic range exceeds this (a caustic).  The
 #: same 30x the ray-density amplitude already uses for its own fold flag; the
-#: proto measured design 121's last group at 1.2627.
+#: proto measured design willow's last group at 1.2627.
 _IMAP_DETJ_MAXMIN = 30.0
 
 #: WHERE THE ``det J`` CHANNEL COMES FROM -- and it must not come from the
@@ -462,7 +464,7 @@ def _get_imap_eval_numba():
         _NUMBA_KERNELS['imap_eval'] = None
         return None
 
-    @_njit(cache=True, parallel=True, fastmath=True)
+    @_njit(cache=_kernel_cache(), parallel=True, fastmath=True)
     def _imap_eval_numba(coeffs, K1, K2, xq, yq, xc, xh, yc, yh,
                          max_order, out):
         """Evaluate an ``n_channels``-column total-degree Chebyshev model.
@@ -881,7 +883,7 @@ class InverseCharacteristic(object):
         would hand it the IDENTITY phase correction (``valid`` gates the
         phase, not the amplitude) -- full amplitude with the wrong phase,
         which is worse than either keeping it or cutting it.  MEASURED on
-        design 121's shipping banner: cutting at ``s <= 0`` moved FWHM
+        design willow's shipping banner: cutting at ``s <= 0`` moved FWHM
         3.350 -> 3.550 um and EE3 90.3 -> 89.7 %.  So the model must be
         honest over exactly the support the element emits, no more and no
         less.
@@ -1449,7 +1451,7 @@ def build_inverse_map(xs_in, x_out_grid, y_out_grid, opl_grid,
     # of the element's degree-10 forward fit; outside the ray-fit disc that fit
     # is a weighted EXTRAPOLATION (weight ``_FIT_DISC_OUTSIDE_WEIGHT_REL``
     # = 1e-8), so its gradient there is not a Jacobian, it is a polynomial
-    # running away.  MEASURED on design 121's last group at n_fine = 4096:
+    # running away.  MEASURED on design willow's last group at n_fine = 4096:
     # 1.7e+05 over the whole square against the proto's own 1.2627 over the
     # union pupil.  Censusing the runaway would refuse every real call for a
     # caustic that is not there -- which is the wrong failure, and it is the
@@ -1753,6 +1755,21 @@ def build_inverse_map(xs_in, x_out_grid, y_out_grid, opl_grid,
     rec['parity_incumbent_opl_rms_waves'] = b_rms
     rec['parity_map_pos_m'] = a_pos
     rec['parity_incumbent_pos_m'] = b_pos
+    # The map's entrance-position RMS on the same probes, and its SIGNED
+    # per-probe errors (refactor 1b): the element's fit-residual guard judges
+    # the map the call consumes with the statistic it applies to its forward
+    # fit -- intensity-weighted over the illuminated entrance points, piston
+    # removed -- so it needs the errors, not only their summary.  Record only;
+    # a few hundred floats.
+    rec['parity_map_pos_rms_m'] = float(np.sqrt(np.mean(np.maximum(
+        np.abs(pred[:, 0] - truth[:, 0]),
+        np.abs(pred[:, 1] - truth[:, 1]))[core] ** 2)))
+    rec['_probe_map_err'] = {
+        'x_in': np.asarray(ppx[core], dtype=np.float64),
+        'y_in': np.asarray(ppy[core], dtype=np.float64),
+        'opl_m': np.asarray((pred[:, 2] - truth[:, 2])[core], dtype=np.float64),
+        'dx_m': np.asarray((pred[:, 0] - truth[:, 0])[core], dtype=np.float64),
+        'dy_m': np.asarray((pred[:, 1] - truth[:, 1])[core], dtype=np.float64)}
     rec['parity_ratio_opl'] = (a_opl / b_opl) if b_opl > 0 else np.inf
     rec['parity_ratio_opl_rms'] = (a_rms / b_rms) if b_rms > 0 else np.inf
     rec['parity_ratio_pos'] = (a_pos / b_pos) if b_pos > 0 else np.inf
@@ -1890,12 +1907,21 @@ def report_refusal(record, caller='apply_real_lens_traced'):
             '%s: INVERSE_MAP_GUARD must be %s (got %r).'
             % (caller, ' or '.join(repr(a) for a in _IMAP_GUARD_ACTIONS),
                action))
+    # Recorded whatever the action (review F3): a silenced refusal still
+    # returns a DIFFERENT field (see below), so the record must show it.
+    if record.get('refused'):
+        from .. import _fingerprint as _fpr
+        _fpr.note_guard(
+            'imap:' + str(record.get('refused')), fired=True,
+            disposition=action, message=str(record.get('detail', '')),
+            record={str(k): v for k, v in record.items()
+                    if k not in ('refused', 'detail')})
     if action == 'silent' or not record.get('refused'):
         return
     # WHAT A REFUSAL COSTS (audit S8).  This message used to end "so this
     # costs speed, never accuracy", which contradicts this module's own
     # measurements three hundred lines above: turning the map ON moves design
-    # 121's banner FWHM from 3.450 to 3.350 um and its peak by 0.8 %, and the
+    # willow's banner FWHM from 3.450 to 3.350 um and its peak by 0.8 %, and the
     # incumbent carries 6.0e-3 to 1.08e-2 waves rms of core wavefront error
     # against the exact-trace oracle where the model carries ~2e-12.  A
     # refusal therefore returns a DIFFERENT FIELD, not the same field later --
@@ -1920,7 +1946,7 @@ def report_refusal(record, caller='apply_real_lens_traced'):
         'That is a DIFFERENT ANSWER, not a slower one: the incumbent\'s '
         'coarse-lattice upsample carries 6.0e-3..1.08e-2 waves rms of core '
         'wavefront error against the exact-trace oracle where this model '
-        'carries ~2e-12, and on design 121 the two differ by 0.8 %% in peak '
+        'carries ~2e-12, and on design willow the two differ by 0.8 %% in peak '
         'and 3.350 vs 3.450 um in banner FWHM.%s  Set '
         'lumenairy.elements._lens_imap.INVERSE_MAP_GUARD = \'silent\' to stop '
         'reporting it, or TRACED_INVERSE_MAP = False to stop attempting the '

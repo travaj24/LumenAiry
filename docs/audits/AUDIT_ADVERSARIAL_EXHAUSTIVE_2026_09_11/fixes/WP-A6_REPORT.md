@@ -638,8 +638,8 @@ that flips it (one test in this WP's file, one in
 
 **Not attempted.**  The WP gates it on being able to score it against the
 existing chain on the CARRIER fixtures with a derived tolerance; the honest
-position is that the fixtures needed for that gate (the design-121 assets in
-`validation/repro_traced_carrier_122/`) are untracked on this machine, and the
+position is that the fixtures needed for that gate (the design-willow assets in
+`validation/repro_traced_carrier_birch/`) are untracked on this machine, and the
 independent fixtures I have exercise only the low-NA on-axis surface, which is
 the surface on which the two transports agree by construction.  Landing it
 un-gated would replace a measured transport with an unmeasured one.

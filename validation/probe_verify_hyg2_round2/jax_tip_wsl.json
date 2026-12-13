@@ -199,7 +199,7 @@
   }
  },
  "jax": "0.10.2",
- "lumenairy_file": "/mnt/c/tmp/lum_vhyg3/lumenairy/__init__.py",
+ "lumenairy_file": "<scratch>/lum_vhyg3/lumenairy/__init__.py",
  "numpy": "2.4.6",
  "platform": "linux",
  "python": "3.12.3"

@@ -73,5 +73,5 @@ NOT: `tests/conftest.py`, any `__init__.py`, any library module (`lumenairy/**`)
 `tests/unit/test_niche_audit_w3_infra.py`.
 
 ## Addendum (2026-09-12)
-- `.gitignore`: the pre-existing untracked scratch directory `validation/repro_traced_carrier_122/` (August `.npz` assets, ~90 MB) must be covered by a directory-scoped ignore (`validation/repro_*/`) and excluded from the sdist; do not delete it.
+- `.gitignore`: the pre-existing untracked scratch directory `validation/repro_traced_carrier_birch/` (August `.npz` assets, ~90 MB) must be covered by a directory-scoped ignore (`validation/repro_*/`) and excluded from the sdist; do not delete it.
 - Also from WP-A14: `threadpoolctl` is still absent from `pyproject.toml` and `requirements.txt` (H5) — it is yours.

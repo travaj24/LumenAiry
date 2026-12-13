@@ -25,41 +25,41 @@ probes and the round-3 verification's.  **Units are METRES throughout.**
 # a no-op in a multi-file run.  Every command starts with the cd.
 
 # task A -- the SAME probe against BOTH trees, in separate interpreters
-cd /c/tmp/lum_vmortar4 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
-  MKL_NUM_THREADS=1 VMORTAR4_TREE=C:/tmp/lum_vmortar4 python \
+cd <scratch>/lum_vmortar4 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+  MKL_NUM_THREADS=1 VMORTAR4_TREE=<scratch>/lum_vmortar4 python \
   validation/probe_verify_mortar_round4/v1_axis_identity.py --tag win_post \
   --parts fgw
-cd /c/tmp/lum_vmortar4 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
-  MKL_NUM_THREADS=1 VMORTAR4_TREE=C:/tmp/lum_vmortar4_pre python \
+cd <scratch>/lum_vmortar4 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+  MKL_NUM_THREADS=1 VMORTAR4_TREE=<scratch>/lum_vmortar4_pre python \
   validation/probe_verify_mortar_round4/v1_axis_identity.py --tag win_pre \
   --parts fgw
-cd /c/tmp/lum_vmortar4 && python \
+cd <scratch>/lum_vmortar4 && python \
   validation/probe_verify_mortar_round4/v4_compare.py --pre win_pre \
   --post win_post
 
 # task B -- the ladders
-cd /c/tmp/lum_vmortar4 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
-  MKL_NUM_THREADS=1 VMORTAR4_TREE=C:/tmp/lum_vmortar4 python \
+cd <scratch>/lum_vmortar4 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+  MKL_NUM_THREADS=1 VMORTAR4_TREE=<scratch>/lum_vmortar4 python \
   validation/probe_verify_mortar_round4/v3_ladder.py --tag win --Ms 4,6
-cd /c/tmp/lum_vmortar4 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
-  MKL_NUM_THREADS=1 VMORTAR4_TREE=C:/tmp/lum_vmortar4 python \
+cd <scratch>/lum_vmortar4 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+  MKL_NUM_THREADS=1 VMORTAR4_TREE=<scratch>/lum_vmortar4 python \
   validation/probe_verify_mortar_round4/v3_ladder.py --tag win_fixdev \
   --Ms 4 --kinds "" --fixdev --trivial
 
 # task C -- the two restated bars
-cd /c/tmp/lum_vmortar4 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
-  MKL_NUM_THREADS=1 VMORTAR4_TREE=C:/tmp/lum_vmortar4 python \
+cd <scratch>/lum_vmortar4 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+  MKL_NUM_THREADS=1 VMORTAR4_TREE=<scratch>/lum_vmortar4 python \
   validation/probe_verify_mortar_round4/v2_bars.py --tag win --parts pl \
   --ladder-M 5,6,7
 
 # the WSL arm of every one of those
-wsl -e bash -lc 'cd /mnt/c/tmp/lum_vmortar4 && OMP_NUM_THREADS=1 \
+wsl -e bash -lc 'cd <scratch>/lum_vmortar4 && OMP_NUM_THREADS=1 \
   OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
-  VMORTAR4_TREE=/mnt/c/tmp/lum_vmortar4 ~/lumvenv/bin/python \
+  VMORTAR4_TREE=<scratch>/lum_vmortar4 ~/lumvenv/bin/python \
   validation/probe_verify_mortar_round4/v3_ladder.py --tag wsl --Ms 4,6'
 
 # suites and lint
-cd /c/tmp/lum_vmortar4 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+cd <scratch>/lum_vmortar4 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
   MKL_NUM_THREADS=1 python -m pytest \
   tests/unit/test_verify_pmm2d_mortar_round4.py \
   tests/unit/test_fix_pmm2d_mortar_round4.py \
@@ -67,7 +67,7 @@ cd /c/tmp/lum_vmortar4 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
   tests/unit/test_verify_pmm2d_mortar_round3.py \
   tests/unit/test_pmm2d_staggered_mortar.py \
   tests/unit/test_pmm2d_staggered_nonuniform.py -q -p no:randomly
-wsl -e bash -lc 'cd /mnt/c/tmp/lum_vmortar4 && ~/lumvenv/bin/ruff check \
+wsl -e bash -lc 'cd <scratch>/lum_vmortar4 && ~/lumvenv/bin/ruff check \
   lumenairy/ tests/ validation/probe_verify_mortar_round4/'
 ```
 

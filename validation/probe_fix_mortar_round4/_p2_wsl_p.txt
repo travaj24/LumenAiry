@@ -28,7 +28,7 @@
   adv_near_inplane_oop             M=4 -> neither_promoted: on 0.571/0.821 spread 6.954e-01 s_ratio 6.806e-04
   adv_near_inplane_oop             M=5 -> neither_promoted: on 0.353/0.935 spread 3.777e-01 s_ratio 4.773e-05
   adv_near_inplane_oop             M=6 -> neither_promoted: on 0.730/0.683 spread 9.350e-01 s_ratio 2.563e-05
-wrote /mnt/c/tmp/lum_mortar4/validation/probe_fix_mortar_round4/p2_durability_wsl.json
+wrote <scratch>/lum_mortar4/validation/probe_fix_mortar_round4/p2_durability_wsl.json
 {
  "both_promoted": {
   "max_on_max": 0.9139043433417897,

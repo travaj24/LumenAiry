@@ -17,7 +17,7 @@ equal azimuths negating the out-of-plane block is an exact symmetry and the
 measurement sees nothing).
 
 Run:
-  cd /c/tmp/lum_aniso_oopint && PYTHONPATH=/c/tmp/lum_aniso_oopint \
+  cd <scratch>/lum_aniso_oopint && PYTHONPATH=<scratch>/lum_aniso_oopint \
     OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
     python validation/probe_pmm2d_staggered_oop/g1_rot_sign_berreman.py
 """

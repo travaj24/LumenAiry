@@ -5,12 +5,12 @@
 # Both are registries keyed by STRING, because a spec file has to be a
 # complete description of a run.  A config that named a Python import path
 # would be a config that executes arbitrary code, and a config that hard-coded
-# design 121 would be a pipeline with one customer.
+# design willow would be a pipeline with one customer.
 #
 # WHAT SHIPS HERE
 # ---------------
 #   decomposers
-#     'design121_doe'  -- the design-121 Dammann DOE order table (LOCAL-ONLY:
+#     'design_willow_doe'  -- the design-willow Dammann DOE order table (LOCAL-ONLY:
 #                         needs the .zmx and the design-study runner).  The
 #                         first implementation, and the one the acceptance is
 #                         scored on.
@@ -151,7 +151,7 @@ def get_chain_runner(name):
 # ---------------------------------------------------------------------------
 def order_tag(m, n):
     """The probe's own order tag, kept BYTE-COMPATIBLE with
-    ``sumap_probe_121._tag`` so a pipeline artifact and an archived probe
+    ``sumap_probe_willow._tag`` so a pipeline artifact and an archived probe
     artifact for the same order have the same name."""
     return f"{int(m):+d}_{int(n):+d}".replace('+', 'p').replace('-', 'm')
 
@@ -169,7 +169,7 @@ def _readout_grid_from_meta(meta, wavelength, window_factor, n_fine_cap):
     """Reproduce ``carrier_referenced_exact_focus_readout``'s OWN sizing
     arithmetic for a crop leg, from an aperture field's recorded geometry.
 
-    Verbatim in behaviour from ``sumap_probe_121.arm_a_readout_grid`` (and
+    Verbatim in behaviour from ``sumap_probe_willow.arm_a_readout_grid`` (and
     from the readout itself), which is what makes a 'crop' leg LIKE FOR LIKE
     with the shipped per-order path rather than merely similar: the probe
     checked the numbers this returns against the published
@@ -194,13 +194,22 @@ def _readout_grid_from_meta(meta, wavelength, window_factor, n_fine_cap):
 
 
 def _aperture_meta(E, dx_ap, grid_origin, R_out, chief_exit, tilt_exit,
-                   power_exit):
+                   power_exit, power_launched=None,
+                   power_launched_source=None):
     """The geometry + energy record every chain runner must produce.
 
     Measured, not asserted: ``w_amp`` comes from the library's own decentred
     ``_envelope_amp_radius`` on the field itself (|full field| == |envelope|,
     so it does not matter which is passed), and ``power_field`` is integrated
-    on the returned grid rather than copied from the chain's own stage."""
+    on the returned grid rather than copied from the chain's own stage.
+
+    ``power_launched`` is the power of the field the runner LAUNCHED into the
+    chain for this beam, UNWEIGHTED (sum |E_launch|^2 dx_launch^2, the units
+    of ``power_field``); ``None`` when the runner cannot know it (an archived
+    aperture field).  It is the denominator of the readout's
+    ``ee_frac_of_launched_*`` columns after the driver multiplies it by the
+    beam's |weight|^2, and ``power_launched_source`` says where it came
+    from."""
     from lumenairy.propagators.carrier import _envelope_amp_radius
     cen = (float(chief_exit[0]) - float(grid_origin[0]),
            float(chief_exit[1]) - float(grid_origin[1]))
@@ -213,7 +222,10 @@ def _aperture_meta(E, dx_ap, grid_origin, R_out, chief_exit, tilt_exit,
             'chief_exit': [float(chief_exit[0]), float(chief_exit[1])],
             'tilt_exit': [float(tilt_exit[0]), float(tilt_exit[1])],
             'power_exit': (None if power_exit is None else float(power_exit)),
-            'power_field': p_field, 'w_amp': w_amp}
+            'power_field': p_field, 'w_amp': w_amp,
+            'power_launched': (None if power_launched is None
+                               else float(power_launched)),
+            'power_launched_source': power_launched_source}
 
 
 def wrap_aperture_field(E, meta, wavelength, provenance):
@@ -240,10 +252,10 @@ def wrap_aperture_field(E, meta, wavelength, provenance):
 
 
 # ===========================================================================
-# DECOMPOSER 1 -- design-121 Dammann DOE order table
+# DECOMPOSER 1 -- design-willow Dammann DOE order table
 # ===========================================================================
-def decompose_design121_doe(params, spec: PipelineSpec) -> DecomposeResult:
-    """The DOE's own order decomposition, as ``fan_multi_121.py`` performs it.
+def decompose_design_willow_doe(params, spec: PipelineSpec) -> DecomposeResult:
+    """The DOE's own order decomposition, as ``fan_multi_willow.py`` performs it.
 
     The Dammann cell's DFT gives the complex amplitude ``a(m,n)`` of order
     ``(m,n)``, whose tilt is ``(L, M) = (m, n) * lambda / period``.  Many
@@ -251,7 +263,7 @@ def decompose_design121_doe(params, spec: PipelineSpec) -> DecomposeResult:
     action rather than a model of it -- which is what makes the beams a
     linear-superposition basis and the whole architecture admissible.
 
-    LOCAL-ONLY: needs the 121 ``.zmx`` and the design-study runner (whose
+    LOCAL-ONLY: needs the willow ``.zmx`` and the design-study runner (whose
     ``_NEW_GLASSES`` Sellmeier table sets the dispersion the trace uses).
     That is the single strongest reason this package is runner-side; see the
     package docstring.
@@ -265,24 +277,24 @@ def decompose_design121_doe(params, spec: PipelineSpec) -> DecomposeResult:
     chain_a : {'n': int, 'dx0': float|None, 'ray_subsample': int,
                'n_workers': int, 'final_leg': str}
         The launch chain to the DOE plane.  Defaults follow
-        ``_d121_common.chain_a`` except that ``ray_subsample`` follows the
+        ``_d_willow_common.chain_a`` except that ``ray_subsample`` follows the
         spec's chain stage, so a run cannot silently launch on one lattice and
         relay on another.
     """
     import sys
     repro = os.path.abspath(os.path.join(
         os.path.dirname(os.path.abspath(__file__)), '..',
-        'repro_traced_carrier_121'))
+        'repro_traced_carrier_willow'))
     if repro not in sys.path:
         sys.path.insert(0, repro)
-    import _d121_common as C                                 # noqa: E402
+    import _d_willow_common as C                                 # noqa: E402
     import lumenairy as la                                   # noqa: E402
     import lumenairy.propagators.carrier as CAR              # noqa: E402
 
     if abs(float(spec.wavelength) - C.LAM) > 1e-18:
         raise SpecError(
-            f"decompose.design121_doe: the spec is at wavelength "
-            f"{spec.wavelength!r} m but design 121 is a {C.LAM!r} m design "
+            f"decompose.design_willow_doe: the spec is at wavelength "
+            f"{spec.wavelength!r} m but design willow is a {C.LAM!r} m design "
             f"and its prescription, Dammann period and glass table are all "
             f"evaluated there.  Refusing to decompose one design at another "
             f"wavelength.")
@@ -309,7 +321,7 @@ def decompose_design121_doe(params, spec: PipelineSpec) -> DecomposeResult:
         miss = [o for o in wset if o not in have]
         if miss:
             raise SpecError(
-                f"decompose.design121_doe: order(s) {miss} are not in the "
+                f"decompose.design_willow_doe: order(s) {miss} are not in the "
                 f"design's own {len(table)}-order table "
                 f"{sorted((m, n) for m, n, _ in table)}.")
         keep = set(wset)
@@ -320,9 +332,13 @@ def decompose_design121_doe(params, spec: PipelineSpec) -> DecomposeResult:
     # ``propagate_traced_carrier_chain_multi._window`` does, so the pipeline
     # places its windows where the shipped fan places them and a per-frame
     # comparison is like for like.  The independent EXACT SKEW TRACE is
-    # recorded alongside as a diagnostic (fan_multi_121 scores its acceptance
+    # recorded alongside as a diagnostic (fan_multi_willow scores its acceptance
     # on that one, precisely so the partition does not inherit the placement
-    # it is checking); the two agree to sub-micron on this design.
+    # it is checking); the two agree to sub-micron on this design.  The
+    # readout centres its ``*_about_chief_*`` enclosed-energy columns on
+    # ``payload['chief_exact']`` (lab metres at the target plane, TRAILING
+    # past the last group = the spec's leg.distance); a decomposer that
+    # records no such key gets NaN there, never a fall back.
     from lumenairy.raytrace import make_ray, trace                # noqa: E402
     surfs = C.post_surfaces(groups_post)
     dxo = float(spec.readout.dx_out)
@@ -332,7 +348,7 @@ def decompose_design121_doe(params, spec: PipelineSpec) -> DecomposeResult:
         M = float(n) * C.LAM / period
         car = la.TiltedCarrier(float(R_doe), L, M)
         x, y, _L, _M = CAR._chain_chief_ray_at_target(
-            groups_post, C.LAM, car, C.TRAILING, 'pipeline.design121_doe')
+            groups_post, C.LAM, car, C.TRAILING, 'pipeline.design_willow_doe')
         tr = trace(make_ray(0.0, 0.0, L, M, wavelength=C.LAM), surfs, C.LAM)
         beams.append(Beam(
             key=order_tag(m, n), index=i, weight=a,
@@ -341,11 +357,14 @@ def decompose_design121_doe(params, spec: PipelineSpec) -> DecomposeResult:
             payload={'order': [m, n], 'tilt': [L, M], 'R_doe': float(R_doe),
                      'chief_pred': [float(x), float(y)],
                      'chief_exact': [float(tr.image_rays.x[0]),
-                                     float(tr.image_rays.y[0])]}))
+                                     float(tr.image_rays.y[0])],
+                     # the plane frame_centre and chief_exact were computed
+                     # at; the driver refuses a leg.distance that differs
+                     'target_plane_distance': float(C.TRAILING)}))
     ctx = {'groups_post': groups_post, 'env_doe': env_doe,
            'dx_doe': float(dx_doe), 'R_doe': float(R_doe), 'P_in': float(P_in),
            'period': float(period), 'trailing': float(C.TRAILING),
-           'design': 'd121', 'chain_a': {'n': n_a, 'ray_subsample': rs,
+           'design': 'd_willow', 'chain_a': {'n': n_a, 'ray_subsample': rs,
                                          'n_workers': nw, 'final_leg': leg_a}}
     return DecomposeResult(beams=beams, context=ctx)
 
@@ -386,7 +405,7 @@ def decompose_sumap_cache(params, spec: PipelineSpec) -> DecomposeResult:
             if not os.path.exists(p):
                 raise SpecError(
                     f"decompose.sumap_cache: {p} is missing.  Rebuild it with "
-                    f"`python sumap_probe_121.py arma` in the tree that owns "
+                    f"`python sumap_probe_willow.py arma` in the tree that owns "
                     f"it, or point decompose.params.cache_dir at the tree "
                     f"that has it.")
         d = np.load(mp, allow_pickle=False)
@@ -433,7 +452,7 @@ def run_chain_traced(beam: Beam, context, spec: PipelineSpec) -> ChainOutput:
 
     THE SEAM, restated because it is the whole design.  The chain CAN be
     stopped at the last group's exit vertex (``final_distance=0``, no
-    ``focus_readout``), and that plane is useless for aggregation: design 121
+    ``focus_readout``), and that plane is useless for aggregation: design willow
     lands there at dx = 33.2 um where the exit sphere needs 4.26 um -- 7.8x
     under-sampled -- and ``carrier_field.re_reference``'s Nyquist guard
     REFUSES it, naming the ``reconstruct`` term.  The plane that works is
@@ -452,7 +471,7 @@ def run_chain_traced(beam: Beam, context, spec: PipelineSpec) -> ChainOutput:
     import sys
     repro = os.path.abspath(os.path.join(
         os.path.dirname(os.path.abspath(__file__)), '..',
-        'repro_traced_carrier_121'))
+        'repro_traced_carrier_willow'))
     if repro not in sys.path:
         sys.path.insert(0, repro)
     import _grid_intent as gi                                # noqa: E402
@@ -460,12 +479,27 @@ def run_chain_traced(beam: Beam, context, spec: PipelineSpec) -> ChainOutput:
     import lumenairy.propagators.carrier as CAR              # noqa: E402
 
     cs, rs_ = spec.chain, spec.readout
+    if cs.params:
+        # census H16: the spec module's own rule is that an unknown key is
+        # refused, and this runner reads NO params -- a spec that put chain
+        # options here used to get the defaults with no word.
+        raise SpecError(
+            f"chain 'traced' ({beam.label}): chain.params={cs.params!r} but "
+            f"the shipped 'traced' runner reads no params; its settings are "
+            f"the ChainSpec fields (ray_subsample, n_fine_cap, window_factor, "
+            f"final_leg, ram_budget, ...).  Register your own chain runner if "
+            f"it needs extra parameters.")
     L, M = (float(v) for v in beam.payload['tilt'])
     car = la.TiltedCarrier(float(beam.payload['R_doe']), L, M)
     ramb = _resolve_ram_budget(cs.ram_budget)
+    # census H5: the pipeline treats n_fine_cap as the EXACT size of the grid
+    # of record, so it asks the library for exactly that (n_fine_retrace,
+    # asserted there, RAM-refusing rather than degrading) instead of passing a
+    # ceiling and checking afterwards that the ceiling was hit.
     fr = dict(dx_out=float(rs_.dx_out), N_out=int(rs_.n_out),
               centre_out=tuple(beam.frame_centre),
               n_fine_cap=int(cs.n_fine_cap),
+              n_fine_retrace=int(cs.n_fine_cap),
               window_factor=float(cs.window_factor))
     if ramb is not None:
         fr['ram_budget'] = ramb
@@ -546,11 +580,20 @@ def run_chain_traced(beam: Beam, context, spec: PipelineSpec) -> ChainOutput:
 
     st = [s for s in res.stages if s.get('exact_final') and 'na_exit' in s]
     st0 = st[0] if st else {}
+    # The power LAUNCHED into this beam's chain: the launch field the chain
+    # was handed (context['env_doe'], |envelope| == |field|), integrated on
+    # its own grid.  Unweighted; the readout multiplies by |weight|^2.
+    p_launch = float(np.sum(np.abs(np.asarray(context['env_doe'])) ** 2)) \
+        * float(context['dx_doe']) ** 2
     meta = _aperture_meta(
         E, cap['dx_ap'], cap['grid_origin'], cap['R_out'],
         (st0.get('x_c_out', 0.0), st0.get('y_c_out', 0.0)),
         (st0.get('L_out', 0.0), st0.get('M_out', 0.0)),
-        st0.get('power'))
+        st0.get('power'), power_launched=p_launch,
+        power_launched_source=(
+            "chain 'traced': sum |env_doe|^2 dx_doe^2 of the launch field "
+            "handed to the chain (the decomposer's DOE-plane field), "
+            "unweighted"))
     meta.update(
         runner='traced', order=beam.payload.get('order'),
         na_exit=(None if st0.get('na_exit') is None
@@ -563,7 +606,12 @@ def run_chain_traced(beam: Beam, context, spec: PipelineSpec) -> ChainOutput:
         t_readout=float(cap.get('t_readout', float('nan'))),
         readout_skipped=bool(cap.get('readout_skipped', False)),
         wall=float(wall),
-        warnings=[r['msg'][:200] for r in wrec.records][:20])
+        # census H8: every warning, untruncated (was first 20 x 200 chars).
+        warnings=[str(r['msg']) for r in wrec.records],
+        # census H1/H6: what this chain was actually computed with --
+        # resolved element keywords and chain substitutions, every module
+        # switch and knob, the FFT backend that ran, every guard verdict.
+        numerics_fingerprint=la.numerics_fingerprint(res))
     tile = (np.asarray(res.field) * beam.weight
             if cs.capture_reference_tile else None)
     fld = wrap_aperture_field(
@@ -591,9 +639,18 @@ def run_chain_cached_aperture(beam: Beam, context,
     t0 = time.perf_counter()
     E = np.load(ap)
     t_load = time.perf_counter() - t0
+    # The archive records no launched power (sumap_probe_willow arm A stores the
+    # chain's EXIT power only), so the readout's ee_frac_of_launched_*
+    # columns are NaN on this runner -- by design, not by default.
     meta = _aperture_meta(E, M_['dx_ap'], M_['grid_origin'], M_['R_out'],
                           M_['chief_exit'], M_['tilt_exit'],
-                          M_.get('power_exit'))
+                          M_.get('power_exit'),
+                          power_launched=M_.get('power_launched'),
+                          power_launched_source=(
+                              "archived meta 'power_launched'"
+                              if M_.get('power_launched') is not None else
+                              "chain 'cached_aperture': the archive records "
+                              "no launched power"))
     if int(meta['n_ap']) != int(M_['n_ap']):
         raise RuntimeError(
             f"chain 'cached_aperture' ({beam.label}): {ap} is "
@@ -620,13 +677,13 @@ def run_chain_cached_aperture(beam: Beam, context,
 
 
 # ---------------------------------------------------------------------------
-register_decomposer('design121_doe', decompose_design121_doe)
+register_decomposer('design_willow_doe', decompose_design_willow_doe)
 register_decomposer('sumap_cache', decompose_sumap_cache)
 register_decomposer('explicit', decompose_explicit)
 register_chain_runner('traced', run_chain_traced)
 register_chain_runner('cached_aperture', run_chain_cached_aperture)
 
-# 'design121_doe_rcwa' -- the same decomposition with RIGOROUS (RCWA) order
+# 'design_willow_doe_rcwa' -- the same decomposition with RIGOROUS (RCWA) order
 # amplitudes instead of the thin-element DFT.  Imported HERE, at the bottom,
 # for its registration side effect: that module imports Beam /
 # DecomposeResult / order_tag from this one, so it can only be imported once

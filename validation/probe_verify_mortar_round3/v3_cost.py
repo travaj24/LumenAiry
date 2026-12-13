@@ -5,7 +5,7 @@ Two stages.
 
 ``python v3_cost.py gen`` (this worktree only) captures one real generalized
 mortar operand at each of five widths and writes them to
-``C:/tmp/vmortar3_operands.npz`` (``/mnt/c/tmp/...`` from WSL), with a sha256
+``<scratch>/vmortar3_operands.npz`` (``<scratch>/...`` from WSL), with a sha256
 of each so the two TREES can be shown to be solving the SAME matrices.
 
 ``python v3_cost.py bench <tag> <root>`` loads them and times, INTERLEAVED,
@@ -32,9 +32,9 @@ import time
 import numpy as np
 
 HERE = pathlib.Path(__file__).resolve().parent
-NPZ = pathlib.Path("C:/tmp/vmortar3_operands.npz")
+NPZ = pathlib.Path("<scratch>/vmortar3_operands.npz")
 if not NPZ.parent.exists():
-    NPZ = pathlib.Path("/mnt/c/tmp/vmortar3_operands.npz")
+    NPZ = pathlib.Path("<scratch>/vmortar3_operands.npz")
 
 
 def _use_root(root):

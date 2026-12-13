@@ -1,4 +1,4 @@
-lumenairy.__file__ = C:\tmp\lum_vpool2\lumenairy\__init__.py
+lumenairy.__file__ = <scratch>\lum_vpool2\lumenairy\__init__.py
 plain_expiry [
  {
   "impl": "pre",
@@ -37,40 +37,40 @@ Exception in thread lumenairy-newton-pool-close:
 Traceback (most recent call last):
 Traceback (most recent call last):
 Traceback (most recent call last):
-  File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1082, in _bootstrap_inner
+  File "<home>\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1082, in _bootstrap_inner
     self._context.run(self.run)
     ~~~~~~~~~~~~~~~~~^^^^^^^^^^
-  File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1082, in _bootstrap_inner
+  File "<home>\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1082, in _bootstrap_inner
     self._context.run(self.run)
     ~~~~~~~~~~~~~~~~~^^^^^^^^^^
-  File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1082, in _bootstrap_inner
+  File "<home>\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1082, in _bootstrap_inner
     self._context.run(self.run)
     ~~~~~~~~~~~~~~~~~^^^^^^^^^^
-  File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1024, in run
+  File "<home>\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1024, in run
     self._target(*self._args, **self._kwargs)
     ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1024, in run
+  File "<home>\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1024, in run
     self._target(*self._args, **self._kwargs)
     ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "C:\tmp\lum_vpool2\validation\probe_verify_b13_followups\vf2_d2_census.py", line 138, in _run
+  File "<scratch>\lum_vpool2\validation\probe_verify_b13_followups\vf2_d2_census.py", line 138, in _run
     ex.shutdown(wait=True)
     ~~~~~~~~~~~^^^^^^^^^^^
-  File "C:\tmp\lum_vpool2\validation\probe_verify_b13_followups\vf2_d2_census.py", line 68, in shutdown
+  File "<scratch>\lum_vpool2\validation\probe_verify_b13_followups\vf2_d2_census.py", line 68, in shutdown
     raise self._raise('engineered: the helper did not catch this')
-  File "C:\tmp\lum_vpool2\validation\probe_verify_b13_followups\vf2_d2_census.py", line 138, in _run
+  File "<scratch>\lum_vpool2\validation\probe_verify_b13_followups\vf2_d2_census.py", line 138, in _run
     ex.shutdown(wait=True)
     ~~~~~~~~~~~^^^^^^^^^^^
 _Uncatchable: engineered: the helper did not catch this
-  File "C:\tmp\lum_vpool2\validation\probe_verify_b13_followups\vf2_d2_census.py", line 68, in shutdown
+  File "<scratch>\lum_vpool2\validation\probe_verify_b13_followups\vf2_d2_census.py", line 68, in shutdown
     raise self._raise('engineered: the helper did not catch this')
 _Uncatchable: engineered: the helper did not catch this
-  File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1024, in run
+  File "<home>\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1024, in run
     self._target(*self._args, **self._kwargs)
     ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "C:\tmp\lum_vpool2\validation\probe_verify_b13_followups\vf2_d2_census.py", line 138, in _run
+  File "<scratch>\lum_vpool2\validation\probe_verify_b13_followups\vf2_d2_census.py", line 138, in _run
     ex.shutdown(wait=True)
     ~~~~~~~~~~~^^^^^^^^^^^
-  File "C:\tmp\lum_vpool2\validation\probe_verify_b13_followups\vf2_d2_census.py", line 68, in shutdown
+  File "<scratch>\lum_vpool2\validation\probe_verify_b13_followups\vf2_d2_census.py", line 68, in shutdown
     raise self._raise('engineered: the helper did not catch this')
 _Uncatchable: engineered: the helper did not catch this
 Exception in thread lumenairy-newton-pool-close:
@@ -79,40 +79,40 @@ Exception in thread lumenairy-newton-pool-close:
 Traceback (most recent call last):
 Traceback (most recent call last):
 Traceback (most recent call last):
-  File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1082, in _bootstrap_inner
+  File "<home>\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1082, in _bootstrap_inner
     self._context.run(self.run)
     ~~~~~~~~~~~~~~~~~^^^^^^^^^^
-  File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1082, in _bootstrap_inner
+  File "<home>\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1082, in _bootstrap_inner
     self._context.run(self.run)
     ~~~~~~~~~~~~~~~~~^^^^^^^^^^
-  File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1024, in run
+  File "<home>\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1024, in run
     self._target(*self._args, **self._kwargs)
     ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1024, in run
+  File "<home>\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1024, in run
     self._target(*self._args, **self._kwargs)
     ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "C:\tmp\lum_vpool2\validation\probe_verify_b13_followups\vf2_d2_census.py", line 138, in _run
+  File "<scratch>\lum_vpool2\validation\probe_verify_b13_followups\vf2_d2_census.py", line 138, in _run
     ex.shutdown(wait=True)
     ~~~~~~~~~~~^^^^^^^^^^^
-  File "C:\tmp\lum_vpool2\validation\probe_verify_b13_followups\vf2_d2_census.py", line 138, in _run
+  File "<scratch>\lum_vpool2\validation\probe_verify_b13_followups\vf2_d2_census.py", line 138, in _run
     ex.shutdown(wait=True)
     ~~~~~~~~~~~^^^^^^^^^^^
-  File "C:\tmp\lum_vpool2\validation\probe_verify_b13_followups\vf2_d2_census.py", line 68, in shutdown
+  File "<scratch>\lum_vpool2\validation\probe_verify_b13_followups\vf2_d2_census.py", line 68, in shutdown
     raise self._raise('engineered: the helper did not catch this')
-  File "C:\tmp\lum_vpool2\validation\probe_verify_b13_followups\vf2_d2_census.py", line 68, in shutdown
+  File "<scratch>\lum_vpool2\validation\probe_verify_b13_followups\vf2_d2_census.py", line 68, in shutdown
     raise self._raise('engineered: the helper did not catch this')
 KeyboardInterrupt: engineered: the helper did not catch this
 KeyboardInterrupt: engineered: the helper did not catch this
-  File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1082, in _bootstrap_inner
+  File "<home>\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1082, in _bootstrap_inner
     self._context.run(self.run)
     ~~~~~~~~~~~~~~~~~^^^^^^^^^^
-  File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1024, in run
+  File "<home>\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1024, in run
     self._target(*self._args, **self._kwargs)
     ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "C:\tmp\lum_vpool2\validation\probe_verify_b13_followups\vf2_d2_census.py", line 138, in _run
+  File "<scratch>\lum_vpool2\validation\probe_verify_b13_followups\vf2_d2_census.py", line 138, in _run
     ex.shutdown(wait=True)
     ~~~~~~~~~~~^^^^^^^^^^^
-  File "C:\tmp\lum_vpool2\validation\probe_verify_b13_followups\vf2_d2_census.py", line 68, in shutdown
+  File "<scratch>\lum_vpool2\validation\probe_verify_b13_followups\vf2_d2_census.py", line 68, in shutdown
     raise self._raise('engineered: the helper did not catch this')
 KeyboardInterrupt: engineered: the helper did not catch this
 Exception in thread lumenairy-newton-pool-close:
@@ -121,40 +121,40 @@ Exception in thread lumenairy-newton-pool-close:
 Traceback (most recent call last):
 Traceback (most recent call last):
 Traceback (most recent call last):
-  File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1082, in _bootstrap_inner
+  File "<home>\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1082, in _bootstrap_inner
     self._context.run(self.run)
     ~~~~~~~~~~~~~~~~~^^^^^^^^^^
-  File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1082, in _bootstrap_inner
+  File "<home>\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1082, in _bootstrap_inner
     self._context.run(self.run)
     ~~~~~~~~~~~~~~~~~^^^^^^^^^^
-  File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1024, in run
+  File "<home>\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1024, in run
     self._target(*self._args, **self._kwargs)
     ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1024, in run
+  File "<home>\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1024, in run
     self._target(*self._args, **self._kwargs)
     ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "C:\tmp\lum_vpool2\validation\probe_verify_b13_followups\vf2_d2_census.py", line 138, in _run
+  File "<scratch>\lum_vpool2\validation\probe_verify_b13_followups\vf2_d2_census.py", line 138, in _run
     ex.shutdown(wait=True)
     ~~~~~~~~~~~^^^^^^^^^^^
-  File "C:\tmp\lum_vpool2\validation\probe_verify_b13_followups\vf2_d2_census.py", line 138, in _run
+  File "<scratch>\lum_vpool2\validation\probe_verify_b13_followups\vf2_d2_census.py", line 138, in _run
     ex.shutdown(wait=True)
     ~~~~~~~~~~~^^^^^^^^^^^
-  File "C:\tmp\lum_vpool2\validation\probe_verify_b13_followups\vf2_d2_census.py", line 68, in shutdown
+  File "<scratch>\lum_vpool2\validation\probe_verify_b13_followups\vf2_d2_census.py", line 68, in shutdown
     raise self._raise('engineered: the helper did not catch this')
-  File "C:\tmp\lum_vpool2\validation\probe_verify_b13_followups\vf2_d2_census.py", line 68, in shutdown
+  File "<scratch>\lum_vpool2\validation\probe_verify_b13_followups\vf2_d2_census.py", line 68, in shutdown
     raise self._raise('engineered: the helper did not catch this')
 MemoryError: engineered: the helper did not catch this
 MemoryError: engineered: the helper did not catch this
-  File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1082, in _bootstrap_inner
+  File "<home>\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1082, in _bootstrap_inner
     self._context.run(self.run)
     ~~~~~~~~~~~~~~~~~^^^^^^^^^^
-  File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1024, in run
+  File "<home>\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1024, in run
     self._target(*self._args, **self._kwargs)
     ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "C:\tmp\lum_vpool2\validation\probe_verify_b13_followups\vf2_d2_census.py", line 138, in _run
+  File "<scratch>\lum_vpool2\validation\probe_verify_b13_followups\vf2_d2_census.py", line 138, in _run
     ex.shutdown(wait=True)
     ~~~~~~~~~~~^^^^^^^^^^^
-  File "C:\tmp\lum_vpool2\validation\probe_verify_b13_followups\vf2_d2_census.py", line 68, in shutdown
+  File "<scratch>\lum_vpool2\validation\probe_verify_b13_followups\vf2_d2_census.py", line 68, in shutdown
     raise self._raise('engineered: the helper did not catch this')
 MemoryError: engineered: the helper did not catch this
 helper_crash [{"raised_by_helper": "_Uncatchable", "census_while_outstanding": 3, "census_after": 0, "returns_to_empty": true}, {"raised_by_helper": "KeyboardInterrupt", "census_while_outstanding": 3, "census_after": 0, "returns_to_empty": true}, {"raised_by_helper": "MemoryError", "census_while_outstanding": 3, "census_after": 0, "returns_to_empty": true}]

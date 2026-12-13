@@ -1,7 +1,7 @@
 # VERIFY -- adversarial verification of Stage A (in-plane anisotropic pure staggered 2-D PMM)
 
 Date: 2026-09-09.  Branch `feat/pmm2d-staggered-anisotropic`, worktree
-`C:/tmp/lum_aniso`, build HEAD at the start of this verification `78dca9a`
+`<scratch>/lum_aniso`, build HEAD at the start of this verification `78dca9a`
 (build commits `7f75ae7`, `eeb1c6f`, `5f4e831`, `228103b`, `0dc027b`; the
 merge `78dca9a` adds only Stage-B probe documents -- confirmed by
 `git diff 0dc027b..78dca9a -- lumenairy/ tests/`, which is EMPTY).
@@ -10,11 +10,11 @@ Verifier: an agent that did not build this.  Every number below was
 re-MEASURED with scripts under `validation/probe_verify_staggered_aniso/`
 (see its `README.md`); nothing was accepted from a comment or a table.
 
-Machine for every measurement: tesla-ryzen, Windows 11, CPython 3.14.6,
+Machine for every measurement: box-a, Windows 11, CPython 3.14.6,
 NumPy 2.4.4 on scipy-openblas 0.3.31.188.0, `OMP_NUM_THREADS =
 OPENBLAS_NUM_THREADS = MKL_NUM_THREADS = 1` unless a row says otherwise.
 Every probe asserts `lumenairy.__file__`; the main-clone arm asserts the
-`D:/Metacept/.../Lumenairy` path.
+`<workspace>/.../Lumenairy` path.
 
 ---
 
@@ -52,8 +52,8 @@ cannot show the shipped scalar answer did not move.  Probe
 `v1_scalar_identity.py` runs the same fixtures under two `PYTHONPATH`s on one
 machine, one process each:
 
-* worktree `C:\tmp\lum_aniso\lumenairy\__init__.py` (5.42.1)
-* read-only main clone `D:\Metacept\...\Lumenairy\lumenairy\__init__.py`
+* worktree `<scratch>\lum_aniso\lumenairy\__init__.py` (5.42.1)
+* read-only main clone `<workspace>\...\Lumenairy\lumenairy\__init__.py`
   (5.42.1, HEAD `f70628d`, which is the parent of the plan commit `9f212dd`
   and therefore library-identical to the pre-build tree)
 
@@ -503,7 +503,7 @@ tautological.
 ## 6. Task 6 -- the pre-existing red
 
 `tests/unit/test_v5_20_12_rcwa_jones_2d_fff_nv.py::test_fff_nv_stripe_reduces_to_rigorous_1d`,
-run **on the read-only main clone** (`D:/Metacept/.../Lumenairy`, HEAD
+run **on the read-only main clone** (`<workspace>/.../Lumenairy`, HEAD
 `f70628d`, `PYTHONPATH` pinned there):
 
 ```

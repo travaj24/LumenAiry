@@ -6,7 +6,7 @@ gradients at symmetric points in rcwa_efficiency_2d and pmm_efficiency_1d"),
 as merged in the integration commit `783b369d`, and its build record
 `docs/audits/BUILD_JAX_SYMMETRIC_POINT_GRADIENTS_2026_10_03.md`.
 
-Worktree `C:/tmp/lum_symgrad_verify`, branch
+Worktree `<scratch>/lum_symgrad_verify`, branch
 `verify/jax-symmetric-point-gradients` from `783b369d`.  PRE tree: a
 detached worktree of `5ea82b44` (the fix's parent), removed after use.
 

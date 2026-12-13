@@ -1,8 +1,8 @@
 {
  "tag": "lensd3_wsl",
- "python": "/home/travaj/lumvenv/bin/python",
- "base_tree": "/mnt/c/tmp/hyg2_arch/base",
- "branch_tree": "/mnt/c/tmp/hyg2_arch/branch",
+ "python": "<home>/lumvenv/bin/python",
+ "base_tree": "<scratch>/hyg2_arch/base",
+ "branch_tree": "<scratch>/hyg2_arch/branch",
  "expect_differ_prefixes": [
   "D3-write-",
   "D3-delete-"

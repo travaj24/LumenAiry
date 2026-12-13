@@ -2,8 +2,8 @@
 for the whole session (the verifier's mutation matrix).  Select it with the
 environment variable ``VD_MUT``:
 
-  cd /c/tmp/lum_vcurved_d && VD_MUT=chi_T OMP_NUM_THREADS=1 ... \
-    PYTHONPATH="C:/tmp/lum_vcurved_d;C:/tmp/lum_vcurved_d/validation/probe_pmm2d_curved/verify_d" \
+  cd <scratch>/lum_vcurved_d && VD_MUT=chi_T OMP_NUM_THREADS=1 ... \
+    PYTHONPATH="<scratch>/lum_vcurved_d;<scratch>/lum_vcurved_d/validation/probe_pmm2d_curved/verify_d" \
     python -m pytest -p vd_mutplugin tests/unit/test_pmm2d_staggered_curved_d.py ...
 
 Kinds: every ``_vdcommon.VMUT`` defect of the congruence kernel, plus

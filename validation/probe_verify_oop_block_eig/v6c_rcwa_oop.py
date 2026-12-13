@@ -32,7 +32,7 @@ REF = os.path.join(os.path.dirname(HERE), "probe_pmm2d_staggered_oop_reference",
 import numpy as np  # noqa: E402
 import vfix as F  # noqa: E402
 
-F.assert_arm("C:/tmp/lum_vacc")
+F.assert_arm("<scratch>/lum_vacc")
 
 from lumenairy.elements.pmm.twod_staggered import (  # noqa: E402
     pmm_jones_2d_staggered,

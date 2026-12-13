@@ -1,12 +1,12 @@
-C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pytest_benchmark\logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
+<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pytest_benchmark\logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
   warner(PytestBenchmarkWarning(text))
-C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pytest_benchmark\logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
+<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pytest_benchmark\logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
   warner(PytestBenchmarkWarning(text))
-C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pytest_benchmark\logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
+<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pytest_benchmark\logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
   warner(PytestBenchmarkWarning(text))
-C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pytest_benchmark\logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
+<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pytest_benchmark\logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
   warner(PytestBenchmarkWarning(text))
-C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pytest_benchmark\logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
+<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pytest_benchmark\logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
   warner(PytestBenchmarkWarning(text))
 bringing up nodes...
 bringing up nodes...
@@ -14,7 +14,7 @@ bringing up nodes...
 .......F.......xF.......F.                                               [100%]
 ================================== FAILURES ===================================
 ______ test_e1_3m_oop_eps_with_mu_matches_the_eps_mu_oracle[lossy-None] _______
-[gw1] win32 -- Python 3.14.6 C:\Users\Tesla\AppData\Local\Programs\Python\Python314\python.exe
+[gw1] win32 -- Python 3.14.6 <home>\AppData\Local\Programs\Python\Python314\python.exe
 
 mu = 'lossy', cmap = None
 
@@ -46,7 +46,7 @@ lumenairy\elements\pmm\stack2d_pure.py:2388: in solve
 lumenairy\elements\pmm\twod_staggered.py:4534: in _region_modes_oop
     Lc = np.linalg.cholesky(Bmat)             # Bmat HPD (block Gram)
          ^^^^^^^^^^^^^^^^^^^^^^^^
-C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\numpy\linalg\_linalg.py:876: in cholesky
+<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\numpy\linalg\_linalg.py:876: in cholesky
     r = gufunc(a, signature=signature)
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
@@ -57,9 +57,9 @@ err = 'invalid value', flag = 8
 >       raise LinAlgError("Matrix is not positive definite")
 E       numpy.linalg.LinAlgError: Matrix is not positive definite
 
-C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\numpy\linalg\_linalg.py:148: LinAlgError
+<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\numpy\linalg\_linalg.py:148: LinAlgError
 _____ test_ve1_the_permeability_side_of_B_stays_hpd_under_the_circle_map ______
-[gw2] win32 -- Python 3.14.6 C:\Users\Tesla\AppData\Local\Programs\Python\Python314\python.exe
+[gw2] win32 -- Python 3.14.6 <home>\AppData\Local\Programs\Python\Python314\python.exe
 
     def test_ve1_the_permeability_side_of_B_stays_hpd_under_the_circle_map():
         """``-R = C[chi_t]C`` with the Duffy-weighted vacuum ``chi_t = g / sg``
@@ -98,7 +98,7 @@ E        +  where True = <lumenairy.elements.pmm.twod_staggered.Granet2DTransver
 
 tests\unit\test_verify_pmm2d_curved_e1.py:199: AssertionError
 _______ test_ve1_the_qz_fallback_is_load_bearing_for_a_weakly_lossy_mu ________
-[gw2] win32 -- Python 3.14.6 C:\Users\Tesla\AppData\Local\Programs\Python\Python314\python.exe
+[gw2] win32 -- Python 3.14.6 <home>\AppData\Local\Programs\Python\Python314\python.exe
 
     def test_ve1_the_qz_fallback_is_load_bearing_for_a_weakly_lossy_mu():
         """A symmetric permeability with loss ``Im mu ~ 1e-3``: the shipped

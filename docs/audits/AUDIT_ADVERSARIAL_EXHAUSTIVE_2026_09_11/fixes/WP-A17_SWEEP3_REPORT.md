@@ -95,7 +95,7 @@ was excluded from the mechanical pass and relocated by hand instead.
   requires a numeric bar to carry its oracle.  Kept in full: the
   `_GLASS_VALUE_CACHE_SIZE` 65536 sizing argument, the wrapper-merit grid
   cache's 7.6 GB-at-N=2048 retention figure, the Zemax EVENASPH power
-  derivation with its +2.8 mm poc1-19/20 defocus, the seidel sign conventions
+  derivation with its +2.8 mm proto-19/20 defocus, the seidel sign conventions
   with their exact-trace oracles (<= 1.7e-11, -0.9975...-0.9998), the grating
   `1 / n2` ratio 1.503583 = n(N-BK7), `deep_nbytes`'s 64x over-budget and
   8000 B double-count, the OAP `h = 2 f tan(alpha)` derivation, the
@@ -456,7 +456,7 @@ part-1 checker had not met.  All three were hit here, reported, and fixed in
 
 | gap | what triggered it | fix that landed |
 |---|---|---|
-| the document-name assertion rejected dotted names | every document in this sweep (`lumenairy.io.storage`) | derive `dotted` from the header's repo-relative `module:` instead of from the absolute `src_path` -- the old form produced `D:\.Metacept.…lumenairy.io.storage` |
+| the document-name assertion rejected dotted names | every document in this sweep (`lumenairy.io.storage`) | derive `dotted` from the header's repo-relative `module:` instead of from the absolute `src_path` -- the old form produced `<workspace>.…lumenairy.io.storage` |
 | mutation 1: "no single-line statement found to delete" | a module whose only multi-statement function ends in a multi-line `return {...}` (`analysis/coronagraph.py`, `optimize/multi_objective.py`) | search every body statement from the end, skipping docstring statements, instead of only the last one |
 | mutation 3: "no small integer literal found to re-spell" | **`lumenairy/_context.py`, which contains ZERO integer constants** (verified by walking its AST: 0 `ast.Constant` nodes of type `int`), so `5 -> 0x5` had nothing to bite on | try an integer first, then a string's quote style -- also value-preserving, also token-only |
 

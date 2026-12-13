@@ -1,7 +1,7 @@
 # BUILD -- `CarrierField` and `re_reference`, the field-aggregation primitives
 
 **2026-08-11.  Branch `feat/carrier-field` off `main` @ `755ad99` (v5.34.0),
-in a dedicated `git worktree` at `C:\tmp\lum_cf` (see S0.1 -- the shared tree
+in a dedicated `git worktree` at `<scratch>\lum_cf` (see S0.1 -- the shared tree
 was carrying another agent's in-flight `fix/tilt-quadratic-opl` work).  New
 files only: `lumenairy/propagators/carrier_field.py`,
 `tests/unit/test_carrier_field.py`, two validation scripts, this note.  One
@@ -19,7 +19,7 @@ Productizes the arm-B code path of
 
 > **BUILT, AND IT REPRODUCES THE PROBE EXACTLY.**
 >
-> The probe's section-5 null control -- one design-121 order through
+> The probe's section-5 null control -- one design-willow order through
 > re-reference + resample + the like-for-like exact leg, against the shipped
 > per-order tile -- re-run entirely through the new API returns the probe's
 > own numbers **to every printed digit on all three orders**: field relative
@@ -35,17 +35,17 @@ Productizes the arm-B code path of
 > leg-inclusive `2.8e-05`), `aggregate` of one field is **bit-identical** to
 > the `re_reference` it delegates to, aggregation is linear to `<1e-15`, and
 > **total optical path is preserved EXACTLY (0.0 rad)** across a piston
-> re-reference at design-121 scale (3.007 mm = 2295 waves).
+> re-reference at design-willow scale (3.007 mm = 2295 waves).
 >
 > The Nyquist guard **computes** the probe's binding-pitch arithmetic rather
 > than quoting it: from two `CarrierSpec`s and a measured support radius it
 > re-derives the 2.02 um bound, the 2.36 um ramp bound, and the 0.81 um
-> sum bound that is NOT operative -- and the design-121 support radius it
+> sum bound that is NOT operative -- and the design-willow support radius it
 > MEASURES (2.6450 / 2.6527 / 2.6371 mm) independently confirms the 2.64 mm
 > the probe entered by hand.
 >
 > Zarr IO round-trips **bit-identically** and compresses a real 1.0737 GB
-> design-121 aperture envelope **8.923x** to 0.1203 GB.
+> design-willow aperture envelope **8.923x** to 0.1203 GB.
 >
 > **34/34 new unit tests pass**, on Windows and again under the WSL proxy
 > (different Python, numpy, zarr and BLAS) with no tolerance loosened, plus
@@ -65,7 +65,7 @@ Productizes the arm-B code path of
 
 The task named `branch feat/carrier-field off main`.  At the time of the
 build the shared checkout at
-`D:\...\Free_Space_Optics\Lumenairy` was **not on `main`**: it was on
+`D:\...\<workspace>\Lumenairy` was **not on `main`**: it was on
 `fix/tilt-quadratic-opl` carrying 83 uncommitted lines of
 `lumenairy/elements/_lens_traced.py`, plus that branch's test file and
 validation artifacts, with multi-GB python processes running against it
@@ -73,9 +73,9 @@ validation artifacts, with multi-GB python processes running against it
 another agent's HEAD onto this branch and dragged its uncommitted work along.
 
 Worse, and specific to this repo: adding ANY `.py` under `lumenairy/**`
-changes `_d121_common._lumenairy_source_sha()`, which is a keyed field of the
+changes `_d_willow_common._lumenairy_source_sha()`, which is a keyed field of the
 chain-A cache -- so merely creating `carrier_field.py` in that tree would
-have orphaned the design-121 caches under a running measurement.  That is
+have orphaned the design-willow caches under a running measurement.  That is
 exactly the hazard `PROBE_SUM_AT_APERTURE` S1.2 records having been bitten
 by ("the working tree's `lumenairy/**` was edited by another process WHILE
 this probe was running ... the returned field's global phase moved by up to
@@ -84,13 +84,13 @@ this probe was running ... the returned field's global phase moved by up to
 So the branch was created as an isolated worktree:
 
 ```
-git worktree add C:/tmp/lum_cf -b feat/carrier-field main
+git worktree add <scratch>/lum_cf -b feat/carrier-field main
 ```
 
 which is checkout-class (no commit, no push, no `gh`) and leaves the shared
-tree byte-for-byte untouched.  **The deliverables are at `C:\tmp\lum_cf` on
+tree byte-for-byte untouched.  **The deliverables are at `<scratch>\lum_cf` on
 branch `feat/carrier-field`, uncommitted**, alongside the pre-existing
-`C:/tmp/lum_rel` worktree.  The design-121 caches in the shared tree are
+`<scratch>/lum_rel` worktree.  The design-willow caches in the shared tree are
 consumed READ-ONLY by absolute path; nothing was written there.
 
 This also means the primitives were built and tested against **clean `main`**,
@@ -148,7 +148,7 @@ class FieldGrid:
 
 `x_absolute[i] = (i - Nx/2)*dx + origin[0]` -- the library's own centred
 lattice plus the ROI offset the private helpers do not carry.  The origin is
-required, not optional: design 121's three per-order retrace grids differ in
+required, not optional: design willow's three per-order retrace grids differ in
 pitch (1.5324 vs 1.5243 um) AND in origin (0.000 / -1.508 / -3.016 mm), and
 both have to be carried for the orders to land on one lattice.  Helpers:
 `axes()`, `extent`, `half_extent`, `n`, `is_square`, `same_lattice(other)`
@@ -232,7 +232,7 @@ _same_lattice_is_bit_exact` pins it.
 the field actually occupies (a 32 x 256 polar sweep -- the maximum is usually
 on the boundary, but "usually" is not a proof).
 
-| term | what it bounds | design 121, order (-4,-2) -> on-axis common |
+| term | what it bounds | design willow, order (-4,-2) -> on-axis common |
 |---|---|---|
 | **ramp** `max\|grad C_src - grad C_dst\|` | the RE-REFERENCED ENVELOPE | **0.27572 -> dx <= 2.3756 um** |
 | **reconstruct** `max\|grad C_src\|` | the RECONSTRUCTED FULL FIELD | **0.32451 -> dx <= 2.0184 um** |
@@ -254,7 +254,7 @@ would not:**
    `test_nyquist_ramp_is_the_carrier_difference_not_the_chief_ray_tilt`
    builds two carriers with *identical* direction cosines whose spheres are
    2.14 mm apart and reads a 0.2674 rad ramp.  Sizing from the literal tilt
-   spread there gives an infinite bound; on design 121 it was 400x too
+   spread there gives an infinite bound; on design willow it was 400x too
    coarse.
 
 2. **The two bounds do NOT add.**  The binding pitch is their MINIMUM.
@@ -263,7 +263,7 @@ would not:**
    would have aliased, and S8.1 measured no change across a 2x pitch step.
 
 3. **The destination carrier's own band is not a bound at all.**  Over the
-   source's support it reads 0.527 on design 121 -- the union-band red
+   source's support it reads 0.527 on design willow -- the union-band red
    herring in another hat, demanding 1.24 um where 2.02 um is correct.  It
    is excluded because that phasor is never SAMPLED as a signal: it is
    evaluated pointwise from a closed form and de-aliased by the product, the
@@ -280,7 +280,7 @@ why they are not bounds.
 
 **The `reconstruct` term also enforces the probe's S2 seam finding, which is
 a feature.**  A chain's coarse co-moving exit plane cannot carry its own exit
-congruence -- design 121 measured dx 33.2 um where the exit sphere needs
+congruence -- design willow measured dx 33.2 um where the exit sphere needs
 4.26 um, 7.8x under-sampled -- so a caller who wraps that plane and tries to
 re-reference it is REFUSED, naming the `reconstruct` term.  That is
 "the only summable plane is the fine-retrace exit" enforced by the primitive
@@ -321,7 +321,7 @@ i.e. that nothing except the guard would have caught it.
 
 ## 3. THE PROBE'S NULL CONTROL, RE-RUN THROUGH THE NEW API
 
-`validation/repro_traced_carrier_121/sumap_newapi_null_121.py`.
+`validation/repro_traced_carrier_willow/sumap_newapi_null_willow.py`.
 
 **What it reuses, and why that is the strong form.**  It consumes the probe's
 own cached artifacts -- the byte-identical back-aperture field arm A
@@ -364,7 +364,7 @@ like for like.
 | (-4,-2) | 2.6371 mm | 4.069e-11 | 1.644x (reconstruct) | +0.4826 mm |
 
 The probe entered `R_SUPPORT_99999 = 2.64e-3` as a hand measurement in
-`sumap_census_121.py`.  The primitive **measures** 2.6450 / 2.6527 /
+`sumap_census_willow.py`.  The primitive **measures** 2.6450 / 2.6527 /
 2.6371 mm from the fields themselves -- an independent confirmation of the
 number the whole grid choice rested on.  The margin, 1.64x, is the probe's
 "1.65x inside (c)".
@@ -451,7 +451,7 @@ reads **3.693e-13** at `|R| = 0.05` m -- two decades lower, and independent
 of `|R|`.  That is the band-limited resample's own floor and it isolates
 which half of the operation each number belongs to.
 
-### (b) The design-121 null control -- S3.  Reproduces to every printed digit.
+### (b) The design-willow null control -- S3.  Reproduces to every printed digit.
 
 ### (c) Sum-of-one == direct -- BIT-IDENTICAL
 
@@ -463,7 +463,7 @@ puts three weighted fields through `aggregate` together and one at a time:
 ### (d) PISTON -- total OPL preserved EXACTLY
 
 `test_piston_only_re_reference_preserves_total_opl_exactly`, at three
-pistons including design 121's own axial singlet path from
+pistons including design willow's own axial singlet path from
 `FIX_TILT_QUADRATIC_OPL` S4.4:
 
 | piston | in waves | worst total-OPL drift |
@@ -541,7 +541,7 @@ For `r << |R|` -- which is the whole beam, always -- `sqrt(r^2+R^2)` and
 `|R|` agree to `log10(R^2/r^2)` digits and the subtraction throws them away.
 The result inherits the ulp of `sqrt(r^2+R^2)`, i.e. an ABSOLUTE error of
 `eps * |R|` METRES, independent of `r`.  In phase that is `k0 eps |R|`
-radians: **5.3e-11 rad at `|R| = 50 mm`, 8.2e-12 rad at design 121's
+radians: **5.3e-11 rad at `|R| = 50 mm`, 8.2e-12 rad at design willow's
 `-7.712 mm`, 2.1e-10 rad at 200 mm.**
 
 The same expression appears twice more, in `_tilt_exactness_phase`
@@ -584,15 +584,15 @@ mechanism" looks like.
 ### What it would and would not change
 
 * It is a pure ACCURACY improvement in the low bits: the two forms differ by
-  `<= eps * |R|` in metres, i.e. `<= 8.2e-12` rad on design 121 -- seven
+  `<= eps * |R|` in metres, i.e. `<= 8.2e-12` rad on design willow -- seven
   decades under that campaign's 2.8e-05 field bar and thirteen under
   `lambda/100`.  **No intensity metric on any shipped path can see it**, and
-  the design-121 null control in S3 reproduces the probe with the SHIPPED
+  the design-willow null control in S3 reproduces the probe with the SHIPPED
   form, so nothing in this build depends on the fix.
 * It is NOT byte-identical.  Anything that has pinned field bytes against
   `_exact_sphere_eikonal` will move at the 1e-12 rad level -- including the
   probe's own `_sumap_*` caches, which is the reason this note does not make
-  the change while `fix/tilt-quadratic-opl` is mid-merge and the design-121
+  the change while `fix/tilt-quadratic-opl` is mid-merge and the design-willow
   caches are live.
 * `_tilt_exactness_phase`'s two occurrences deserve the same treatment and
   are messier (the second sqrt has `|R|/n` rather than `|R|`, so the
@@ -648,9 +648,9 @@ equality plus exact equality of dtype, grid, carrier, wavelength and
 provenance, on a field carrying a decentred, tilted, pistoned carrier
 (`piston = 1.2345678901234e-3` m) on a grid with a non-zero origin.
 
-### 6.3 Compression, MEASURED on a real design-121 aperture
+### 6.3 Compression, MEASURED on a real design-willow aperture
 
-`validation/repro_traced_carrier_121/cf_compression_121.py`, order (0,0), the
+`validation/repro_traced_carrier_willow/cf_compression_willow.py`, order (0,0), the
 8192-square back-aperture field, 1.0737 GB raw:
 
 | what | codec chain | stored | **ratio** | GB/s write |
@@ -672,7 +672,7 @@ Three things the table says that a single number would not:
 * **dividing the carrier out earns its place, but modestly** -- the envelope
   beats the full field by 15.6 % on the same bytes with the same codec
   (8.923 vs 7.722).  It is NOT the dominant factor.  What dominates is that a
-  design-121 retrace grid is 12.55 mm across for a 2.6 mm beam, so most of
+  design-willow retrace grid is 12.55 mm across for a 2.6 mm beam, so most of
   the array is very nearly zero and compresses on emptiness rather than on
   smoothness.  Reporting 8.9x as "because the envelope is smooth" would
   overstate the mechanism by 6x;
@@ -724,7 +724,7 @@ physics -- the second Windows run of the same file took 20 s.)
   rectangular targets are accepted only when they are the field's own
   lattice.  Refused with a message that says so, not silently reshaped.
 * **`aggregate` assumes one common `R`.**  Legal at a shared back aperture --
-  design 121's paraxial closure measures order-independent at
+  design willow's paraxial closure measures order-independent at
   -7.712425 mm -- and the probe's S9 says a fan whose exit radius VARIES
   needs the mean sphere plus a residual quadratic per order.  Not implemented
   and not tested; a caller in that case will simply see the `reconstruct`
@@ -733,7 +733,7 @@ physics -- the second Windows run of the same file took 20 s.)
   a field that a per-frame readout can decompose exactly (linearity < 1e-15),
   which is what the probe used; no crosstalk census is run in this build.
 * **The support radius is measured about the CARRIER's chief ray**, not the
-  envelope's centroid.  When they coincide (the design-121 case, and the
+  envelope's centroid.  When they coincide (the design-willow case, and the
   physical meaning of a carrier) that is exact; when they do not it reads
   LARGER, so every bound derived from it is conservative.  That is the safe
   direction but it is a choice, and a caller whose carrier centre is far from

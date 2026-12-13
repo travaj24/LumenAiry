@@ -1,4 +1,4 @@
-lumenairy: c:\tmp\lum_mortarp\lumenairy\__init__.py
+lumenairy: <scratch>\lum_mortarp\lumenairy\__init__.py
 slice-1 walls: 0.2786500000 0.6250500000
 
   (the two 'orc' columns are the ORACLE's own degree-12-vs-14 self-gap on its

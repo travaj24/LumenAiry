@@ -14,7 +14,7 @@ excluded: they agree trivially and carry no uncertainty, so including them
 would inflate every "n within sigma" count.
 
 Run:
-  cd /c/tmp/lum_oopfast && PYTHONPATH=/c/tmp/lum_oopfast \\
+  cd <scratch>/lum_oopfast && PYTHONPATH=<scratch>/lum_oopfast \\
     python validation/probe_pmm2d_staggered_oop_reference/t2_summary.py corner
 """
 import json

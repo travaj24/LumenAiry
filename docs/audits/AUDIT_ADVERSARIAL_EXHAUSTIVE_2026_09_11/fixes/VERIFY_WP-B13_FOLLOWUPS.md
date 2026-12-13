@@ -4,7 +4,7 @@ Subject: branch `fix/wp-b13-followups` (`bbeea7a2` D1, `806e92fb` D2, `a8fb2b4c`
 `766103d1` D7, `5db3f09d` report + probes + CHANGELOG), base `b631ce79`; report
 `docs/audits/AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11/fixes/WP-B13_FOLLOWUPS_REPORT.md`.
 
-Verifier's worktree `C:\tmp\lum_vpool2`, branch `verify/wp-b13-followups`.  **Nothing under
+Verifier's worktree `<scratch>\lum_vpool2`, branch `verify/wp-b13-followups`.  **Nothing under
 `lumenairy/` was edited.**  Every number below is my own re-measurement with my own drivers
 (`validation/probe_verify_b13_followups/`), on two builds -- **Windows python 3.14.6 / numpy 2.4.4 /
 scipy 1.17.1** and **WSL python 3.12.3 / numpy 2.4.6** -- each probe printing `lumenairy.__file__`

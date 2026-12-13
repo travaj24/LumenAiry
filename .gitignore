@@ -50,7 +50,7 @@ htmlcov/
 # fixture or doc asset could only be committed with ``git add -f``.  They are
 # replaced by directory-scoped rules covering the trees that actually generate
 # them -- MEASURED with ``git ls-files --others --ignored``: 113 files under
-# validation/repro_traced_carrier_121, 26 under docs/audits, 22 under
+# validation/repro_traced_carrier_willow, 26 under docs/audits, 22 under
 # validation/real_lens_opd, 9 under examples/output, plus importtime.log.
 # Everywhere else (tests/, lumenairy/, benchmarks/, examples/ proper) a
 # fixture with one of those extensions is now addable without ``-f``.
@@ -69,9 +69,9 @@ validation/**/*.fits
 validation/**/*.dat
 validation/**/*.log
 # Per-round reproduction scratch under validation/ (npz/npy assets measured in
-# the tens of MB each -- repro_traced_carrier_122 alone is 89 MB).  Directory
+# the tens of MB each -- repro_traced_carrier_birch alone is 89 MB).  Directory
 # scoped, per the 2026-09-12 addendum: the trees stay on disk, they just stop
-# being addable.  (repro_traced_carrier_121's 430 already-tracked files are
+# being addable.  (repro_traced_carrier_willow's 430 already-tracked files are
 # unaffected -- an ignore rule does not untrack.)
 validation/repro_*/
 *.stackdump

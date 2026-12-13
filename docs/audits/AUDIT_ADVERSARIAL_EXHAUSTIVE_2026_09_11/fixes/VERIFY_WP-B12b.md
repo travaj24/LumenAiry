@@ -3,7 +3,7 @@
 
 Branch under test: `fix/gbd-exit-vertex-projection`, head `cad66763`, base
 `1218b24f` (the WP-B12 head).  Verification branch `verify/wp-b12b-gbd`,
-worktree `C:\tmp\lum_vgbd`.
+worktree `<scratch>\lum_vgbd`.
 
 Every number below was re-measured here, on my own fixtures and my own oracle.
 Where a row is a re-run of one of the builder's own artefacts it says so.
@@ -16,7 +16,7 @@ unpinned budget makes digests chunking-dependent -- section 11 D-6 shows that
 applies to GBD too), and pytest ran with `--capture=sys -p no:randomly`.
 
 The PRE tree is my own `git archive 1218b24f lumenairy` extracted into
-`C:\tmp\lum_vgbd_pre`, run in its own child process with `cwd` and
+`<scratch>\lum_vgbd_pre`, run in its own child process with `cwd` and
 `PYTHONPATH` set there and `lumenairy.__file__` printed and asserted to live
 under it; the arm label is DETECTED from the library
 (`'_Rl = float(' in inspect.getsource(...)`) and written into every JSON,
@@ -441,7 +441,7 @@ named RED ids on Windows and on WSL.  One table therefore serves for both.
 | `identity` | 11 RED | 6 RED | 9 RED | 4 RED |
 
 The `fold_restored_renamed` row was additionally taken as a REAL FILE EDIT in
-a separate `git archive` tree (`C:\tmp\lum_vgbd_mutsrc`, D-1), where
+a separate `git archive` tree (`<scratch>\lum_vgbd_mutsrc`, D-1), where
 `lumenairy.__file__` resolves under that tree and the builder's module-level
 token ban can see the real source: **still 14 passed**.
 
@@ -580,7 +580,7 @@ surface -- the one class where a restored fold does the most damage -- is never
 scored against a diffraction oracle at all.
 
 **Reproducer (file edit, not a monkeypatch).**  `git archive HEAD` into
-`C:\tmp\lum_vgbd_mutsrc`, then in `lumenairy/propagators/gbd.py` replace
+`<scratch>\lum_vgbd_mutsrc`, then in `lumenairy/propagators/gbd.py` replace
 `    t = z_image / Nz2` with the deleted block spelled with different locals:
 
 ```python
@@ -789,7 +789,7 @@ Plus two documentation corrections (D-3, D-6) and two wording nits (D-7, D-8).
 Every invocation carried
 `OMP_NUM_THREADS=OPENBLAS_NUM_THREADS=MKL_NUM_THREADS=1` and
 `LUMENAIRY_MEM_BUDGET_MB=4096` on the command line, and
-`--capture=sys -p no:randomly`, from `C:\tmp\lum_vgbd`, on 2026-09-19.
+`--capture=sys -p no:randomly`, from `<scratch>\lum_vgbd`, on 2026-09-19.
 
 **The box.**  Between 5 and 12 other heavy python processes (sibling Wave-5
 agents and my own parallel Windows / WSL streams) were resident for most of

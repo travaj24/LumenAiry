@@ -1,6 +1,6 @@
 {
  "tag": "tip_wsl",
- "lumenairy": "/mnt/c/tmp/lum_prer2/lumenairy/__init__.py",
+ "lumenairy": "<scratch>/lum_prer2/lumenairy/__init__.py",
  "python": "3.12.3",
  "numpy": "2.4.6",
  "rows": {

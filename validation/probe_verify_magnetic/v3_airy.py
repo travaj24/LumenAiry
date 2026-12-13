@@ -33,7 +33,7 @@ import numpy as np
 import lumenairy
 from lumenairy.elements.pmm.twod_staggered import pmm_jones_2d_staggered
 
-assert lumenairy.__file__.startswith("C:\\tmp\\lum_vmag"), lumenairy.__file__
+assert lumenairy.__file__.startswith("<scratch>\\lum_vmag"), lumenairy.__file__
 
 
 def _kz(eps, mu, sin2):

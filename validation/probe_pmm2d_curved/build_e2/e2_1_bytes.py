@@ -1,12 +1,12 @@
 """E2-1 (Phase E2 copy of build_d/d1_bytes.py; output e2_1_bytes_<label>.json;
-PRE tree = git archive eae470d9 in C:/tmp/curved_pre_e2; Phase E2 ADDS the
+PRE tree = git archive eae470d9 in <scratch>/curved_pre_e2; Phase E2 ADDS the
 shipped PER-LAYER MORTAR fixtures (keys "mortar_*"): non-conforming pairs at
 normal / oblique / conical incidence, the generalized (out-of-plane) mortar, a
 forced conforming mortar, absorption, a taper staircase).
 
 D1 (Phase D copy of build_c/c1_bytes.py, itself build_b/b2_bytes.py and
 build_a/a1_bytes.py; output d1_bytes_<label>.json; PRE tree = git archive
-607d43b0 in C:/tmp/curved_pre_d).  Phase D ADDS a MAPPED SCALAR fixture
+607d43b0 in <scratch>/curved_pre_d).  Phase D ADDS a MAPPED SCALAR fixture
 section (keys 'mapped_*'): the scalar route under a map keeps its formula
 (_stag_map_eff), so the mapped scalar solves of Phases A-C must be
 byte-identical too -- shape circle (normal + oblique), explicit circle map
@@ -22,14 +22,14 @@ lossy layer, the per-layer mortar).
 Run in BOTH trees with the SAME file, and compare the two JSON files
 (a1_compare.py):
 
-  cd /c/tmp/curved_pre_a && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
-    MKL_NUM_THREADS=1 PYTHONPATH=C:/tmp/curved_pre_a \
-    python C:/tmp/lum_curved/validation/probe_pmm2d_curved/build_a/a1_bytes.py \
-    C:/tmp/curved_pre_a pre
-  cd /c/tmp/lum_curved && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
-    MKL_NUM_THREADS=1 PYTHONPATH=C:/tmp/lum_curved \
+  cd <scratch>/curved_pre_a && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+    MKL_NUM_THREADS=1 PYTHONPATH=<scratch>/curved_pre_a \
+    python <scratch>/lum_curved/validation/probe_pmm2d_curved/build_a/a1_bytes.py \
+    <scratch>/curved_pre_a pre
+  cd <scratch>/lum_curved && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+    MKL_NUM_THREADS=1 PYTHONPATH=<scratch>/lum_curved \
     python validation/probe_pmm2d_curved/build_a/a1_bytes.py \
-    C:/tmp/lum_curved post idmap
+    <scratch>/lum_curved post idmap
 
 Output: a1_bytes_<label>.json next to this file.  Arg 3 'idmap' (post tree
 only) adds the IDENTITY map through the quadrature path as the fail-before arm

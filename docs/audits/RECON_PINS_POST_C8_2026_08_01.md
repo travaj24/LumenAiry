@@ -86,7 +86,7 @@ exactly the errors being measured.
 ### 1.4 Runners added
 
 All new, all prefixed `recon_`, all in
-`validation/repro_traced_carrier_121/`. **No existing runner and no library
+`validation/repro_traced_carrier_willow/`. **No existing runner and no library
 file was edited.**
 
 | runner | what it measures |
@@ -140,7 +140,7 @@ The C6-OFF column reproduces the file's own 2026-07-25 docstring numbers
 whole of the change. The two modes now differ by 6e-07 to 1e-05 rad instead of
 0.67 to 1.15 rad - a collapse of about **six orders of magnitude**, and the
 element-level counterpart of `APPROXIMATION_AUDIT_POST_C6_2026_07_31`'s
-`remap_sampling` row on design 121 (full-vs-lattice EE3 **-17.73 -> +0.0988**,
+`remap_sampling` row on design willow (full-vs-lattice EE3 **-17.73 -> +0.0988**,
 the sign flipped).
 
 **MECHANISM, and it is structural rather than quantitative.** C6 launches along

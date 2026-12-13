@@ -118,8 +118,8 @@ def main():
             margin_over_step=(1.0 - e0['k1']) / (2.0 / N),
             rows=flips)
 
-    # ---- 4. the same margin arithmetic for the SHIPPED design-121 reading -
-    out['design121_margin_arithmetic'] = {
+    # ---- 4. the same margin arithmetic for the SHIPPED design-willow reading -
+    out['design_willow_margin_arithmetic'] = {
         'reported_k1_N1024': 0.9995812250283026,
         'margin_below_1': 1.0 - 0.9995812250283026,
         'angle_quantisation_step_at_N1024': 2.0 / 1024,

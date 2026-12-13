@@ -3,7 +3,7 @@
 # usage: vf_ladder_win.sh <script.py> <pre|post> <treepath>
 set -u
 S="$1"; B="$2"; T="$3"
-cd /c/tmp/lum_vbor/validation/probe_verify_bor_guards || exit 1
+cd <scratch>/lum_vbor/validation/probe_verify_bor_guards || exit 1
 for CT in HASWELL NEHALEM PRESCOTT SANDYBRIDGE; do
   for NT in 1 4; do
     echo "=== win $CT t$NT $B ==="

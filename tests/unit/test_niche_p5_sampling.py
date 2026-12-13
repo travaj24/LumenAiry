@@ -270,13 +270,27 @@ def test_adaptive_is_power_normalized_and_a_valid_neutral_alternative():
         oo = np.asarray(out).ravel()
         return abs(np.vdot(oo, gg)) / (np.linalg.norm(oo) * np.linalg.norm(gg))
 
+    # passivity guard off: the UNIFORM call on this wide cone returns 1.0257x
+    # the input power (refused by default); this test compares fidelities.
     kw = dict(prescription=presc, wavelength=WL, dx=dx, output_plane_distance=z,
-              p_max=0.30, n_p=15, dq_step=2, mem_budget_mb=2000)
+              p_max=0.30, n_p=15, dq_step=2, mem_budget_mb=2000,
+              on_power_gain='ignore')
+    # RE-RECORDED (conventions audit item 9, 'none' means none): this pinned the
+    # AUTOMATIC power normalisation of the adaptive path on purpose.  It no
+    # longer happens unless asked, so the adaptive call ASKS for it
+    # (normalize_output='power'); the fidelity check is scale-free and unchanged.
+    # Measured unscaled adaptive power on this fixture: 1.424 of the input
+    # (scale 0.838) -- uncalibrated by design; recorded and asserted below to
+    # differ from 1.
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         uni = apply_real_lens_fga(E, momentum_sampling='uniform', **kw)
-        ada = apply_real_lens_fga(E, momentum_sampling='adaptive', **kw)
-    # adaptive auto-normalizes power to the input (do_norm on the adaptive path)
+        ada = apply_real_lens_fga(E, momentum_sampling='adaptive',
+                                  normalize_output='power', **kw)
+    from lumenairy import last_numerics_fingerprint
+    rec = (last_numerics_fingerprint() or {}).get('resolved', {})
+    assert rec['normalize_output_applied'] == 'power'
+    assert abs(rec['power_ratio_unscaled'] - 1.0) > 1e-3, rec
     assert abs(float(np.sum(np.abs(ada) ** 2)) / pin - 1.0) < 1e-6
     # neutral: within ~3% of uniform's fidelity (measured ~0.981 vs 0.989)
     assert _fid(ada) > _fid(uni) - 0.03

@@ -53,12 +53,12 @@ def _write_zmx(lines):
     return path
 
 
-def _load(lines):
+def _load(lines, **kw):
     path = _write_zmx(lines)
     try:
         with warnings.catch_warnings(record=True) as wlist:
             warnings.simplefilter('always')
-            rx = load_zemax_zmx(path)
+            rx = load_zemax_zmx(path, **kw)
     finally:
         os.unlink(path)
     return rx, wlist
@@ -136,7 +136,9 @@ class TestP219UnknownSurftype:
     def test_unknown_type_parms_are_not_aspheric_coeffs(self, stype):
         """PARM 1 = 100.0 on an unknown type must NOT become a_2 = 1e5 1/m
         (pre-fix: 0.625 m of fake sag at r = 2.5 mm)."""
-        rx, _ = _load(_unknown_type_zmx(stype))
+        # (s1-apertures step 2: refused by default inside the window; the
+        # unsupported-SURFTYPE branch is reached with the explicit override)
+        rx, _ = _load(_unknown_type_zmx(stype), ignore_surface_types=[stype])
         assert rx['surfaces'][0]['aspheric_coeffs'] is None, (
             f"SURFTYPE {stype} PARM table was interpreted as EVENASPH "
             f"coefficients: {rx['surfaces'][0]['aspheric_coeffs']}")
@@ -144,7 +146,8 @@ class TestP219UnknownSurftype:
         assert rx['surfaces'][0].get('freeform_type') is None
 
     def test_unknown_type_warns_loudly_per_surface(self):
-        rx, wlist = _load(_unknown_type_zmx('TOROIDAL'))
+        rx, wlist = _load(_unknown_type_zmx('TOROIDAL'),
+                          ignore_surface_types=['TOROIDAL'])
         hits = [m for m in _msgs(wlist)
                 if 'TOROIDAL' in m and 'SURFTYPE' in m]
         assert len(hits) == 1, (
@@ -157,7 +160,8 @@ class TestP219UnknownSurftype:
     def test_unknown_type_without_parms_still_warns(self):
         """A PARM-free unknown type (shape still not representable) warns
         too, but without the dropped-PARM clause."""
-        rx, wlist = _load(_unknown_type_zmx('IRREGULA', parm_lines=()))
+        rx, wlist = _load(_unknown_type_zmx('IRREGULA', parm_lines=()),
+                          ignore_surface_types=['IRREGULA'])
         hits = [m for m in _msgs(wlist) if 'IRREGULA' in m]
         assert len(hits) == 1
         assert 'DROPPED' not in hits[0]
@@ -167,7 +171,9 @@ class TestP219UnknownSurftype:
         """The fix imports unknown types as plain conic: CURV/CONI honored."""
         lines = _unknown_type_zmx('TOROIDAL')
         lines.insert(lines.index('  DISZ 3.0'), '  CONI -0.5')
-        rx, _ = _load(lines)
+        with pytest.raises(NotImplementedError, match='TYPE TOROIDAL'):
+            _load(lines)                    # step 2: the default refuses
+        rx, _ = _load(lines, ignore_surface_types=['TOROIDAL'])
         s = rx['surfaces'][0]
         assert np.isclose(s['radius'], (1.0 / 0.01) * 1e-3)
         assert np.isclose(s['conic'], -0.5)
@@ -200,7 +206,10 @@ class TestP219UnknownSurftype:
             '  DIAM 5.0',
             'BLNK',
         ]
-        _, wlist = _load(lines)
+        # s1-apertures step 1: the COORDBRK's decenter / tilt puts the lens
+        # off the flat axis (refused by default); this test is about the
+        # SURFTYPE warning, so it states the centred import explicitly.
+        _, wlist = _load(lines, ignore_lens_decenter_tilt=True)
         assert not [m for m in _msgs(wlist) if 'SURFTYPE' in m]
 
 

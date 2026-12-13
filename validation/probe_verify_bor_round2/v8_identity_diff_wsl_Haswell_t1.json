@@ -1,7 +1,7 @@
 {
  "pre_prov": {
   "tag": "PRE_wsl_Haswell_t1",
-  "lumenairy_file": "/mnt/c/tmp/lum_vbor2_pre/lumenairy/__init__.py",
+  "lumenairy_file": "<scratch>/lum_vbor2_pre/lumenairy/__init__.py",
   "python": "3.12.3",
   "numpy": "2.4.6",
   "scipy": "1.17.1",
@@ -20,7 +20,7 @@
  },
  "post_prov": {
   "tag": "POST_wsl_Haswell_t1",
-  "lumenairy_file": "/mnt/c/tmp/lum_vbor2/lumenairy/__init__.py",
+  "lumenairy_file": "<scratch>/lum_vbor2/lumenairy/__init__.py",
   "python": "3.12.3",
   "numpy": "2.4.6",
   "scipy": "1.17.1",

@@ -6,8 +6,8 @@
   "tests/unit/test_wave5_h2_mft_direct.py"
  ],
  "trees": {
-  "base": "C:/tmp/vhyg2_arch/base  (f4f18851, no `method=` anywhere in _bluestein.py or the three MFT entry points)",
-  "branch": "C:/tmp/vhyg2_arch/branch  (b86fe31f; byte-identical to the worktree for the three subject files)"
+  "base": "<scratch>/vhyg2_arch/base  (f4f18851, no `method=` anywhere in _bluestein.py or the three MFT entry points)",
+  "branch": "<scratch>/vhyg2_arch/branch  (b86fe31f; byte-identical to the worktree for the three subject files)"
  },
  "builds": {
   "WIN-py3.14": "numpy 2.4.4, libscipy_openblas64_ 0.3.31.188.0, DYNAMIC_ARCH (OPENBLAS_CORETYPE honoured)",

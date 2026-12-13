@@ -13,7 +13,7 @@ Every mutation is applied to a SEPARATE detached worktree; ``lumenairy/`` on
 the round-3 branch is never touched.  ``MUT_TREE`` names that worktree.
 
 Usage:
-    MUT_TREE=C:/tmp/lum_mb3_mut python r3mutate.py <out.json> [id ...]
+    MUT_TREE=<scratch>/lum_mb3_mut python r3mutate.py <out.json> [id ...]
     MUT_TREE=... R3_PY=<python> python r3mutate.py ...     (the wsl build)
 """
 from __future__ import annotations
@@ -25,7 +25,7 @@ import subprocess
 import sys
 import time
 
-MUT_TREE = os.environ.get('MUT_TREE', r'C:\tmp\lum_mb3_mut')
+MUT_TREE = os.environ.get('MUT_TREE', r'<scratch>\lum_mb3_mut')
 PY = os.environ.get('R3_PY', sys.executable)
 MB = os.path.join(MUT_TREE, 'lumenairy', 'elements',
                   '_lens_traced_multibranch.py')
@@ -73,7 +73,7 @@ def m_branch_sum():
         "    _arbitrate(_mb_cont, 'the completed fold field', ")
 
 
-def m_bar_120():
+def m_bar_alder():
     """M3 -- the bar is loosened to 1.20."""
     sub(MB, '_PIXEL_CONTINUITY_MAX = ', '_PIXEL_CONTINUITY_MAX = 1.20  # ')
 
@@ -196,7 +196,7 @@ def m_bar_inside_spread():
 MUTATIONS = [
     ('M1_alias_bypasses_seam', m_alias, CORE + SEAM),
     ('M2_reads_branch_sum', m_branch_sum, CORE),
-    ('M3_bar_1_20', m_bar_120, CORE),
+    ('M3_bar_1_20', m_bar_alder, CORE),
     ('M4_reading_at_N_dx', m_same_grid, CORE),
     ('M5_loss_arm_refuses', m_loss_refuses, CORE),
     ('M6_band_asymmetric', m_band_asymmetric, CORE),

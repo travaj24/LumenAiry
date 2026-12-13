@@ -1,7 +1,7 @@
 {
- "base_file": "/mnt/c/tmp/c5_arch/base/lumenairy/__init__.py",
+ "base_file": "<scratch>/c5_arch/base/lumenairy/__init__.py",
  "base_python": "3.12.3",
- "head_file": "/mnt/c/tmp/lum_c5/lumenairy/__init__.py",
+ "head_file": "<scratch>/lum_c5/lumenairy/__init__.py",
  "head_python": "3.12.3",
  "moved": [
   "default/N128/1MB",

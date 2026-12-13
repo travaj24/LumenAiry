@@ -1,7 +1,7 @@
 """S12: ``apply_real_lens_traced(remap_sampling=...)`` -- the resolution at
 which ``preserve_input_phase='remap'`` samples the transported residual.
 
-Mechanism (measured on design-121, audit S12).  Under the validated
+Mechanism (measured on design-willow, audit S12).  Under the validated
 carrier-regime configuration the residual a chain hands each group is the
 DESIGN's own correction, which is r^4-dominant, so its phase GRADIENT grows
 as r^3::
@@ -16,7 +16,7 @@ FAST quantity off a coarse lattice.  Beyond
     r_alias = (pi w^4 / (4 A h))^(1/3)
 
 the phasor exceeds that lattice's Nyquist limit and the transported residual
-is ALIASED: the beam SKIRT receives scrambled phase.  On the design-121 final
+is ALIASED: the beam SKIRT receives scrambled phase.  On the design-willow final
 leg (A = 9.2 rad, w = 3.124 mm, h = 50 * 1.524 um) the prediction is
 ``r_alias = 1.52 w``, and the measured exit-wavefront residual jumps from
 0.052 rad (r < w) / 0.139 rad (1-1.5 w) to **0.971 rad (1.5-2.0 w)** -- 95 %
@@ -29,7 +29,7 @@ wave-grid resolution -- the same "upsample the smooth thing, not the fast
 thing" discipline the F-A / reference-lattice fixes established.  The default
 stays ``'lattice'`` so every shipping result is byte-identical.
 
-Pins here (all self-contained -- no Zemax, no design-121 assets):
+Pins here (all self-contained -- no Zemax, no design-willow assets):
   1. ``'full'`` is BYTE-IDENTICAL to ``'lattice'`` at ``ray_subsample == 1``
      (there is no coarse lattice, so the option must be an exact no-op).
   2. The default is ``'lattice'`` and is byte-identical to passing it.
@@ -57,7 +57,7 @@ fit disc and there is almost nothing left to sample on any lattice.  The
 aliasing mechanism items 5 and 6 pin is therefore STRUCTURALLY ABSENT, not
 merely small.
 
-MEASURED on this exact fixture (``validation/repro_traced_carrier_121/
+MEASURED on this exact fixture (``validation/repro_traced_carrier_willow/
 recon_s12_measure.py``), rms phase difference against the ``rs=1`` reference,
 'lattice' / 'full' / and the two modes against EACH OTHER:
 
@@ -70,7 +70,7 @@ The C6-OFF column reproduces this file's own 2026-07-25 numbers to every
 printed digit, so C6 is the whole of the change.  The two modes now differ by
 6e-07 to 1e-05 rad instead of 0.67 to 1.15 rad -- a collapse of ~6 orders of
 magnitude, matching ``docs/audits/APPROXIMATION_AUDIT_POST_C6_2026_07_31.md``'s
-``remap_sampling`` row on design 121 (full-vs-lattice EE3 -17.73 -> +0.0988,
+``remap_sampling`` row on design willow (full-vs-lattice EE3 -17.73 -> +0.0988,
 the sign flipped).
 
 THE ORACLE THAT ADJUDICATED, and it shares no code with any of it
@@ -188,7 +188,7 @@ def _r_alias(h, A=_A, w=_W):
 def _setup():
     """Carrier-referenced input carrying a KNOWN r^4 residual (the design's
     carried content), on a grid where ``r_alias`` at ``ray_subsample=4`` falls
-    INSIDE the beam skirt (1.18 w) -- the design-121 condition, reproduced
+    INSIDE the beam skirt (1.18 w) -- the design-willow condition, reproduced
     small and fast."""
     x = (np.arange(_N) - _N // 2) * _DX
     r2 = x[None, :] ** 2 + x[:, None] ** 2
@@ -227,7 +227,19 @@ def _setup():
 #: (at the shipped default C6 is ON, and on this fixture G8 then REFUSES the
 #: build -- 2.3699e-03 waves against the incumbent's 1.7146e-03, 1.38x on a
 #: 1.00x bar -- so every arm (b) below is byte-for-byte the shipped path).
-_PRE_C6 = dict(launch=False, inverse_map=False)
+# 2026-12-05: + remap_interp='phasor'.  The arms run "in the library state
+# they were calibrated in"; that state transported the residual as the
+# bilinear unit phasor, and under the default field transport 'lattice' is now
+# carried out at wave-grid resolution ('full', audit D3), which would make
+# the lattice-defect claims of these arms unmeasurable.
+# NEW DEFAULT NUMBERS (refactor rule), measured 2026-12-05 on this fixture
+# with C6 and the evaluator off as in these arms but the DEFAULT transport:
+# d_lat0 = d_ful0 = 7.75e-05 / 3.48e-04 / 8.51e-03 rad at rs = 2 / 4 / 8
+# (lattice and full identical to 1.2e-17 rad), i.e. the lattice defect these
+# arms pin (0.55 / 0.84 / 1.09 rad) no longer exists on the default path;
+# the coarse-lattice arm's d(lattice, full) reads 1.2e-17 rad.
+# (validation/probe_fastpath_field_curvature/repinned_new_default_numbers.py)
+_PRE_C6 = dict(launch=False, inverse_map=False, remap_interp='phasor')
 
 
 def _run(E, kw, launch=None, **over):
@@ -365,22 +377,38 @@ def test_full_actually_changes_the_result_at_coarse_lattice(_setup):
     b0 = _run(E, kw, ray_subsample=4, remap_sampling='full', **_PRE_C6)
     assert not np.array_equal(a0, b0)
     assert _rms_phase_diff(a0, b0) > 0.1
-    # (b) the shipped path: still a real knob, but a collapsed one.
+    # (b) the shipped path.  2026-12-05 (audit D3): under the default
+    #     linear field transport 'lattice' is carried out at wave-grid
+    #     resolution, i.e. as 'full' -- a fast residual resampled off the
+    #     coarse lattice is the bug-3 class (power 0.54-0.89 at 30-50 mrad).
+    #     The two modes are therefore the SAME computation here; the knob is
+    #     live on the legacy phasor path (arm c below).
     a = _run(E, kw, ray_subsample=4, remap_sampling='lattice')
     b = _run(E, kw, ray_subsample=4, remap_sampling='full')
-    assert not np.array_equal(a, b), (
-        'remap_sampling has stopped touching the field entirely -- the knob '
-        'is dead, not merely quiet')
-    d = _rms_phase_diff(a, b)
-    assert 1e-8 < d < 1e-4, d           # measured 2.6853e-06
+    assert np.array_equal(a, b)
+    ap = _run(E, kw, ray_subsample=4, remap_sampling='lattice',
+              remap_interp='phasor')
+    bp = _run(E, kw, ray_subsample=4, remap_sampling='full',
+              remap_interp='phasor')
+    assert not np.array_equal(ap, bp), (
+        'remap_sampling has stopped touching the legacy field entirely -- '
+        'the knob is dead, not merely quiet')
     # (c) the MECHANISM behind arm (a)'s scoping, asserted rather than only
     #     recorded: hand the pre-C6 forward path to the inverse-characteristic
     #     evaluator and the aliasing channel closes, because the model
     #     supplies per exit pixel what 'full' upsamples the lattice to get.
     #     If a future build stops engaging the model here, this reads
     #     9.2267e-01 and says so.
-    am = _run(E, kw, ray_subsample=4, remap_sampling='lattice', launch=False)
-    bm = _run(E, kw, ray_subsample=4, remap_sampling='full', launch=False)
+    # 2026-12-04: both arms pinned to the historical remap_interp='phasor'.
+    # Since remap_interp='field' became the default, 'full' (wave-grid
+    # sampling) transports the complex residual with a cubic spline while the
+    # coarse 'lattice' path keeps the bilinear phasor; the two then differ by
+    # the INTERPOLATOR (2.54e-02 rad here), which is not what this arm is
+    # about -- it pins the SOURCE of the entrance pullback.
+    am = _run(E, kw, ray_subsample=4, remap_sampling='lattice', launch=False,
+              remap_interp='phasor')
+    bm = _run(E, kw, ray_subsample=4, remap_sampling='full', launch=False,
+              remap_interp='phasor')
     assert _rms_phase_diff(am, bm) < 1e-12, (
         'the inverse-characteristic evaluator is no longer supplying the '
         'per-pixel entrance pullback on the pre-C6 forward path, so arm (a) '
@@ -415,7 +443,7 @@ def test_full_is_ray_subsample_independent(_setup, rs, tol_full, min_lattice):
     converging to a ``rs=1`` reference that is itself 1.2538 rad from an exact
     skew ray trace of this fixture, while the shipped library sits at
     8.6e-03 rad at every ``rs`` and mode (module docstring; oracle in
-    ``validation/repro_traced_carrier_121/recon_s12_oracle.py``).
+    ``validation/repro_traced_carrier_willow/recon_s12_oracle.py``).
 
     PIN IS NOW, on the shipped path (arm b): the two modes must agree with
     each other to 1e-04 rad and must sit at the SAME distance from the
@@ -457,7 +485,7 @@ def test_full_is_ray_subsample_independent(_setup, rs, tol_full, min_lattice):
 def test_lattice_error_is_confined_beyond_the_alias_radius(_setup):
     """The 'lattice' error must be an ALIASING signature, i.e. confined to
     ``r > r_alias(h = ray_subsample*dx)`` and absent well inside it -- not a
-    broadband offset.  This is what ties the fix to the design-121
+    broadband offset.  This is what ties the fix to the design-willow
     observation (residual 0.05 rad inside 1 w, 0.97 rad at 1.5-2.0 w).
 
     2026-08-01 (niche C6).  PIN WAS: that signature at the shipped default,

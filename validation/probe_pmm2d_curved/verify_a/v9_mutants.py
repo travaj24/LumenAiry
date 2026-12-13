@@ -1,15 +1,15 @@
 """V9 -- the mutation matrix.  Builds one source-mutated COPY of the tip per
-mutant under ``C:/tmp/va_mut/<name>`` (the worktree's ``lumenairy/`` is never
+mutant under ``<scratch>/va_mut/<name>`` (the worktree's ``lumenairy/`` is never
 edited), each mutation asserted to match its anchor EXACTLY once.
 
-usage: python v9_mutants.py make      (needs C:/tmp/va_mut/_base = git archive)
+usage: python v9_mutants.py make      (needs <scratch>/va_mut/_base = git archive)
 """
 import os
 import shutil
 import sys
 
-BASE = r"C:\tmp\va_mut\_base"
-ROOT = r"C:\tmp\va_mut"
+BASE = r"<scratch>\va_mut\_base"
+ROOT = r"<scratch>\va_mut"
 TW = os.path.join("lumenairy", "elements", "pmm", "twod_staggered.py")
 SPF = os.path.join("lumenairy", "elements", "pmm", "stack2d_pure.py")
 CM = os.path.join("lumenairy", "elements", "pmm", "_curvemap.py")

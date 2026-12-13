@@ -387,11 +387,17 @@ not a refactor — but each is recorded here and encoded in the tables.
    (`None | 'auto' | conjugate distance in m | wavefront ndarray |
    TiltedCarrier`). Mapping them onto one field would silently reinterpret
    metres as rad/m, so `input_carrier` stays keyword-only.
-4. **`normalize_output` has two different defaults**: `'power'` on
-   `apply_real_lens_maslov`, `'none'` on `apply_real_lens_gbd` and
-   `apply_real_lens_fga`. A single field cannot carry two honest defaults, so
-   it is keyword-only. Unifying it would be a behaviour change for one of the
-   three and needs its own migration note.
+4. **`normalize_output` accepts different values on different siblings.**
+   The DEFAULT is now `'none'` on all three (`apply_real_lens_maslov` was
+   `'power'` until the Unreleased change in the CHANGELOG, conventions audit
+   item 9), and since the same change `'none'` means none on all three:
+   rescaling happens only when the caller asks for it (FGA used to rescale
+   its near-collimated content-sized swarm and its adaptive swarm even under
+   an explicit `'none'`). The VALUE
+   SETS still differ: Maslov also accepts `'peak'` and a scalar factor,
+   which `apply_real_lens_gbd` and `apply_real_lens_fga` refuse. One field
+   would accept values two of its three consumers reject, so it stays
+   keyword-only.
 5. **The work-chunk size is spelled three ways with three defaults**:
    `chunk_v2=64` (maslov), `chunk_beamlets=2048` (gbd), `chunk=None` (fga).
    Same reason, same resolution. `mem_budget_mb` is a fourth instance
@@ -413,7 +419,8 @@ not a refactor — but each is recorded here and encoded in the tables.
 | `maslov` | `ray_field_samples`, `ray_pupil_samples`, `poly_order`, `n_v2`, `extract_linear_phase`, `use_numexpr`, `integration_method`, `stationary_newton_iter`, `stationary_newton_tol`, `local_n_samples`, `local_window_sigma`, `levin_tol`, `collimated_input`, `input_na`, `fold_split` | tuning constants of this model only. |
 | `maslov` | `input_wavevector_saddle` | which stationary point the asymptotic evaluators expand about (audit S6). RE-EXAMINED when `LensPhysics` landed and deliberately left keyword-only: **which saddle is the right one is a property of the INPUT FIELD's spectrum, not of the optic**. Every object in this module is designed to be built once and reused across fields; a field-dependent setting inside one would be silently wrong the first time the config outlived the field it was chosen for — the exact failure the config objects exist to prevent. |
 | `maslov` | `chunk_v2` | work-chunk size — see "Naming mismatches" item 5. |
-| `maslov`, `gbd`, `fga` | `normalize_output` | DEFAULT CLASH — see "Naming mismatches" item 4. |
+| `maslov`, `gbd`, `fga` | `normalize_output` | VALUE-SET CLASH (one default, `'none'`, on all three) -- see "Naming mismatches" item 4. |
+| `maslov`, `fga` | `on_power_gain` | per-call diagnostic policy knob (passivity guard, `lumenairy._passivity`). |
 | `gbd` | `sample_step`, `beamlets_per_aperture`, `waist_factor`, `direction_sampling`, `reexpand`, `reexpand_carrier`, `reexpand_threshold`, `per_surface`, `jacobian`, `window` | beamlet-frame constants of this model only. |
 | `gbd` | `chunk_beamlets` | work-chunk size — see item 5. |
 | `gbd`, `fga` | `mem_budget_mb` | DEFAULT CLASH — see item 5. |

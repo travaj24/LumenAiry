@@ -1,6 +1,6 @@
 # WP-B13 FOLLOW-UPS -- closing D1, D2, D3, D4 and D7, and measuring D5 and D6
 
-Branch `fix/wp-b13-followups`, worktree `C:\tmp\lum_pool2`, base `b631ce79` (`wave5/audit-leftovers`,
+Branch `fix/wp-b13-followups`, worktree `<scratch>\lum_pool2`, base `b631ce79` (`wave5/audit-leftovers`,
 which already carries WP-B13 and its verification).  The input is
 `docs/audits/AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11/fixes/VERIFY_WP-B13.md` section 7 ("Defects")
 and its "Requested changes outside my ownership".
@@ -679,7 +679,7 @@ The independent verification of this package
 (`VERIFY_WP-B13_FOLLOWUPS.md`, commit `fd615da5` on `verify/wp-b13-followups`) returned **SHIP**
 and raised nine defects, of which it owns none: section 8 lists them as "requested changes outside
 my ownership".  This addendum closes all nine.  Branch `fix/wp-b13-followups-2`, worktree
-`C:\tmp\lum_pool3`, base `fd615da5`.
+`<scratch>\lum_pool3`, base `fd615da5`.
 
 **One library change (VD2), one test restatement (VD7/VD8), one new decision test (VD3) and six
 documentation corrections.**  Two builds throughout -- **Windows python 3.14.6 / numpy 2.4.4 /

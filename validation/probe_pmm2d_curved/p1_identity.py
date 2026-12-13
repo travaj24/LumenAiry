@@ -2,8 +2,8 @@
 the identity map reproduce the shipped piecewise-constant kron masses.
 
 Run (BLAS pinned on the command line):
-  cd /c/tmp/lum_curved && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
-    MKL_NUM_THREADS=1 PYTHONPATH=C:/tmp/lum_curved \
+  cd <scratch>/lum_curved && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+    MKL_NUM_THREADS=1 PYTHONPATH=<scratch>/lum_curved \
     python validation/probe_pmm2d_curved/p1_identity.py
 
 Arms (same build, same process):

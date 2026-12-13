@@ -1,7 +1,7 @@
 """VERIFY-WP-C3 -- the mutation harness for ``tests/unit/test_c3_collins_default.py``.
 
 INDEPENDENT of the branch's own ``vh3_mutate.py``: this one drives a SEPARATE
-tree (``C:/tmp/vc3_mutE``) whose ``lumenairy/propagators/carrier.py`` is
+tree (``<scratch>/vc3_mutE``) whose ``lumenairy/propagators/carrier.py`` is
 restored from a pristine copy before every arm, so no arm can see another's
 edit.  Each arm is an EXACT string substitution (no regex), asserted to have
 fired the expected number of times -- a mutation that did not apply would
@@ -18,7 +18,7 @@ import shutil
 import subprocess
 import sys
 
-TREE = os.environ.get('MUT_TREE', r'C:/tmp/vc3_mutE')
+TREE = os.environ.get('MUT_TREE', r'<scratch>/vc3_mutE')
 SRC = os.path.join(TREE, 'lumenairy', 'propagators', 'carrier.py')
 PRISTINE = os.path.join(TREE, 'carrier.py.pristine')
 TESTFILE = 'tests/unit/test_c3_collins_default.py'

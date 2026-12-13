@@ -38,14 +38,14 @@ sh score_nearbar.sh win V_alt W VX_alt        # the near-bar planes, scored
 sh run_fbsweep.sh   win VD V V_alt HN W W_alt
 sh run_controls.sh  win
 python v3floor.py oraclefloor_win.json Q:5680 W:4900 VX:900
-python v3bitid.py C:/tmp/lum_vmb3_pre C:/tmp/lum_vmb3_post bitid_win.json
-MUT_TREE=C:/tmp/lum_vmb3_mut python v3mutate.py mutation_round3gate_win.json
+python v3bitid.py <scratch>/lum_vmb3_pre <scratch>/lum_vmb3_post bitid_win.json
+MUT_TREE=<scratch>/lum_vmb3_mut python v3mutate.py mutation_round3gate_win.json
 python v3tables.py joined_win.json 'ladder_*_win.json' 'nearbar_*_win.json' \
                    'fbsweep_*_win.json'
 ```
 
 The two archives are `git archive dcaa21f0` and `git archive bf0b358b`
-extracted into `C:/tmp/lum_vmb3_pre` and `C:/tmp/lum_vmb3_post` with this
+extracted into `<scratch>/lum_vmb3_pre` and `<scratch>/lum_vmb3_post` with this
 directory copied in; the mutation tree is a third export.  They are EXPORTS
 and not worktrees on purpose: a worktree's `.git` is a Windows gitdir pointer
 a WSL git cannot resolve, and the mutation driver restores by COPY from a

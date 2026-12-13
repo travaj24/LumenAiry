@@ -319,7 +319,7 @@
    "separable_MB": 113.377712
   }
  ],
- "tree": "/mnt/c/tmp/vhyg2_arch/branch",
+ "tree": "<scratch>/vhyg2_arch/branch",
  "worst_margin_shape": {
   "M": 1024,
   "N": 1024,

@@ -1,7 +1,7 @@
 <!-- lumenairy-history-doc
 module: lumenairy/elements/lenses_maslov.py
-ast_sha256: 8efe280648ce98c0adfdee2f632f5fbac595f10d0a8e355d6eb32e202e53b548
-token_sha256: a3dac21086e9b5cf0cc382a001946434e16299cf8af411fdcb715736bc255ea3
+ast_sha256: 2b40ce28650d56eb6d2b35fe5b28939e756dadb892c52c06e7c703c1e16ff993
+token_sha256: 8aaeb58d078df8e8f13cfad81bf06fe9e9e83d7362adff4cd1a859ef5bd86801
 pre_relocation_lines: 4484
 recorded_by: WP-A17 SWEEP-4 (audit AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11, finding P2-4 / sec. 14 V6)
 checker: tests/unit/test_audit2609_a17_history_relocation.py
@@ -17,6 +17,15 @@ re_recorded: 2026-09-14 -- WP-B11c: _fit_normaliser and _multi_indices_total_deg
 re_recorded: 2026-09-15 -- 5.47.0 CI hardening: the input-NA sizing arithmetic extracted into _measured_input_na (one implementation) so the chart-sizing gate compares the driver's own float
 re_recorded: 2026-09-15 -- merge of verify/wp-b11c into wave5/audit-leftovers: the WP-B11c moves and the Wave-5 item D digest-scheme change land in one tree (both sides' re_recorded lines kept)
 re_recorded: 2026-09-20 -- WP-C2 round 2 (VERIFY-WP-C2 D4): this module's exported internally-tracing entry point(s) take the tracer's own sphere_normal= / renormalize= keywords (default None, which stamps nothing) and forward them verbatim to the trace call, so the pre-WP-C2 arithmetic is one keyword away; 742/742 arrays byte-identical archive to archive on both builds
+re_recorded: 2026-12-05 -- refactor 1a: numerics fingerprint instrumentation (records_numerics decorator on public entry points, guard/substitution/resolution notes, FFT backend counters)
+re_recorded: 2026-12-05 -- normalize_output default 'power' -> 'none' on apply_real_lens_maslov and apply_real_lens_maslov_vector (conventions audit item 9): no power rescaling unless requested
+re_recorded: 2026-12-05 -- record the applied normalize_output, the unscaled power ratio and the scale on every call (scalar incl. the roi= fallback, and the vector wrapper)
+re_recorded: 2026-12-06 -- passivity guard on_power_gain (default 'error'): refuse an unscaled output power above 1 + 1e-2 of the input; vector wrapper judges the pair
+re_recorded: 2026-12-06 -- numba kernels take cache= from _numba_cache.kernel_cache(): no on-disk cache when no machine-local folder is usable, never the source tree
+re_recorded: 2026-12-06 -- merge of refactor/option-c 848d87f8 (numba cache) into refactor/s1-maslov-norm (normalisation records + passivity guard): both sides' re_recorded lines kept
+re_recorded: 2026-12-06 -- aperture-spill guard on_aperture_spill (refuse > 1 % of the input power outside the clear aperture, warn > 0.01 %, always recorded); fold_split records the composite power ratio; refused calls record what happened
+re_recorded: 2026-12-06 -- Maslov applies the element's entrance clear aperture (power-area-weighted mask on the field the integral samples, removed fraction recorded, entrance_aperture='ignore' for the old behaviour); stops the mask cannot represent keep the spill guard (refuse above 5e-5, measured)
+re_recorded: 2026-12-06 -- decentred entrance stop refused outright (the shared ray trace clips semi-diameters about the axis, so it cannot be applied); later-surface stops judged about their own centre and the axis; spill-guard advice corrected
 -->
 
 # Version history -- `lumenairy/elements/lenses_maslov.py`

@@ -89,7 +89,7 @@ _H_FFT_CACHE_HITS = 0
 # v5.33.2 BYTE CAPS (audit AUDIT_TRACED_MEMORY_2026_08_09 row 7).  The count
 # cap above was the ONLY bound, and one entry is ``L^2`` complex128 with
 # ``L = next_fast_len(N_in + N_out - 1)`` -- i.e. it scales with the CALLER's
-# grid, not with anything this module controls.  MEASURED at design 121's
+# grid, not with anything this module controls.  MEASURED at design willow's
 # shipped readout shapes: ``N_fine`` 8192 / ``N_out`` 1024 -> ``L`` = 9216 ->
 # **1.359 GB per entry, 21.7 GB across the 16**; at ``window_factor`` 7 the
 # same geometry gives ``L`` = 17424 -> 4.858 GB per entry and **77.7 GB**.
@@ -187,8 +187,10 @@ def _fft_1d(a, axis=-1, inverse=False):
     """
     from . import fft_infra as _fi
     if _fi.USE_SCIPY_FFT and _fi.SCIPY_FFT_AVAILABLE:
+        _fi._note_fft('scipy_1d')
         fn = _fi._scipy_fft.ifft if inverse else _fi._scipy_fft.fft
         return fn(a, axis=axis, workers=_fi.SCIPY_FFT_WORKERS)
+    _fi._note_fft('numpy_1d')
     fn = np.fft.ifft if inverse else np.fft.fft
     return fn(a, axis=axis)
 
@@ -225,15 +227,38 @@ def _bluestein_axis_1d(A, alpha, N_out, sign, target_cdtype, axis):
                * m_signed).astype(target_cdtype, copy=False)
 
     g = np.zeros(A.shape[:-1] + (L,), dtype=target_cdtype)
-    g[..., :n_in] = A * pre
+    # perf/traced-pipeline: the three elementwise passes below run in row
+    # bands on a thread pool when the array is large (carrier._rows_map /
+    # _rows_eval).  Each band applies the same ufunc to the same operands,
+    # so the bits are those of the whole-array expression.
+    from . import carrier as _car
+    from .carrier import _rows_eval, _rows_map
+    _nr = int(A.shape[0]) if A.ndim == 2 else 0
+    _br = max(1, -(-_nr // 32)) if _nr else 0
+    if _nr and _nr * L >= int(_car.ROW_THREADS_MIN_ELEMS):
+        def _pre(r0, _g=g):
+            _g[r0:r0 + _br, :n_in] = A[r0:r0 + _br] * pre
+        _rows_map(_pre, range(0, _nr, _br))
+    else:
+        g[..., :n_in] = A * pre
     G = _fft_1d(g, axis=-1)
     del g
     # in-place: the kernel product is where a second (rest x L) array would
     # otherwise appear, and (rest x L) is the whole point of this route.
-    G *= _fft_1d(h)
+    hf = _fft_1d(h)
+    if _nr and _nr * L >= int(_car.ROW_THREADS_MIN_ELEMS):
+        def _ker(r0, _G=G, _hf=hf):
+            _G[r0:r0 + _br] *= _hf
+        _rows_map(_ker, range(0, _nr, _br))
+    else:
+        G *= hf
+    del hf
     out = _fft_1d(G, axis=-1, inverse=True)[..., :N_out]
     del G
-    out = out * post
+    if _nr:
+        out = _rows_eval(out.shape, lambda r0, r1: out[r0:r1] * post)
+    else:
+        out = out * post
     if out.dtype != target_cdtype:
         out = out.astype(target_cdtype)
     return np.moveaxis(out, -1, axis)
@@ -795,7 +820,7 @@ def _bluestein_2d(
         Two 1-D passes give the same sum with a largest array of
         ``(N_in x L)``, and they also drop the ``L^2`` chirp-kernel cache
         entry: two length-``L`` vectors (0.15 MB) replace a 1.359 GB array at
-        design 121's shipped readout shape.  MEASURED on a tapered beam:
+        design willow's shipped readout shape.  MEASURED on a tapered beam:
 
         ======================  ==========  ==========  =========  =========
         N_in / N_out (L)        2-D peak    sep. peak   rel L2     time
@@ -1251,13 +1276,26 @@ def _bluestein_centred_2d(
     const_c = target_cdtype.type(const)
 
     # Modulate input by pre-chirp and call the Bluestein primitive.
-    E_mod = E * (pre_y[:, None] * pre_x[None, :])
+    if xp is np and E.ndim == 2:
+        # perf/traced-pipeline: row bands on a thread pool, bit-identical
+        # (the outer product and the multiply are elementwise per row).
+        from .carrier import _rows_eval
+        E_mod = _rows_eval(E.shape, lambda r0, r1: (
+            E[r0:r1] * (pre_y[r0:r1, None] * pre_x[None, :])))
+    else:
+        E_mod = E * (pre_y[:, None] * pre_x[None, :])
     F_core = _bluestein_2d(
         E_mod, alpha_x, alpha_y, N_out_y, N_out_x,
         sign=sign, xp=xp, fft2=fft2, ifft2=ifft2,
         target_cdtype=target_cdtype, separable=separable, method=method,
     )
-    F = F_core * (post_y[:, None] * post_x[None, :]) * const_c
+    if xp is np and getattr(F_core, 'ndim', 0) == 2:
+        from .carrier import _rows_eval
+        F = _rows_eval(F_core.shape, lambda r0, r1: (
+            F_core[r0:r1] * (post_y[r0:r1, None] * post_x[None, :])
+            * const_c))
+    else:
+        F = F_core * (post_y[:, None] * post_x[None, :]) * const_c
     return F
 
 

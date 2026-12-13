@@ -45,7 +45,7 @@
 >
 > `PMM2DStack` (hybrid) still uses the projected machinery and remains
 > FMM-floored for patterned cells under conical — use `PMM2DStackPure` for a
-> no-floor 2-D answer.  The exp12 out-of-plane cut is UNBLOCKED for the
+> no-floor 2-D answer.  The study14 out-of-plane cut is UNBLOCKED for the
 > in-plane LC devices.
 
 **Severity: correctness (silent wrong numbers).** The native conical (out-of-plane, `phi != 0`) 1-D
@@ -55,11 +55,11 @@ anisotropic (tensor) layers**. It is exact for *uniform* anisotropic slabs (the 
 v5.20.0 case) but wrong for a *patterned* tensor grating (an anisotropic ridge + groove), even at
 **normal incidence** where the conical solve must reduce identically to the classical mount.
 
-Found by the exp12 consumer (oblique-angle study of the exp10/exp11 LC-QWP out-couplers): the
+Found by the study14 consumer (oblique-angle study of the study95/study62 LC-QWP out-couplers): the
 patterned layer is the switchable **LC** slot, so the bug corrupts exactly the device physics.
 
 All file:line anchors relative to
-`<workspace>\Python_Test_Scripts\Free_Space_Optics\Lumenairy\lumenairy\`.
+`<repo>\lumenairy\`.
 
 ---
 
@@ -74,12 +74,12 @@ mount, so `PMMStack.set_source(theta=0, phi=90).solve()` MUST equal
   ~3.5 deg reflection-**retardance** offset that is **resolution-independent** (does not shrink as
   `degree`/`far_field_orders` rise), i.e. **systematic, not a convergence gap**.
 
-The classical patterned-tensor path is the validated production path (exp10/exp11) and is converged;
+The classical patterned-tensor path is the validated production path (study95/study62) and is converged;
 the conical path is the v5.20.0 addition and is the party that fails the required degenerate-limit
 reduction. Therefore the **conical patterned-tensor build is wrong**.
 
 **Amplification:** the per-layer retardance error is small, but a multilayer, high-index, deep-null
-device compounds it. On the exp11 pillar out-coupler (`355/165/120/H370/t75`, coarse config) the
+device compounds it. On the study62 pillar out-coupler (`355/165/120/H370/t75`, coarse config) the
 normal-incidence conical solve returns peak **84.2%** / null **82.2%** (ext ~1:1) versus the correct
 classical **75.6%** / **1.47%** (ext 51:1) — the switch is destroyed. The extinction is a ratio at a
 deep null (retardance ~180 deg), which is exquisitely sensitive to a few-degree retardance error.
@@ -165,12 +165,12 @@ points at the complex off-diagonal factorization rather than the real diagonal.
 
 Any conical (`phi != 0`) solve whose cell contains a **patterned** `(3,3)` tensor is affected:
 - `pmm_jones_1d_conical_tensor` (single patterned tensor layer);
-- `PMMStack._solve_conical` for stacks with any patterned tensor layer (the exp10/exp11 LC out-couplers, and any liquid-crystal / magneto-optic / stress-birefringent grating);
+- `PMMStack._solve_conical` for stacks with any patterned tensor layer (the study95/study62 LC out-couplers, and any liquid-crystal / magneto-optic / stress-birefringent grating);
 - by the shared `_tensor_layer_modes`, **`PMM2DStack` is likely affected too** for patterned tensors under conical — needs the same reduction check (unverified here).
 
 NOT affected: scalar (isotropic) gratings under conical (`pmm_jones_1d_conical` scalar path);
 uniform/planar anisotropic layers under conical (Berreman-exact); all classical-mount (`phi=0`)
-solves. So the exp12 **in-plane** cut (classical) is correct; only the **out-of-plane** cut is blocked.
+solves. So the study14 **in-plane** cut (classical) is correct; only the **out-of-plane** cut is blocked.
 
 Note the failure is silent — there is no energy violation to trip on (retardance errors conserve
 power), and the v5.20.0 test suite validates only the *uniform* tensor and *scalar* grating conical
@@ -205,7 +205,7 @@ rule (`test_v5_14_0_pmm2d_oop.py:114-129`).
 
 ---
 
-## 6. Status for the consumer (exp12)
+## 6. Status for the consumer (study14)
 
 - **In-plane angular-tolerance cut:** unblocked (classical PMM, validated).
 - **Out-of-plane cut:** blocked until this is fixed. RCWA is not a fallback here (does not converge

@@ -1,12 +1,12 @@
-C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pytest_benchmark\logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
+<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pytest_benchmark\logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
   warner(PytestBenchmarkWarning(text))
-C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pytest_benchmark\logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
+<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pytest_benchmark\logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
   warner(PytestBenchmarkWarning(text))
-C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pytest_benchmark\logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
+<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pytest_benchmark\logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
   warner(PytestBenchmarkWarning(text))
-C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pytest_benchmark\logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
+<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pytest_benchmark\logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
   warner(PytestBenchmarkWarning(text))
-C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pytest_benchmark\logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
+<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pytest_benchmark\logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
   warner(PytestBenchmarkWarning(text))
 bringing up nodes...
 bringing up nodes...
@@ -14,7 +14,7 @@ bringing up nodes...
 .F...F...F..FF.x.FFFF.....                                               [100%]
 ================================== FAILURES ===================================
 ____________ test_e1_3_both_gauge_constants_are_pinned_under_a_map ____________
-[gw3] win32 -- Python 3.14.6 C:\Users\Tesla\AppData\Local\Programs\Python\Python314\python.exe
+[gw3] win32 -- Python 3.14.6 <home>\AppData\Local\Programs\Python\Python314\python.exe
 
     def test_e1_3_both_gauge_constants_are_pinned_under_a_map():
         """``_OOP_ROT_SIGN`` and ``_OOP_H_GAUGE`` are MAP-INDEPENDENT: at their
@@ -39,7 +39,7 @@ E        +  where 0.0006992122538486048 = max((0.00022617122687514785, 0.0006992
 
 tests\unit\test_pmm2d_staggered_curved_e1.py:377: AssertionError
 _________ test_e1_3_oop_slab_under_a_sheared_map_is_the_berreman_slab _________
-[gw1] win32 -- Python 3.14.6 C:\Users\Tesla\AppData\Local\Programs\Python\Python314\python.exe
+[gw1] win32 -- Python 3.14.6 <home>\AppData\Local\Programs\Python\Python314\python.exe
 
     def test_e1_3_oop_slab_under_a_sheared_map_is_the_berreman_slab():
         """The sheared bilinear map (non-diagonal J) is EXACT for a uniform slab
@@ -57,7 +57,7 @@ E        +  where 0.0006998435918706356 = max((0.00022630738311994053, 0.0006998
 
 tests\unit\test_pmm2d_staggered_curved_e1.py:356: AssertionError
 ______ test_e1_3m_oop_eps_with_mu_matches_the_eps_mu_oracle[gyro-shear] _______
-[gw3] win32 -- Python 3.14.6 C:\Users\Tesla\AppData\Local\Programs\Python\Python314\python.exe
+[gw3] win32 -- Python 3.14.6 <home>\AppData\Local\Programs\Python\Python314\python.exe
 
 mu = 'gyro', cmap = 'shear'
 
@@ -87,7 +87,7 @@ E            +  where 0.0006116705514025895 = max((8.75492208159967e-05, 0.00052
 
 tests\unit\test_pmm2d_staggered_curved_e1.py:503: AssertionError
 _____________ test_e1_5_oop_pillar_lands_on_its_converged_answer ______________
-[gw0] win32 -- Python 3.14.6 C:\Users\Tesla\AppData\Local\Programs\Python\Python314\python.exe
+[gw0] win32 -- Python 3.14.6 <home>\AppData\Local\Programs\Python\Python314\python.exe
 
     def test_e1_5_oop_pillar_lands_on_its_converged_answer():
         """The OOP30 disk (director tilted 30 deg out of the plane), c5 M = 4
@@ -111,7 +111,7 @@ E        +          and   array([3.51624432e-02, 1.36375385e-03, 1.09674304e-03,
 
 tests\unit\test_pmm2d_staggered_curved_e1.py:578: AssertionError
 ___________ test_e1_6_slanted_uniform_slab_under_a_map_is_the_slab ____________
-[gw0] win32 -- Python 3.14.6 C:\Users\Tesla\AppData\Local\Programs\Python\Python314\python.exe
+[gw0] win32 -- Python 3.14.6 <home>\AppData\Local\Programs\Python\Python314\python.exe
 
     def test_e1_6_slanted_uniform_slab_under_a_map_is_the_slab():
         """A SLANTED uniform slab is the slab (a shear of a homogeneous medium is
@@ -132,7 +132,7 @@ E        +  where 0.0040249957365374655 = max((0.0012590960052502667, 0.00402499
 
 tests\unit\test_pmm2d_staggered_curved_e1.py:621: AssertionError
 _____________ test_e1_4_oop_film_under_the_circle_map_is_spectral _____________
-[gw1] win32 -- Python 3.14.6 C:\Users\Tesla\AppData\Local\Programs\Python\Python314\python.exe
+[gw1] win32 -- Python 3.14.6 <home>\AppData\Local\Programs\Python\Python314\python.exe
 
     def test_e1_4_oop_film_under_the_circle_map_is_spectral():
         """The four singular vertices of the circle map and the 4 q^2 generator
@@ -153,7 +153,7 @@ E        +  where 0.002121948712704171 = max((0.0006448317071670248, 0.002121948
 
 tests\unit\test_pmm2d_staggered_curved_e1.py:560: AssertionError
 ______________ test_e1_3_chi33_is_seen_only_off_normal_incidence ______________
-[gw2] win32 -- Python 3.14.6 C:\Users\Tesla\AppData\Local\Programs\Python\Python314\python.exe
+[gw2] win32 -- Python 3.14.6 <home>\AppData\Local\Programs\Python\Python314\python.exe
 
 monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000018915A6E520>
 
@@ -182,7 +182,7 @@ E        +  where 0.0007081473381138963 = max((0.0002233824626626385, 0.00070814
 
 tests\unit\test_pmm2d_staggered_curved_e1.py:445: AssertionError
 _____ test_e1_3_oop_slab_under_a_stretch_converges_like_the_inplane_film ______
-[gw2] win32 -- Python 3.14.6 C:\Users\Tesla\AppData\Local\Programs\Python\Python314\python.exe
+[gw2] win32 -- Python 3.14.6 <home>\AppData\Local\Programs\Python\Python314\python.exe
 
     def test_e1_3_oop_slab_under_a_stretch_converges_like_the_inplane_film():
         """Under a separable sine stretch (a = 0.15 p, 2 x 2 cells; local stretch
@@ -204,7 +204,7 @@ E        +  where 0.013142381968144901 = max((0.0022946603205526994, 0.009172786
 
 tests\unit\test_pmm2d_staggered_curved_e1.py:461: AssertionError
 ___________ test_e1_6_slanted_circle_lands_on_its_converged_answer ____________
-[gw3] win32 -- Python 3.14.6 C:\Users\Tesla\AppData\Local\Programs\Python\Python314\python.exe
+[gw3] win32 -- Python 3.14.6 <home>\AppData\Local\Programs\Python\Python314\python.exe
 
     def test_e1_6_slanted_circle_lands_on_its_converged_answer():
         """A slanted circular pillar (eps 4, r 0.36, public slant (0.2, 0)): the

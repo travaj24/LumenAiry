@@ -8,8 +8,8 @@ measured, so the constructions are the shipped tests' verbatim).
 
 Run in BOTH trees, on Windows AND WSL:
 
-  PRE : LUM_TREE=C:/tmp/vcurved_e2_pre PYTHONPATH=C:/tmp/vcurved_e2_pre python v1_bytes.py
-  POST: PYTHONPATH=C:/tmp/lum_vcurved_e2 python v1_bytes.py
+  PRE : LUM_TREE=<scratch>/vcurved_e2_pre PYTHONPATH=<scratch>/vcurved_e2_pre python v1_bytes.py
+  POST: PYTHONPATH=<scratch>/lum_vcurved_e2 python v1_bytes.py
 
 Output: v1_bytes_<tree>_<build>.json (sections: ``sha`` = byte fixtures,
 ``declared`` = fixtures the fold-in is DOCUMENTED to move (rotated Ellipse,

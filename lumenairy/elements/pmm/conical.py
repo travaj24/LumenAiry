@@ -12,9 +12,9 @@ eigenmode + generalized S-matrix + Jones machinery the 2-D hybrid uses
 (``twod._layer_modes_projected`` etc.).  It is the 2-D conical build with the
 y-order sweep collapsed to a single scalar.
 
-Scope: ISOTROPIC scalar ridge/groove (:func:`pmm_jones_1d_conical`, the exp12
+Scope: ISOTROPIC scalar ridge/groove (:func:`pmm_jones_1d_conical`, the study14
 metal / dielectric grating case) AND the full-tensor (LC) conical layer
-(:func:`pmm_jones_1d_conical_tensor`, Path B phase 2 -- the exp10/exp11 director
+(:func:`pmm_jones_1d_conical_tensor`, Path B phase 2 -- the study95/study62 director
 path).  The tensor entry routes the y-uniform (3, 3) profile -- including the
 out-of-plane ``xz/yz`` director coupling -- through the SAME 2-D tensor
 machinery (:func:`~lumenairy.elements.pmm.twod_jones._tensor_layer_modes`) with

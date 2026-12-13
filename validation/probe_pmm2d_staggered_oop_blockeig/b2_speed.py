@@ -7,7 +7,7 @@ docs/audits/EXPERIMENT_PMM2D_OOP_BLOCK_EIG_2026_08_17.md S5 uses, so the
 ratios here are comparable with the hybrid's 1.61-2.35x.
 
 Run:
-  cd /c/tmp/lum_oopfast && PYTHONPATH=/c/tmp/lum_oopfast OMP_NUM_THREADS=1 \\
+  cd <scratch>/lum_oopfast && PYTHONPATH=<scratch>/lum_oopfast OMP_NUM_THREADS=1 \\
     OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \\
     python validation/probe_pmm2d_staggered_oop_blockeig/b2_speed.py
 """

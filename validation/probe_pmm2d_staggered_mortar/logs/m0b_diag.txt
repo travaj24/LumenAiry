@@ -1,4 +1,4 @@
-lumenairy: c:\tmp\lum_mortarp\lumenairy\__init__.py
+lumenairy: <scratch>\lum_mortarp\lumenairy\__init__.py
 
 (a) single-layer h-refinement control (shipped engine only), th=0.20
   M=4  N2 vs N4(refined) rel dR 3.594e-01 dT 6.131e-01   sumR N2 0.300360 N4 0.338079

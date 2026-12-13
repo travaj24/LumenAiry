@@ -8,7 +8,7 @@ Trigger: the release CI matrix for that commit was RED. Twenty distinct tests
 of the sliver family failed, on different pythons for different tests, and
 every one of them failed on the same shape of claim.
 
-Branch: `fix/pmmstack-sliver-guard-round4`, worktree `C:/tmp/lum_sliver4`.
+Branch: `fix/pmmstack-sliver-guard-round4`, worktree `<scratch>/lum_sliver4`.
 Probes and per-arm JSON: `validation/probe_fix_sliver_round4/`.
 
 ---
@@ -62,7 +62,7 @@ own answer change for a wall displacement of exactly the sliver's size.
 
 ## S2. The evidence: what the 5.45.0 CI matrix measured
 
-Sixteen shards (python 3.10-3.13 x four shards), logs in `C:/tmp/ci_5450/`.
+Sixteen shards (python 3.10-3.13 x four shards), logs in `<scratch>/ci_5450/`.
 Twenty distinct sliver-family tests failed. They divide into three classes,
 and all three are the same defect.
 
@@ -1130,7 +1130,7 @@ checks the round-4 entry.
 
 ### S11.4 `ruff`
 
-`wsl -e bash -lc 'cd /mnt/c/tmp/lum_sliver4 && ~/lumvenv/bin/ruff check
+`wsl -e bash -lc 'cd <scratch>/lum_sliver4 && ~/lumvenv/bin/ruff check
 lumenairy/ tests/ validation/probe_fix_sliver_round4/'` -> **All checks
 passed!**  (Seven import-ordering findings in the new probe files were fixed
 with `--fix`; `lumenairy/` and `tests/` were clean throughout.)

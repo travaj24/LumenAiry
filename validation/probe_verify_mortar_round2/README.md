@@ -16,8 +16,8 @@ PYTHONPATH=$PWD OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
 WSL:
 
 ```
-wsl.exe -e bash -lc "cd /mnt/c/tmp/lum_vmortar2 && \
-  PYTHONPATH=/mnt/c/tmp/lum_vmortar2 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+wsl.exe -e bash -lc "cd <scratch>/lum_vmortar2 && \
+  PYTHONPATH=<scratch>/lum_vmortar2 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
   V5_TAG=wsl ~/lumvenv/bin/python validation/probe_verify_mortar_round2/v5_d3.py"
 ```
 
@@ -36,8 +36,8 @@ wsl.exe -e bash -lc "cd /mnt/c/tmp/lum_vmortar2 && \
 ## The `without` arm
 
 ```
-git worktree add --detach C:/tmp/lum_prem2 24651c8
-V1_TAG=pre PYTHONPATH=/c/tmp/lum_prem2 V1_EXPECT_ROOT=/c/tmp/lum_prem2 \
+git worktree add --detach <scratch>/lum_prem2 24651c8
+V1_TAG=pre PYTHONPATH=<scratch>/lum_prem2 V1_EXPECT_ROOT=<scratch>/lum_prem2 \
   python <this dir>/v1_bitid.py
 python <this dir>/v1_compare.py with pre
 ```

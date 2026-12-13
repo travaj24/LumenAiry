@@ -26,7 +26,7 @@ question the tables answer is whether the engines' extrapolated limits agree
 within their COMBINED uncertainties, per order.
 
 Run (each fixture separately; both are long):
-  cd /c/tmp/lum_oopfast && PYTHONPATH=/c/tmp/lum_oopfast OMP_NUM_THREADS=1 \\
+  cd <scratch>/lum_oopfast && PYTHONPATH=<scratch>/lum_oopfast OMP_NUM_THREADS=1 \\
     OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \\
     python validation/probe_pmm2d_staggered_oop_reference/t1_ladders.py corner
 """

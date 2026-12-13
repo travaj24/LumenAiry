@@ -27,6 +27,10 @@ import sys
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 _HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.normpath(os.path.join(_HERE, '..')))
+# ...and the tree root in front of it, so the lumenairy.ui imports below (they
+# run BEFORE _harness, which would insert it) get THIS tree's library and
+# never an installed one.
+sys.path.insert(0, os.path.normpath(os.path.join(_HERE, '..', '..')))
 
 # Stub pyvistaqt with a minimal QtInteractor before importing
 # lumenairy.ui.layout_3d -- otherwise that module imports the real
@@ -77,6 +81,15 @@ from _harness import Harness  # noqa: E402
 
 _app = QApplication.instance() or QApplication([])
 
+# MainWindow schedules a "What's New" QMessageBox.about 400 ms after it is
+# built whenever this user's QSettings 'last_seen_version' differs from the
+# library's __version__.  Offscreen nobody can close that modal, so the
+# first processEvents() below would block forever (the check was seen
+# hanging until its 600 s timeout once it ran THIS tree, whose version the
+# user's settings had not seen).  The modal is not what this check is
+# about: skip it, and leave the user's settings alone.
+MainWindow._maybe_show_whats_new_on_startup = lambda self: None
+
 # Disable any persisted workspace state so we always start from
 # the freshly-built default layout.
 _s = QSettings('lumenairy', 'OpticalDesigner')
@@ -87,15 +100,14 @@ _s.remove('workspaces/data')
 _m3.PYVISTAQT_AVAILABLE = False
 
 
-def _tx71_path():
-    candidates = [
-        r'<workspace>\Python_Test_Scripts\Free_Space_Optics'
-        r'\Reverse_Symmetric_ASM\tx4designstudy71\tx4designstudy71.zmx',
-    ]
-    for c in candidates:
-        if os.path.exists(c):
-            return c
-    return None
+def _tx_cedar_path():
+    # The local design data: LUMENAIRY_PRIVATE_DESIGNS (see
+    # tests/support/design_data.py); absent -> the check is skipped.
+    # _harness has put the tree root on sys.path.
+    from tests.support.design_data import design_data_path
+    c = design_data_path('designs', 'cedar',
+                         'cedar.zmx')
+    return c if os.path.exists(c) else None
 
 
 def main():
@@ -171,18 +183,18 @@ def main():
             h_min < 80,
             detail=f'h_min={h_min}')
 
-    H.section('tx71 trace + dock construction')
-    zmx = _tx71_path()
+    H.section('tx_cedar trace + dock construction')
+    zmx = _tx_cedar_path()
     if zmx is None:
-        # No tx71 prescription available; skip the integration tests.
-        H.check('tx71 prescription found', True,
+        # No tx_cedar prescription available; skip the integration tests.
+        H.check('tx_cedar prescription found', True,
                 detail='skipped: no .zmx file at known path')
     else:
         pr = load_zemax_zmx(zmx)
         sm2 = SystemModel()
         sm2.load_prescription(pr)
         result = sm2.run_trace(num_rings=1, rays_per_ring=1)
-        H.check('tx71 run_trace returns a TraceResult',
+        H.check('tx_cedar run_trace returns a TraceResult',
                 result is not None)
         if result is not None:
             # World positions of the chief ray at each post-fold lens
@@ -204,7 +216,7 @@ def main():
                 if 'SpatialFilter' in label and 'S1' in label:
                     target_y = float(origin[1])
                     H.check(
-                        f'tx71: chief ray at {label} lands at '
+                        f'tx_cedar: chief ray at {label} lands at '
                         f'lens y vertex',
                         abs(world[1] - target_y) < 0.1,
                         detail=f'world={world[1]:.4f} '

@@ -3,7 +3,7 @@
 Date: 2026-09-20.  Chain: `feat/c4-mft-direct-default` (`57f71923`) ->
 `verify/c4-mft-direct` (`bedcabe8`, `VERIFY_WP-C4.md`) ->
 `feat/c4-mft-direct-round2` (tip `ea83d5c4`, 9 commits).  Worktree
-`C:/tmp/lum_vc4b`, branch `verify/c4-mft-direct-round2`.
+`<scratch>/lum_vc4b`, branch `verify/c4-mft-direct-round2`.
 
 Both builds for every measurement: **Windows py3.14** (numpy 2.4.4, scipy
 1.17.1) and **WSL py3.12** (numpy 2.4.6 on scipy-openblas, scipy 1.17.1), with
@@ -13,7 +13,7 @@ forced in every timing probe (the three thread variables do not reach scipy's
 pocketfft), and every probe pinned to ONE tree by `PYTHONPATH` with
 `lumenairy.__file__` asserted under it and printed.  PRE trees are this
 round's own `git archive 49ddf4bd` (pre-C4) and `git archive bedcabe8`
-(pre-round-2), extracted to `C:/tmp/vc4b_trees/`.
+(pre-round-2), extracted to `<scratch>/vc4b_trees/`.
 
 Probes and JSON: `validation/probe_verify_c4_round2/`.  Decision tests:
 `tests/unit/test_verify_c4_round2.py` (17 ids).  The harness

@@ -2,13 +2,13 @@
 
 Date: 2026-10-03.  Status: BUILT + gated, not pushed.
 Builder: Claude Opus 5.5 (model ID `claude-opus-5-5`).
-Mount: worktree `C:/tmp/lum_curved_e1`, branch
+Mount: worktree `<scratch>/lum_curved_e1`, branch
 `feat/pmm2d-curved-e1-oop-slant`, built on `eae470d9` (Phase D); Windows 11
-(tesla-ryzen), CPython 3.14.6, numpy 2.4.4, scipy 1.17.1,
+(box-a), CPython 3.14.6, numpy 2.4.4, scipy 1.17.1,
 `OMP_NUM_THREADS = OPENBLAS_NUM_THREADS = MKL_NUM_THREADS = 1` on the command
 line, `lumenairy.__file__` asserted under the tree being measured in every
 probe (`build_e1/_common.py`).  PRE tree for byte identity: `git archive
-eae470d9` extracted to `C:/tmp/curved_pre_e1/`.  The box was shared with four
+eae470d9` extracted to `<scratch>/curved_pre_e1/`.  The box was shared with four
 sibling agents for the whole build, so every WALL TIME below is an upper
 bound; no accuracy number depends on the load.
 Plan: `docs/audits/PLAN_PMM2D_CURVED_CELLS_2026_09_26.md` section 4.5
@@ -793,11 +793,11 @@ tests of those limits were turned into positive assertions (section 2).
 ## 8. Reproduction and test tails
 
 ```
-cd /c/tmp/lum_curved_e1/validation/probe_pmm2d_curved/build_e1
-export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONPATH=C:/tmp/lum_curved_e1
-# E1-1 (PRE tree = git archive eae470d9 in C:/tmp/curved_pre_e1)
-(cd /c/tmp/curved_pre_e1 && PYTHONPATH=C:/tmp/curved_pre_e1 python C:/tmp/lum_curved_e1/validation/probe_pmm2d_curved/build_e1/e1_bytes.py C:/tmp/curved_pre_e1 pre)
-python e1_bytes.py C:/tmp/lum_curved_e1 post idmap ; python e1_compare.py
+cd <scratch>/lum_curved_e1/validation/probe_pmm2d_curved/build_e1
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONPATH=<scratch>/lum_curved_e1
+# E1-1 (PRE tree = git archive eae470d9 in <scratch>/curved_pre_e1)
+(cd <scratch>/curved_pre_e1 && PYTHONPATH=<scratch>/curved_pre_e1 python <scratch>/lum_curved_e1/validation/probe_pmm2d_curved/build_e1/e1_bytes.py <scratch>/curved_pre_e1 pre)
+python e1_bytes.py <scratch>/lum_curved_e1 post idmap ; python e1_compare.py
 python runjobs.py jobs_e3.txt 5 ; python runjobs.py jobs_e3bc.txt 6 ; python runjobs.py jobs_e3d.txt 6   # E1-2 / E1-3 / E1-4 / E1-6 slab / arms
 python e3m_mu.py oracle ; python runjobs.py jobs_e3m.txt 6                                             # E1-3m
 python runjobs.py jobs_e5A.txt 4 ; python runjobs.py jobs_e6B.txt 4 ; python runjobs.py jobs_e6x.txt 1   # E1-5 / E1-6
@@ -805,7 +805,7 @@ python runjobs.py jobs_e8C.txt 5 ; python runjobs.py jobs_e7.txt 6              
 python e5_pillar.py summary ; python e6_slant.py summary ; python e7_onsager.py summary
 python runjobs.py jobs_e9.txt 5 ; python e9_mutations.py summary                                      # E1-9 / E1-10
 python e_unit_readings.py
-cd /c/tmp/lum_curved_e1 && python -m pytest tests/unit/test_pmm2d_staggered_curved_e1.py --capture=sys -p no:randomly
+cd <scratch>/lum_curved_e1 && python -m pytest tests/unit/test_pmm2d_staggered_curved_e1.py --capture=sys -p no:randomly
 ```
 
 Test tails, both builds:
@@ -830,7 +830,7 @@ Test tails, both builds:
   Doc identifiers, history lint / relocation / fingerprint tool and the
   dispatcher doc consistency re-run after this document: `781 passed`.
 * WSL Ubuntu (CPython 3.12.3, numpy 2.4.6, scipy 1.17.1, BLAS pinned,
-  `lumenairy` from `/mnt/c/tmp/lum_curved_e1`): curved E1, D, A, the Phase C
+  `lumenairy` from `<scratch>/lum_curved_e1`): curved E1, D, A, the Phase C
   verifier's file, OOP, slant, magnetic and the `__all__` walker:
   `201 passed, 2 xfailed in 195.79s` (`suite_wsl.txt`).
 * `python -m mypy` (the configured strict list): `Success: no issues found

@@ -415,7 +415,11 @@ class TestA20FoldedLibraryBackfill:
         zmx = _REPO / ('docs/audits/AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11'
                        '/repro/IO-OPTIMIZE/cb_mirror.zmx')
         assert zmx.is_file(), zmx
-        rx = load_zemax_zmx(str(zmx))
+        # s1-apertures step 1: the file's COORDBRK (decenter 1.5 / -2.5 mm,
+        # tilts 45 / 10 / 90 deg) puts the mirror's vertex off the flat
+        # axis, which is now refused; this test is about the lens-only
+        # shape, so it states the centred import explicitly.
+        rx = load_zemax_zmx(str(zmx), ignore_lens_decenter_tilt=True)
         assert len(rx['elements']) != len(rx['surfaces'])
         assert any(e.get('element_type') == 'mirror' for e in rx['elements'])
         assert all('is_mirror' not in s for s in rx['surfaces'])

@@ -22,7 +22,7 @@ import numpy as np
 
 import lumenairy
 
-_ROOT = os.path.abspath("C:/tmp/lum_aniso")
+_ROOT = os.path.abspath("<scratch>/lum_aniso")
 assert os.path.abspath(lumenairy.__file__).startswith(_ROOT), lumenairy.__file__
 
 sys.path.insert(0, os.path.join(_ROOT, "tests", "unit"))
@@ -109,7 +109,7 @@ with warnings.catch_warnings():
                                              n_orders=4)
 OUT["tripwire_M3_dev"] = abs(float(R[0].sum() + T[0].sum()) - 1.0)
 
-fn = ("C:/tmp/lum_aniso/validation/probe_verify_staggered_aniso/"
+fn = ("<scratch>/lum_aniso/validation/probe_verify_staggered_aniso/"
       f"out_v7_threads_{tag}.json")
 json.dump(OUT, open(fn, "w"), indent=1, default=float)
 print(json.dumps(OUT, indent=1, default=float))

@@ -571,8 +571,8 @@ the first four:
 
 Still missing, and each is a real gate:
 
-5. **the design-121 acceptance** (FWHM 3.450 / EE3 88.8 % / EE6 99.6 %, and the
-   8x4 Dammann fan).  Its assets are in `validation/repro_traced_carrier_122/`
+5. **the design-willow acceptance** (FWHM 3.450 / EE3 88.8 % / EE6 99.6 %, and the
+   8x4 Dammann fan).  Its assets are in `validation/repro_traced_carrier_birch/`
    and are UNTRACKED on this machine -- the same reason WP-A6 §6.1 deferred the
    whole item.  Until that runs, the flip is not defensible: it is the only
    fixture in the library where a whole DOE fan, a tilted congruence, a

@@ -16,7 +16,10 @@ _PROBE = ("import importlib.util as u; from lumenairy.backend import array as a;
 def _run(env_extra):
     env = {k: v for k, v in os.environ.items() if k != "LUMENAIRY_DISABLE_JAX"}
     env.update(env_extra)
-    out = subprocess.run([sys.executable, "-c", _PROBE], env=env,
+    # the tree under test first on the child's path (not the cwd, not an
+    # installed package)
+    from tests.support.syspath_guard import tree_child_env
+    out = subprocess.run([sys.executable, "-c", _PROBE], env=tree_child_env(env),
                          capture_output=True, stdin=subprocess.DEVNULL, text=True, check=True).stdout
     flag, installed = (int(x) for x in out.split())
     return bool(flag), bool(installed)

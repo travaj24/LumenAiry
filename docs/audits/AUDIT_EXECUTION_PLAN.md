@@ -198,7 +198,7 @@ To restore the div-conforming machine-precision benefit, cluster the near-degene
 half-space modes (gap-based) and symmetry-adapt / regularize the interface inversion in
 `_cov_layer_4n` / `_pmm_jones_oblique_core`. Verify with the perturbation-stability
 probe (patch `np.linalg.eig` +1e-8 noise → result must NOT jump) on WSL, AND keep the
-slant<1e-3 routing as a backstop. Prototypes: `C:/tmp/diag_cov_*.py`.
+slant<1e-3 routing as a backstop. Prototypes: `<scratch>/diag_cov_*.py`.
 
 ## CLEANUP ITEMS (surfaced during execution)
 - **B7 JAX-test order-dependence**: `_require_jax_x64` now RAISES when `jax_enable_x64`

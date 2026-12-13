@@ -9,8 +9,8 @@ Every probe runs in its own process with `LUMENAIRY_ROOT` (or `--root`) on
 `OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1` on the command
 line, on **Windows py3.14.6 / numpy 2.4.4 / jax 0.11.0** and **WSL py3.12.3 /
 numpy 2.4.6 / jax 0.10.2**.  PRE trees are this verification's own
-`git archive` extractions: `49ddf4bd` -> `C:/tmp/lum_vc2b_pre49`, `61ffe596`
--> `C:/tmp/lum_vc2b_pre61`, `eadc67ba` -> `C:/tmp/lum_vc2b_preead`.
+`git archive` extractions: `49ddf4bd` -> `<scratch>/lum_vc2b_pre49`, `61ffe596`
+-> `<scratch>/lum_vc2b_pre61`, `eadc67ba` -> `<scratch>/lum_vc2b_preead`.
 
 | probe | defect / claim | what it answers |
 |---|---|---|

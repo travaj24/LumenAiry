@@ -3,9 +3,9 @@
 # doc-consistency / history sweep plus the except budget, and the raytrace /
 # differential consumers, on Windows.
 set -u
-cd /c/tmp/lum_vb12 || exit 1
+cd <scratch>/lum_vb12 || exit 1
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
-export PYTHONPATH="C:/tmp/lum_vb12"
+export PYTHONPATH="<scratch>/lum_vb12"
 
 echo "=== raytrace / differential consumers ==="
 python -X faulthandler -m pytest \

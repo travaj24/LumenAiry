@@ -1,4 +1,4 @@
-lumenairy.__file__ = C:\tmp\lum_vmb3\lumenairy\__init__.py
+lumenairy.__file__ = <scratch>\lum_vmb3\lumenairy\__init__.py
 {"fixture": "VA", "z_um": 362.34688238718155, "reading": 1.0000204786100748, "reason": "no_fold", "fell_back": true, "scope": "returned_field_quadrature_only"}
 {"fixture": "VA", "z_um": 598.159932829633, "reading": 1.0000548862477787, "reason": "no_fold", "fell_back": true, "scope": "returned_field_quadrature_only"}
 {"fixture": "VA", "z_um": 833.9729832720845, "reading": 0.9999578024737675, "reason": "no_fold", "fell_back": true, "scope": "returned_field_quadrature_only"}

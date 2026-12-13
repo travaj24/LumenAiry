@@ -1,6 +1,6 @@
 {
- "root": "C:\\tmp\\lum_aniso",
- "lumenairy": "C:\\tmp\\lum_aniso\\lumenairy\\__init__.py",
+ "root": "<scratch>\\lum_aniso",
+ "lumenairy": "<scratch>\\lum_aniso\\lumenairy\\__init__.py",
  "shipped_rot": -1.0,
  "shipped_hgauge": "(-0-1j)",
  "px_um": 1.15,

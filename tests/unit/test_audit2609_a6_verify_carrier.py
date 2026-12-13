@@ -297,6 +297,11 @@ class TestVerifyC1Quadratic:
         oracle and no refusal.  Both builds agree to the last printed digit
         on every row.
         """
+        # on_field_kind='ignore' (refactor 1b field-kind guard): this
+        # ENVELOPE carries a residual -60 /m on a -50 /m carrier by
+        # construction, so as an array it is indistinguishable from a
+        # full field; the guard's own message names this case.
+        _FK = 'ignore'
         lam, k = self.LAM, 2.0 * np.pi / self.LAM
         n, w2, ext, r = 512, 200e-6, 6.0, -20e-3
         inv_res = -60.0
@@ -343,7 +348,7 @@ class TestVerifyC1Quadratic:
             warnings.simplefilter('always')
             f_s = C.carrier_referenced_focus_readout(
                 env, r, z, lam, dx, dx_out=1e-6, N_out=48,
-                on_replica='ignore', on_focus_containment='warn',
+                on_replica='ignore', on_field_kind=_FK, on_focus_containment='warn',
                 transport='sziklas', _period_out=pd)
         assert pd['containment'] > C._FOCUS_READOUT_CONTAINMENT_MIN, pd
         # the resolver solves for EQUALITY with the margin on the grid it was
@@ -360,7 +365,7 @@ class TestVerifyC1Quadratic:
             warnings.simplefilter('always')
             f_c = C.carrier_referenced_focus_readout(
                 env, r, z, lam, dx, dx_out=1e-6, N_out=48,
-                on_replica='ignore', on_focus_containment='warn',
+                on_replica='ignore', on_field_kind=_FK, on_focus_containment='warn',
                 transport='collins', _period_out=pdc)
         assert pdc['standoff'] == pd['standoff'], (pd, pdc)
         assert pdc['containment'] >= C._FOCUS_STANDOFF_MARGIN, pdc
@@ -395,13 +400,13 @@ class TestVerifyC1Quadratic:
             with pytest.raises(RuntimeError, match='does not fit the co-moving'):
                 C.carrier_referenced_focus_readout(
                     env, r, z, lam, dx, dx_out=1e-6, N_out=48,
-                    on_replica='ignore', transport='sziklas', _period_out=pd2)
+                    on_replica='ignore', on_field_kind=_FK, transport='sziklas', _period_out=pd2)
             assert pd2['containment'] < 1.0, pd2
             with warnings.catch_warnings():
                 warnings.simplefilter('ignore')
                 f_bad = C.carrier_referenced_focus_readout(
                     env, r, z, lam, dx, dx_out=1e-6, N_out=48,
-                    on_replica='ignore', transport='sziklas',
+                    on_replica='ignore', on_field_kind=_FK, transport='sziklas',
                     on_focus_containment='ignore')
             # what the refusal was protecting: measured 1.0022e-01 against
             # the analytic field, 280x the 3e-3 the resolved leg clears.
@@ -418,7 +423,7 @@ class TestVerifyC1Quadratic:
                 warnings.simplefilter('always')
                 f3 = C.carrier_referenced_focus_readout(
                     env, r, z, lam, dx, dx_out=1e-6, N_out=48,
-                    on_replica='ignore', transport='collins',
+                    on_replica='ignore', on_field_kind=_FK, transport='collins',
                     _period_out=pd3)
             assert pd3['standoff'] == pd2['standoff'], (pd2, pd3)
             assert pd3['containment'] > 2.0, pd3
@@ -1249,7 +1254,7 @@ class TestVerifyC5:
     def test_the_sphere_parabola_conversion_dy_is_wired_to_every_caller(self):
         """VERIFY-A6 OI-3, implemented 2026-09-12.  ``dy=`` was added by WP-A6
         but no call site forwarded a pitch, so a ``dy != dx`` chain would still
-        have converted its y axis on ``dx``.  All seven sites now pass one --
+        have converted its y axis on ``dx``.  All sites (seven then, ten now) pass one --
         ``dx_fine`` on the two retrace sites, and the chain's ``cur_dy``, which
         is tracked beside ``cur_dx`` and picks up the y component of an
         astigmatic leg's ``(dx_x, dx_y)`` instead of discarding it.
@@ -1271,7 +1276,16 @@ class TestVerifyC5:
             r'_sphere_parab_conversion\((?:[^()]|\([^()]*\))*\)',
             src.split('def _sphere_parab_conversion')[0]
             + src.split('def _sphere_parab_conversion', 1)[1].split('\ndef ', 1)[1])
-        assert len(calls) == 7, [c[:60] for c in calls]
+        # 8 since 2026-12-05: the chain's plain final leg converts to the
+        # parabola at its OUTPUT (sphere-frame transport), a new call site
+        # that forwards ``dy=cur_dy`` like the others.  9 since s1-landing-
+        # frame: the exact-transfer conversion (_exact_transfer_conversion)
+        # divides out the chain's own conversion at R_out, one call site that
+        # forwards the leg's ``dy`` as ``dy=dy``.  11 since its round 9: a
+        # bridged leg's output is re-referenced to the exact sphere
+        # (_landing_frame_settle, ``dy=dy``) and the near-focus bridge hands
+        # off the exact-transfer field (``dy=dy_a``).
+        assert len(calls) == 11, [c[:60] for c in calls]
         missing = [c[:70] for c in calls if 'dy=' not in c]
         assert missing == [], missing
         lam, k = self.LAM, 2.0 * np.pi / self.LAM
@@ -1443,8 +1457,11 @@ class TestVerifyC3:
             b = C.carrier_referenced_focus_readout(
                 env, -rmag, rmag, self.LAM, dx, on_replica='ignore',
                 tilt=(0.02, -0.01), **kw)
+            # on_field_kind='ignore' (refactor 1b field-kind guard): one
+            # envelope fixture feeds all three readouts; the subject is the
+            # returned dtype, not the spot.
             c = C.carrier_referenced_exact_focus_readout(
-                env, -rmag, rmag, self.LAM, dx, **kw)
+                env, -rmag, rmag, self.LAM, dx, on_field_kind='ignore', **kw)
         for name, arr in (('paraxial', a), ('paraxial+tilt', b), ('exact', c)):
             assert np.asarray(arr).dtype == np.complex64, name
 

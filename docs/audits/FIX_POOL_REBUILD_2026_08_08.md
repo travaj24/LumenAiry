@@ -300,7 +300,7 @@ it.
 
 The in-code tags read `v5.32.3` for the backend pin and `v5.33.1` for this fix,
 which is not a typo.  `5.33.0` shipped between them (CHANGELOG 2026-08-06,
-the design-121 capstone); `[Unreleased]` is empty as of this writing, so the
+the design-willow capstone); `[Unreleased]` is empty as of this writing, so the
 next patch is `5.33.1`.  Neither of these two fixes has a CHANGELOG entry yet
 -- both are branch work.
 

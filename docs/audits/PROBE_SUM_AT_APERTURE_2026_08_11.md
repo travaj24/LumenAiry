@@ -1,9 +1,9 @@
-# PROBE -- sum-at-aperture aggregation for the design-121 traced fan
+# PROBE -- sum-at-aperture aggregation for the design-willow traced fan
 
 **2026-08-11.  Branch `main` @ `755ad99` (v5.34.0), checked out and NOT
 modified.  No file under `lumenairy/**` was touched; no git command was run.
 Everything added by this probe is under
-`validation/repro_traced_carrier_121/` plus this note.**
+`validation/repro_traced_carrier_willow/` plus this note.**
 
 The architecture under test, in the user's words: *per-order chains to the
 BACK APERTURE of the last group, re-reference all orders onto ONE COMMON
@@ -63,7 +63,7 @@ Both arms run the shipped fan's own configuration, at the `n_fine_cap` the
 protocol names for affordability:
 
 ```
-RN=1024  RS=4  NW=1 (Newton pool serial -- CAPSTONE_D121 sec 5)
+RN=1024  RS=4  NW=1 (Newton pool serial -- CAPSTONE_D_WILLOW sec 5)
 lumenairy_source_sha256 = f68ac2e884ece6f9...  (see 1.2 -- it moved mid-probe)
 DXO=0.2 um   TILE=1024   LEG='auto' (resolves EXACT at na_exit 0.406)
 NFC=8192     WF=4.0      output_grid ram_budget=inf (no clamp may bind)
@@ -113,7 +113,7 @@ within 1.1e-06.  **The returned field's global phase moved by up to 2.88 rad.**
 
 Localised, and it is not non-determinism -- the chain is exactly reproducible:
 
-* `sumap_repro_121.py`, order (-2,0), the same chain twice IN ONE PROCESS:
+* `sumap_repro_willow.py`, order (-2,0), the same chain twice IN ONE PROCESS:
   `relL2 0.000e+00`, `piston +0.000000 rad`, `power ratio 1.000000000` --
   **bit-identical**; and identical again against the tile a DIFFERENT process
   had cached, so cross-process reproducibility holds too;
@@ -179,7 +179,7 @@ steps (re-reference / resample / sum / leg) and of nothing else.
 
 ## 3. THE GEOMETRY THE GRID IS SIZED FROM
 
-`sumap_census_121.py`, analytic chief-ray traces only (~10 s).  The result
+`sumap_census_willow.py`, analytic chief-ray traces only (~10 s).  The result
 that matters is not the one the protocol anticipated:
 
 ```
@@ -414,7 +414,7 @@ ratio to diagonal
 **Worst crosstalk is 9.1e-08 of a frame's own power on the `full` leg and
 3.2e-06 on the `crop` leg** -- 440x and 12x inside the 4e-05 energy bar -- and
 both are between NEAREST-NEIGHBOUR frames, falling 3-5 decades to the
-next-nearest.  On design 121 the frames are optically independent well below
+next-nearest.  On design willow the frames are optically independent well below
 the campaign's own tolerance, so the shipped architecture's structural
 blindness to crosstalk costs it nothing HERE.  It is still a blindness:
 nothing in the shipped path would report it if a different design put it at
@@ -553,7 +553,7 @@ field; `full` is the cleaner physics for crosstalk.
 
 ### 8.3 How much of one leg is shareable at all
 
-`sumap_legsplit_121.py` times the readout on a synthetic field of the
+`sumap_legsplit_willow.py` times the readout on a synthetic field of the
 production shape with the Bluestein inverse instrumented, because the shipped
 `carrier_referenced_exact_focus_readout` does the whole leg per call and no
 entry point separates the two:
@@ -664,12 +664,12 @@ probe:
 
 | file | what |
 |---|---|
-| `validation/repro_traced_carrier_121/sumap_census_121.py` | geometry census: exit congruences, the three Nyquist bounds, the window |
-| `validation/repro_traced_carrier_121/sumap_probe_121.py` | `census` / `seam` / `arma` / `armb`; the spy, the re-reference, the resample, the sum, both legs |
-| `validation/repro_traced_carrier_121/sumap_repro_121.py` | run-to-run reproducibility of the shipped path (section 1.2) |
-| `validation/repro_traced_carrier_121/sumap_legsplit_121.py` | shareable vs per-frame split of one exact leg |
-| `validation/repro_traced_carrier_121/sumap_score_121.py` | every table in sections 5-6; writes `_sumap_score*.json` |
-| `validation/repro_traced_carrier_121/sumap_runall.sh`, `sumap_runall2.sh` | the arm-B run sets, serially (peak memory forbids overlap) |
+| `validation/repro_traced_carrier_willow/sumap_census_willow.py` | geometry census: exit congruences, the three Nyquist bounds, the window |
+| `validation/repro_traced_carrier_willow/sumap_probe_willow.py` | `census` / `seam` / `arma` / `armb`; the spy, the re-reference, the resample, the sum, both legs |
+| `validation/repro_traced_carrier_willow/sumap_repro_willow.py` | run-to-run reproducibility of the shipped path (section 1.2) |
+| `validation/repro_traced_carrier_willow/sumap_legsplit_willow.py` | shareable vs per-frame split of one exact leg |
+| `validation/repro_traced_carrier_willow/sumap_score_willow.py` | every table in sections 5-6; writes `_sumap_score*.json` |
+| `validation/repro_traced_carrier_willow/sumap_runall.sh`, `sumap_runall2.sh` | the arm-B run sets, serially (peak memory forbids overlap) |
 
 Every script is import-safe (`if __name__ == '__main__'`).  Results of record
 are `_sumap_A_*.npz` (arm A tiles + metadata) and `_sumap_B[fc]_*_r2.npz` (arm
@@ -678,5 +678,5 @@ B), with the pre-edit set archived under `_sumap_r1/`.
 **Housekeeping note:** the back-aperture caches `_sumap_ap_*.npy` are 1.07 GB
 each and the directory's `.gitignore` covers `_*.npz` only, so those three
 files are NOT ignored.  Delete them (they rebuild in ~7 min via
-`sumap_probe_121.py arma`) or extend the ignore rule before committing
+`sumap_probe_willow.py arma`) or extend the ignore rule before committing
 anything from this directory.

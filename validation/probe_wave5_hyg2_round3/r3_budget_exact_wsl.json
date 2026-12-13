@@ -19,7 +19,7 @@
  },
  "eps": 2.220446049250313e-16,
  "lossy_phase_disagreement_max": 5.2928924560546875e-05,
- "lumenairy_file": "/mnt/c/tmp/lum_hyg4/lumenairy/__init__.py",
+ "lumenairy_file": "<scratch>/lum_hyg4/lumenairy/__init__.py",
  "lumenairy_version": "5.47.1",
  "platform": "linux",
  "python": "3.12.3",

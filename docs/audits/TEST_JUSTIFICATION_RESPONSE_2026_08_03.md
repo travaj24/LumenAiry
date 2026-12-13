@@ -334,7 +334,7 @@ release-safety argument: flag-off is a genuine no-op, so "the whole C11 layer ..
 patch release without a physics re-verification cycle." Shipping ON gives that up, and S6.3
 also records that the arbiter **fails a per-order "improve or hold" bar at (-1,0)** by
 0.0262 points against a 0.003-0.015 floor -- calling the default flip "a judgement about
-design 121 rather than a library fact" that "belongs to an explicit decision with this table
+design willow rather than a library fact" that "belongs to an explicit decision with this table
 in front of it."
 
 **Not changed here.** Flipping a physics default is the owner's call, not an audit

@@ -28,7 +28,7 @@
   "unresolvable_legal_jit": "0264562441b6f5a8|complex128|(64, 64)",
   "unresolvable_legal_numpy": "0264562441b6f5a8|complex128|(64, 64)"
  },
- "lumenairy_file": "/mnt/c/tmp/lum_c1c_pre0a/lumenairy/__init__.py",
+ "lumenairy_file": "<scratch>/lum_c1c_pre0a/lumenairy/__init__.py",
  "numpy": "2.4.6",
  "python": "3.12.3"
 }

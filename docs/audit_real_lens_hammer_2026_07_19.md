@@ -108,13 +108,13 @@ unchanged and re-verified. Tests: `test_fga_h4_h5.py`.
   pitfalls); Linux glibc's complex exp can beat an f64 mod-2π fold —
   assert platform-independent *bounds*, not per-platform orderings.
 
-## Production-scale addendum (user's 121 scoreboard, 2026-07-19)
+## Production-scale addendum (user's willow scoreboard, 2026-07-19)
 
 The thin-lens audit doc's model scoreboard (production 1x1 no-DOE
 control, Zemax reference 2.74 µm, **strongly DIVERGING input**) extends
 this campaign's singlet-class coverage and surfaced three findings the
 near-collimated hammer cases could not reach — the original
-**"NO current lumenairy model is valid for the 121's REAL surfaces"**
+**"NO current lumenairy model is valid for the willow's REAL surfaces"**
 verdict, **since superseded by the H6 fix** (traced is now valid for the
 diverging-input real-surface class — see below):
 
@@ -125,13 +125,13 @@ diverging-input real-surface class — see below):
   through `apply_real_lens`) included it.  The mismatched `−k0·W` imprinted on
   the field cancelled the input divergence the wave model correctly carried, so
   EVERY diverging-input trace collapsed to the COLLIMATED focal plane `f` and the
-  true image at `z_img` smeared by `NA_exit·(z_img − f)` (exp22: energy over
+  true image at `z_img` smeared by `NA_exit·(z_img − f)` (study52: energy over
   ±1.8 mm, EE(100µm) = 0.9% — reproduced to the digit).  Cruel twist: the
   `on_noncollimated` guard measures the POST-carrier residual (~0), so the broken
   path was SILENT while `carrier=None` warned users into it.  **Fix:** add the
   entrance eikonal to `final.opd`.  Result: EE(100µm) **0.009 → 0.999** across the
   R_in = 300/150/100 mm scan AND per-group relay chains (every intermediate field
-  carries finite curvature, so the omission bit at every hand-off — exp22's
+  carries finite curvature, so the omission bit at every hand-off — study52's
   6-group smear).  Collimated input unchanged (W ~ 0, a no-op).  Independent
   oracle: ABCD Gaussian q-trace through the dual-oracle singlet — fully
   independent of the traced implementation.  Tests:
@@ -144,7 +144,7 @@ diverging-input real-surface class — see below):
   had nowhere to live — the beamlet frame shed it.  Reproduced on the
   dual-oracle singlet (w_L = 1 mm diverging Gaussian, R_in = 300/150/100 mm):
   **power collapsed to 0.55/0.36/0.19** (worse — down to 1e-4 + NaN warnings —
-  at the 121's NA~0.23), best focus pinned near `f` not `z_img`.  This is the
+  at the willow's NA~0.23), best focus pinned near `f` not `z_img`.  This is the
   GBD twin of H6 (traced): the input carrier must ride the beamlet launch
   directions.  GBD already had the machinery — the Husimi
   (`direction_sampling=True`) decomposition launches each beamlet along the
@@ -367,7 +367,7 @@ content-override contracts stay green.  Tests: `tests/unit/test_niche_p5_samplin
 ## Follow-ups (tracked, not blocking)
 
 - **H6 — DONE** (traced diverging-input carrier entrance eikonal, PR #19) and
-  **H8 — RE-TESTED** (FGA on the 121 is now H4-bounded, but grid-floor- and
+  **H8 — RE-TESTED** (FGA on the willow is now H4-bounded, but grid-floor- and
   compute-bound at production N, not incorrect) — both closed above.
 - **Dispatcher aberration gate — DONE**: `apply_real_lens_universal` now estimates
   the sag-screen spherical-aberration error at routing time
@@ -376,7 +376,7 @@ content-override contracts stay green.  Tests: `tests/unit/test_niche_p5_samplin
   NA (calibrated: the f/5 case ~21.7 rad trips, the benign small-beam ~0.002 rad
   does not), warning when `phase_screen` is explicitly forced out of envelope.
   Tests: `test_gate_h2_*` in `tests/unit/test_fga.py`.
-- Extended oracle matrix: 4f relay at finite conjugates (121-chain
+- Extended oracle matrix: 4f relay at finite conjugates (willow-chain
   class), cemented doublet, point-source (ZOS Huygens PSF oracle),
   FGA's true multi-valued-caustic specialty.
 - Re-baseline any goldens derived from `through_focus`'s internal

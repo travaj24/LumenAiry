@@ -3,8 +3,8 @@
 **Date** 2026-09-11 · **Subject**
 `docs/audits/FIX_PMMSTACK_SLIVER_WALLS_ROUND2_2026_09_11.md` (branch
 `fix/pmmstack-sliver-guard-round2`, 13 commits, merged at `24651c8`) ·
-**Worktree** `C:/tmp/lum_vsliver2`, branch `verify/sliver-round2` ·
-**Without-arm** a read-only `git worktree add C:/tmp/lum_prer2 bb0527a`
+**Worktree** `<scratch>/lum_vsliver2`, branch `verify/sliver-round2` ·
+**Without-arm** a read-only `git worktree add <scratch>/lum_prer2 bb0527a`
 
 **Probes** `validation/probe_verify_sliver_round2/` -- eleven probes and a
 fixture module written from scratch, on both builds.  Nothing in this report
@@ -1145,8 +1145,8 @@ observe it, and it should be observed before the tag.
 The rerun command, for the record:
 
 ```
-cd /c/tmp/lum_vsliver2
-PYTHONPATH=/c/tmp/lum_vsliver2 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1   MKL_NUM_THREADS=1 python -m pytest   $(cat validation/probe_verify_sliver_round2/_pmmstack_test_files.txt)   -q --no-header -p no:randomly
+cd <scratch>/lum_vsliver2
+PYTHONPATH=<scratch>/lum_vsliver2 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1   MKL_NUM_THREADS=1 python -m pytest   $(cat validation/probe_verify_sliver_round2/_pmmstack_test_files.txt)   -q --no-header -p no:randomly
 ```
 
 `.test_durations` spliced with the six measured Windows timings of the new

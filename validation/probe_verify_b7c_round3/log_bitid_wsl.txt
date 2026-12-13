@@ -1,6 +1,6 @@
-117 cases; PRE /mnt/c/tmp/lum_vmb3_pre  POST /mnt/c/tmp/lum_vmb3_post
-PRE  lumenairy /mnt/c/tmp/lum_vmb3_pre/lumenairy/__init__.py
-POST lumenairy /mnt/c/tmp/lum_vmb3_post/lumenairy/__init__.py
+117 cases; PRE <scratch>/lum_vmb3_pre  POST <scratch>/lum_vmb3_post
+PRE  lumenairy <scratch>/lum_vmb3_pre/lumenairy/__init__.py
+POST lumenairy <scratch>/lum_vmb3_post/lumenairy/__init__.py
 VA:fold                identical
 VA:foldedge            identical
 VA:blowup              identical

@@ -1,17 +1,17 @@
 # BUILD -- OUT-OF-PLANE anisotropy in the PURE (no-floor) staggered 2-D PMM
 
 Date: 2026-09-09.  Branch `feat/pmm2d-staggered-oop`, worktree
-`C:/tmp/lum_aniso_oopint`, on top of `78dca9a` (Stage A in-plane build merged
+`<scratch>/lum_aniso_oopint`, on top of `78dca9a` (Stage A in-plane build merged
 with the Stage B prototype).  Stage B *integration* of
 `docs/audits/PLAN_PMM2D_STAGGERED_ANISOTROPIC_2026_09_09.md` Section 4, taking
 the GO route of `docs/audits/EXPERIMENT_PMM2D_STAGGERED_OOP_2026_09_09.md`
 (candidate (a), the first-order staggered generator on `[E1; E2; G1; G2]`).
 
 **Mount.**  Windows 11, python 3.14.6, numpy 2.4.4, scipy 1.17.1
-(scipy-openblas), tesla-ryzen.  Every probe and test exported
+(scipy-openblas), box-a.  Every probe and test exported
 `OMP_NUM_THREADS = OPENBLAS_NUM_THREADS = MKL_NUM_THREADS = 1` **before**
 python started and asserted `lumenairy.__file__` under
-`C:\tmp\lum_aniso_oopint`, version 5.42.1.  Every number below is printed by a
+`<scratch>\lum_aniso_oopint`, version 5.42.1.  Every number below is printed by a
 script in `validation/probe_pmm2d_staggered_oop/` (logs in its `logs/`, JSON in
 its `results/`).
 
@@ -445,7 +445,7 @@ path does no additional work".
 Command (from the worktree, every run):
 
 ```
-PYTHONPATH=/c/tmp/lum_aniso_oopint OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1   MKL_NUM_THREADS=1 python -m pytest -q -p no:randomly <files>
+PYTHONPATH=<scratch>/lum_aniso_oopint OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1   MKL_NUM_THREADS=1 python -m pytest -q -p no:randomly <files>
 ```
 
 | file | tests | duration |

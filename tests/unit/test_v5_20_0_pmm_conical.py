@@ -2,7 +2,7 @@
 PMM2DStack y-invariant bridge -- Path A of AUDIT_PMM_CONICAL_OUT_OF_PLANE.
 
 The published reduction test only covered phi = 0; per the audit this is the
-"single gap" before trusting the bridge for exp12's out-of-plane cut.  These
+"single gap" before trusting the bridge for study14's out-of-plane cut.  These
 gates validate the separable conical path at phi != 0:
 
   G_ymom : a y-invariant x-grating puts ZERO power in n_y != 0 orders even at
@@ -293,7 +293,7 @@ def test_conical_patterned_cross_oracle_rcwa_at_phi():
 
 
 def test_conical_mixed_multilayer_reduces_at_ky0():
-    """MIXED uniform + patterned multilayer (the exp11-like shape) through the
+    """MIXED uniform + patterned multilayer (the study62-like shape) through the
     nodal conical cascade: the ky0=0 degenerate limit must match the classical
     solve across R, T, and Jones (uniform layers ride the same union nodal
     grid -- exact for constants)."""

@@ -1,7 +1,7 @@
 """V1 -- WITHOUT-ARM BIT IDENTITY.
 
 Runs a fixed fixture battery that uses ONLY the pre-2026-09-11 public API, so
-the SAME file runs against the feature tree (C:/tmp/lum_vmortar) and the
+the SAME file runs against the feature tree (<scratch>/lum_vmortar) and the
 read-only main clone at a68a0da (which has none of the new keywords).  Every
 result is reduced to a sha256 of raw IEEE bytes; the two JSON files are then
 compared byte-for-byte by ``v1_compare.py``.

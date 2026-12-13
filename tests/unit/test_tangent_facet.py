@@ -48,7 +48,7 @@ def _plate(t=3.0e-3, glass='N-BK7'):
 
 
 def _singlet(R=19.6e-3, glass='N-SSK2', t=4.0e-3, ap=3.0e-3):
-    """The steepest single facet in design 121's last group -- |grad sag| =
+    """The steepest single facet in design willow's last group -- |grad sag| =
     0.155 at 3 mm -- which is the binding case for this model."""
     return {'surfaces': [
         {'radius': R, 'conic': 0.0, 'aspheric_coeffs': None,

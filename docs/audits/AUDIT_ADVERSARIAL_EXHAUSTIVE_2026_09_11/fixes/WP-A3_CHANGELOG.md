@@ -411,7 +411,7 @@ Re-measured: **`key(det=True) == key(det=False) → False`, no stale object**.
 `report_refusal` no longer tells the user a refusal "costs speed, never
 accuracy" — the module's own numbers three hundred lines above say the
 incumbent carries 6.0e-3…1.08e-2 waves rms of core wavefront error against the
-model's ~2e-12 and moves design 121's banner FWHM 3.350 → 3.450 µm with a 0.8 %
+model's ~2e-12 and moves design willow's banner FWHM 3.350 → 3.450 µm with a 0.8 %
 peak change.  The GRAM guard additionally records whether its budget came from
 an explicit `set_max_ram` or from psutil's LIVE available reading, and says so,
 because in the latter case the returned FIELD depends on what else the machine

@@ -38,7 +38,7 @@ derivation, backwards from what a band must produce):
 WHAT IS NOT BANDED, AND IS TESTED AS A REFUSAL RATHER THAN AS A FEATURE: the
 remap rung's second half, the pull-back that resamples the field at ``x + W``.
 Its halo is the WALK -- a length, not a row count, measured at 93.0 / 67.3 /
-31.7 um on a design-121-like doublet, i.e. 15 / 27 / 50 rows at dx = 8 / 4 /
+31.7 um on a design-willow-like doublet, i.e. 15 / 27 / 50 rows at dx = 8 / 4 /
 2 um -- and three of its steps are globally coupled on top of that
 (``spline_filter``'s IIR, the whole-grid least-squares moments of the
 demodulating eikonal, and ``min(det)``, which must refuse the CALL).  The
@@ -222,7 +222,10 @@ def test_dtype_matrix_byte_identical(model, cdt, sdt):
 @pytest.mark.parametrize('model', MODELS)
 def test_odd_n_and_anisotropic_grid_byte_identical(model):
     """Odd N (so the last band is short) and ``dx != dy`` (so the two gradient
-    spacings differ and a transposed halo would show)."""
+    spacings differ and a transposed halo would show).  Refactor 1b refused
+    odd grids for the remap model without a measured error and replaced the
+    odd cases here by that refusal; the refusal is removed (review condition
+    3: odd and even grids are equally accurate) and this coverage restored."""
     for N, dx, dy in ((65, 31e-6, 31e-6), (65, 18e-6, 25e-6),
                       (72, 25e-6, 19e-6)):
         _same(_field(N, dx, dy), _biconvex(), dx, model, [1, 3, 7, N, N + 7],
@@ -286,6 +289,7 @@ def test_the_fold_guard_refuses_identically_banded_and_whole():
     E = _field(129, dx)
     with pytest.raises(ValueError) as ref:
         _run(E, presc, dx, 'tangent_facet_remap', 0)
+    assert 'REFUSES at surface' in str(ref.value)
     for cr in (1, 3, 7, 129, 136):
         with pytest.raises(ValueError) as got:
             _run(E, presc, dx, 'tangent_facet_remap', cr)

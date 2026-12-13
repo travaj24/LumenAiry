@@ -24,7 +24,7 @@ import numpy as np  # noqa: E402
 
 import lumenairy  # noqa: E402
 
-_ROOT = os.path.abspath("C:/tmp/lum_aniso")
+_ROOT = os.path.abspath("<scratch>/lum_aniso")
 assert os.path.abspath(lumenairy.__file__).startswith(_ROOT), lumenairy.__file__
 
 from lumenairy.elements.pmm.twod_staggered import (  # noqa: E402
@@ -80,7 +80,7 @@ for host, pill, tag in ((LC, ISO, "lc_host"), (GY, ISO, "gyro_host")):
             FAILBEFORE_transposed_columns=float(np.max(np.abs(predT - eng))),
             jones_is_symmetric=float(abs(J[0, 1] - J[1, 0])))
 
-fn = ("C:/tmp/lum_aniso/validation/probe_verify_staggered_aniso/"
+fn = ("<scratch>/lum_aniso/validation/probe_verify_staggered_aniso/"
       "out_v3b_jones_power.json")
 json.dump(OUT, open(fn, "w"), indent=1)
 for k, v in OUT.items():

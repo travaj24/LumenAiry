@@ -9,8 +9,8 @@ silently read the wrong tree.
 
 ```
 # post-fix arm (this branch)
-PYTHONPATH=/c/tmp/lum_wood OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
-  MKL_NUM_THREADS=1 python validation/probe_wood_list/g1_hash.py /c/tmp/lum_wood
+PYTHONPATH=<scratch>/lum_wood OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+  MKL_NUM_THREADS=1 python validation/probe_wood_list/g1_hash.py <scratch>/lum_wood
 
 # pre-fix arm (a clone at the base commit, read-only)
 PYTHONPATH=<main-clone> OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \

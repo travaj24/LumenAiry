@@ -76,7 +76,7 @@
  },
  "_meta": {
   "build": "WIN-py3.14",
-  "tree": "C:\\tmp\\vc3_base",
+  "tree": "<scratch>\\vc3_base",
   "window_mm": 10.24
  }
 }

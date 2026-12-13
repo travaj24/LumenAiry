@@ -604,7 +604,7 @@ guard is inert, and the census (S5.2) says why -- the screen never fires there.
 ## 6. Perf and memory gates [M, both builds]
 
 Threads pinned to 1, medians. **The box carried an unrelated multi-hour job throughout** (a
-`fan_multi_121.py` run), so the two PMM rows were re-measured with OFF/ON **interleaved sample by
+`fan_multi_willow.py` run), so the two PMM rows were re-measured with OFF/ON **interleaved sample by
 sample** to cancel drift; both figures are given.
 
 | workload | MKL off (ms) | MKL on (ms) | dt | OpenBLAS off | OpenBLAS on | dt | `tracemalloc` peak dt |

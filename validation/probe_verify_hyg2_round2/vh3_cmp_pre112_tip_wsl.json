@@ -1,14 +1,14 @@
 {
  "a": {
-  "file": "C:/tmp/vh3arch/pre112_wsl.json",
-  "lumenairy_file": "/mnt/c/tmp/vh3arch/pre112/lumenairy/__init__.py",
+  "file": "<scratch>/vh3arch/pre112_wsl.json",
+  "lumenairy_file": "<scratch>/vh3arch/pre112/lumenairy/__init__.py",
   "numpy": "2.4.6",
   "platform": "linux",
   "python": "3.12.3"
  },
  "b": {
-  "file": "C:/tmp/vh3arch/tip_wsl.json",
-  "lumenairy_file": "/mnt/c/tmp/lum_vhyg3/lumenairy/__init__.py",
+  "file": "<scratch>/vh3arch/tip_wsl.json",
+  "lumenairy_file": "<scratch>/lum_vhyg3/lumenairy/__init__.py",
   "numpy": "2.4.6",
   "platform": "linux",
   "python": "3.12.3"

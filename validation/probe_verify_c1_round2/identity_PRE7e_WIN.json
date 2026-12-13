@@ -24,7 +24,7 @@
   "odd_grid": "b8e1ab9a797a2e15|complex128|(63, 63)",
   "rect_anamorphic": "04bb4411d0a5bc65|complex128|(64, 64)"
  },
- "lumenairy_file": "C:\\tmp\\lum_vc1b_pre7e\\lumenairy\\__init__.py",
+ "lumenairy_file": "<scratch>\\lum_vc1b_pre7e\\lumenairy\\__init__.py",
  "numpy": "2.4.4",
  "python": "3.14.6"
 }

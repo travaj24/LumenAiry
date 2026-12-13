@@ -225,7 +225,7 @@
   "surface_sag_biconic",
   "surface_sag_general"
  ],
- "tree": "C:\\tmp\\vhyg2_arch\\branch",
+ "tree": "<scratch>\\vhyg2_arch\\branch",
  "type_mro": [
   "_LensesFacade",
   "module",

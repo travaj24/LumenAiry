@@ -82,10 +82,13 @@ _CHILD = textwrap.dedent('''
 
 
 def _caps_on_a_machine_with(total_bytes):
+    # the tree under test first on the child's path (not the cwd, not an
+    # installed package)
+    from tests.support.syspath_guard import tree_child_env
     proc = subprocess.run(
         [sys.executable, '-c', _CHILD, str(int(total_bytes))],
         stdin=subprocess.DEVNULL, capture_output=True, text=True,
-        timeout=300)
+        env=tree_child_env(), timeout=300)
     assert proc.returncode == 0, proc.stderr[-3000:]
     return json.loads(proc.stdout.strip().splitlines()[-1])
 

@@ -31,8 +31,8 @@ simpler than the sketch -- and it is opt-in.
 > `max|grad a_fit| x |R|`, i.e. by treating the C6 launch augmentation as an
 > equivalent SOURCE DISPLACEMENT.  That is exact only for the part of
 > `grad a_fit` that is CONSTANT over the launch lattice.  Measured on design
-> 121's real chain at the real last group, order (-4,-2)
-> (`imap_afit_121.py`): `max|grad a_fit| = 2.1753e-02 rad` over the union
+> willow's real chain at the real last group, order (-4,-2)
+> (`imap_afit_willow.py`): `max|grad a_fit| = 2.1753e-02 rad` over the union
 > pupil, of which the mean -- the tilt, the only part a source shift can
 > express -- is `2.7668e-03 rad`, **12.7 %**.  Traced through the group over
 > 16 237 union-pupil rays, launching along `grad(W + a_fit)` instead of
@@ -142,11 +142,11 @@ simpler than the sketch -- and it is opt-in.
 | `tests/unit/test_niche_c15_inverse_map.py` | NEW.  25 tests |
 | `tests/unit/test_niche_c14_encapsulation.py` | `_lens_imap` added to the two layer-map module dicts |
 | `docs/audits/TRACED_LAYER_MAP.md` | rows 32-33, era prose |
-| `validation/repro_traced_carrier_121/imap_afit_121.py` | NEW.  The measurement in S2 |
-| `validation/repro_traced_carrier_121/imap_prod_121.py` | NEW.  The per-order acceptance, the radial census and the load-robust bucket census |
-| `validation/repro_traced_carrier_121/imap_banner_arm.py` | NEW.  Runs `focus_scan_121.py` unmodified under a stated flag / Newton-cap arm |
-| `validation/repro_traced_carrier_121/imap_legs_121.py` | NEW.  The per-leg decomposition of S5: every element call run BOTH ways on the same inputs |
-| `validation/repro_traced_carrier_121/imap_oracle_121.py` | NEW.  The independent exact-trace oracle of S6 |
+| `validation/repro_traced_carrier_willow/imap_afit_willow.py` | NEW.  The measurement in S2 |
+| `validation/repro_traced_carrier_willow/imap_prod_willow.py` | NEW.  The per-order acceptance, the radial census and the load-robust bucket census |
+| `validation/repro_traced_carrier_willow/imap_banner_arm.py` | NEW.  Runs `focus_scan_willow.py` unmodified under a stated flag / Newton-cap arm |
+| `validation/repro_traced_carrier_willow/imap_legs_willow.py` | NEW.  The per-leg decomposition of S5: every element call run BOTH ways on the same inputs |
+| `validation/repro_traced_carrier_willow/imap_oracle_willow.py` | NEW.  The independent exact-trace oracle of S6 |
 | `lumenairy/propagators/carrier.py` | the niche-C15 structural scoping at the ordinary-leg call site (S5.3), plus `_lens_imap` in `_WORKER_STATE_MODULES` |
 
 ### 1.1 The object
@@ -229,7 +229,7 @@ The gate closes, and each clause is a refusal rather than a workaround:
 
 ## 2. THE MEASUREMENT THAT CHANGED THE DESIGN
 
-`validation/repro_traced_carrier_121/imap_afit_121.py`, ~1 min, coarse legs
+`validation/repro_traced_carrier_willow/imap_afit_willow.py`, ~1 min, coarse legs
 only (no 8192-square retrace).  A pass-through wrapper on
 `_lens_traced._fit_residual_eikonal` records the fitted object of every group;
 `grad a_fit` is then evaluated on the shipped 229-point launch lattice and
@@ -291,7 +291,7 @@ BUILD and the call keeps the shipped path.  There is no per-pixel fallback to
 write and there never was: an exit pixel outside the landing hull has no ray,
 and both paths already refuse it.
 
-| guard | refuses on | shipped threshold | measured, d121 last group |
+| guard | refuses on | shipped threshold | measured, d_willow last group |
 |---|---|---|---|
 | G1 one congruence | a launch node with no finite Jacobian | < 16 usable nodes | passes |
 | G2 Jacobian sign + caustic | `det J` sign change, or dynamic range above the cap | 30.0 (the ray-density fold cap) | 1.39 (order -4,-2), 1.18 (order 0,0) |
@@ -351,8 +351,8 @@ MEASUREMENT rather than by loosening the bar:
 
 ## 4. THE NUMBERS
 
-Design 121's last post-DOE group, driven exactly as `_fine_trace_group_exit`
-drives it, at `n_fine = 4096` (affordability; S5).  `imap_prod_121.py`.
+Design willow's last post-DOE group, driven exactly as `_fine_trace_group_exit`
+drives it, at `n_fine = 4096` (affordability; S5).  `imap_prod_willow.py`.
 
 ### 4.1 G8 -- parity against the incumbent, per order
 
@@ -478,7 +478,7 @@ not resolved on this box.**  A clean-box repeat is one command
 
 ### 4.6 THE BANNER -- and why the flag ships OFF
 
-`focus_scan_121.py` at the shipping configuration (`N=2048 rs=4 nfc=8192
+`focus_scan_willow.py` at the shipping configuration (`N=2048 rs=4 nfc=8192
 wf=4.0 nout=2048`, pure library defaults), one arm per invocation via
 `imap_banner_arm.py`.  Three arms, ~8-10 min each:
 
@@ -525,7 +525,7 @@ The scoping S5.3 does adopt is structural and reads no number.
 
 ## 5. THE ACCUMULATION, LOCALIZED -- and the scoping it justifies
 
-`imap_legs_121.py` (LOCAL-ONLY, no library edit).  A pass-through wrapper on
+`imap_legs_willow.py` (LOCAL-ONLY, no library edit).  A pass-through wrapper on
 `lumenairy.elements.apply_real_lens_traced` -- the name `carrier.py` imports,
 locally, at BOTH its traced call sites -- runs EVERY element call the chain
 makes TWICE, once per arm, on the same inputs, records the delta, and returns
@@ -667,7 +667,7 @@ else is already measured.
 
 ## 6. THE INDEPENDENT ORACLE -- which of 3.350 and 3.450 is faithful
 
-`imap_oracle_121.py`.  S5.4 left exactly one question: with the evaluator
+`imap_oracle_willow.py`.  S5.4 left exactly one question: with the evaluator
 scoped to the terminal leg the banner reads 3.450 um against the shipped
 3.350 um, and both cannot be right.
 
@@ -744,7 +744,7 @@ which is what the banner reads -- are not affected by it.
 
 ### 6.4 The banner re-baseline case -- REPORTED, NOT TAKEN
 
-`focus_scan_121.py`'s acceptance line currently reads
+`focus_scan_willow.py`'s acceptance line currently reads
 
 ```
 shipping-default acceptance (CREF/AM/PIP unset, N=2048/NFC=8192/WF=4.0):
@@ -858,7 +858,7 @@ the PRE-RESTRICTION landings -- the same arrays
 `_TracedExitSupport.from_landings` is handed, before the restriction touches
 them -- and unweighted, so its sample set is the traced rays and nothing else.
 Mechanically small (three `n_launch^2` copies, ~1.2 MB).  Consequentially not:
-it changes the model's fit domain on EVERY call, including design 121's, where
+it changes the model's fit domain on EVERY call, including design willow's, where
 the unweighted launch square is exactly the regime whose `det J` spans 1.7e+05
 and whose fit residual S5 measured at 8.5e-03 waves.  It needs the oracle race,
 the banner and the full suite behind it before it can be trusted, and **a
@@ -880,7 +880,7 @@ arrays `_TracedExitSupport.from_landings` is handed, stashed before anything
 basis-dependent touches them), unweighted, census Jacobian unchanged.  It was
 implemented in full.
 
-**It did not survive first contact with G8.**  On design 121's own fixture the
+**It did not survive first contact with G8.**  On design willow's own fixture the
 unweighted launch-square model reads
 
 ```
@@ -997,10 +997,10 @@ Two consequences do follow and are named rather than left to be found:
 | the five that failed with the flag ON, re-run individually at the default | **5 passed** (303 s) |
 | c6-fit-guard / c11 / c12 / tight_focus | passed even with the flag ON, so unaffected by the default |
 | `prepare_real_lens_traced` + `apply_real_lens_traced_multi`, both arms | both work; the flag is live through both wrappers; the cache hits |
-| d121 banner, flag OFF (the fail-before) | **identical to the recorded acceptance, every digit** |
-| d121 banner, flag OFF, `_NEWTON_MAX_ITERS = 60` | identical -- the control that refutes the obvious reading of S4.6 |
-| d121 banner, flag ON, UNSCOPED | moves 3.550 / 89.7 / 99.6 / 99.7, pk 5.172e+03; S4.6 |
-| d121 banner, flag ON, SCOPED (S5.3) | 3.450 / **90.3** / **99.8** / **99.9**, pk 5.486e+03 -- 87 % of the move recovered, not identical |
+| d_willow banner, flag OFF (the fail-before) | **identical to the recorded acceptance, every digit** |
+| d_willow banner, flag OFF, `_NEWTON_MAX_ITERS = 60` | identical -- the control that refutes the obvious reading of S4.6 |
+| d_willow banner, flag ON, UNSCOPED | moves 3.550 / 89.7 / 99.6 / 99.7, pk 5.172e+03; S4.6 |
+| d_willow banner, flag ON, SCOPED (S5.3) | 3.450 / **90.3** / **99.8** / **99.9**, pk 5.486e+03 -- 87 % of the move recovered, not identical |
 | coarse-leg null control, flag ON, scoped | all six legs `engaged=False`, delta 2.0e-18 waves, d power exactly 0 |
 | independent exact-trace oracle, 2 orders x 1024 pixels | 1024/1024 converged, exit residual 2.2e-17 m; **map closer on every statistic** (S6) |
 | c15 + c14 + c6-sp + d2 + d6 at the shipped default, Windows | **154 passed** (706 s) |
@@ -1032,20 +1032,20 @@ arm for closing it.
 
 ```
 # the measurement that changed the design (S2), ~1 min, coarse legs only
-cd validation/repro_traced_carrier_121 && python imap_afit_121.py
+cd validation/repro_traced_carrier_willow && python imap_afit_willow.py
 
 # per-order acceptance: parity, the field delta, the radial census (S4)
-IMAP_NFC=4096 IMAP_ORDERS="0,0;-4,-2" python imap_prod_121.py
+IMAP_NFC=4096 IMAP_ORDERS="0,0;-4,-2" python imap_prod_willow.py
 
 # the load-robust bucket census (S4.5)
-IMAP_MODE=census IMAP_NFC=8192 IMAP_ORDERS="-4,-2" python imap_prod_121.py
+IMAP_MODE=census IMAP_NFC=8192 IMAP_ORDERS="-4,-2" python imap_prod_willow.py
 
 # the per-leg decomposition (S5): every element call run BOTH ways
-LEGS_MODE=coarse python imap_legs_121.py                 # six coarse legs, ~3 min
-python imap_legs_121.py                                  # every leg incl. the retrace
+LEGS_MODE=coarse python imap_legs_willow.py                 # six coarse legs, ~3 min
+python imap_legs_willow.py                                  # every leg incl. the retrace
 
 # the independent oracle (S6), ~5 min at 4096
-IMAP_NFC=4096 IMAP_ORDERS="-4,-2;0,0" python imap_oracle_121.py
+IMAP_NFC=4096 IMAP_ORDERS="-4,-2;0,0" python imap_oracle_willow.py
 
 # the shipping banner, one arm per invocation
 ARM_IMAP=0 python imap_banner_arm.py                     # the fail-before

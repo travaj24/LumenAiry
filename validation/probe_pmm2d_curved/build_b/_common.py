@@ -5,8 +5,8 @@ Every probe drives the LIBRARY (``PMM2DStackPure(cmap=)``) and asserts that
 ``lumenairy`` is imported from the worktree that holds this file.  Run every
 probe with BLAS pinned on the command line:
 
-  cd /c/tmp/lum_curved_b && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
-    MKL_NUM_THREADS=1 PYTHONPATH=C:/tmp/lum_curved_b \
+  cd <scratch>/lum_curved_b && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+    MKL_NUM_THREADS=1 PYTHONPATH=<scratch>/lum_curved_b \
     python validation/probe_pmm2d_curved/build_b/<probe>.py
 
 Fixture (the planning probes' P3 / P4 fixture): lambda = 1, square period

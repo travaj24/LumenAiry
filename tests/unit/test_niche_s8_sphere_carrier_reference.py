@@ -5,17 +5,17 @@ AUDIT_TRACED_FROZEN_AMPLITUDE_2026_07_24 S8).
 Why it exists: the carrier machinery references the paraxial PARABOLA
 ``r^2/(2R)`` while a traced element's ray launch / carrier eikonal references
 the EXACT sphere ``S(R)``.  The two differ by ``+k r^4/(8R^3)``, which is
-several radians at even a modest NA over a long carrier leg (design-121:
+several radians at even a modest NA over a long carrier leg (design-willow:
 +3.36 rad at r=w at the first group vertex, emitter NA 0.104 over 45.9 mm).
 With ``preserve_input_phase=False`` the element re-imposes its own spherical
 reference, so the chain's exit carries only the LAST group's own contribution
-and the design's distributed correction is discarded (design-121: +3.11 rad
+and the design's distributed correction is discarded (design-willow: +3.11 rad
 r^4, 0.347 rad rms, best-focus EE6 79.7%).  With ``'remap'`` the residual IS
 carried -- but then the parabola's spurious r^4 is carried too (+4.30 rad).
 ``carrier_reference='sphere'`` takes the parabola out of the hand-off so
 the carried content is the physical residual; together with
 ``amplitude_model='ray_density'`` + ``preserve_input_phase='remap'`` the
-design-121 exit lands on the full-train ray oracle's design floor (r^4 -0.13,
+design-willow exit lands on the full-train ray oracle's design floor (r^4 -0.13,
 rms 0.015 vs the oracle's 0.018) and the focus on FWHM 3.55 um / EE3 88.4 /
 EE6 99.3, dx-flat over N = 1024..4096.
 
@@ -29,7 +29,7 @@ These pins are CI-safe (synthetic singlet, no external assets):
 * the API guard;
 * ``'parabola'`` (default) is byte-identical to omitting the kwarg;
 * ``'sphere'`` is a NO-OP when the element discards the input phase
-  (the measured design-121 property that made the earlier "conversion alone"
+  (the measured design-willow property that made the earlier "conversion alone"
   experiments read as null results);
 * ``'sphere'`` is EXACTLY equivalent (under ``'remap'``) to pre-referencing
   the input field to the exact sphere by hand -- i.e. it applies the
@@ -100,7 +100,7 @@ def test_conversion_factor_band_limited_taper():
     (``SPHERE_PARAB_CONVERSION_EXACT = False``), which is the library state it
     was calibrated in.  The shipped state is asserted alongside rather than
     instead, so this file still pins BOTH sides of the switch.  Full record:
-    ``docs/audits/D121_FINAL_CLOSURE_2026_08_02.md`` and
+    ``docs/audits/D_WILLOW_FINAL_CLOSURE_2026_08_02.md`` and
     ``tests/unit/test_niche_c9_sphere_parab_exact_conversion.py``."""
     N, dx, R = 512, 40e-6, -8e-3
     r_safe = (abs(R) ** 3 * _WL / dx) ** (1.0 / 3.0)
@@ -155,14 +155,14 @@ def test_conversion_guard_tests_the_taper_ONSET_not_r_safe():
     STARTS), not ``r_safe``.
 
     The old ``r_safe < 2*w`` form could not detect the case the warning's own
-    message describes.  Design 121's last two carrier planes sit at
+    message describes.  Design willow's last two carrier planes sit at
     ``r_safe = 2.18 w`` -- clear of that threshold, so silent -- while the
     taper ONSET is at 1.63 w, inside the beam, worth a measured 1.41 EE3
     points on the (-4,-2) congruence (docs/audits/
     APPROXIMATION_AUDIT_POST_C6_2026_07_31.md S2).
 
     The regime this pins is ``0.375 r_safe < w <= 0.5 r_safe``: warned about
-    now, silent before.  Design 121 sits at ``w = 0.459 r_safe``, inside it.
+    now, silent before.  Design willow sits at ``w = 0.459 r_safe``, inside it.
 
     2026-08-02 (niche C9): the TRIGGER is unchanged and so is everything this
     test measures; only the message was reworded (there is no taper to have an
@@ -267,7 +267,7 @@ def test_chain_default_is_validated_config_and_legacy_is_reachable(
 def test_sphere_reference_is_noop_when_input_phase_discarded(_chain_setup):
     """With ``preserve_input_phase=False`` the element re-imposes its own
     spherical reference and ignores the input wavefront, so the conversion
-    cannot change the result (design-121: identical to 3 digits).  This is
+    cannot change the result (design-willow: identical to 3 digits).  This is
     why 'conversion alone' experiments read as null results -- the fix needs
     the carry as well."""
     kw = dict(amplitude_model='ray_density', preserve_input_phase=False)
@@ -278,12 +278,27 @@ def test_sphere_reference_is_noop_when_input_phase_discarded(_chain_setup):
     assert num / den < 1e-9, num / den
 
 
-def test_sphere_reference_exit_conversion_is_physically_invariant():
-    """The EXIT-side conversion (sign -1) and the convert-back before the
-    parabola-referenced final leg must cancel exactly, so with the element
-    ignoring the input phase the returned PHYSICAL field is unchanged even
-    with a gap and a nonzero final distance.  Measured margin: 6e-16 here vs
-    5.9e-2 if the exit-side sign is flipped."""
+@pytest.mark.parametrize('final_distance, sphere_frame', [
+    (0.0, True),       # shipped: no final leg -- the exit conversion alone
+    (15e-3, False),    # opt-out: parabola-frame final leg, convert-back
+])
+def test_sphere_reference_exit_conversion_is_physically_invariant(
+        final_distance, sphere_frame, monkeypatch):
+    """The EXIT-side conversion (sign -1) must be undone exactly wherever the
+    chain returns to the parabola, so with the element ignoring the input
+    phase the returned PHYSICAL field is the same for both references.
+    Measured margin: 6e-16 here vs 5.9e-2 if the exit-side sign is flipped.
+
+    Since 2026-12-05 the 'sphere' chain carries a plain final leg in the
+    sphere frame (``CHAIN_FINAL_LEG_SPHERE_FRAME``): the leg transports the
+    sphere-referenced envelope and converts at its OUTPUT, which is the
+    accurate transport (the parabola-frame leg is the paraxial Fresnel
+    propagation of the full field).  The two references then legitimately
+    differ after a nonzero final distance -- measured 2.30e-3 here -- so the
+    invariance is pinned where it must still hold: with no final leg (the
+    exit conversion alone) and on the opt-out parabola-frame leg, whose
+    convert-back must still cancel exactly."""
+    monkeypatch.setattr(CM, 'CHAIN_FINAL_LEG_SPHERE_FRAME', sphere_frame)
     N, dx = 512, 30e-6
     w, R_in = 4.5e-3, 60e-3
     presc = _singlet(60.0e-3, -60.0e-3, 3.0e-3, 'N-BK7', 14.0e-3, 'sph2')
@@ -297,7 +312,7 @@ def test_sphere_reference_exit_conversion_is_physically_invariant():
             out[cr] = np.asarray(la.propagate_traced_carrier_chain(
                 env, [{'prescription': presc, 'gap_before': 20e-3}],
                 _WL, dx, r_in=R_in, ray_subsample=8, n_workers=1,
-                carrier_reference=cr, final_distance=15e-3,
+                carrier_reference=cr, final_distance=final_distance,
                 traced_kwargs=dict(on_undersample='silent',
                                    on_noncollimated='silent',
                                    amplitude_model='ray_density',
@@ -305,6 +320,60 @@ def test_sphere_reference_exit_conversion_is_physically_invariant():
     rel = (np.linalg.norm(out['sphere'] - out['parabola'])
            / np.linalg.norm(out['parabola']))
     assert rel < 1e-10, rel
+
+
+def test_sphere_chain_final_leg_matches_the_exact_reference():
+    """The sphere chain WITH a 15 mm final leg (no longer pinned above) is
+    scored against an EXACT reference: the final_distance = 0 exit envelope,
+    Fourier-interpolated 4x, carrier re-attached on the fine grid, carried
+    15 mm by the exact angular spectrum onto the chain's own output lattice.
+    Measured (review of 2026-12-05): field rel L2 2.0e-4 for 'sphere' (the
+    sphere-frame leg) against 1.97e-3 for 'parabola'.  Bars: sphere < 5e-4
+    and at least 5x better than the parabola chain."""
+    from lumenairy.propagators.carrier import (carrier_referenced_envelope,
+                                               carrier_referenced_reconstruct)
+    N, dx = 512, 30e-6
+    w, R_in = 4.5e-3, 60e-3
+    presc = _singlet(60.0e-3, -60.0e-3, 3.0e-3, 'N-BK7', 14.0e-3, 'sph2')
+    x = (np.arange(N) - N // 2) * dx
+    env = np.exp(-(x[None, :] ** 2 + x[:, None] ** 2) / w ** 2
+                 ).astype(np.complex128)
+    kw = dict(r_in=R_in, ray_subsample=8, n_workers=1,
+              traced_kwargs=dict(on_undersample='silent',
+                                 on_noncollimated='silent',
+                                 amplitude_model='ray_density',
+                                 preserve_input_phase=False))
+    groups = [{'prescription': presc, 'gap_before': 20e-3}]
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        r0 = la.propagate_traced_carrier_chain(
+            env, groups, _WL, dx, carrier_reference='sphere',
+            final_distance=0.0, **kw)
+        res = {cr: la.propagate_traced_carrier_chain(
+            env, groups, _WL, dx, carrier_reference=cr, final_distance=15e-3,
+            **kw) for cr in ('sphere', 'parabola')}
+    # exact reference: band-limited 4x interpolation of the fd = 0 ENVELOPE,
+    # carrier re-attached where it is sampled, exact angular spectrum
+    dx0 = float(np.atleast_1d(r0.dx)[0])
+    e0 = carrier_referenced_envelope(np.asarray(r0.field), r0.R, _WL, dx0)
+    n0 = e0.shape[0]
+    F = np.fft.fftshift(np.fft.fft2(e0))
+    up = 4
+    Fp = np.zeros((up * n0, up * n0), dtype=complex)
+    s = (up * n0 - n0) // 2
+    Fp[s:s + n0, s:s + n0] = F
+    e_f = np.fft.ifft2(np.fft.ifftshift(Fp)) * up * up
+    E_f = carrier_referenced_reconstruct(e_f, r0.R, _WL, dx0 / up)
+    errs = {}
+    for cr, r in res.items():
+        dxo = float(np.atleast_1d(r.dx)[0])
+        out = np.asarray(r.field)
+        ref = np.asarray(la.angular_spectrum_propagate_mft(
+            E_f, 15e-3, _WL, dx0 / up, dxo, out.shape[0], bandlimit=False))
+        c = np.vdot(out, ref) / np.vdot(out, out)
+        errs[cr] = float(np.linalg.norm(c * out - ref) / np.linalg.norm(ref))
+    assert errs['sphere'] < 5e-4, errs
+    assert errs['sphere'] * 5.0 < errs['parabola'], errs
 
 
 def test_sphere_reference_equals_prereferenced_input_under_remap(

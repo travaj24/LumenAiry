@@ -6,8 +6,8 @@ lines are recorded in e2_g_oracle_selfchange.json."""
 import sys
 import warnings
 
-sys.path.insert(0, "C:/tmp/lum_curved_e2/validation/probe_pmm2d_curved/verify_e2")
-sys.path.insert(0, "C:/tmp/lum_curved_e2/validation/probe_pmm2d_curved/build_e2")
+sys.path.insert(0, "<scratch>/lum_curved_e2/validation/probe_pmm2d_curved/verify_e2")
+sys.path.insert(0, "<scratch>/lum_curved_e2/validation/probe_pmm2d_curved/build_e2")
 import numpy as np
 from v2_brute import blocks_err, brute_cross, circle_map, grid
 

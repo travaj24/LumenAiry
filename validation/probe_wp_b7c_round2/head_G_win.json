@@ -1,7 +1,7 @@
 {
  "fixture": "G",
  "note": "fast N-SF11 biconvex R=+/-2.0 mm, t=0.85 mm, stopped to 0.85 mm (NA ~ 0.33), 850 nm",
- "lumenairy_file": "C:\\tmp\\lum_mb2\\lumenairy\\__init__.py",
+ "lumenairy_file": "<scratch>\\lum_mb2\\lumenairy\\__init__.py",
  "N": 768,
  "dx": 1.2e-06,
  "rows": [

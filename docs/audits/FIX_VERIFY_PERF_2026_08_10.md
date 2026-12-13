@@ -23,7 +23,7 @@ section 3 arithmetic mismatches, and its section 5 sibling sweep.
 > correct value.
 >
 > **D4 is half a unit error and half a real finding, and the real half is
-> worse.**  `kladder_121.py` reports peaks in GiB under a field named
+> worse.**  `kladder_willow.py` reports peaks in GiB under a field named
 > `peak_*_gb`; the verifier read 6.648 GiB as 6.648 GB, which is where the
 > "1.540x, outside the 1.5x bound" came from -- the true ratio at that
 > measurement is **1.434**, and three independent 4096 runs agree to 0.27 %
@@ -42,7 +42,7 @@ section 3 arithmetic mismatches, and its section 5 sibling sweep.
 > drain has to `.clear()` it.  With that, all twelve `del` sites free and the
 > census is real.
 >
-> **D5 is fixed by measuring the thing nobody measured**: a design-121
+> **D5 is fixed by measuring the thing nobody measured**: a design-willow
 > PARAXIAL congruence worker peaks at **1.174 GB** (k=2 child, shipped tiled
 > readout), so it gets its own 1.0 GB floor rather than the exact leg's.
 >
@@ -218,7 +218,7 @@ away one line later, on the run whose peak is the thing being defended.
 
 ### 4.1 The unit error, stated plainly
 
-`kladder_121.py` divides by `2**30` and names the field `peak_*_gb`.  Every
+`kladder_willow.py` divides by `2**30` and names the field `peak_*_gb`.  Every
 byte figure in `FIX_PERF_PARALLEL` sec 3 is that value x 2^30.  Reading one as
 decimal GB moves a ratio by 7.4 %:
 
@@ -311,21 +311,21 @@ is at the constant so the next re-tune meets it.
 
 ## 5. D5 -- the exact leg's floor is no longer charged to a paraxial worker  (P2)
 
-`_FINE_GRID_BASE_BYTES`'s own ENVELOPE note says it is a design-121-CLASS
+`_FINE_GRID_BASE_BYTES`'s own ENVELOPE note says it is a design-willow-CLASS
 figure; `_multi_resolve_workers` charged it to every worker, `final_leg=
 'paraxial'` included.  `_fine_grid_peak_bytes` now charges
 `_PARAXIAL_BASE_BYTES` when `n_fine == 0`.
 
 **MEASURED, because nothing in the three fix documents measures a paraxial
-worker.**  Row 1 is the design-121 fan's own paraxial worker with the shipped
-tiled readout (`kladder_121.py`, `LEG=paraxial CW=2 RN=1024 NOUT=8192
+worker.**  Row 1 is the design-willow fan's own paraxial worker with the shipped
+tiled readout (`kladder_willow.py`, `LEG=paraxial CW=2 RN=1024 NOUT=8192
 TILE=128`); the rest are one-process-per-point stand-ins (fresh interpreter,
 one chain, peak read both as Windows `peak_wset` and as a 20 Hz RSS sample)
 that separate the floor from the input-grid term:
 
 | what | peak | grid term | implied floor | model | ratio |
 |---|---|---|---|---|---|
-| design-121 fan, largest CHILD at k=2 (1024^2 in) | **1.174 GB** | 0.369 GB | **0.805 GB** | 1.369 GB | **1.166** |
+| design-willow fan, largest CHILD at k=2 (1024^2 in) | **1.174 GB** | 0.369 GB | **0.805 GB** | 1.369 GB | **1.166** |
 | stand-in, 1024^2 in | 0.951 GB | 0.369 GB | 0.582 GB | 1.369 GB | 1.440 |
 | stand-in, 512^2 in | 0.571 GB | 0.092 GB | 0.478 GB | 1.092 GB | 1.913 |
 | stand-in, 256^2 in | 0.470 GB | 0.023 GB | 0.447 GB | 1.023 GB | 2.177 |
@@ -438,7 +438,7 @@ exposure is O(N).
 ### 8.2 Class A -- `capstone_stageB.py`
 
 Hardened, being the one the verifier named and the capstone's own runner.  It
-runs `focus_scan_121.py` under `run_name='__main__'`, i.e. it BECOMES that
+runs `focus_scan_willow.py` under `run_name='__main__'`, i.e. it BECOMES that
 runner's `__main__`, and that runner asks for `n_workers=8` -- so unguarded,
 `_script_has_main_guard` inspected `capstone_stageB.py`, found no guard, and
 silently forced the Newton pool serial.  **The capstone measured a knob that
@@ -457,28 +457,28 @@ AST scan for a single-argument `filterwarnings('ignore')` / `simplefilter(
 
 | file | guard | blanket ignore | `n_workers` |
 |---|---|---|---|
-| `carrier_chain_121.py` | UNGUARDED | YES | 8 |
+| `carrier_chain_willow.py` | UNGUARDED | YES | 8 |
 | `repro_dx_scaling.py` | UNGUARDED | YES | 8 |
 | `review_real_chain_convention.py` | UNGUARDED | YES | 8 |
 | `traced_group_dx_probe.py` | UNGUARDED | YES | 8 |
 | `traced_group_oracle.py` | UNGUARDED | YES | 8 |
 | `review_carrier_convention_2x2.py` | UNGUARDED | YES | 8 |
-| `stigmatic_control_121.py` | UNGUARDED | YES | 8 |
+| `stigmatic_control_willow.py` | UNGUARDED | YES | 8 |
 | `ablate_exitna_transpose.py` | UNGUARDED | YES | 1 |
 | `p2diag_capture.py` | UNGUARDED | YES | -- |
 | `wfe_probe_common.py` | UNGUARDED | -- | 8 |
 | `_c14_pre_baseline_lens_traced.py` | UNGUARDED | -- | -- |
-| `_d121_common.py` | UNGUARDED | -- | -- |
+| `_d_willow_common.py` | UNGUARDED | -- | -- |
 | `approx_common.py` | UNGUARDED | -- | -- |
 | `adjudicate_nfc_8192.py` | UNGUARDED | -- | -- |
 | `capstone_stageC.py` | UNGUARDED | -- | -- |
 
 The seven carrying BOTH a blanket filter and `n_workers=8` are the ones able
-to reproduce the silent-8192 failure exactly as `focus_scan_121.py` did.  Four
-of the fifteen (`_d121_common`, `approx_common`, `wfe_probe_common`,
+to reproduce the silent-8192 failure exactly as `focus_scan_willow.py` did.  Four
+of the fifteen (`_d_willow_common`, `approx_common`, `wfe_probe_common`,
 `_grid_intent`) are import-only helpers for which a guard is meaningless; the
-rest are single-purpose probes.  `fan_multi_121.py`, `focus_scan_121.py`,
-`kladder_121.py`, `capstone_d121.py` and now `capstone_stageB.py` -- the
+rest are single-purpose probes.  `fan_multi_willow.py`, `focus_scan_willow.py`,
+`kladder_willow.py`, `capstone_d_willow.py` and now `capstone_stageB.py` -- the
 acceptance path -- are all GUARDED.
 
 ---

@@ -90,6 +90,28 @@ def _validate_mft_output_grid(dx_out, dy_out, N_out, *, fn_name):
             f'{fn_name}: N_out must be >= 1 (got {N_out!r}).')
 
 
+def _mft_output_window_excess(period_x, period_y, dx_out, dy_out, N_out, *,
+                              centre_x=0.0, centre_y=0.0, N_out_y=None):
+    """The axes on which the output window leaves the transform's faithful
+    zone (``2|c| + N_out d_out > period``), as
+    ``[(axis, window, period, d_out, |c|, n), ...]`` -- empty when it fits.
+    The predicate of :func:`_warn_mft_output_window`, exposed so a CALLER
+    (``carrier_field.re_reference``) can dispose of it under its own guard
+    policy instead of relying on a warning raised inside the kernel."""
+    n = int(N_out)
+    n_y = n if N_out_y is None else int(N_out_y)
+    tol = 1.0 + 1e-9
+    bad = []
+    for ax, d_out, period, c, n_ax in (('x', float(dx_out), float(period_x),
+                                        abs(float(centre_x)), n),
+                                       ('y', float(dy_out), float(period_y),
+                                        abs(float(centre_y)), n_y)):
+        win = n_ax * d_out
+        if 2.0 * c + win > period * tol:
+            bad.append((ax, win, period, d_out, c, n_ax))
+    return bad
+
+
 def _warn_mft_output_window(period_x, period_y, dx_out, dy_out, N_out, *,
                             fn_name, period_expr,
                             centre_x=0.0, centre_y=0.0, N_out_y=None):
@@ -123,17 +145,9 @@ def _warn_mft_output_window(period_x, period_y, dx_out, dy_out, N_out, *,
     default does, on a non-square input); it defaults to ``N_out``, which
     is the square case every other caller has.
     """
-    n = int(N_out)
-    n_y = n if N_out_y is None else int(N_out_y)
-    tol = 1.0 + 1e-9
-    bad = []
-    for ax, d_out, period, c, n_ax in (('x', float(dx_out), float(period_x),
-                                        abs(float(centre_x)), n),
-                                       ('y', float(dy_out), float(period_y),
-                                        abs(float(centre_y)), n_y)):
-        win = n_ax * d_out
-        if 2.0 * c + win > period * tol:
-            bad.append((ax, win, period, d_out, c, n_ax))
+    bad = _mft_output_window_excess(period_x, period_y, dx_out, dy_out,
+                                    N_out, centre_x=centre_x,
+                                    centre_y=centre_y, N_out_y=N_out_y)
     if not bad:
         return
     detail = '; '.join(
@@ -396,7 +410,6 @@ def angular_spectrum_propagate_mft(
     _validate_mft_output_grid(dx_out, dy_out, N_out,
                               fn_name='angular_spectrum_propagate_mft')
     from ..backend import is_jax_array
-    from ._bluestein import _bluestein_centred_2d
 
     is_jax = is_jax_array(E_in)
     if is_jax:
@@ -432,7 +445,6 @@ def angular_spectrum_propagate_mft(
     else:
         target_cdtype = np.dtype(_state.DEFAULT_COMPLEX_DTYPE)
 
-    k = 2.0 * np.pi / wavelength
     xc, yc = float(centre_out[0]), float(centre_out[1])
 
     # v5.30 (audit P11): the Bluestein step below inverse-transforms the
@@ -448,6 +460,27 @@ def angular_spectrum_propagate_mft(
                     'inverts the input spectrum)',
         centre_x=xc, centre_y=yc)
 
+    A_propagated = _asm_mft_spectrum(E_in, z, wavelength, dx_in, dy_in,
+                                     bandlimit, target_cdtype, xp, fft2,
+                                     is_jax)
+    return _asm_mft_zoom(A_propagated, Ny_in, Nx_in, dx_in, dy_in, dx_out,
+                         dy_out, Ny_out, Nx_out, xc, yc, xp, fft2, ifft2,
+                         target_cdtype, _bluestein_separable, method)
+
+
+def _asm_mft_spectrum(E_in, z, wavelength, dx_in, dy_in, bandlimit,
+                      target_cdtype, xp, fft2, is_jax):
+    """Steps 1-2 of :func:`angular_spectrum_propagate_mft`: the propagated
+    angular spectrum ``fftshift(fft2(ifftshift(E_in))) * H``.
+
+    Split out (perf/traced-pipeline) so a caller reading SEVERAL output windows
+    off ONE input plane -- the staged pipeline's per-frame readout -- pays for
+    the forward transform once.  Pure code motion: the public function calls
+    this and :func:`_asm_mft_zoom` in sequence, so its arithmetic is unchanged
+    operation for operation.  The output grid does not enter here at all.
+    """
+    Ny_in, Nx_in = E_in.shape
+    k = 2.0 * np.pi / wavelength
     # ----- 1) Build ASM transfer function H(fx, fy) on the input freq grid --
     # Same construction as angular_spectrum_propagate (centred convention,
     # exact `kz = sqrt(k^2 - kx^2 - ky^2)`, optional Matsushima band-limit).
@@ -523,7 +556,19 @@ def angular_spectrum_propagate_mft(
     else:
         E_fft = xp.fft.fftshift(fft2(xp.fft.ifftshift(E_in)))
     A_propagated = E_fft * H
+    return A_propagated
 
+
+def _asm_mft_zoom(A_propagated, Ny_in, Nx_in, dx_in, dy_in, dx_out, dy_out,
+                  Ny_out, Nx_out, xc, yc, xp, fft2, ifft2, target_cdtype,
+                  _bluestein_separable, method):
+    """Step 3 of :func:`angular_spectrum_propagate_mft`: the Bluestein
+    inverse transform of a propagated spectrum onto ONE output window.
+
+    Pure code motion (see :func:`_asm_mft_spectrum`).  ``A_propagated`` is
+    only read, never modified, so one spectrum serves any number of windows.
+    """
+    from ._bluestein import _bluestein_centred_2d
     # ----- 3) Inverse FT onto user-specified output grid via Bluestein ------
     # The inverse FT of the propagated angular spectrum is
     #   E_out(x_out, y_out) = integral A(fx, fy) * exp(+2*pi*j*(fx*x_out + fy*y_out)) dfx dfy

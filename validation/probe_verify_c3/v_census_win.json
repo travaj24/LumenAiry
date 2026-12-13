@@ -1,6 +1,6 @@
 {
  "build": "WIN-py3.14-np2.4.4",
- "carrier_file": "C:\\tmp\\vc3_head\\lumenairy\\propagators\\carrier.py",
+ "carrier_file": "<scratch>\\vc3_head\\lumenairy\\propagators\\carrier.py",
  "census1": {
   "host_side_entries": 14,
   "host_side_entries_NOT_reached": [
@@ -509,11 +509,11 @@
   "bitwise_equal_to_backend_fft2": true,
   "dispatcher_heads": {
    "def _fft2(x):": {
-    "first_120": " |     \"\"\" |     2-D FFT dispatcher. |  |     Priority order: |         1. CuPy (if input is a CuPy array) |         2. pyFFTW via t",
+    "first_alder": " |     \"\"\" |     2-D FFT dispatcher. |  |     Priority order: |         1. CuPy (if input is a CuPy array) |         2. pyFFTW via t",
     "has_is_cupy_array": true
    },
    "def _ifft2(x):": {
-    "first_120": " |     \"\"\" |     2-D inverse FFT dispatcher. |  |     Same priority as :func:`_fft2`.  Uses a separate cache slot for |     the in",
+    "first_alder": " |     \"\"\" |     2-D inverse FFT dispatcher. |  |     Same priority as :func:`_fft2`.  Uses a separate cache slot for |     the in",
     "has_is_cupy_array": true
    }
   },
@@ -524,5 +524,5 @@
  "numpy_aliases": [
   "np"
  ],
- "tree": "C:\\tmp\\vc3_head"
+ "tree": "<scratch>\\vc3_head"
 }

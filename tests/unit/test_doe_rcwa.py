@@ -1,18 +1,18 @@
 """Unit tests for the rigorous (RCWA) DOE order table and its pipeline
-decomposer -- ``validation/repro_traced_carrier_121/doe_rcwa_table.py`` and
+decomposer -- ``validation/repro_traced_carrier_willow/doe_rcwa_table.py`` and
 ``validation/pipeline/doe_rcwa.py``.
 
 WHAT IS AND IS NOT TESTED HERE.  This file tests the INSTRUMENT: the structure
 reconstruction (and the two conventions inside it that are silently-wrong
 hazards), the energy closure, the convergence machinery, the angular quadrature,
 the cache key discipline, and the decomposer's contract.  It does NOT test the
-design-121 numbers -- those need the ``.zmx``, a 128-pixel Dammann cell and
+design-willow numbers -- those need the ``.zmx``, a 128-pixel Dammann cell and
 hours of RCWA, and they are reported in
 ``docs/audits/BUILD_RCWA_DOE_TABLE_2026_08_12.md``.
 
 Every fixture here is SYNTHETIC and TINY (8- and 12-pixel cells, periods of a
 few wavelengths, ``n_orders <= 4``), so the file runs in seconds on a fresh
-checkout with no Zemax file, no design-121 cache and no optional dependency.
+checkout with no Zemax file, no design-willow cache and no optional dependency.
 That is possible because the table builder is design-agnostic: it takes a
 phase-level map, not a design.
 
@@ -36,7 +36,7 @@ import pytest
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 for _p in (str(_REPO_ROOT / 'validation'),
-           str(_REPO_ROOT / 'validation' / 'repro_traced_carrier_121')):
+           str(_REPO_ROOT / 'validation' / 'repro_traced_carrier_willow')):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
@@ -57,7 +57,7 @@ N_GLASS = DT.N_FUSED_SILICA_1310
 # "very large period / low index contrast", and this structure class sits in
 # it: on 8-level fixtures at these periods the lossless closure wanders
 # 1e-13 .. 1e-2 and isolated truncations blow up outright (measured; and the
-# design-121 cell itself is unstable above n_orders = 5 -- see
+# design-willow cell itself is unstable above n_orders = 5 -- see
 # docs/audits/BUILD_RCWA_DOE_TABLE_2026_08_12.md).  The numeric tests here
 # therefore use BINARY (2-level) relief, where the same sweep measured closure
 # 1e-15 .. 1e-10 with no instability anywhere -- so a failure of one of these
@@ -167,10 +167,10 @@ def test_levels_from_transmittance_refuses_an_unquantised_or_lossy_mask():
 
 def test_relief_heights_transposes_into_the_solvers_axis_order():
     """REGRESSION, silent-wrong class.  The Dammann cell is indexed
-    ``[my, mx]`` (``_d121_common`` reads ``A[my + cy, mx + cx]``); the RCWA
+    ``[my, mx]`` (``_d_willow_common`` reads ``A[my + cy, mx + cx]``); the RCWA
     cell is indexed ``[x, y]`` (``_eps_convolution_2d``'s node contract).
     Handing one to the other untransposed solves the TRANSPOSED structure --
-    energy-clean, convergent and wrong -- and on design 121's 8-wide-by-4-tall
+    energy-clean, convergent and wrong -- and on design willow's 8-wide-by-4-tall
     order block it reads ``sum |a|^2 = 0.4488`` against the true ``0.8851``."""
     st = _struct(n=8)
     H = DT.relief_heights(st)
@@ -522,7 +522,7 @@ def test_build_table_round_trips_through_its_cache(tmp_path):
 
 
 def test_a_cache_file_that_does_not_carry_its_own_key_is_refused(tmp_path):
-    """Belt AND braces, the ``_d121_common`` discipline: the hash names the
+    """Belt AND braces, the ``_d_willow_common`` discipline: the hash names the
     file, the STORED key proves it, so a file copied onto a matching name is
     refused rather than used."""
     st, want, t1 = _tiny_table(tmp_path)
@@ -593,15 +593,15 @@ def test_the_library_source_hash_is_in_the_key():
 # (h) THE DECOMPOSER
 # ===========================================================================
 def test_the_rcwa_decomposer_is_registered_under_its_own_name():
-    fn = PS.get_decomposer('design121_doe_rcwa')
-    assert fn is PDR.decompose_design121_doe_rcwa
-    assert PS.get_decomposer('design121_doe') is not fn, (
+    fn = PS.get_decomposer('design_willow_doe_rcwa')
+    assert fn is PDR.decompose_design_willow_doe_rcwa
+    assert PS.get_decomposer('design_willow_doe') is not fn, (
         'the RCWA decomposer must be a SEPARATE registration -- replacing the '
         'scalar one in place would make the A/B unspellable')
 
 
 def test_an_unregistered_decomposer_still_names_the_new_one_in_its_message():
-    with pytest.raises(SpecError, match='design121_doe_rcwa'):
+    with pytest.raises(SpecError, match='design_willow_doe_rcwa'):
         PS.get_decomposer('nope')
 
 

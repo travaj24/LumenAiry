@@ -12,7 +12,7 @@ is far cheaper and far more contained than the 1.87x candidate that round
 measured and rejected.
 
 Branch `fix/eme-census` off `origin/main` = **21802f9**, worktree
-`C:/tmp/lum_eme`.  Mounts: **M** = Windows py3.14, numpy 2.4.4,
+`<scratch>/lum_eme`.  Mounts: **M** = Windows py3.14, numpy 2.4.4,
 libscipy_openblas64 0.3.31; **W** = WSL py3.12, numpy 2.4.6, OpenBLAS.
 
 ---

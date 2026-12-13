@@ -1,7 +1,7 @@
 # FIX -- the seven follow-ups of VERIFY_LENS_BANDED_COMPLEX64_2026_09_10
 
 **Date** 2026-09-11 **Branch** `fix/lens-5440-followups` (worktree
-`C:/tmp/lum_lensfix`, off `824994c` = integration branch `wave2/pmm2d`)
+`<scratch>/lum_lensfix`, off `824994c` = integration branch `wave2/pmm2d`)
 **Subject** D1-D7 of `docs/audits/VERIFY_LENS_BANDED_COMPLEX64_2026_09_10.md`.
 
 The verification confirmed every correctness claim of the two 5.44.0
@@ -21,9 +21,9 @@ against the verification's own fixtures, not against a re-derivation.
 
 | arm | tree | build |
 |---|---|---|
-| FIX | `C:/tmp/lum_lensfix` @ `fix/lens-5440-followups` | Windows 11, py 3.14.6, numpy 2.4.4, scipy 1.17.1 |
-| SECOND BUILD | WSL Ubuntu `~/lumvenv` on `/mnt/c/tmp/lum_lensfix` | py 3.12.3, numpy 2.4.6, scipy 1.17.1 |
-| v5.43.0 (D6 only) | `C:/tmp/lum_v5430b` @ `v5.43.0` (`78e4091`, worktree, removed at the end) | as FIX |
+| FIX | `<scratch>/lum_lensfix` @ `fix/lens-5440-followups` | Windows 11, py 3.14.6, numpy 2.4.4, scipy 1.17.1 |
+| SECOND BUILD | WSL Ubuntu `~/lumvenv` on `<scratch>/lum_lensfix` | py 3.12.3, numpy 2.4.6, scipy 1.17.1 |
+| v5.43.0 (D6 only) | `<scratch>/lum_v5430b` @ `v5.43.0` (`78e4091`, worktree, removed at the end) | as FIX |
 
 `OMP/OPENBLAS/MKL_NUM_THREADS=1` on every measurement.
 
@@ -548,8 +548,8 @@ SECOND BUILD, the changed files (`test_banded_ray_density_and_inverse_map.py`,
 `test_niche_s10_sibling_patterns.py`):
 
 ```
-wsl.exe -e bash -lc "cd /mnt/c/tmp/lum_lensfix && OMP_NUM_THREADS=1 \
-  OPENBLAS_NUM_THREADS=1 PYTHONPATH=/mnt/c/tmp/lum_lensfix \
+wsl.exe -e bash -lc "cd <scratch>/lum_lensfix && OMP_NUM_THREADS=1 \
+  OPENBLAS_NUM_THREADS=1 PYTHONPATH=<scratch>/lum_lensfix \
   ~/lumvenv/bin/python -m pytest <5 files> -q -p no:randomly"
 -> 105 passed in 142.17s        (py 3.12.3, numpy 2.4.6)
 ```
@@ -619,5 +619,5 @@ Recorded, not fixed:
    high-NA final leg; a `final_leg='paraxial'` chain never sees the
    single-precision transform at all.
 7. Everything in the verification's own section 12 ("what could not be
-   verified") is unchanged: the prototypes' figures, the design-121 `.zmx`
+   verified") is unchanged: the prototypes' figures, the design-willow `.zmx`
    arms, and the GPU / JAX arms of either path.

@@ -687,7 +687,7 @@ def test_a_node_probe_cannot_measure_an_interpolating_incumbent():
     reads one incumbent as infinitely accurate and the other honestly, and the
     38x spread that produced on niche C6's fixture (3.70e-12 m at the knots
     against 1.28e-10 m between them, versus 1.0x for the polynomial) is a
-    property of the PROBE, not of either map.  Measured on design 121 the same
+    property of the PROBE, not of either map.  Measured on design willow the same
     way: the model the node probe refused is 0.336x the spline incumbent's
     position error and 0.331x its OPL error in production.
     """

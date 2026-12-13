@@ -21,11 +21,11 @@ lossy 3x3.  Measured **1.61x -- 2.35x** whole-solve, interleaved, against a
 behind an exact structural gate with a dense fallback.
 
 **Mount.**  Windows py3.14.6, numpy 2.4.4, scipy 1.17.1, scipy-openblas
-0.3.31, 24 cores / 128 GB (tesla-ryzen).  Every timing ran with
+0.3.31, 24 cores / 128 GB (box-a).  Every timing ran with
 `OMP_NUM_THREADS=OPENBLAS_NUM_THREADS=MKL_NUM_THREADS=1` exported **in the
 environment before python started**, best-of-3 in-process after a warm-up, on
 an otherwise quiet box.  Every probe asserted the import and printed it:
-`C:\tmp\lum_oe\lumenairy\__init__.py`, version 5.38.1.
+`<scratch>\lum_oe\lumenairy\__init__.py`, version 5.38.1.
 
 ---
 

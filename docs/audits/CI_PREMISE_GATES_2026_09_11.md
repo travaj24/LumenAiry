@@ -24,7 +24,7 @@ was written as "this fixture reproduces the pathology" failed.  A guard whose
 job is to refuse wrong answers and return correct ones **must follow the
 answer**; a test that demands a fixed outcome demands that it stop.
 
-The evidence, read out of the downloaded artifacts (`C:/tmp/ci_5450b/`, one
+The evidence, read out of the downloaded artifacts (`<scratch>/ci_5450b/`, one
 `unit_test_output.txt` per python x shard plus `jax-unit-output/`):
 
 | what CI measured | CI reading | every local arm |

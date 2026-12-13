@@ -24,8 +24,8 @@ it.
 
 | arm | tree | what it is |
 |---|---|---|
-| `fix` | `C:/tmp/lum_hyb` (`fix/hybrid-slant-transmission-anchor`) | the worktree the fix was made in |
-| `base` | `D:/Metacept/.../Lumenairy` | the **READ-ONLY** main clone.  Its `stack2d.py`, `stack2d_pure.py`, `twod.py`, `twod_jones.py` and `rcwa/_core.py` are **byte-identical** to the pre-fix worktree (verified by `diff`), so it is a valid independent "pre-fix" arm AND the reference for every bit-identity hash |
+| `fix` | `<scratch>/lum_hyb` (`fix/hybrid-slant-transmission-anchor`) | the worktree the fix was made in |
+| `base` | `<workspace>/.../Lumenairy` | the **READ-ONLY** main clone.  Its `stack2d.py`, `stack2d_pure.py`, `twod.py`, `twod_jones.py` and `rcwa/_core.py` are **byte-identical** to the pre-fix worktree (verified by `diff`), so it is a valid independent "pre-fix" arm AND the reference for every bit-identity hash |
 
 ## The probes
 
@@ -41,7 +41,7 @@ it.
 
 ```
 cd validation/probe_fix_hybrid_slant_anchor
-PYTHONPATH=C:/tmp/lum_hyb FIXSTAGE=post FIXTAG=win \
+PYTHONPATH=<scratch>/lum_hyb FIXSTAGE=post FIXTAG=win \
   OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
   python -W ignore -u p1_census.py          # and p2 .. p5
 ```
@@ -49,8 +49,8 @@ PYTHONPATH=C:/tmp/lum_hyb FIXSTAGE=post FIXTAG=win \
 the WSL arm:
 
 ```
-wsl.exe -e bash -lc "cd /mnt/c/tmp/lum_hyb/validation/probe_fix_hybrid_slant_anchor \
-  && PYTHONPATH=/mnt/c/tmp/lum_hyb FIXSTAGE=post FIXTAG=wsl \
+wsl.exe -e bash -lc "cd <scratch>/lum_hyb/validation/probe_fix_hybrid_slant_anchor \
+  && PYTHONPATH=<scratch>/lum_hyb FIXSTAGE=post FIXTAG=wsl \
   OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 ~/lumvenv/bin/python -W ignore -u p1_census.py"
 ```
 
@@ -58,7 +58,7 @@ and the PRE-fix arm, which is the read-only main clone (never the worktree,
 which now carries the fix):
 
 ```
-PYTHONPATH="<workspace>/Python_Test_Scripts/Free_Space_Optics/Lumenairy" \
+PYTHONPATH="<repo>" \
   FIXSTAGE=pre FIXTAG=win python -W ignore -u p1_census.py
 python p3_compare.py results/p3_bit_identity_post_fix_win.json \
                      results/p3_bit_identity_pre_base_win.json

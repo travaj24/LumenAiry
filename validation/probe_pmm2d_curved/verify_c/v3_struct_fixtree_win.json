@@ -60,10 +60,10 @@
   "python": "3.14.6",
   "numpy": "2.4.4",
   "scipy": "1.17.1",
-  "lumenairy": "c:\\tmp\\vcc_fix\\lumenairy\\__init__.py",
+  "lumenairy": "<scratch>\\vcc_fix\\lumenairy\\__init__.py",
   "tree": "pre",
   "build": "win",
-  "machine": "Tesla_Ryzen",
+  "machine": "Box_A",
   "threads": {
    "OMP_NUM_THREADS": "1",
    "OPENBLAS_NUM_THREADS": "1",

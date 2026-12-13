@@ -176,7 +176,7 @@
    "warnings": []
   },
   "pure_staggered_under_jit": {
-   "message": "Abstract tracer value encountered where concrete value is expected: traced array with shape float64[]\nThe problem arose with the `float` function. If trying to convert the data type of a value, try using `x.astype(float)` or `jnp.array(x, float)` instead.\nThe error occurred while tracing the function <lambda> at C:\\tmp\\lum_vslant\\validation\\probe_verify_slant_anchor\\t3_v1_jax.py:373 for jit. This ",
+   "message": "Abstract tracer value encountered where concrete value is expected: traced array with shape float64[]\nThe problem arose with the `float` function. If trying to convert the data type of a value, try using `x.astype(float)` or `jnp.array(x, float)` instead.\nThe error occurred while tracing the function <lambda> at <scratch>\\lum_vslant\\validation\\probe_verify_slant_anchor\\t3_v1_jax.py:373 for jit. This ",
    "outcome": "ConcretizationTypeError",
    "warnings": []
   },
@@ -199,7 +199,7 @@
    ]
   },
   "slant_traced_under_jit": {
-   "message": "Abstract tracer value encountered where concrete value is expected: traced array with shape float64[]\nThe problem arose with the `float` function. If trying to convert the data type of a value, try using `x.astype(float)` or `jnp.array(x, float)` instead.\nThe error occurred while tracing the function <lambda> at C:\\tmp\\lum_vslant\\validation\\probe_verify_slant_anchor\\t3_v1_jax.py:182 for jit. This ",
+   "message": "Abstract tracer value encountered where concrete value is expected: traced array with shape float64[]\nThe problem arose with the `float` function. If trying to convert the data type of a value, try using `x.astype(float)` or `jnp.array(x, float)` instead.\nThe error occurred while tracing the function <lambda> at <scratch>\\lum_vslant\\validation\\probe_verify_slant_anchor\\t3_v1_jax.py:182 for jit. This ",
    "outcome": "ConcretizationTypeError",
    "warnings": []
   },
@@ -307,7 +307,7 @@
   "jax": "0.11.0",
   "jax_x64": true,
   "lumenairy": "5.44.0",
-  "lumenairy_file": "C:\\tmp/lum_vslant\\lumenairy\\__init__.py",
+  "lumenairy_file": "<scratch>/lum_vslant\\lumenairy\\__init__.py",
   "numpy": "2.4.4",
   "platform": "Windows-11-10.0.26200-SP0",
   "python": "3.14.6",
@@ -317,7 +317,7 @@
    "OMP_NUM_THREADS": "1",
    "OPENBLAS_NUM_THREADS": "1"
   },
-  "tree": "C:\\tmp/lum_vslant",
+  "tree": "<scratch>/lum_vslant",
   "utc": "2026-09-10T11:00:59Z"
  }
 }

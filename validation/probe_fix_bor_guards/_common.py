@@ -28,8 +28,8 @@ import os
 import sys
 import traceback
 
-TREE = r"C:\tmp\lum_bor1"
-_WSL = "/mnt/c/tmp/lum_bor1"
+TREE = r"<scratch>\lum_bor1"
+_WSL = "<scratch>/lum_bor1"
 if TREE not in sys.path:
     sys.path.insert(0, TREE)
 if os.path.isdir(_WSL) and _WSL not in sys.path:

@@ -1,8 +1,8 @@
 {
  "a": "validation/probe_c5_round2/r2_n_item1_base_win.json",
- "a_stamp": "C:\\tmp\\c5b_arch\\lumenairy\\__init__.py",
+ "a_stamp": "<scratch>\\c5b_arch\\lumenairy\\__init__.py",
  "b": "validation/probe_c5_round2/r2_n_item1_head_win.json",
- "b_stamp": "C:\\tmp\\lum_c5b\\lumenairy\\__init__.py",
+ "b_stamp": "<scratch>\\lum_c5b\\lumenairy\\__init__.py",
  "identical": [
   "b4/auto/0.9",
   "b4/auto/0.95",

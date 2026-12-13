@@ -19,7 +19,7 @@ with `OPENBLAS_NUM_THREADS=1`.  No git write commands were run; no file under
 | **V4** (P1) declared `jax` floor excludes the local jax | **decided, gated in CI** | `pyproject.toml:151-167`; `unit-tests.yml` "Assert the resolved jax satisfies the declared floor" | — (a workflow step, deliberately not a test — see §2.4) | `packaging.Requirement` vs `jax.__version__` | floor **kept at >= 0.11** (the version every jax gate is measured against); CI now FAILS if the resolved jax violates it; the local 0.10.1 recorded as knowingly below-floor |
 | **V4** (P1) installed metadata 2 releases behind | **fixed** | `tests/unit/test_public_api.py` | `::test_installed_metadata_version_matches_source_version` | `importlib.metadata` | `importlib.metadata.version('lumenairy')` **5.43.0 → 5.45.1** (`__version__` 5.45.1) after `pip install -e . --no-deps` |
 | **V4** (P1) `test_public_api.py` = 5 % of the suite in tautologies | **fixed** | `tests/unit/test_public_api.py` | whole file | collected-id count | **726 ids / 0.65 s → 7 ids / 0.12 s**, same 708 names checked |
-| **V4** (P1-10) `.gitignore` / tracked benchmark JSONs | **fixed** (ignores) + **requested** (untracking) | `.gitignore` | `::test_gitignore_has_no_blanket_binary_rules`, `::test_gitignore_covers_the_tool_caches` | `git check-ignore`, `git status` | blanket `*.png/*.jpg/*.pdf/*.fits/*.dat/*.log` → directory-scoped; `.benchmarks/ .mypy_cache/ .ruff_cache/` added; `validation/repro_*/` added (covers the 89 MB `repro_traced_carrier_122`); untracked-file count **27 → 26** (no new noise) |
+| **V4** (P1-10) `.gitignore` / tracked benchmark JSONs | **fixed** (ignores) + **requested** (untracking) | `.gitignore` | `::test_gitignore_has_no_blanket_binary_rules`, `::test_gitignore_covers_the_tool_caches` | `git check-ignore`, `git status` | blanket `*.png/*.jpg/*.pdf/*.fits/*.dat/*.log` → directory-scoped; `.benchmarks/ .mypy_cache/ .ruff_cache/` added; `validation/repro_*/` added (covers the 89 MB `repro_traced_carrier_birch`); untracked-file count **27 → 26** (no new noise) |
 | **V5** (P2) "fast (<30 s)" contract wrong by ~440x | **fixed** | `pyproject.toml:227-247, 265-278` | — (comment) | `.test_durations` | text now states the measured **13 061 s = 3.63 h / 14 199 ids**; marker inventory documented (`slow` 54→65 files; `unit`/`regression`/`bench` 0 applications, kept as declared-but-unused with the reason) |
 | **V5** (P2) slow lane mis-marked at the 2 min/file bar | **partially fixed** (11 of 20 files; 9 deferred by ownership — §5) | 11 test files + `unit-tests.yml` + `publish.yml` | `-m "slow"` collection | `.test_durations` | slow lane **277 → 551 ids, 3 573.9 s → 5 915.0 s**; fast lane **9 487.1 s → 7 144.0 s**, i.e. **31.6 → 23.8 min/shard**; slow shards **3 → 5** (32.9 → 19.7 min/shard) |
 | **V5** (P2-3) `.test_durations` staleness unwatched | **gate added — and it is RED** | `tests/unit/test_audit2609_a15a_durations_staleness.py` (new) | 4 ids | subprocess `--collect-only` vs the committed JSON | **2 117 of 14 076 collected ids (15.04 %) carry no timing**, against the 2 % bar.  See §2.6 — this is the gate firing correctly on a real, campaign-wide staleness; the remedy is one regeneration run at campaign exit |
@@ -222,11 +222,11 @@ half the 726-id parametrisation could not express.  Collected ids kept stable in
 tree as soon as the tool runs) and a note that `.test_durations` stays tracked deliberately.
 Replaced the blanket `*.png` / `*.jpg` / `*.pdf` / `*.fits` / `*.dat` / `*.log` with
 directory-scoped rules, derived from `git ls-files --others --ignored`: 113 files under
-`validation/repro_traced_carrier_121`, 26 under `docs/audits`, 22 under
+`validation/repro_traced_carrier_willow`, 26 under `docs/audits`, 22 under
 `validation/real_lens_opd`, 9 under `examples/output`, plus `importtime.log`.  Added
 `validation/repro_*/` (the 2026-09-12 addendum — it covers the 89 MB untracked
-`validation/repro_traced_carrier_122`; an ignore does not untrack, so
-`repro_traced_carrier_121`'s 430 tracked files are unaffected) and `/scratchpad/`.  Verified
+`validation/repro_traced_carrier_birch`; an ignore does not untrack, so
+`repro_traced_carrier_willow`'s 430 tracked files are unaffected) and `/scratchpad/`.  Verified
 with `git check-ignore -v`: `tests/unit/fixture.png` is now **addable without `-f`**, which
 was the point.  Untracked-file count 27 → 26, i.e. **no new noise for the other agents**.
 

@@ -3,16 +3,16 @@
 Independent adversarial verification of `fix/wp-b7c-round2` (`fcb9ed12`
 library + tests + oracle, `e8ddec9d` report + CHANGELOG + probes), answering
 `fixes/WP-B7c_ROUND2_REPORT.md`.  Branch `verify/wp-b7c-round2` off
-`fix/wp-b7c-round2`; worktree `C:/tmp/lum_vmb2`, with two more used read-only:
-`C:/tmp/lum_vmb2_ref` (`250421ed`, round 1) for bit identity and cost, and
-`C:/tmp/lum_vmb2_mut` (detached `e8ddec9d`) for the mutation matrix.
+`fix/wp-b7c-round2`; worktree `<scratch>/lum_vmb2`, with two more used read-only:
+`<scratch>/lum_vmb2_ref` (`250421ed`, round 1) for bit identity and cost, and
+`<scratch>/lum_vmb2_mut` (detached `e8ddec9d`) for the mutation matrix.
 `lumenairy/` on this branch is **untouched** (`git diff e8ddec9d --
 lumenairy/` is empty).
 
 | build | interpreter | numpy | scipy | tree |
 |---|---|---|---|---|
-| **win** | Windows py3.14.6 | 2.4.4 | 1.17.1 | `C:/tmp/lum_vmb2` |
-| **wsl** | WSL py3.12.3 | 2.4.6 | 1.17.1 | `/mnt/c/tmp/lum_vmb2` |
+| **win** | Windows py3.14.6 | 2.4.4 | 1.17.1 | `<scratch>/lum_vmb2` |
+| **wsl** | WSL py3.12.3 | 2.4.6 | 1.17.1 | `<scratch>/lum_vmb2` |
 
 Probes and JSON: `validation/probe_verify_b7c_round2/`.  New decision tests:
 `tests/unit/test_verify_b7c_round2.py` (6 ids).
@@ -296,7 +296,7 @@ Requested edits, in the order I would apply them:
 
 ## 4. The mutation matrix (claims 8 and 9)
 
-Thirteen plausible regressions, each applied to `C:/tmp/lum_vmb2_mut`
+Thirteen plausible regressions, each applied to `<scratch>/lum_vmb2_mut`
 (detached `e8ddec9d`) and run against the three shipped decision files
 (`test_audit2609_b7c2_pixel_halving_arbiter.py`,
 `test_verify_b7c_multibranch.py`,
@@ -518,7 +518,7 @@ Three findings:
 
 ## 9. Runs
 
-All from `cd /c/tmp/lum_vmb2`, with
+All from `cd <scratch>/lum_vmb2`, with
 `OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1` on the command
 line, `--capture=sys`, `-p no:randomly`, and `PYTHONPATH` pinning the tree.
 **The box was running two other pytest sessions and a long numerical script
@@ -562,7 +562,7 @@ python -m pytest tests/ -q --capture=sys -k dispatcher_pin
 python -m pytest tests/unit/test_public_api.py \
   tests/unit/test_v4_16_2_dispatcher_pin_doc_consistency.py \
   tests/unit/test_audit_except_budget.py -q --capture=sys
-wsl -e bash -lc 'cd /mnt/c/tmp/lum_vmb2 && ~/lumvenv/bin/ruff check lumenairy/ tests/ validation/probe_verify_b7c_round2/'
+wsl -e bash -lc 'cd <scratch>/lum_vmb2 && ~/lumvenv/bin/ruff check lumenairy/ tests/ validation/probe_verify_b7c_round2/'
 ```
 
 `.test_durations` carries the six new ids with their measured values and is

@@ -65,6 +65,34 @@ the point of the file.  If a future re-derivation of that default makes the
 class unreachable, the premise gate says so with every candidate's reading --
 AND first proves the bound is not simply dead, by re-running the published
 order-10 ``_GHOST`` control, which must still read 51.5x.
+
+2026-12-06 -- THE SLOPE SAMPLER MOVED AND TOOK THE STIMULUS WITH IT.  The
+step-spanning residual slope samples (``RESID_SLOPE_SPAN_STRIDE``, default
+True since the stationary-phase-launch fix) changed which traced samples the
+order-16 fit sees, and with them every candidate below stopped tripping.
+Readings at the shipped settings, ``n = 256`` (suppression ``on/off`` per rung,
+2.0 w .. 5.0 w), and with the slope sampler set back to one pixel:
+
+  ===========================  =====================  ======================
+  candidate                    shipped (span on)      span off (one pixel)
+  ===========================  =====================  ======================
+  a3.0 cx1.25 z12 frbf2.0      1 rung (5.0 w, 323x)   0 rungs
+  a3.5 cx1.50 z12 frbf1.5      0 rungs                7 rungs, 10.6x flat
+  a3.5 cx1.70 z12 frbf1.5      0 rungs                0 rungs
+  a3.5 cx1.50 z12 frbf1.6      0 rungs                6 rungs, 8.5x..1.6e4x
+  ===========================  =====================  ======================
+
+and at ``n = 512`` none of the four trips under either sampler.  The trip was
+always a chaotic function of the traced sample set (the table above this one
+says so), and the sampler change re-rolled it; the ladder at the shipped
+settings is therefore not reachable on these cells, which is what the
+premise gate correctly reported (4 skips).  Rather than leave the bound
+untested at the shipped order, the ladder now STATES its stimulus: the fit
+order is still the shipped one, but the slope sampler is set to the one-pixel
+reading (``_STIMULUS_SPAN = False``) on the candidate that gives a monotone
+six-rung ladder.  The n-doubling arm, which no candidate can reach under
+either sampler, is replaced by the bound's other side -- a well-behaved beam,
+at the SHIPPED settings, must come back bit-identical with the bound on.
 """
 from __future__ import annotations
 
@@ -91,16 +119,36 @@ _BASE = dict(_GHOST)
 _BASE['n'] = _N
 _BASE['dx'] = (_GHOST['n'] * _GHOST['dx']) / _N
 
-#: Candidate stimuli, each measured to trip at the SHIPPED default order on
-#: 2026-09-15.  The list is a LADDER, not a pin: the first candidate that
-#: reaches the bar is used and the rest are not evaluated.  ``n_stable`` marks
-#: the one whose stimulus survives the ``n`` doubling to 512 (the only one of
-#: the 47 tripping cells at 256 that does), which is why it is first.
+#: Candidate stimuli at the SHIPPED default fit order, with the residual slope
+#: sampler at :data:`_STIMULUS_SPAN`.  The list is a LADDER, not a pin: the
+#: first candidate that reaches the bar is used and the rest are not
+#: evaluated.  Readings 2026-12-06 at n = 256 with the one-pixel sampler (the
+#: 2026-09-15 readings, taken before the step-spanning sampler, are in the
+#: header): 6 rungs (8.5x .. 1.6e4x, monotone), 7 rungs (10.6x flat), 0, 0.
 _CANDIDATES = (
-    dict(alpha=3.0, cx=1.25e-3, z=12e-3, frbf=2.0, n_stable=True),   # 12.9x
-    dict(alpha=3.5, cx=1.50e-3, z=12e-3, frbf=1.5, n_stable=False),  # 1793.9x
-    dict(alpha=3.5, cx=1.70e-3, z=12e-3, frbf=1.5, n_stable=False),  # 170.7x
-    dict(alpha=3.5, cx=1.50e-3, z=12e-3, frbf=1.6, n_stable=False),  # 158.1x
+    dict(alpha=3.5, cx=1.50e-3, z=12e-3, frbf=1.6),
+    dict(alpha=3.5, cx=1.50e-3, z=12e-3, frbf=1.5),
+    dict(alpha=3.0, cx=1.25e-3, z=12e-3, frbf=2.0),
+    dict(alpha=3.5, cx=1.70e-3, z=12e-3, frbf=1.5),
+)
+
+#: The residual slope sampler the ladder runs at: False = the one-pixel
+#: reading (``RESID_SLOPE_SPAN_STRIDE = False``).  STATED, not inherited: at
+#: the shipped step-spanning sampler none of the candidates reaches the bar
+#: (header table), so the stimulus is manufactured with the older sampler and
+#: the BOUND is then exercised at the shipped fit order.  Nothing else is
+#: changed.
+_STIMULUS_SPAN = False
+
+#: Well-behaved beams for the inert arm, run at the SHIPPED settings
+#: (step-spanning sampler): every exit pixel the beam lights has traced data
+#: behind it, so the bound must remove nothing.  Measured 2026-12-06: the
+#: bound-on field equals the bound-off field exactly (max difference 0.0,
+#: power change 0.0) on all of them.
+_INERT = (
+    dict(alpha=0.0, cx=0.0, z=12e-3, frbf=2.0),
+    dict(alpha=1.0, cx=0.0, z=12e-3, frbf=2.0),
+    dict(alpha=0.5, cx=1.25e-3, z=12e-3, frbf=2.0),
 )
 
 #: The ladder's free parameter: the inner radius of the halo annulus, in input
@@ -174,23 +222,47 @@ def _field(s, cx):
             * np.exp(1j * _K0 * (Wc + a))).astype(np.complex128)
 
 
-def _call(s, *, bound, cx, frbf, order=None):
+def _call(s, *, bound, cx, frbf, order=None, span=None):
     """One element call, at the SHIPPED default fit order unless ``order`` is
-    given (only the control passes one)."""
+    given (only the control passes one), and at the shipped residual slope
+    sampler unless ``span`` is given (the ladder passes
+    :data:`_STIMULUS_SPAN`)."""
     E = _field(s, cx)
     presc = _singlet(s)
     old = (LT.REMAP_STATIONARY_PHASE_LAUNCH,
            LT.REMAP_STATIONARY_PHASE_FIT_GUARD,
-           LT.REMAP_INVERSE_SUPPORT_BOUND)
+           LT.REMAP_INVERSE_SUPPORT_BOUND,
+           LT.RESID_SLOPE_SPAN_STRIDE)
     LT.REMAP_STATIONARY_PHASE_LAUNCH = True
     LT.REMAP_STATIONARY_PHASE_FIT_GUARD = True
     LT.REMAP_INVERSE_SUPPORT_BOUND = bool(bound)
+    if span is not None:
+        LT.RESID_SLOPE_SPAN_STRIDE = bool(span)
     kw = dict(wavelength=_WL, amplitude_model='ray_density',
               preserve_input_phase='remap', remap_sampling='full',
               parallel_amp=False, on_undersample='silent',
               on_noncollimated='silent', on_aperture_beam='silent',
               ray_subsample=4, fit_radius_beam_factor=float(frbf),
-              dx=s['dx'])
+              dx=s['dx'],
+              # on_poly_fit_residual='ignore' (refactor 1b fit-residual
+              # guard): the manufactured-light STIMULUS is a map that misses
+              # -- the consumed inverse map reads 0.116 waves rms against the
+              # element's own trace (forward fit ~0.1), so the default refuses
+              # it; the subject here is the C8 bound acting on that light.
+              on_poly_fit_residual='ignore',
+              # on_input_sampling='ignore' (refactor 1b input-sampling
+              # guard): the alpha (r/w)^4 residual outruns the 256-cell grid
+              # in the far wings (0.96 % of the input power at advances
+              # >= 0.5 pi rad/px at the first candidate, 1.4 % at the
+              # others), which the default refuses; the subject here is the
+              # bound, not that input.
+              on_input_sampling='ignore',
+              # the stimulus is a decentred beam with 3 rad of (r/w)^4 whose
+              # residual the C6 fit cannot follow; the one-congruence check
+              # can trip on it (and there C6 IS worse: 0.985 vs 0.400 off on
+              # the 2026-12-06 review fixture), but this file's claim is about
+              # the C8 bound WITH the launch engaged, so the check records.
+              _c6_congruence_policy='record')
     if order is not None:
         kw['decentred_fit_poly_order'] = int(order)
     try:
@@ -201,7 +273,8 @@ def _call(s, *, bound, cx, frbf, order=None):
     finally:
         (LT.REMAP_STATIONARY_PHASE_LAUNCH,
          LT.REMAP_STATIONARY_PHASE_FIT_GUARD,
-         LT.REMAP_INVERSE_SUPPORT_BOUND) = old
+         LT.REMAP_INVERSE_SUPPORT_BOUND,
+         LT.RESID_SLOPE_SPAN_STRIDE) = old
 
 
 def _radii(s, cx):
@@ -229,13 +302,13 @@ def _ladder(Foff, Fon, s, cx):
     return rows
 
 
-def _evaluate(cand, n=_N):
+def _evaluate(cand, n=_N, span=_STIMULUS_SPAN):
     s = dict(_BASE)
     s['n'] = int(n)
     s['dx'] = (_GHOST['n'] * _GHOST['dx']) / float(n)
     s['alpha'], s['z'] = cand['alpha'], cand['z']
-    Foff = _call(s, bound=False, cx=cand['cx'], frbf=cand['frbf'])
-    Fon = _call(s, bound=True, cx=cand['cx'], frbf=cand['frbf'])
+    Foff = _call(s, bound=False, cx=cand['cx'], frbf=cand['frbf'], span=span)
+    Fon = _call(s, bound=True, cx=cand['cx'], frbf=cand['frbf'], span=span)
     rows = _ladder(Foff, Fon, s, cand['cx'])
     # A rung the bound empties COMPLETELY reads suppression exactly 0.0, which
     # is the strongest evidence the ladder can produce -- not a miss.  The old
@@ -301,16 +374,16 @@ def _require(stim):
                cand['frbf'], ntrip, _TRIP, best))
     pytest.skip(
         'premise absent: the C8 defect class is not reachable at the shipped '
-        'decentred_fit_poly_order (%d) on any of the %d candidate stimuli, so '
-        'there is no manufactured lobe for the bound to remove and this ladder '
-        'would assert nothing.  The bound itself is ALIVE -- the order-10 '
-        '_GHOST control reads %.4g against a bar of %g -- so this is the fit '
-        'default having moved, which is a real and welcome outcome.  Every '
-        'candidate\'s reading:\n  %s\nRe-run '
-        'validation/probe_wave5_e/probe_e2_search.py to find the new reachable '
-        'cells and replace _CANDIDATES.'
-        % (int(LT._DECENTRED_FIT_POLY_ORDER), len(_CANDIDATES), cbest,
-           _CONTROL_TRIP, '\n  '.join(lines)))
+        'decentred_fit_poly_order (%d) with the residual slope sampler at '
+        'span=%s on any of the %d candidate stimuli, so there is no '
+        'manufactured lobe for the bound to remove and this ladder would '
+        'assert nothing.  The bound itself is ALIVE -- the order-10 _GHOST '
+        'control reads %.4g against a bar of %g -- so this is the fit (or the '
+        'slope sampler) having moved.  Every candidate\'s reading:\n  %s\n'
+        'Re-run validation/probe_wave5_e/probe_e2_search.py to find the new '
+        'reachable cells and replace _CANDIDATES.'
+        % (int(LT._DECENTRED_FIT_POLY_ORDER), _STIMULUS_SPAN,
+           len(_CANDIDATES), cbest, _CONTROL_TRIP, '\n  '.join(lines)))
 
 
 def test_the_bound_removes_manufactured_light_at_the_shipped_fit_order(
@@ -319,8 +392,9 @@ def test_the_bound_removes_manufactured_light_at_the_shipped_fit_order(
 
     At least three annuli must trip -- the bound must remove a factor of
     :data:`_TRIP` of amplitude from each -- so the claim does not rest on the
-    single cell VERIFY-WP-B14 F1 rightly refused to pin.  Measured on the
-    reference build at ``n = 256``: 5 of 7 rungs trip, at 12.9x to 5.6e+06x.
+    single cell VERIFY-WP-B14 F1 rightly refused to pin.  Measured
+    2026-12-06 at ``n = 256`` (one-pixel slope sampler, shipped order): 6 of 7
+    rungs trip, at 35.5x to 1.6e+04x (the 2.0 w rung reads 8.5x).
 
     Every number in the message is read at run time, so a build whose ladder is
     shorter says exactly how much shorter.
@@ -343,9 +417,8 @@ def test_the_suppression_is_monotone_in_the_annulus_radius(stimulus):
     further out the annulus the larger the fraction of it outside the traced
     footprint and the more completely the bound must empty it.  The suppression
     ``on/off`` must therefore be non-increasing in the radius -- a property of
-    the mechanism, not of the cell.  Measured on the reference build:
-    5.96e-01 -> 1.79e-07 across seven rungs at ``n = 256`` and
-    2.16e-01 -> 7.52e-08 at ``n = 512``.
+    the mechanism, not of the cell.  Measured 2026-12-06: 1.18e-01 ->
+    6.34e-05 across seven rungs at ``n = 256``.
 
     A build that tripped the rungs in a scattered order would pass the
     fail-before above and fail here, which is the point: that would be a
@@ -391,45 +464,34 @@ def test_the_bound_is_subtractive_and_leaves_the_traced_core_alone(stimulus):
         f'{d / scale:.3e} of the core peak')
 
 
-def test_the_stimulus_survives_a_doubling_of_the_sampling(stimulus):
-    """WHY ``n = 256`` AND NOT SOMETHING SMALLER OR LUCKIER.
+@pytest.mark.parametrize('cand', _INERT,
+                         ids=['a%.1f_cx%.2fmm' % (c['alpha'], c['cx'] * 1e3)
+                              for c in _INERT])
+def test_the_bound_is_inert_on_a_well_behaved_beam_at_the_shipped_settings(
+        cand):
+    """THE BOUND'S OTHER SIDE, at the shipped fit order AND the shipped slope
+    sampler, with no stated stimulus at all.
 
-    The cell this file selects was chosen out of the 47 cells (of 216 swept at
-    ``n = 256``) that trip in three or more annuli, because it is the one that
-    ALSO trips at ``n = 512``.  That doubling is the durability statement: the
-    stimulus is a property of the optic and not of one sampling.  Measured:
-    ratio 12.9x at 256 and 490.9x at 512 beyond three beam widths, with 5 of 7
-    rungs clearing the bar at 256 and 6 of 7 at 512 (the 2.0 w rung reads
-    4.63x at 512 -- corrected 2026-09-19, VERIFY-WAVE5-E D5), all seven
-    monotone at both.  Below 256 (128, 192) and at 768 the same cell is inert,
-    which is the chaotic ``n`` dependence this file's header documents -- so
-    256 is the SMALLEST sampling that survives a doubling, not merely a
-    sampling that works.
-
-    Costs one extra 512^2 pair (~5 s).  When a FALLBACK candidate had to be
-    used -- none of which is n-stable, by measurement -- this reports that
-    instead of asserting it.
+    Replaces the n-doubling arm (2026-12-06), which no candidate can reach
+    under either slope sampler (header).  The bound zeroes only exit pixels
+    with no traced ray behind them; on a beam whose inverse map is well
+    behaved every lit pixel has one, so switching the bound on must change
+    NOTHING -- not the annulus maxima, not one pixel, not the power.  A bound
+    that clipped by radius, or that zeroed the edge of a correctly traced
+    footprint, would fail here while still passing the ladder above.
+    Measured: max |on - off| = 0.0 and power change 0.0 on all three beams.
     """
-    _require(stimulus)
-    cand = stimulus['cand']
-    if not cand.get('n_stable'):
-        pytest.skip(
-            'the n-stable candidate did not reach the bar on this build, so a '
-            'fallback was selected (alpha=%.2f cx=%.3f mm z=%.1f mm '
-            'frbf=%.2f); none of the fallbacks trips at 2N, by measurement, so '
-            'there is nothing to assert here.  The first candidate\'s own '
-            'reading is in the fail-before test\'s message.'
-            % (cand['alpha'], cand['cx'] * 1e3, cand['z'] * 1e3,
-               cand['frbf']))
-    _s2, _off2, _on2, rows2, trips2 = _evaluate(cand, n=2 * _N)
-    assert len(trips2) >= _REQUIRED_TRIPS, (
-        'the stimulus must survive the sampling doubling %d -> %d: at least '
-        '%d annuli must still trip at >= %gx.  Got %d of %d:\n  %s'
-        % (_N, 2 * _N, _REQUIRED_TRIPS, _TRIP, len(trips2), len(rows2),
-           _fmt(rows2)))
-    sup2 = [r[3] for r in rows2]
-    bad = [i for i in range(len(sup2) - 1)
-           if sup2[i + 1] > sup2[i] * (1 + 1e-9)]
-    assert not bad, (
-        'the suppression must stay monotone in the annulus radius at 2N too; '
-        'it rises at rung(s) %s:\n  %s' % (bad, _fmt(rows2)))
+    s = dict(_BASE)
+    s['alpha'], s['z'] = cand['alpha'], cand['z']
+    Foff = _call(s, bound=False, cx=cand['cx'], frbf=cand['frbf'])
+    Fon = _call(s, bound=True, cx=cand['cx'], frbf=cand['frbf'])
+    p_off = float((np.abs(Foff) ** 2).sum())
+    assert p_off > 0.0, 'premise: the bound-off field must carry power'
+    d = float(np.max(np.abs(Fon - Foff))) / float(np.abs(Foff).max())
+    p_on = float((np.abs(Fon) ** 2).sum())
+    rows = _ladder(Foff, Fon, s, cand['cx'])
+    assert d == 0.0 and p_on == p_off, (
+        'the support bound must leave a well-behaved beam untouched at the '
+        'shipped settings (alpha=%.2f cx=%.3f mm): max |on - off| = %.3e of '
+        'the peak, power %r -> %r\n  %s'
+        % (cand['alpha'], cand['cx'] * 1e3, d, p_off, p_on, _fmt(rows)))

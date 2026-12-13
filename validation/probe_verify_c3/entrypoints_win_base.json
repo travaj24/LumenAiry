@@ -1405,6 +1405,6 @@
   "build": "WIN-py3.14",
   "lumenairy": "5.48.1",
   "python": "3.14.6",
-  "tree": "C:\\tmp\\vc3_base"
+  "tree": "<scratch>\\vc3_base"
  }
 }

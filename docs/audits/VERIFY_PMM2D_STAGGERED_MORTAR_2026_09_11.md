@@ -1,6 +1,6 @@
 # VERIFY -- per-layer element grids (L2 mortar) + non-uniform segment boundaries, PURE staggered 2-D PMM
 
-**Date:** 2026-09-11 · **Worktree** `C:/tmp/lum_vmortar`, branch `verify/mortar`
+**Date:** 2026-09-11 · **Worktree** `<scratch>/lum_vmortar`, branch `verify/mortar`
 off `wave2/pmm2d` `dd06c09` · **Class:** independent adversarial verification
 
 **Under verification:** `docs/audits/BUILD_PMM2D_STAGGERED_MORTAR_2026_09_11.md`
@@ -18,7 +18,7 @@ wherever the claim is about the library's behaviour, and with the build's own
 fixture only where the claim is *about that fixture's numbers* (the equal-DOF
 ratios).  Every script asserts which tree it imported.  The "without" arm is
 the READ-ONLY main clone
-`<workspace>/Python_Test_Scripts/Free_Space_Optics/Lumenairy`, whose
+`<repo>`, whose
 `HEAD` (`50824e9`) has an EMPTY diff against `a68a0da` over
 `lumenairy/elements/pmm/`, `lumenairy/elements/rcwa/` and `lumenairy/cache.py`
 -- verified with `git diff --stat`, so it IS the 5.44.0-candidate "without" arm
@@ -1318,11 +1318,11 @@ worth less than one that says where it stopped.
 
 ```
 # the WITHOUT arm (read-only main clone) and the WITH arm, then the diff
-PYTHONPATH=/c/tmp/lum_vmortar V1_TAG=with \
+PYTHONPATH=<scratch>/lum_vmortar V1_TAG=with \
   python validation/probe_verify_mortar/v1_bit_identity.py
 PYTHONPATH='D:\...\Lumenairy' V1_TAG=without \
   V1_EXPECT_ROOT='D:\...\Lumenairy' \
-  python /c/tmp/lum_vmortar/validation/probe_verify_mortar/v1_bit_identity.py
+  python <scratch>/lum_vmortar/validation/probe_verify_mortar/v1_bit_identity.py
 python validation/probe_verify_mortar/v1_compare.py with without
 
 # every other probe (sections in the README)
@@ -1340,8 +1340,8 @@ python validation/probe_verify_mortar/v8_gaps.py
 python -m pytest -q tests/unit/test_pmm2d_staggered_nonuniform.py \
   tests/unit/test_pmm2d_staggered_mortar.py \
   tests/unit/test_verify_pmm2d_perlayer_slant.py
-wsl.exe -e bash -lc "cd /mnt/c/tmp/lum_vmortar && OMP_NUM_THREADS=1 \
-  OPENBLAS_NUM_THREADS=1 PYTHONPATH=/mnt/c/tmp/lum_vmortar \
+wsl.exe -e bash -lc "cd <scratch>/lum_vmortar && OMP_NUM_THREADS=1 \
+  OPENBLAS_NUM_THREADS=1 PYTHONPATH=<scratch>/lum_vmortar \
   ~/lumvenv/bin/python -m pytest -q <the same three files>"
 ```
 

@@ -5,7 +5,7 @@ WHY THIS FILE EXISTS
 A tight focus looks like it forces an enormous grid.  The reasoning goes: a 3 um
 spot needs NA 0.278, Nyquist then demands ``dx <= lambda/(2 NA) = 2.36 um`` on
 the converging wavefront, and because the Sziklas-Siegman co-moving frame
-EXPANDS the pixel pitch on the way to a focus (measured 25.6x on design 121's
+EXPANDS the pixel pitch on the way to a focus (measured 25.6x on design willow's
 pre-DOE leg) you would have to pre-compensate by that factor -- landing at
 N ~ 32768, which needs ~105 GB and is unreachable.
 

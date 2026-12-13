@@ -108,7 +108,7 @@
   "build": "WIN-py3.14",
   "python": "3.14.6",
   "spelling": "default",
-  "tree": "C:\\tmp\\vc3b_base49"
+  "tree": "<scratch>\\vc3b_base49"
  },
  "notes": {
   "C1-bare-final": {

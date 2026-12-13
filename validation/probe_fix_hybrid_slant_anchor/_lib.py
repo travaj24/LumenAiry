@@ -6,8 +6,8 @@ Every arm asserts which ``lumenairy`` it imported and stamps the resolved path,
 interpreter, numpy, scipy and thread caps into its JSON, because the arms run
 against different checkouts AND different builds:
 
-  * ``fix``  -- ``C:/tmp/lum_hyb`` (fix/hybrid-slant-transmission-anchor);
-  * ``base`` -- ``D:/Metacept/.../Lumenairy``, the READ-ONLY main clone, i.e.
+  * ``fix``  -- ``<scratch>/lum_hyb`` (fix/hybrid-slant-transmission-anchor);
+  * ``base`` -- ``<workspace>/.../Lumenairy``, the READ-ONLY main clone, i.e.
     the reference for every bit-identity gate.
 
 Both are reachable from Windows (``C:\...``) or WSL (``/mnt/c/...``), which is
@@ -27,11 +27,11 @@ _HERE = pathlib.Path(__file__).resolve().parent
 RESULTS = _HERE / "results"
 RESULTS.mkdir(exist_ok=True)
 
-FIX_ROOTS = (str(pathlib.PureWindowsPath("C:/tmp/lum_hyb")),
-             "C:/tmp/lum_hyb", "/mnt/c/tmp/lum_hyb")
+FIX_ROOTS = (str(pathlib.PureWindowsPath("<scratch>/lum_hyb")),
+             "<scratch>/lum_hyb", "<scratch>/lum_hyb")
 _BASE = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 BASE_ROOTS = (str(pathlib.PureWindowsPath(_BASE)), _BASE,
-              "<workspace>/Python_Test_Scripts/Free_Space_Optics"
+              "<workspace>/<workspace>/<workspace>"
               "/Lumenairy")
 
 

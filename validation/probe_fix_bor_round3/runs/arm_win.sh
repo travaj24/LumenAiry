@@ -6,7 +6,7 @@
 set -u
 CT="${1:-HASWELL}"
 TH="${2:-1}"
-ROOT=/c/tmp/lum_bor3
+ROOT=<scratch>/lum_bor3
 OUT="$ROOT/validation/probe_fix_bor_round3/runs"
 mkdir -p "$OUT"
 TAG="win_${CT}_t${TH}"

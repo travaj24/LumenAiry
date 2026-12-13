@@ -112,9 +112,9 @@
 > side — it is NOT requested here. The request is PMM-family parity with that surface.
 
 All file:line anchors relative to
-`<workspace>\Python_Test_Scripts\Free_Space_Optics\Lumenairy\lumenairy\`.
+`<repo>\lumenairy\`.
 Consumer anchors relative to DynaMeta
-(`<workspace>\Python_Test_Scripts\DynaMeta`), branch `fix/deep-audit-2026-07-05`.
+(`<workspace>\<workspace>\DynaMeta`), branch `fix/deep-audit-2026-07-05`.
 
 ---
 

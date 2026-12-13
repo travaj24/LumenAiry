@@ -32,8 +32,8 @@
    conftest.py: EXISTS  (4431 bytes)
    README.md: EXISTS  (5313 bytes)
    validation/real_lens_opd: EXISTS  (9 entries)
-   validation/repro_traced_carrier_121: EXISTS  (423 entries)
-   validation/repro_traced_carrier_122: EXISTS  (15 entries)
+   validation/repro_traced_carrier_willow: EXISTS  (423 entries)
+   validation/repro_traced_carrier_birch: EXISTS  (15 entries)
 
    validation/ file extensions:
       .json       1434       59.53 MB
@@ -112,7 +112,7 @@ set_fft_plan_max_bytes_per_buffer             1      5            1        0
           68.2 KB  docs/audits/VERIFY_PMM2D_STAGGERED_SLANT_2026_09_10.md
           68.2 KB  docs/audits/EXPERIMENT_PMM2D_STAGGERED_SLANT_2026_09_10.md
           68.1 KB  docs/audits/VERIFY_PMM2D_MORTAR_ROUND3_2026_09_11.md
-          67.7 KB  docs/audits/D121_RESIDUAL_CLOSURE_2026_08_02.md
+          67.7 KB  docs/audits/D_WILLOW_RESIDUAL_CLOSURE_2026_08_02.md
 
    docs subdirectories:
         267  docs/audits/

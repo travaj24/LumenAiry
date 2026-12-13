@@ -1,6 +1,6 @@
 {
  "arm": "tip",
- "lumenairy": "c:/tmp/lum_vacc/lumenairy/__init__.py",
+ "lumenairy": "<scratch>/lum_vacc/lumenairy/__init__.py",
  "version": "5.43.0",
  "numpy": "2.4.4",
  "rows": {

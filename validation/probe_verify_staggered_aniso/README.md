@@ -12,7 +12,7 @@ Nothing here re-uses the build's probes.  Every script asserts
 Run any of them as
 
 ```
-cd /c/tmp/lum_aniso && PYTHONPATH=/c/tmp/lum_aniso OMP_NUM_THREADS=1 \
+cd <scratch>/lum_aniso && PYTHONPATH=<scratch>/lum_aniso OMP_NUM_THREADS=1 \
   OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
   python validation/probe_verify_staggered_aniso/<probe>.py [args]
 ```
@@ -30,6 +30,6 @@ cd /c/tmp/lum_aniso && PYTHONPATH=/c/tmp/lum_aniso OMP_NUM_THREADS=1 \
 | `v8_wood_anomaly_path_split.py` | reproducer for the scalar/tensor Wood-anomaly `eps`-list split (build doc open item 6): a scalar cell and its `e*I` promotion differ by 4.59e-08 when an order sits on a LAYER's own Rayleigh cutoff, and are bit-identical otherwise | 3 s |
 
 `out_*.json` are the recorded readings of the 2026-09-09 run on
-tesla-ryzen (Windows 11, CPython 3.14.6, NumPy 2.4.4, scipy-openblas
+box-a (Windows 11, CPython 3.14.6, NumPy 2.4.4, scipy-openblas
 0.3.31.188.0).  `regress_staggered.log` is the shipped-suite regression run
 whose zero tripwire firings are the guard's must-not-fire evidence.

@@ -28,8 +28,22 @@ from .core import (
     hermite_physicist,
     laguerre_generalized,
 )
+from .launch import (
+    LAUNCH_EDGE_AMPLITUDE_MAX,
+    LabField,
+    LaunchedBeam,
+    TrackingFrameEnvelope,
+    launch_gaussian_beam,
+    register_launched_beams,
+)
 
 __all__ = [
+    'LAUNCH_EDGE_AMPLITUDE_MAX',
+    'LabField',
+    'LaunchedBeam',
+    'TrackingFrameEnvelope',
+    'launch_gaussian_beam',
+    'register_launched_beams',
     'Source',
     'create_gaussian_beam',
     'create_hermite_gauss',

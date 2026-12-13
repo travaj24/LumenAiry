@@ -7,7 +7,7 @@
  "live_threads_named_reaper": [
   "lumenairy-newton-pool-reaper"
  ],
- "lumenairy": "/mnt/c/tmp/lum_vpool/lumenairy/__init__.py",
+ "lumenairy": "<scratch>/lum_vpool/lumenairy/__init__.py",
  "python": "3.12.3",
  "reaper_entered_shutdown": true,
  "reaper_shutdown_args": [

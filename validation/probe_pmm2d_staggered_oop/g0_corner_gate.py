@@ -26,7 +26,7 @@ from the measured Fourier drift.  If the staggered arm does not converge, or
 converges to a value the Fourier arms do not approach as n_orders grows, STOP.
 
 Run:
-  cd /c/tmp/lum_aniso_oopint && PYTHONPATH=/c/tmp/lum_aniso_oopint \
+  cd <scratch>/lum_aniso_oopint && PYTHONPATH=<scratch>/lum_aniso_oopint \
     OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
     python validation/probe_pmm2d_staggered_oop/g0_corner_gate.py
 """

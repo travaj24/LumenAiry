@@ -1,7 +1,7 @@
 {
  "fixture": "K",
  "note": "N-LAK22 biconvex R=+/-3.0 mm with CONIC k1=-0.55 on surface 1, t=0.70 mm, 1.00 mm aperture, 1.31 um",
- "lumenairy_file": "C:\\tmp\\lum_mb2\\lumenairy\\__init__.py",
+ "lumenairy_file": "<scratch>\\lum_mb2\\lumenairy\\__init__.py",
  "N": 512,
  "dx": 2e-06,
  "rows": [

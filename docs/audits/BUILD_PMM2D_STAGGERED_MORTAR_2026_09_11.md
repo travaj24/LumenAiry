@@ -1,7 +1,7 @@
 # BUILD -- per-layer element grids (L2 mortar) + non-uniform segment boundaries for the PURE staggered 2-D PMM
 
 **Date:** 2026-09-11 · **Branch:** `feat/pmm2d-staggered-mortar` (worktree
-`C:/tmp/lum_mortar`, off the integration branch `wave2/pmm2d` `3034bcb`) ·
+`<scratch>/lum_mortar`, off the integration branch `wave2/pmm2d` `3034bcb`) ·
 **Class:** library build + measurement
 
 **Spec:** `docs/audits/EXPERIMENT_PMM2D_STAGGERED_MORTAR_2026_09_10.md` -- its
@@ -26,13 +26,13 @@ which carry their own research implementation):
 `OMP/OPENBLAS/MKL_NUM_THREADS=1` on both.  Commands:
 
 ```
-cd /c/tmp/lum_mortar
-PYTHONPATH=/c/tmp/lum_mortar OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+cd <scratch>/lum_mortar
+PYTHONPATH=<scratch>/lum_mortar OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
   MKL_NUM_THREADS=1 B1_TAG=win \
   python validation/probe_pmm2d_staggered_mortar/b1_build_gates.py
 
-wsl.exe -e bash -lc "cd /mnt/c/tmp/lum_mortar && OMP_NUM_THREADS=1 \
-  OPENBLAS_NUM_THREADS=1 B1_TAG=wsl PYTHONPATH=/mnt/c/tmp/lum_mortar \
+wsl.exe -e bash -lc "cd <scratch>/lum_mortar && OMP_NUM_THREADS=1 \
+  OPENBLAS_NUM_THREADS=1 B1_TAG=wsl PYTHONPATH=<scratch>/lum_mortar \
   ~/lumvenv/bin/python validation/probe_pmm2d_staggered_mortar/b1_build_gates.py"
 ```
 

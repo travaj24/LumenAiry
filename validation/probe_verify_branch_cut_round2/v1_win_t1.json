@@ -386,8 +386,8 @@
   "grad_dRdscale": -0.006314087369544095
  },
  "_stamp": {
-  "lumenairy_file": "C:\\tmp\\lum_vbc2\\lumenairy\\__init__.py",
-  "tree": "C:\\tmp\\lum_vbc2",
+  "lumenairy_file": "<scratch>\\lum_vbc2\\lumenairy\\__init__.py",
+  "tree": "<scratch>\\lum_vbc2",
   "arm": "post",
   "n_sqrt_decay_definitions": 1,
   "sqrt_decay_sites": [

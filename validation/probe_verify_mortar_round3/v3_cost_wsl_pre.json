@@ -1,8 +1,8 @@
 {
  "tag": "wsl_pre",
- "root": "/mnt/c/tmp/lum_vmortar3_pre",
+ "root": "<scratch>/lum_vmortar3_pre",
  "has_screen_kwarg": false,
- "lumenairy": "/mnt/c/tmp/lum_vmortar3_pre/lumenairy/__init__.py",
+ "lumenairy": "<scratch>/lum_vmortar3_pre/lumenairy/__init__.py",
  "python": "3.12.3",
  "numpy": "2.4.6",
  "rows": [

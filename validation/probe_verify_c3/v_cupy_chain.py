@@ -5,7 +5,7 @@ CHAIN entry point, guard by guard.
 
 The report's decision is stated for ``propagate_carrier_referenced``.  The
 default this package flipped is also the CHAIN's, and the chain is what the
-design-121 gate drives.  This walks the chain with a CuPy field and, each time
+design-willow gate drives.  This walks the chain with a CuPy field and, each time
 it dies on a host demotion, silences the guard that caused it and runs again --
 so the output is a MAP of every implicit-conversion site on the public chain
 path, not just the first.

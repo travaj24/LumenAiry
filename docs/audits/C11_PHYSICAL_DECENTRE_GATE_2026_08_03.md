@@ -2,10 +2,10 @@
 
 > **DISPOSITION SUPERSEDED (2026-08-03, user-ordered, adjudicated in C13 S11):** `DECENTRED_FIT_ARBITER` ships **True** in v5.32.1 -- the user accepted the (-1,0) +0.026 trade explicitly for the four-order gains and the 67-point trap removal.  `DECENTRED_FIT_PREDICTOR` ships **False**: the ordered predictor flip was REVERTED on evidence (a 17,000x inversion against the analytic tilted-leg oracle; nine of the eleven resulting failures were a real predictor regression, not stale pins).  Statements below describing the arbiter as default-OFF are the historical C11-era record, kept verbatim.
 
-Niche C11, 2026-08-03.  Branch `feat/d121-final-closure`, on top of
+Niche C11, 2026-08-03.  Branch `feat/d_willow-final-closure`, on top of
 `5af1edf` (the C9 + C10 tree).
 
-Predecessors: `D121_RESIDUAL_CLOSURE_2026_08_02` (S4.2, S5, S7 items 1/2/5),
+Predecessors: `D_WILLOW_RESIDUAL_CLOSURE_2026_08_02` (S4.2, S5, S7 items 1/2/5),
 `C6_FIT_GUARD_DECISION_2026_07_31`, `C8_INVERSE_SUPPORT_BOUND_2026_08_01`.
 
 ---
@@ -19,12 +19,12 @@ crossover.  It does not find the crossover.
 
 **The crossover is not a number.**  Measured against a fit-domain-free oracle
 it is at **0.55 w** on a synthetic f/3 N-BK7 singlet, at **0 w** on an f/6 one,
-and it lands anywhere in **0.46-0.69 w** across design 121's six groups.  It is
+and it lands anywhere in **0.46-0.69 w** across design willow's six groups.  It is
 not a property of the decentre at all: it is where two different approximations
 of the same traced map happen to be equally good, which depends on how much
 aberration the concentric branch's lower-order fit leaves over the beam.  Four
 closed-form predictors were derived and three of them land in the right band on
-design 121 -- and every one of them is wrong on at least one of the synthetic
+design willow -- and every one of them is wrong on at least one of the synthetic
 geometries, for the same reason: they all predict a constant, and the quantity
 is not one.
 
@@ -36,7 +36,7 @@ above the C1 null gate.  **`DECENTRED_FIT_ARBITER` ships `False` -- OPT-IN**
 (S6.3); `True` engages it, and with it `False` the whole layer is
 byte-identical to the pure-gate selector, measured on the design (S6.5).
 
-**What it buys, on the acceptance target.**  Design 121, EE3 area-exact against
+**What it buys, on the acceptance target.**  Design willow, EE3 area-exact against
 the exact-ray CARRY=1 ceiling, residual in points:
 
 | order | last-group `\|c\|/w` | **C11** | v5.32 | delta |
@@ -50,7 +50,7 @@ the exact-ray CARRY=1 ceiling, residual in points:
 
 Worst-case residual **0.152 -> 0.069** (2.2x), field-angle spread
 **0.200 -> 0.117**, and the monotone growth of the residual with field angle --
-the signature the whole D121 campaign has been chasing -- is gone: the tilted
+the signature the whole D_willow campaign has been chasing -- is gone: the tilted
 orders now read 0.031-0.069 with no trend, against 0.029-0.152 rising.
 
 **And one order moves the wrong way, by 0.026 points against a 0.003-0.015
@@ -71,7 +71,7 @@ in a patch release (S6.3).
 * The prior study's headline "the concentric branch is worth 0.9 points at
   0.24 w" is, on the current tree, **85 % the niche-C6 residual-eikonal fit
   DOMAIN and 15 % the ray-fit branch** (S6.4).  Those two moved together in
-  `rc_gate_121.py` and `D121_RESIDUAL_CLOSURE` S7 item 5 names them as
+  `rc_gate_willow.py` and `D_WILLOW_RESIDUAL_CLOSURE` S7 item 5 names them as
   unseparated; they are separated here, and the separation reverses the
   attribution.
 
@@ -92,8 +92,8 @@ red is reported as unexplained rather than guessed at.
 
 | | |
 |---|---|
-| repo | `<workspace>\Python_Test_Scripts\Free_Space_Optics\Lumenairy` |
-| branch / base | `feat/d121-final-closure`, `5af1edf` |
+| repo | `<repo>` |
+| branch / base | `feat/d_willow-final-closure`, `5af1edf` |
 | `lumenairy` | 5.32.0 |
 | `_lens_traced.py` BEFORE | `34ef5a9d95279b8f` (the C10 hash) |
 | `_lens_traced.py` AFTER | `8b13259592233b52` |
@@ -106,7 +106,7 @@ default still resolves the stale `pin_d2e60ca` export, which is v5.31).
 
 **The chain-A cache was NOT invalidated, deliberately.**
 `_chainA_1024_2000nm_rs4.npz` is dated 2026-07-30, i.e. pre-C7/C8/C9/C10 --
-exactly the trap `D121_RESIDUAL_CLOSURE` S9 item 1 records.  It is kept because
+exactly the trap `D_WILLOW_RESIDUAL_CLOSURE` S9 item 1 records.  It is kept because
 every number in this document is DIFFERENTIAL against arms that share it, and
 because the recorded per-order table this study must not regress was taken
 against the same file.  Re-generating it would have made the comparison
@@ -117,19 +117,19 @@ element gate never engages inside it.  **Stated, not hidden**; S10 item 5.
 
 | instrument | null | reading |
 |---|---|---|
-| `c11_gate_arms_121.py`, `v532` arm, all six orders | vs the recorded C10 table | **-0.0477 / 0.0290 / 0.0634 / 0.0898 / 0.1410 / 0.1517** against the audit's **-0.048 / 0.029 / 0.063 / 0.090 / 0.141 / 0.152** -- every printed digit |
-| ... and its intensity sha256 | vs `rc_gate_121.py`'s own `shipped` arm, different process | `4e9effd4` / `b2a8b150` / `88f726eb` / `cf0bc1f3` / `7845b7a8` / `c4b850ea` -- **6 of 6 bit-identical** |
+| `c11_gate_arms_willow.py`, `v532` arm, all six orders | vs the recorded C10 table | **-0.0477 / 0.0290 / 0.0634 / 0.0898 / 0.1410 / 0.1517** against the audit's **-0.048 / 0.029 / 0.063 / 0.090 / 0.141 / 0.152** -- every printed digit |
+| ... and its intensity sha256 | vs `rc_gate_willow.py`'s own `shipped` arm, different process | `4e9effd4` / `b2a8b150` / `88f726eb` / `cf0bc1f3` / `7845b7a8` / `c4b850ea` -- **6 of 6 bit-identical** |
 | on-axis order, both arms | zero decentre, no branch to choose | **byte-identical** (`4e9effd4` twice) |
 | `c11_synth_sweep.py` spline reference | its own residual gate dependence (the reference re-run with the branch forced the other way) | **2.6e-18 waves**, i.e. 9 orders below the smallest branch difference measured |
 | `c11_synth_sweep.py` sampling adequacy | power-weighted p99.9 wrapped nearest-neighbour step of every scored residual | **0.000 rad** against `pi` on every row of every geometry |
-| campaign estimator noise (inherited) | `D121_RESIDUAL_CLOSURE` S1.3 | **0.003-0.015 points** |
+| campaign estimator noise (inherited) | `D_WILLOW_RESIDUAL_CLOSURE` S1.3 | **0.003-0.015 points** |
 
 The 0.026-point counter-movement at (-1,0) is therefore **2-9x the floor**: it
 is a real move, and it is reported as one.
 
 ### 1.3 What was thrown away first
 
-`rc_gate_121.py`'s recorded output (`_rc_gate.txt`) is from the **pre-C10**
+`rc_gate_willow.py`'s recorded output (`_rc_gate.txt`) is from the **pre-C10**
 tree (`_lens_traced.py 9717ad88dd959889`).  Its table is the one the brief
 quotes, and re-using it would have priced a branch decision against a library
 two changes old.  It was re-run in full on the current tree (S3.1) before
@@ -184,7 +184,7 @@ Two things that are NOT consumers, checked explicitly:
 
 ### 3.1 The branches, re-measured on the current tree
 
-`rc_gate_121.py`, unedited, all six orders, three arms
+`rc_gate_willow.py`, unedited, all six orders, three arms
 (`shipped`; `_DECENTRE_GATE_W_FRAC = inf` = every call CONCENTRIC;
 `_DECENTRE_GATE_W_FRAC = _DECENTRE_GATE_PIXELS = 0` = every call OFF-CENTRE).
 EE3 area-exact against the CARRY=1 exact-ray ceiling; residual in points:
@@ -220,7 +220,7 @@ higher-degree `a_fit` carries more non-radial content, so it breaks that
 symmetry harder.  **C10 made the branch the old gate falls back to more
 fragile, and the gate was calibrated before that.**
 
-### 3.2 Where the crossover actually is, on designs that share nothing with 121
+### 3.2 Where the crossover actually is, on designs that share nothing with willow
 
 `c11_synth_sweep.py`.  Self-contained N-BK7 singlets built inline, no
 prescription asset.  Both branches forced through the library's own module
@@ -253,7 +253,7 @@ decentre**, by 3-1000x, and the crossover is therefore at 0 w.
 
 * the OFF-CENTRE branch's error is **FLAT in decentre** -- 6.2e-7 waves across
   0-1.5 w on the f/3, 1.8e-9 on the f/6w, and monotone 0.028 -> 0.152 EE3
-  points across design 121's whole fan.  Its disc is beam-sized and
+  points across design willow's whole fan.  Its disc is beam-sized and
   beam-centred at every offset, so nothing about it changes as the beam moves;
 * the CONCENTRIC branch's error **GROWS**, 400x on the f/3 and 1400x on the
   f/6w across the same sweep, because its disc is sized from the
@@ -273,7 +273,7 @@ about that is a function of `|c|/w`.
 
 ### 3.3 The compound intervention, separated
 
-Forcing a branch moves four things at once (`D121_RESIDUAL_CLOSURE` S5).  Two
+Forcing a branch moves four things at once (`D_WILLOW_RESIDUAL_CLOSURE` S5).  Two
 of them -- the restriction and the order -- are separable at the element, and
 the separation matters because it is the reason a predictor cannot work:
 
@@ -338,12 +338,12 @@ already uses) do not separate the branches at all: on the f/3 they are 213 /
 exactly where it is worse.
 
 **How they score.**  P1 and P2 land at 0.571 and 0.530, both inside design
-121's measured (0.48, 0.72) bracket and both within 4 % of the f/3 singlet's
+willow's measured (0.48, 0.72) bracket and both within 4 % of the f/3 singlet's
 measured 0.545 -- which is a genuinely good showing for two tuning-free
 derivations, and is worth recording as such.  **And both are simply wrong on
 the f/6 geometries, where the measured crossover is 0 w and they would keep the
 concentric branch out to 0.53-0.57 w** -- a branch that is 3-1000x worse there
-from the first pixel.  They are also wrong per-group on design 121, whose six
+from the first pixel.  They are also wrong per-group on design willow, whose six
 groups cross at 0.46, 0.48, 0.60, 0.61, 0.69 and (for the low-decentre groups)
 never.
 
@@ -412,9 +412,9 @@ the exit wavefront error good to a factor under 2 over three decades, not
 merely a tie-break** -- which is why its verdict at an 18x margin (S4.3) is
 worth acting on and its verdict at a 1.1x margin (S6.4) is not.
 
-### 4.3 On design 121, group by group
+### 4.3 On design willow, group by group
 
-`c11_discrim_121.py`.  Each of the chain's six post-DOE element calls is
+`c11_discrim_willow.py`.  Each of the chain's six post-DOE element calls is
 captured once and replayed with each branch forced; the replay is aborted as
 soon as the three fits exist.  Beam-weighted OPL residual, in waves:
 
@@ -503,15 +503,15 @@ This is the structural argument, and it is the one thing a constant gate can
 never have: **the arbiter's boundary is, by definition, the locus where the two
 models are equally good, so the step across it is bounded by the accuracy they
 share there.**  A fixed gate's step is whatever the two branches happen to
-differ by at that decentre -- which on design 121 at 0.965 w is 67 EE3 points.
+differ by at that decentre -- which on design willow at 0.965 w is 67 EE3 points.
 
 ---
 
-## 6. Design 121
+## 6. Design willow
 
 ### 6.1 The per-order table
 
-`c11_gate_arms_121.py` (a copy of `rc_gate_121.py` with only `ARMS` changed, so
+`c11_gate_arms_willow.py` (a copy of `rc_gate_willow.py` with only `ARMS` changed, so
 the instrument, readout and scoring are the campaign's own), `RN=1024`, `rs=4`,
 `NLO=321`, area-exact, both arms pinned EXPLICITLY so neither depends on what
 the default happens to be:
@@ -565,7 +565,7 @@ change **does not meet it at (-1,0)**.  If it is read on the table's range
 for two reasons that point the same way:
 
 * the per-order bar is the stricter reading and this change fails it, so the
-  default flip is a judgement about design 121 rather than a library fact, and
+  default flip is a judgement about design willow rather than a library fact, and
   it belongs to an explicit decision with this table in front of it;
 * flag-off is a genuine NO-OP, not a fall-back (S6.5 measures it on the
   design, and a test asserts the scoring function is never even CALLED), so the
@@ -573,7 +573,7 @@ for two reasons that point the same way:
   ones in S9 -- can ride a patch release without a physics re-verification
   cycle.
 
-`D121_RESIDUAL_CLOSURE` S6.3 (e) is the precedent for shipping WITH a stated
+`D_WILLOW_RESIDUAL_CLOSURE` S6.3 (e) is the precedent for shipping WITH a stated
 counter-movement (C10 shipped although the last group's element pass got
 0.001-0.005 waves worse).  The difference here is that C10's counter-movement
 was in a different currency from its gain; this one is in the SAME currency at
@@ -596,7 +596,7 @@ Two readings, and they are the point of this section.
 
 **(a) The prior study's attribution is reversed.**  Moving the C6 domain alone
 is worth **0.154 points**; moving the ray-fit branch alone (C6 held
-beam-centred) is worth **0.028**.  `D121_RESIDUAL_CLOSURE` S5 said the
+beam-centred) is worth **0.028**.  `D_WILLOW_RESIDUAL_CLOSURE` S5 said the
 "concentric" intervention was compound and listed the C6 domain as unseparated
 (its S7 item 5).  Separated, **85 % of "the concentric branch wins at 0.24 w"
 is the C6 fit domain, not the ray fit.**
@@ -641,7 +641,7 @@ S10 item 1.
 
 ### 6.5 The shipped default is a NO-OP on the design, bit for bit
 
-`c11_gate_arms_121.py` with a third arm that patches NOTHING, so the `default`
+`c11_gate_arms_willow.py` with a third arm that patches NOTHING, so the `default`
 column is whatever the module ships:
 
 | order | oracle | default | C11 (`True`) | v532 (`False`) | sha `default` / `C11` / `v532` |
@@ -654,7 +654,7 @@ column is whatever the module ships:
 | (-4,-2) | 90.1071 | 89.9554 | 90.0378 | 89.9554 | `c4b850ea` / `be68c661` / `c4b850ea` |
 
 **`default` == `v532` on 6 of 6 orders, bit for bit** -- and both reproduce
-`rc_gate_121.py`'s `shipped` shas from BEFORE any C11 code existed
+`rc_gate_willow.py`'s `shipped` shas from BEFORE any C11 code existed
 (`_c11_gate_deg6.txt`, a different runner in a different process on the
 pre-change tree).  So the shipped default is byte-identical to v5.32.0-class
 behaviour **on the design**, not merely by inspection of the guards, and the
@@ -669,7 +669,7 @@ path that is not taken rather than a computation whose result is discarded.
 ### 6.6 Acceptance
 
 **(a) Production acceptance does not regress -- it is identical, to every
-printed digit including the peak.**  `focus_scan_121.py` **unedited**, pure
+printed digit including the peak.**  `focus_scan_willow.py` **unedited**, pure
 library defaults (`CREF`/`AM`/`PIP` unset), N=2048, `rs=4`, NFC=8192, WF=4.0,
 NOUT=2048, run twice through `c11_with_arbiter.py` with the flag pinned either
 way so neither arm depends on what the default happens to be:
@@ -682,11 +682,11 @@ way so neither arm depends on what the default happens to be:
 | peak | **5.529e+03** | **5.529e+03** |
 | `dz = +5 um` | 3.450 um / 89.6 / 99.7 / 99.8 | 3.450 um / 89.6 / 99.7 / 99.8 |
 
-Both arms also reproduce `D121_RESIDUAL_CLOSURE` S6.3 (a)'s recorded degree-6
+Both arms also reproduce `D_WILLOW_RESIDUAL_CLOSURE` S6.3 (a)'s recorded degree-6
 line exactly, peak included -- so this is the campaign's own measurement, not a
 new one.  **The recorded acceptance line is unchanged.**
 
-That it is IDENTICAL rather than merely close is structural: `focus_scan_121.py`
+That it is IDENTICAL rather than merely close is structural: `focus_scan_willow.py`
 runs the single on-axis beam, where the chief ray is on the grid centre, the C1
 null gate never opens and the arbiter therefore never runs.  The production
 route also re-traces the last group on a fine grid where much of this is inert
@@ -694,14 +694,14 @@ route also re-traces the last group on a fine grid where much of this is inert
 
 **(b) The fail-before is bit-exact on the DESIGN.**  `DECENTRED_FIT_ARBITER =
 False` reproduces all six orders' intensity arrays bit for bit against
-`rc_gate_121.py`'s independently-run `shipped` arm: `4e9effd4` / `b2a8b150` /
+`rc_gate_willow.py`'s independently-run `shipped` arm: `4e9effd4` / `b2a8b150` /
 `88f726eb` / `cf0bc1f3` / `7845b7a8` / `c4b850ea`, 6 of 6, two processes, two
 runners.
 
 **(c) Conservation and halo, on the campaign's own instrument, 4 of 4.**
-`energy_stage_audit_121.py` **unedited**, through `c11_with_arbiter.py`,
+`energy_stage_audit_willow.py` **unedited**, through `c11_with_arbiter.py`,
 `RN=1024`, `rs=4`, six post-DOE groups, `final_leg='paraxial'`, with the
-arbiter ON.  Against `D121_RESIDUAL_CLOSURE` S5.3 / S6.3 (b)'s recorded
+arbiter ON.  Against `D_WILLOW_RESIDUAL_CLOSURE` S5.3 / S6.3 (b)'s recorded
 degree-6 numbers:
 
 | order | `P_out/P_in` C11 | (C10 record) | `g4` C11 | (record) | `amax4` C11 | (record) | `r_rms` mm |
@@ -729,12 +729,12 @@ passed.
 
 ---
 
-## 7. Generality: it is not tuned to design 121
+## 7. Generality: it is not tuned to design willow
 
 Nothing in the arbiter has a constant to tune, so "tuned to one design" is not
 available to it in the way it would be to a gate value.  What can still be
 wrong is the SCORE, and that was exercised on geometries that share no code,
-no prescription and no regime with 121:
+no prescription and no regime with willow:
 
 | geometry | type | aperture:beam | what the arbiter does | checked against |
 |---|---|---|---|---|
@@ -742,7 +742,7 @@ no prescription and no regime with 121:
 | f/6 N-BK7 singlet, `w` = 1.4 mm | spherical | 3.6 | off-centre at every nonzero decentre | spline oracle, 14/14 |
 | f/3 N-BK7 singlet, `w` = 1.0 mm | spherical | 5.0 | concentric to 0.545 w, off-centre above | spline oracle, 14/14 |
 | niche-D6 `K = -n^2` conic, `f` = 3 mm | **aspheric**, exit NA 0.20 | 2.8 | off-centre, margin **27.7x** at 1.0 w and **30.3x** at 1.5 w | see below |
-| design 121, six groups x six orders | 8-surface relay, exit NA 0.41 | 3.3 | per-group flips at 0.46-0.69 w | chain-level EE3, S6 |
+| design willow, six groups x six orders | 8-surface relay, exit NA 0.41 | 3.3 | per-group flips at 0.46-0.69 w | chain-level EE3, S6 |
 
 **The conic could not be scored against the spline oracle** and this is not a
 gap in the instrument but the documented behaviour of that oracle: niche C2's
@@ -908,7 +908,7 @@ the original.  The other arm is untouched because the guard path has
 `_beam_decentred = False` and the arbiter never runs there.
 
 This is the third and fourth instance in four days of the pattern
-`D121_RESIDUAL_CLOSURE` S9 item 9 named (a witness eroding because the library
+`D_WILLOW_RESIDUAL_CLOSURE` S9 item 9 named (a witness eroding because the library
 changed under it).  Both are the *other* failure mode of that pattern: not a
 guard going quiet, but a positional instrument (`seen[0]`, a negative-gate
 device) becoming ambiguous when a second candidate appeared.  **The lesson is
@@ -1235,10 +1235,10 @@ build-dependent failure mode that degrees 2-5 do not**, on the build CI runs,
 in the shipped default configuration -- and that `_REMAP_RESID_DEGREE_CAP` is
 6, so the shipped default sits exactly at the cap where this appears.
 
-`D121_RESIDUAL_CLOSURE` shipped that degree on measurements taken entirely on
+`D_WILLOW_RESIDUAL_CLOSURE` shipped that degree on measurements taken entirely on
 Windows/MKL (its S6.2 per-order table, its S6.3 acceptance, its S5.3 ghost
 re-measurement).  Nothing in that document is refuted -- degree 6 does close
-the design-121 residual, on MKL -- but its evidence base is one BLAS build, and
+the design-willow residual, on MKL -- but its evidence base is one BLAS build, and
 this is the second finding in this campaign (with S9.2) where that mattered.
 
 **NOT re-pinned.**  The D4 assertion is left FAILING on OpenBLAS deliberately.
@@ -1395,7 +1395,7 @@ The only module-level container in the two modules is
    weighted by beam intensity, so it cannot see the fitted map's behaviour
    OUTSIDE the beam -- which is where D1's fold lives and which the Newton
    inversion evaluates over the whole launch square.  S6.4 shows this costing
-   0.028 points at design 121's first order.  The fix is an ADMISSIBILITY check
+   0.028 points at design willow's first order.  The fix is an ADMISSIBILITY check
    (reject a candidate whose fitted map is non-monotone over the launch
    square -- D1's own detector, and it needs the `x_out` fit which the arbiter
    currently does not build) rather than a re-weighting, because a weight that
@@ -1438,10 +1438,10 @@ The only module-level container in the two modules is
    faithful, costs a nearest-neighbour gather, and was not tried.  It would
    matter for a non-Gaussian input, which nothing here uses.
 9. **`_DECENTRED_FIT_POLY_ORDER = 10`'s own anomaly is untouched.**
-   `D121_RESIDUAL_CLOSURE` S7 item 1 records that orders 6, 8 and 12 all close
+   `D_WILLOW_RESIDUAL_CLOSURE` S7 item 1 records that orders 6, 8 and 12 all close
    the (-1,0) residual and 10 does not.  S3.3 here adds that the raise is
    worth 10-200x on the synthetic geometries, so the constant is doing real
-   work -- but the anomaly at 10 on design 121 is still unexplained, and it is
+   work -- but the anomaly at 10 on design willow is still unexplained, and it is
    in the same neighbourhood as S10 item 1.
 11. **Two long regression runs were still in flight** when this document was
     written: the full 3670-test shard 2/3 on Windows, and a strict-mode
@@ -1462,25 +1462,25 @@ The only module-level container in the two modules is
 
 ## 11. Reproduction
 
-All commands from `validation/repro_traced_carrier_121/`.  Every runner forces
+All commands from `validation/repro_traced_carrier_willow/`.  Every runner forces
 `LUMEN_PIN=0` and prints the library version, path and file hashes.
 
 ```bash
 # S3.1 -- the branches, re-measured on the C10 tree
-ORDERS='0,0 -1,0 -2,0 -3,0 -4,0 -4,-2' python rc_gate_121.py
+ORDERS='0,0 -1,0 -2,0 -3,0 -4,0 -4,-2' python rc_gate_willow.py
 
 # S3.2 / S3.3 / S4.2 -- the synthetic sweeps, the decomposition, the arbiter
 GEOMS=f6,f3,f6w python c11_synth_sweep.py
 GEOMS=f3,f6w ARMS=conc,off,off6,conc10 python c11_synth_sweep.py
 
-# S4.3 -- the arbiter on design 121's own element calls
-ORDERS='0,0 -1,0 -2,0 -3,0 -4,0 -4,-2' python c11_discrim_121.py
+# S4.3 -- the arbiter on design willow's own element calls
+ORDERS='0,0 -1,0 -2,0 -3,0 -4,0 -4,-2' python c11_discrim_willow.py
 
 # S5 -- the null contract and the step at the boundary
 GEOMS=f3,f6w python c11_boundary_step.py
 
 # S6 -- THE RESULT: the per-order table, both arms pinned
-ORDERS='0,0 -1,0 -2,0 -3,0 -4,0 -4,-2' python c11_gate_arms_121.py
+ORDERS='0,0 -1,0 -2,0 -3,0 -4,0 -4,-2' python c11_gate_arms_willow.py
 
 # S9.3 -- the P2 dx self-check MARGIN (run on BOTH builds; ~2 min each)
 LUMEN_PIN=0 python c11_p2dx_recon.py                  # the non-convergent one
@@ -1495,27 +1495,27 @@ LUMEN_TEST_FLAG_LEAK_STRICT=1 python -m pytest tests/unit     -m "not integratio
 # S9.1 -- the D3 reconciliation, in the CI proxy (Linux/OpenBLAS)
 wsl -e bash -lc "cd <repo> && ~/lumvenv/bin/python -m pytest \
     tests/unit/test_niche_d3_guards.py -q -k guarded_input"
-wsl -e bash -lc "cd <repo>/validation/repro_traced_carrier_121 && \
+wsl -e bash -lc "cd <repo>/validation/repro_traced_carrier_willow && \
     LUMEN_PIN=0 WHAT=d3 ~/lumvenv/bin/python c11_ci_recon.py"
 
 # S10 items 2, 3 -- NOT RUN, and the commands that would close them
 DECENTRED_FIT_ARBITER is a module attribute; pin it both ways through
 rc_with_gate.py the way RESID_DEG is pinned:
-    python rc_with_gate.py focus_scan_121.py
+    python rc_with_gate.py focus_scan_willow.py
     ORDERS='0,0 -1,0 -2,0 -4,-2' CONFIGS='ship' NULL=0 \
-        python rc_with_gate.py energy_stage_audit_121.py
+        python rc_with_gate.py energy_stage_audit_willow.py
     python -m pytest tests/unit/test_niche_{c1,c3,c5,c6,c7,c8,c9,c10,c11,d1,d2,d3,d6,d7,s8}_*.py -q
 ```
 
 ### Files added by this study
 
 ```
-validation/repro_traced_carrier_121/c11_synth_sweep.py     the synthetic sweeps + the discriminator
-validation/repro_traced_carrier_121/c11_discrim_121.py     the arbiter on 121's element calls
-validation/repro_traced_carrier_121/c11_boundary_step.py   the null contract + the boundary step
-validation/repro_traced_carrier_121/c11_gate_arms_121.py   the per-order table, both arms
-validation/repro_traced_carrier_121/c11_ci_recon.py        the D3 / C9-C10 CI adjudication
-validation/repro_traced_carrier_121/c11_p2dx_recon.py      the P2 dx-drift MARGIN, both builds
+validation/repro_traced_carrier_willow/c11_synth_sweep.py     the synthetic sweeps + the discriminator
+validation/repro_traced_carrier_willow/c11_discrim_willow.py     the arbiter on willow's element calls
+validation/repro_traced_carrier_willow/c11_boundary_step.py   the null contract + the boundary step
+validation/repro_traced_carrier_willow/c11_gate_arms_willow.py   the per-order table, both arms
+validation/repro_traced_carrier_willow/c11_ci_recon.py        the D3 / C9-C10 CI adjudication
+validation/repro_traced_carrier_willow/c11_p2dx_recon.py      the P2 dx-drift MARGIN, both builds
 tests/conftest.py                                          the module-flag leak guard (S9.5)
 tests/unit/test_niche_c11_decentred_fit_arbiter.py         20 tests
 docs/audits/C11_PHYSICAL_DECENTRE_GATE_2026_08_03.md       this document

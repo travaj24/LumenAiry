@@ -182,9 +182,9 @@
   "python": "3.14.6",
   "numpy": "2.4.4",
   "jax": "0.11.0",
-  "lumenairy": "C:\\tmp\\vE3_mut_where\\lumenairy\\__init__.py",
+  "lumenairy": "<scratch>\\vE3_mut_where\\lumenairy\\__init__.py",
   "platform": "win32",
   "build": "win"
  },
- "tree": "c:\\tmp\\ve3_mut_where"
+ "tree": "<scratch>\\ve3_mut_where"
 }

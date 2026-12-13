@@ -278,7 +278,7 @@
  ],
  "wall_s": 596.505026102066,
  "build": {
-  "lumenairy": "C:\\tmp\\lum_slant\\lumenairy\\__init__.py",
+  "lumenairy": "<scratch>\\lum_slant\\lumenairy\\__init__.py",
   "version": "5.43.0",
   "python": "3.14.6",
   "numpy": "2.4.4",

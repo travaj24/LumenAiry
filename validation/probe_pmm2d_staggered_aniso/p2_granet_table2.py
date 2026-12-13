@@ -7,7 +7,7 @@ Resolves BY MEASUREMENT (never by tuning) the two ambiguities the plan flags:
 
 Paper (exp(+i w t)) -> library (exp(-i w t)): every tensor is CONJUGATED.
 
-Run: PYTHONPATH=/c/tmp/lum_aniso python validation/probe_pmm2d_staggered_aniso/p2_granet_table2.py
+Run: PYTHONPATH=<scratch>/lum_aniso python validation/probe_pmm2d_staggered_aniso/p2_granet_table2.py
 """
 import itertools
 
@@ -15,7 +15,7 @@ import numpy as np
 
 import lumenairy
 
-assert lumenairy.__file__.replace("\\", "/").startswith("C:/tmp/lum_aniso"), \
+assert lumenairy.__file__.replace("\\", "/").startswith("<scratch>/lum_aniso"), \
     lumenairy.__file__
 
 from lumenairy.elements.pmm.stack2d_pure import PMM2DStackPure  # noqa: E402

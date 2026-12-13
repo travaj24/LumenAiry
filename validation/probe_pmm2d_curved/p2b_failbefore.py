@@ -23,8 +23,8 @@ solve done right.
 Each arm reports max|dR, dT| over 9 orders x 2 polarizations against the
 correct arm, and the lossless closure |sum R + sum T - 1|.
 
-Run:  cd /c/tmp/lum_curved && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
-        MKL_NUM_THREADS=1 PYTHONPATH=C:/tmp/lum_curved \
+Run:  cd <scratch>/lum_curved && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+        MKL_NUM_THREADS=1 PYTHONPATH=<scratch>/lum_curved \
         python validation/probe_pmm2d_curved/p2b_failbefore.py
 Output: p2b_failbefore.json
 """

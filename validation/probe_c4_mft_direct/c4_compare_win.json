@@ -3,17 +3,17 @@
  "base": {
   "build": "WIN-py3.14",
   "has_rule": false,
-  "lumenairy_file": "C:\\tmp\\lum_c4_base\\lumenairy\\__init__.py",
+  "lumenairy_file": "<scratch>\\lum_c4_base\\lumenairy\\__init__.py",
   "ratio": NaN,
-  "tree": "C:/tmp/lum_c4_base/lumenairy",
+  "tree": "<scratch>/lum_c4_base/lumenairy",
   "version": "5.48.1"
  },
  "branch": {
   "build": "WIN-py3.14",
   "has_rule": true,
-  "lumenairy_file": "C:\\tmp\\lum_c4\\lumenairy\\__init__.py",
+  "lumenairy_file": "<scratch>\\lum_c4\\lumenairy\\__init__.py",
   "ratio": 0.03125,
-  "tree": "C:/tmp/lum_c4/lumenairy",
+  "tree": "<scratch>/lum_c4/lumenairy",
   "version": "5.48.1"
  },
  "carrier_leg": {

@@ -2,55 +2,55 @@
  "arms": {
   "base": {
    "bind_stdout": [
-    "[bind] lumenairy.__file__ = C:\\tmp\\vc3_base\\lumenairy\\__init__.py",
+    "[bind] lumenairy.__file__ = <scratch>\\vc3_base\\lumenairy\\__init__.py",
     "[bind] lumenairy.__version__ = 5.48.1",
-    "[bind] tree = C:\\tmp\\vc3_base",
+    "[bind] tree = <scratch>\\vc3_base",
     "[probe_wayback] spelling=default keys=103 build=WIN-py3.14"
    ],
    "build": "WIN-py3.14",
    "n_keys": 103,
    "seconds": 42.2,
    "spelling": "default",
-   "tree": "C:\\tmp\\vc3_base"
+   "tree": "<scratch>\\vc3_base"
   },
   "basenamed": {
    "bind_stdout": [
-    "[bind] lumenairy.__file__ = C:\\tmp\\vc3_base\\lumenairy\\__init__.py",
+    "[bind] lumenairy.__file__ = <scratch>\\vc3_base\\lumenairy\\__init__.py",
     "[bind] lumenairy.__version__ = 5.48.1",
-    "[bind] tree = C:\\tmp\\vc3_base",
+    "[bind] tree = <scratch>\\vc3_base",
     "[probe_wayback] spelling=sziklas keys=103 build=WIN-py3.14"
    ],
    "build": "WIN-py3.14",
    "n_keys": 103,
    "seconds": 63.8,
    "spelling": "sziklas",
-   "tree": "C:\\tmp\\vc3_base"
+   "tree": "<scratch>\\vc3_base"
   },
   "mine": {
    "bind_stdout": [
-    "[bind] lumenairy.__file__ = C:\\tmp\\vc3_v_mine\\lumenairy\\__init__.py",
+    "[bind] lumenairy.__file__ = <scratch>\\vc3_v_mine\\lumenairy\\__init__.py",
     "[bind] lumenairy.__version__ = 5.48.1",
-    "[bind] tree = C:\\tmp\\vc3_v_mine",
+    "[bind] tree = <scratch>\\vc3_v_mine",
     "[probe_wayback] spelling=sziklas keys=103 build=WIN-py3.14"
    ],
    "build": "WIN-py3.14",
    "n_keys": 103,
    "seconds": 48.4,
    "spelling": "sziklas",
-   "tree": "C:\\tmp\\vc3_v_mine"
+   "tree": "<scratch>\\vc3_v_mine"
   },
   "nopin": {
    "bind_stdout": [
-    "[bind] lumenairy.__file__ = C:\\tmp\\vc3_v_nopin\\lumenairy\\__init__.py",
+    "[bind] lumenairy.__file__ = <scratch>\\vc3_v_nopin\\lumenairy\\__init__.py",
     "[bind] lumenairy.__version__ = 5.48.1",
-    "[bind] tree = C:\\tmp\\vc3_v_nopin",
+    "[bind] tree = <scratch>\\vc3_v_nopin",
     "[probe_wayback] spelling=sziklas keys=103 build=WIN-py3.14"
    ],
    "build": "WIN-py3.14",
    "n_keys": 103,
    "seconds": 82.7,
    "spelling": "sziklas",
-   "tree": "C:\\tmp\\vc3_v_nopin"
+   "tree": "<scratch>\\vc3_v_nopin"
   }
  },
  "comparisons": {
@@ -3551,6 +3551,6 @@
    "verdict": "DIFFERS"
   }
  },
- "python": "C:\\Users\\Tesla\\AppData\\Local\\Programs\\Python\\Python314\\python.exe",
+ "python": "<home>\\AppData\\Local\\Programs\\Python\\Python314\\python.exe",
  "tag": "wayback_win"
 }

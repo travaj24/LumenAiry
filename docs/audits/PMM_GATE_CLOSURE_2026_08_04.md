@@ -407,7 +407,7 @@ convenience re-cut of tests the sweep already exercises on that build. What rema
 outstanding on WSL is therefore **chunks 5-6**, not the collateral re-cut.
 
 All five write to
-`C:/Users/Tesla/AppData/Local/Temp/claude/C--Users-Tesla/372a2d1f-acbe-4b57-a148-eeae3fe1d729/scratchpad/`
+`<scratch>/`
 as `gate_collateral_win.log`, `wsl_gates.log`, `verify_wsl_two.log`, `verify_win24.log`,
 `optimize_blast_win.log`, `m1_sweep_wsl.txt`.
 

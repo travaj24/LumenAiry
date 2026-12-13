@@ -2,7 +2,7 @@
 
 **Date** 2026-09-11 · **Branch** `fix/pmmstack-sliver-guard-round2` (from
 `wave2/pmm2d` @ `bb0527a`, i.e. round 1 + its verification + the deadband
-follow-up + the mortar / non-uniform work) · **Worktree** `C:/tmp/lum_sliver2`
+follow-up + the mortar / non-uniform work) · **Worktree** `<scratch>/lum_sliver2`
 · **Scope** `lumenairy/elements/pmm/stack.py` only
 
 **Subject** the two defects the verification

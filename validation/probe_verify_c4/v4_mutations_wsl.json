@@ -8,7 +8,7 @@
    "n_failed": 0,
    "returncode": 0,
    "tail": ".....................                                                    [100%]",
-   "tree": "/mnt/c/Users/Tesla/AppData/Local/Temp/claude/C--Users-Tesla/372a2d1f-acbe-4b57-a148-eeae3fe1d729/scratchpad/muts_wsl/mut_control"
+   "tree": "<home>/AppData/Local/Temp/claude/C--Users-<user>/372a2d1f-acbe-4b57-a148-eeae3fe1d729/scratchpad/muts_wsl/mut_control"
   },
   {
    "failed_id_names": [
@@ -44,7 +44,7 @@
    "n_failed": 16,
    "returncode": 1,
    "tail": "FAILED tests/unit/test_c4_mft_direct_default.py::test_the_mutation_matrix_is_not_passing_because_everything_fails",
-   "tree": "/mnt/c/Users/Tesla/AppData/Local/Temp/claude/C--Users-Tesla/372a2d1f-acbe-4b57-a148-eeae3fe1d729/scratchpad/muts_wsl/mut_rule_inverted"
+   "tree": "<home>/AppData/Local/Temp/claude/C--Users-<user>/372a2d1f-acbe-4b57-a148-eeae3fe1d729/scratchpad/muts_wsl/mut_rule_inverted"
   },
   {
    "failed_id_names": [
@@ -73,7 +73,7 @@
    "n_failed": 11,
    "returncode": 1,
    "tail": "FAILED tests/unit/test_c4_mft_direct_default.py::test_the_mutation_matrix_is_not_passing_because_everything_fails",
-   "tree": "/mnt/c/Users/Tesla/AppData/Local/Temp/claude/C--Users-Tesla/372a2d1f-acbe-4b57-a148-eeae3fe1d729/scratchpad/muts_wsl/mut_constant_silently_zero"
+   "tree": "<home>/AppData/Local/Temp/claude/C--Users-<user>/372a2d1f-acbe-4b57-a148-eeae3fe1d729/scratchpad/muts_wsl/mut_constant_silently_zero"
   },
   {
    "failed_id_names": [
@@ -90,7 +90,7 @@
    "n_failed": 3,
    "returncode": 1,
    "tail": "FAILED tests/unit/test_c4_mft_direct_default.py::test_the_mutation_matrix_is_not_passing_because_everything_fails",
-   "tree": "/mnt/c/Users/Tesla/AppData/Local/Temp/claude/C--Users-Tesla/372a2d1f-acbe-4b57-a148-eeae3fe1d729/scratchpad/muts_wsl/mut_dense_arm_is_separable"
+   "tree": "<home>/AppData/Local/Temp/claude/C--Users-<user>/372a2d1f-acbe-4b57-a148-eeae3fe1d729/scratchpad/muts_wsl/mut_dense_arm_is_separable"
   },
   {
    "failed_id_names": [
@@ -103,7 +103,7 @@
    "n_failed": 1,
    "returncode": 1,
    "tail": "FAILED tests/unit/test_c4_mft_direct_default.py::test_the_default_flip_does_not_take_a_warning_away_from_a_caller",
-   "tree": "/mnt/c/Users/Tesla/AppData/Local/Temp/claude/C--Users-Tesla/372a2d1f-acbe-4b57-a148-eeae3fe1d729/scratchpad/muts_wsl/mut_warning_message_lies"
+   "tree": "<home>/AppData/Local/Temp/claude/C--Users-<user>/372a2d1f-acbe-4b57-a148-eeae3fe1d729/scratchpad/muts_wsl/mut_warning_message_lies"
   },
   {
    "failed_id_names": [
@@ -118,7 +118,7 @@
    "n_failed": 2,
    "returncode": 1,
    "tail": "FAILED tests/unit/test_c4_mft_direct_default.py::test_the_mutation_matrix_is_not_passing_because_everything_fails",
-   "tree": "/mnt/c/Users/Tesla/AppData/Local/Temp/claude/C--Users-Tesla/372a2d1f-acbe-4b57-a148-eeae3fe1d729/scratchpad/muts_wsl/mut_conjunction_max_to_min"
+   "tree": "<home>/AppData/Local/Temp/claude/C--Users-<user>/372a2d1f-acbe-4b57-a148-eeae3fe1d729/scratchpad/muts_wsl/mut_conjunction_max_to_min"
   },
   {
    "failed_id_names": [
@@ -147,7 +147,7 @@
    "n_failed": 11,
    "returncode": 1,
    "tail": "FAILED tests/unit/test_c4_mft_direct_default.py::test_the_mutation_matrix_is_not_passing_because_everything_fails",
-   "tree": "/mnt/c/Users/Tesla/AppData/Local/Temp/claude/C--Users-Tesla/372a2d1f-acbe-4b57-a148-eeae3fe1d729/scratchpad/muts_wsl/mut_boundary_lt_not_le"
+   "tree": "<home>/AppData/Local/Temp/claude/C--Users-<user>/372a2d1f-acbe-4b57-a148-eeae3fe1d729/scratchpad/muts_wsl/mut_boundary_lt_not_le"
   },
   {
    "failed_id_names": [
@@ -163,7 +163,7 @@
    "n_failed": 4,
    "returncode": 1,
    "tail": "FAILED tests/unit/test_c4_mft_direct_default.py::test_auto_returns_the_route_the_rule_names_on_the_dense_side[True-centred]",
-   "tree": "/mnt/c/Users/Tesla/AppData/Local/Temp/claude/C--Users-Tesla/372a2d1f-acbe-4b57-a148-eeae3fe1d729/scratchpad/muts_wsl/mut_swapped_axis_arguments"
+   "tree": "<home>/AppData/Local/Temp/claude/C--Users-<user>/372a2d1f-acbe-4b57-a148-eeae3fe1d729/scratchpad/muts_wsl/mut_swapped_axis_arguments"
   },
   {
    "failed_id_names": [],
@@ -172,7 +172,7 @@
    "n_failed": 0,
    "returncode": 0,
    "tail": ".....................                                                    [100%]",
-   "tree": "/mnt/c/Users/Tesla/AppData/Local/Temp/claude/C--Users-Tesla/372a2d1f-acbe-4b57-a148-eeae3fe1d729/scratchpad/muts_wsl/mut_constant_1_over_31"
+   "tree": "<home>/AppData/Local/Temp/claude/C--Users-<user>/372a2d1f-acbe-4b57-a148-eeae3fe1d729/scratchpad/muts_wsl/mut_constant_1_over_31"
   }
  ],
  "testfile": "tests/unit/test_c4_mft_direct_default.py"

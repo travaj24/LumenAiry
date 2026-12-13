@@ -6,7 +6,7 @@
 # 5 pytest x 8 the failure was observed under.  No retries, no supervision.
 set -e
 cd "$(dirname "$0")"
-export LUMENAIRY_ROOT="C:/tmp/lum_p4"
+export LUMENAIRY_ROOT="<scratch>/lum_p4"
 export OMP_NUM_THREADS=8
 export OPENBLAS_NUM_THREADS=8
 export MKL_NUM_THREADS=8

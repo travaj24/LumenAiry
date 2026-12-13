@@ -417,14 +417,14 @@
  "base": {
   "arm": "default",
   "file": "fx_PRE_WIN_default.json",
-  "lumenairy_file": "C:\\tmp\\lum_vc1_base\\lumenairy\\__init__.py",
+  "lumenairy_file": "<scratch>\\lum_vc1_base\\lumenairy\\__init__.py",
   "python": "3.14.6"
  },
  "label": "WIN_move",
  "new": {
   "arm": "default",
   "file": "fx_NEW_WIN_default.json",
-  "lumenairy_file": "C:\\tmp\\lum_vc1\\lumenairy\\__init__.py",
+  "lumenairy_file": "<scratch>\\lum_vc1\\lumenairy\\__init__.py",
   "python": "3.14.6"
  },
  "plain": {

@@ -1,7 +1,7 @@
 """``lens_sag_float32_opd_error`` must say when its verdict is a PROXY.
 
-THE DEFECT THIS EXISTS FOR (design-121 campaign audit S7.3, re-measured
-2026-08-17).  The audit signed design 121 off for ``sag_dtype=np.float32`` on
+THE DEFECT THIS EXISTS FOR (design-willow campaign audit S7.3, re-measured
+2026-08-17).  The audit signed design willow off for ``sag_dtype=np.float32`` on
 "747x margin", from a per-group run of this function at the production PITCH
 (``field_check_dx = 0.90 um``) and ``field_check_n = 512``.  512 x 0.90 um is
 a 0.46 mm window; those groups are 20.4 to 31.8 mm across.  The field-level
@@ -163,7 +163,7 @@ def test_the_proxy_under_reads_the_production_window():
     a gap on both sides -- the failure it must catch is a flat or falling
     ladder (ratio ~1, which would mean the proxy IS representative and this
     guard is unnecessary), while the real signal measured 2026-08-17 was
-    4.15-5.46x per doubling on design 121's S25-S27 and 3.5-5.3x on this
+    4.15-5.46x per doubling on design willow's S25-S27 and 3.5-5.3x on this
     fixture.  Two decades of daylight below, none of it near 1.
     """
     ns = [256, 512, 1024, 2048]

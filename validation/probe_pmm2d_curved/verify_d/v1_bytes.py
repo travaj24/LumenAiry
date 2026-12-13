@@ -8,13 +8,13 @@ out-of-plane tensor and a slant cell (must take the unmapped path), the
 rectangles-only shapes route, multilayer stacks with absorption, and the
 mapped SCALAR solves of Phases A-C.
 
-usage (PRE tree = git archive 607d43b0 extracted to C:/tmp/vcd_pre_607d):
-  cd /c/tmp/vcd_pre_607d && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
-    MKL_NUM_THREADS=1 PYTHONPATH=C:/tmp/vcd_pre_607d python \
-    C:/tmp/lum_vcurved_d/validation/probe_pmm2d_curved/verify_d/v1_bytes.py \
-    C:/tmp/vcd_pre_607d pre
-  cd /c/tmp/lum_vcurved_d && ... PYTHONPATH=C:/tmp/lum_vcurved_d python \
-    validation/probe_pmm2d_curved/verify_d/v1_bytes.py C:/tmp/lum_vcurved_d post
+usage (PRE tree = git archive 607d43b0 extracted to <scratch>/vcd_pre_607d):
+  cd <scratch>/vcd_pre_607d && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+    MKL_NUM_THREADS=1 PYTHONPATH=<scratch>/vcd_pre_607d python \
+    <scratch>/lum_vcurved_d/validation/probe_pmm2d_curved/verify_d/v1_bytes.py \
+    <scratch>/vcd_pre_607d pre
+  cd <scratch>/lum_vcurved_d && ... PYTHONPATH=<scratch>/lum_vcurved_d python \
+    validation/probe_pmm2d_curved/verify_d/v1_bytes.py <scratch>/lum_vcurved_d post
 Output v1_bytes_<label>.json.  A 4th arg ``trap`` (post only) makes the
 three Phase D kernels RAISE for the whole run: every key must still be
 produced and equal (no unmapped or scalar-mapped fixture reaches them)."""

@@ -3,7 +3,7 @@
   "build": "wsl",
   "tree": "prefix(48c8747)",
   "tag": "wsl.prefix",
-  "lumenairy": "/mnt/c/tmp/lum_wslfix_pre/lumenairy/__init__.py",
+  "lumenairy": "<scratch>/lum_wslfix_pre/lumenairy/__init__.py",
   "version": "5.44.0",
   "python": "3.12.3",
   "platform": "Linux-4.4.0-26100-Microsoft-x86_64-with-glibc2.39",

@@ -780,11 +780,11 @@
   "renormalize": "surface",
   "sphere_normal": "generic"
  },
- "lumenairy_file": "/mnt/c/tmp/lum_c2b/lumenairy/__init__.py",
+ "lumenairy_file": "<scratch>/lum_c2b/lumenairy/__init__.py",
  "mode": "post",
  "n_entry_points": 16,
  "numpy": "2.4.6",
  "python": "3.12.3",
- "root": "/mnt/c/tmp/lum_c2b",
+ "root": "<scratch>/lum_c2b",
  "version": "5.48.1"
 }

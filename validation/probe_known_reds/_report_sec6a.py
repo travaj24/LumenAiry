@@ -14,7 +14,7 @@ NEW = '''## 6. The CI matrix (run 34914295323)
 
 34 jobs, 30 red, on the 5.47.0 release commit.  The matrix now runs Python
 3.10-3.14 x 5 shards, a 5-shard slow lane, a JAX job and a strict mypy job.
-Downloaded logs: `C:/tmp/ci_5470/<job>/`.  Job-level outcome as found:
+Downloaded logs: `<scratch>/ci_5470/<job>/`.  Job-level outcome as found:
 
 | lane | outcome as found |
 |---|---|

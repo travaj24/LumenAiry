@@ -9,10 +9,10 @@ build's numbers.
 
 Three trees are legitimate:
 
-* ``C:/tmp/lum_wslfix``   -- this FIX branch's worktree (tip / post-fix).
-* ``C:/tmp/lum_wsl_main`` -- a detached worktree at ``9af9376`` = published
+* ``<scratch>/lum_wslfix``   -- this FIX branch's worktree (tip / post-fix).
+* ``<scratch>/lum_wsl_main`` -- a detached worktree at ``9af9376`` = published
   v5.44.0, the tree whose release CI is green.  Read-only reference arm.
-* ``C:/tmp/lum_wslfix_pre`` -- a read-only ``git archive`` of ``lumenairy/``
+* ``<scratch>/lum_wslfix_pre`` -- a read-only ``git archive`` of ``lumenairy/``
   at the branch point, so the fail-before arm can run without flipping the
   working tree under a concurrent suite run.
 """

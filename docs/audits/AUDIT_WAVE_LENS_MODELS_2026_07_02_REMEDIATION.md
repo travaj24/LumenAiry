@@ -35,7 +35,7 @@ collimated-input assumption. The mechanism is implemented and unit-validated:
 matching carrier; `'auto'` recovers a known conjugate (`grad W ≈ x/s`); the F1
 guard warns / delegates correctly; `carrier=None` is a regression no-op.
 
-**But the design-119 end-to-end test is honest and important:** `carrier='auto'`
+**But the design-maple end-to-end test is honest and important:** `carrier='auto'`
 does **not** sharpen the no-MLA 64-emitter imaging. A *single* carrier removes
 the common divergence, but each emitter is its own congruence, so a per-lens
 residual (**measured ~0.02–0.04 rad even with `carrier='auto'`**) survives and
@@ -262,10 +262,10 @@ CPU integrator to **~1e-12** (complex64 byte-identical; anamorphic composes).
 `_opd6_numpy`, used for validation). Cap: `poly_order <= 23` on the GPU path
 (`_MZ_CUPY_PMAX`, per-thread local arrays). Tests: `test_gpu_asymptotic_*`.
 
-## 5. Consumer wiring (Reverse_Symmetric_ASM, not this repo)
+## 5. Consumer wiring (<designs>, not this repo)
 
-`tx_design_study_sim.py` gained `LENS_TRACED_CARRIER`; `run_poc_119_120_v518.py`
-gained `POC_TRACED_CARRIER` — used only for the design-119 carrier validation
+`lens_design_study_sim.py` gained `LENS_TRACED_CARRIER`; `run_poc_maple_alder_v518.py`
+gained `POC_TRACED_CARRIER` — used only for the design-maple carrier validation
 above.
 
 ---

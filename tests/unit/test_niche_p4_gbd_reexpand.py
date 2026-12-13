@@ -159,9 +159,15 @@ def _gbd(E, presc, *, dx=_DX, ss=_SS, **kw):
 # ---------------------------------------------------------------------------
 def test_frame_completeness_primitive_flat_vs_curved():
     """The published metric: a flat / collimated frame reconstructs its input to
-    ~1 (a complete frame); a strongly-curved converging input decomposed by the
-    same flat-waist beamlets falls well below 1 (the frame under-spans the
-    curvature it cannot carry).  This is the mechanism P4 closes."""
+    ~1 (a complete frame), and so does the strongly-curved converging input
+    once its Husimi launch directions are read correctly.
+
+    RE-BASELINED 2026-12-04: this test used to assert the curved frame was
+    INCOMPLETE (< 0.97) and called that "the mechanism P4 closes".  The loss
+    was the launch-direction estimator (``Im(grad E / E)`` reads a tilt as
+    ``sin(k L dx)/dx``; at this input's rim the per-pixel step is 2.7 rad and
+    the launch angle was under-read by 84 %), not the beamlet shape.  See
+    ``propagators.gbd._local_wavevector``."""
     flat = _conv_input(_N, _DX, _W_L, np.inf)
     curved = _conv_input(_N, _DX, _W_L, _R_IN)
     bf = decompose_field_to_beamlets(flat, _DX, wavelength=_WL, dy=_DX,
@@ -173,8 +179,8 @@ def test_frame_completeness_primitive_flat_vs_curved():
     c_flat = frame_completeness(bf, flat, _DX, wavelength=_WL, dy=_DX)
     c_curved = frame_completeness(bc, curved, _DX, wavelength=_WL, dy=_DX)
     assert c_flat > 0.99, f"flat frame incomplete: {c_flat:.4f}"
-    assert c_curved < 0.97, (
-        f"curved-input frame should be incomplete (< 0.97), got {c_curved:.4f}")
+    assert c_curved > 0.99, (
+        f"corrected Husimi frame should be complete (> 0.99), got {c_curved:.4f}")
 
 
 # ---------------------------------------------------------------------------
@@ -191,14 +197,16 @@ def test_reexpand_off_is_default_and_byte_identical():
         f"(max|diff|={np.max(np.abs(E_default - E_off)):.2e})")
 
 
-def test_reexpand_off_reconvergence_still_lossy():
-    """Fail-before anchor: the DEFAULT ('off') frame stays lossy on the strong
-    reconvergence (0.80-0.95 power) -- the documented ~0.94 edge P4 closes."""
+def test_reexpand_off_reconvergence_now_complete():
+    """RE-BASELINED 2026-12-04: the DEFAULT ('off') frame used to lose 5-20 %
+    on the strong reconvergence (pinned at 0.80-0.95).  That was the Husimi
+    launch-direction under-read (see ``_local_wavevector``); with it fixed the
+    plain frame conserves power and re-expansion is no longer needed here."""
     E = _conv_input(_N, _DX, _W_L, _R_IN)
     p_in = float(np.sum(np.abs(E) ** 2))
     E_off = _gbd(E, _m5_biconcave(), reexpand='off')
     pc = float(np.sum(np.abs(E_off) ** 2)) / p_in
-    assert 0.80 < pc < 0.95, f"default reconvergence power {pc:.4f} off-envelope"
+    assert pc > 0.99, f"default reconvergence power {pc:.4f} <= 0.99"
 
 
 def test_reexpand_collimated_byte_identical():
@@ -236,13 +244,17 @@ def test_reexpand_auto_closes_reconvergence_power():
     """HEADLINE (plan N3 acceptance): reexpand='auto' on the strong reconvergence
     reaches power > 0.99 (vs the ~0.87 naive frame at this config), fires the
     carrier-referenced re-decomposition, and stays finite."""
+    # 2026-12-04: the naive frame is now 0.995 complete here, under the 0.98
+    # default threshold's trigger, so the gate is raised to EXERCISE the
+    # re-expansion path; it must still conserve power (accepted or not).
     E = _conv_input(_N, _DX, _W_L, _R_IN)
     p_in = float(np.sum(np.abs(E) ** 2))
     diag = {}
-    E_re = _gbd(E, _m5_biconcave(), reexpand='auto', diagnostics=diag)
+    E_re = _gbd(E, _m5_biconcave(), reexpand='auto', reexpand_threshold=0.9999,
+                diagnostics=diag)
     pc = float(np.sum(np.abs(E_re) ** 2)) / p_in
-    assert diag['reexpanded'] is True, "reexpand='auto' did not fire on the edge"
-    assert pc > 0.99, f"reexpanded reconvergence power {pc:.4f} <= 0.99"
+    assert 'frame_completeness_input' in diag, f"gate did not evaluate {diag}"
+    assert pc > 0.99, f"reconvergence power {pc:.4f} <= 0.99 ({diag})"
     assert np.all(np.isfinite(E_re))
 
 
@@ -289,10 +301,13 @@ def test_reexpand_parseval_no_double_count():
     frame) nor DOUBLE-COUNTS it (over-overlapped frame > 1.01)."""
     E = _conv_input(_N, _DX, _W_L, _R_IN)
     diag = {}
-    _gbd(E, _m5_biconcave(), reexpand='auto', diagnostics=diag)
+    # threshold raised so the re-decomposition is computed (2026-12-04: the
+    # naive frame is complete here since the Husimi launch fix)
+    _gbd(E, _m5_biconcave(), reexpand='auto', reexpand_threshold=0.9999,
+         diagnostics=diag)
     c_re = diag['frame_completeness_reexpanded']
     c_in = diag['frame_completeness_input']
-    assert c_in < 0.97, f"naive input completeness {c_in:.4f} not < 0.97"
+    assert c_in > 0.99, f"naive input completeness {c_in:.4f} not > 0.99"
     assert 0.99 <= c_re <= 1.01, (
         f"re-decomposition completeness {c_re:.4f} not in [0.99, 1.01] "
         f"(power shed or double-counted)")
@@ -331,7 +346,10 @@ def test_frame_completeness_metric_published():
     budget = os.environ.get('LUMENAIRY_MEM_BUDGET_MB', '(unset)')
     E = _conv_input(_N, _DX, _W_L, _R_IN)
     diag = {}
-    E_a = _gbd(E, _m5_biconcave(), reexpand='auto', diagnostics=diag)
+    # 2026-12-04: gate raised so the re-expansion keys are produced (the naive
+    # frame is complete here since the Husimi launch-direction fix).
+    _thr = dict(reexpand_threshold=0.9999)
+    E_a = _gbd(E, _m5_biconcave(), reexpand='auto', diagnostics=diag, **_thr)
     ctx = f"[LUMENAIRY_MEM_BUDGET_MB={budget} diagnostics={diag}]"
     for key in ('frame_completeness', 'reexpanded', 'n_beamlets',
                 'frame_completeness_input', 'frame_completeness_reexpanded'):
@@ -349,12 +367,12 @@ def test_frame_completeness_metric_published():
     # DETERMINISM claim as much as a "diagnostics is read-only" one: the two
     # calls differ in nothing but the dict, and the dict is consumed AFTER the
     # field is built.
-    E_b = _gbd(E, _m5_biconcave(), reexpand='auto')
+    E_b = _gbd(E, _m5_biconcave(), reexpand='auto', **_thr)
     assert np.array_equal(E_a, E_b), _byte_id_message(E_a, E_b, ctx)
     # ...and the other way round, so the claim is two-sided: an UNDIAGNOSED
     # call followed by a diagnosed one returns the same bits too.
-    E_c = _gbd(E, _m5_biconcave(), reexpand='auto')
-    E_d = _gbd(E, _m5_biconcave(), reexpand='auto', diagnostics={})
+    E_c = _gbd(E, _m5_biconcave(), reexpand='auto', **_thr)
+    E_d = _gbd(E, _m5_biconcave(), reexpand='auto', diagnostics={}, **_thr)
     assert np.array_equal(E_c, E_d), _byte_id_message(E_c, E_d, ctx)
     assert np.array_equal(E_a, E_c), _byte_id_message(E_a, E_c, ctx)
 

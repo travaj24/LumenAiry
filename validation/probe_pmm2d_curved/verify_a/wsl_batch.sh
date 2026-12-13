@@ -1,7 +1,7 @@
 #!/bin/bash
 # second-build batch: WSL Ubuntu, ~/lumvenv, BLAS pinned, lumenairy from the worktree
-cd /mnt/c/tmp/lum_vcurved_a/validation/probe_pmm2d_curved/verify_a
-export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONPATH=/mnt/c/tmp/lum_vcurved_a
+cd <scratch>/lum_vcurved_a/validation/probe_pmm2d_curved/verify_a
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONPATH=<scratch>/lum_vcurved_a
 PY=~/lumvenv/bin/python
 run() { n=$1; shift; $PY "$@" > wsl_log_$n.txt 2>&1; }
 run v2_ident v2_operators.py ident &

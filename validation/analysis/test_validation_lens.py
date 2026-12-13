@@ -29,7 +29,10 @@ import sys
 import numpy as np
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-_LIB_ROOT = os.path.normpath(os.path.join(_HERE, '..'))
+# The tree root (validation/<sub>/.. /..), so ``import lumenairy`` below gets
+# THIS tree's library and never an installed one (``..`` alone is
+# validation/, which holds no lumenairy).
+_LIB_ROOT = os.path.normpath(os.path.join(_HERE, '..', '..'))
 if _LIB_ROOT not in sys.path:
     sys.path.insert(0, _LIB_ROOT)
 

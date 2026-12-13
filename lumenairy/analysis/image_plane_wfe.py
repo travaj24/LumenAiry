@@ -9,7 +9,7 @@ The two quantities differ by the geometric path from the lens-exit
 ray state to the image-plane reference sphere centered on the chief
 ray's image intersect.  This module performs the exact ray-sphere
 intersection to convert.  See the cross-check methodology in
-``OPDPy_Lumenairy_Crosscheck/CROSS_CHECK_METHODOLOGY.md`` (in the
+``<crosscheck>/CROSS_CHECK_METHODOLOGY.md`` (in the
 companion validation repo) for derivations and accuracy benchmarks.
 
 Public API
@@ -290,6 +290,16 @@ def eval_image_plane_wfe(
         ``|P - C|^2 ~ object_distance^2`` against ``R^2``, which cancels
         catastrophically in float64 (see the ``object_distance`` note
         under Raises).
+
+        A loaded ``.zmx`` carries the conjugate in
+        ``object_to_first_vertex_m`` / ``object_at_infinity``, read in
+        preference to ``object_distance``.  Zero, with no threshold
+        invented: an exact 0 (from those keys, or a hand-set
+        ``object_distance`` of 0 -- including an ABSENT
+        ``object_distance``, which reads as 0) is REFUSED, as is a negative
+        (virtual) object; the message names the key the value came from.
+        A tiny positive distance is accepted and returns its degenerate
+        limit -- the image of an object at the first vertex.
     wavelength : float
         Vacuum wavelength [m].
     field : tuple of float, default (0, 0)
@@ -464,12 +474,24 @@ def eval_image_plane_wfe(
 
     surfaces = surfaces_from_prescription(prescription)
 
-    _obj_raw = prescription.get('object_distance', 0.0)
+    # the CONJUGATE: a loaded .zmx's object_at_infinity /
+    # object_to_first_vertex_m (its object_distance is the legacy launch
+    # plane, 0 for an object at infinity behind a later stop), else the
+    # hand-set object_distance
+    from ..raytrace.paraxial import _object_conjugate
+    _obj_raw = _object_conjugate(prescription, 'eval_image_plane_wfe')
     obj_d_m = float('inf') if _obj_raw is None else float(_obj_raw)
     if np.isnan(obj_d_m) or obj_d_m <= 0:
+        # name the key the value came from (review C3): the conjugate key of
+        # a loaded .zmx when present, else the hand-set object_distance
+        if prescription.get('object_to_first_vertex_m') is not None:
+            _key, _inf = ('object_to_first_vertex_m',
+                          "inf with object_at_infinity True")
+        else:
+            _key, _inf = 'object_distance', "float('inf') / None"
         raise ValueError(
-            f"eval_image_plane_wfe: prescription object_distance must "
-            f"be > 0 (got {obj_d_m:g} m), or float('inf') / None for an "
+            f"eval_image_plane_wfe: prescription {_key} must "
+            f"be > 0 (got {obj_d_m:g} m), or {_inf} for an "
             f"infinite conjugate.")
     infinite_object = not np.isfinite(obj_d_m)
 
@@ -1023,7 +1045,7 @@ def chebyshev_pupil_grid(N: int = 31, clip_to_disk: bool = True
     uses by default; passing it to
     :func:`eval_image_plane_wfe`'s ``pupil_grid`` kwarg matches
     the OPDPy-side comparison in the
-    ``OPDPy_Lumenairy_Crosscheck`` repo exactly.
+    ``<crosscheck>`` repo exactly.
 
     Nodes are ``p_i = cos(pi * i / (N - 1))`` for
     ``i = 0, 1, ..., N - 1``.  ``N`` odd places one node exactly

@@ -5,11 +5,11 @@ Every probe drives the LIBRARY and asserts that ``lumenairy`` is imported from
 the tree it is meant to measure: the worktree that holds this file, or -- for
 the BEFORE arm of a before/after measurement -- the tree named by the
 environment variable ``LUM_TREE`` (the PRE tree is ``git archive 607d43b0``
-extracted to ``C:/tmp/curved_pre_d``).  Run every probe with BLAS pinned on
+extracted to ``<scratch>/curved_pre_d``).  Run every probe with BLAS pinned on
 the command line:
 
-  cd /c/tmp/lum_curved_d && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
-    MKL_NUM_THREADS=1 PYTHONPATH=C:/tmp/lum_curved_d \
+  cd <scratch>/lum_curved_d && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+    MKL_NUM_THREADS=1 PYTHONPATH=<scratch>/lum_curved_d \
     python validation/probe_pmm2d_curved/build_c/<probe>.py ...
 
 Fixture (the planning probes' P3 / P4 fixture, as Phases B and C): lambda = 1,

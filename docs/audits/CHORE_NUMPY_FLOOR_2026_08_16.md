@@ -11,7 +11,7 @@ Binding law throughout: `docs/TESTING_STANDARDS.md`.
 
 | tag | what | where |
 |---|---|---|
-| **W** | Windows 11, py 3.14.6, numpy 2.4.4 / scipy 1.17.1 (scipy-openblas 0.3.31) | native, `C:/tmp/lum_np` |
+| **W** | Windows 11, py 3.14.6, numpy 2.4.4 / scipy 1.17.1 (scipy-openblas 0.3.31) | native, `<scratch>/lum_np` |
 | L | WSL, py 3.12.3, numpy 1.26.4 / scipy 1.11.4 | `/tmp/venv-floor` |
 | CI | WSL, py 3.12.3, numpy 2.5.1 / scipy 1.18.0 | `/tmp/venv-ci` |
 | 311 | WSL, py 3.11.15, numpy 2.4.6 / scipy 1.17.1 | `/tmp/venv-py311` |
@@ -351,7 +351,7 @@ Recorded in S5.
 
 **All three failures are PRE-EXISTING and are NOT caused by this change.**  Each
 was re-run in isolation on BOTH the branch worktree and a worktree standing at
-`origin/main` @ `b7be325` (`C:/tmp/lum_sl`, clean, untouched by this branch), on
+`origin/main` @ `b7be325` (`<scratch>/lum_sl`, clean, untouched by this branch), on
 the SAME interpreter and BLAS cap -- one axis varied, the code:
 
 | test | branch | `origin/main` @ b7be325 |
@@ -396,7 +396,7 @@ method.
 
 `pytest tests/unit -m "not integration"`, Windows py 3.14.6 / numpy 2.4.4 /
 scipy 1.17.1, OMP/OPENBLAS/MKL = 4, `PYTHONPATH` pinned and asserted (`PIN OK
-C:\tmp\lum_np\lumenairy\__init__.py`).
+<scratch>\lum_np\lumenairy\__init__.py`).
 
 **Attempt 1 -- KILLED AT 45 %, ZERO FAILURES TO THAT POINT.**  The run reached
 `[ 45%]` of `tests/unit` with not one `FAILED` or `ERROR` line, then its task
@@ -410,7 +410,7 @@ explicitly before the relaunch.  Orphan-check before relaunching a long suite.
 
 **Attempt 2 -- DETACHED, in progress.**  Relaunched via `Start-Process
 -RedirectStandardOutput` so a wrapper kill cannot take it down, writing to
-`C:/tmp/win_full_suite.log` (stderr to `.err`).  Note the marker argument must
+`<scratch>/win_full_suite.log` (stderr to `.err`).  Note the marker argument must
 be passed as a single quoted `ArgumentList` element (`'"not integration"'`) --
 unquoted it splits and pytest collects nothing ("no tests ran in 0.00s", ERROR
 `file or directory not found: integration`), which is a silent-green shape

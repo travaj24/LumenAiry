@@ -118,6 +118,9 @@ THIRD_PARTY = {
     'Cookbook', 'prysm', 'poppy', 'lightpipes', 'diffractio',
     '_PyArray_UFuncBufferedAtVectorized', 'check_source_line_citations',
     'lumenairy_version', 'create_', 'make_', 'exp', 'the', 'vs', 'IS',
+    # numba's own environment variable and Python's bytecode folder, named by
+    # the README's compile-cache paragraph -- third-party / interpreter names
+    'NUMBA_CACHE_DIR', '__pycache__',
 }
 #: Enum-like OPTION VALUES the docs spell bare.  They are STRINGS in the API
 #: (``polarization='te'``), never symbols, so resolving them against the

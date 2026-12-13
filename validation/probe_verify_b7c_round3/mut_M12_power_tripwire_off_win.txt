@@ -1,7 +1,7 @@
 ..........s..ss..s..sssF..................                               [100%]
 ================================== FAILURES ===================================
 E   assert 1000000000.0 == 2.0
-C:\tmp\lum_vmb3_mut\tests\unit\test_audit2609_b7c_multibranch_envelope.py:281: assert 1000000000.0 == 2.0
+<scratch>\lum_vmb3_mut\tests\unit\test_audit2609_b7c_multibranch_envelope.py:281: assert 1000000000.0 == 2.0
 =========================== short test summary info ===========================
 SKIPPED [1] tests\unit\test_audit2609_b7c2_pixel_halving_arbiter.py:611: this build has no single-valued refused plane on the doublet ladder
 SKIPPED [1] tests\unit\test_verify_b7c_multibranch.py:264: this build does not refuse the coarse-grid plane

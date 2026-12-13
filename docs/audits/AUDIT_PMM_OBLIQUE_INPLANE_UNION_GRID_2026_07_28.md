@@ -1,7 +1,7 @@
 # AUDIT — PMM tapered stacks: the shared union grid caps accuracy on in-plane oblique solves
 
 **Date:** 2026-07-28 · **Library:** lumenairy 5.31.0 · **Branch:** `fix/pmm-union-grid-conditioning`
-**Reporter:** metasurface LC-QWP out-coupler campaign (exp18–exp22), λ = 1310 nm
+**Reporter:** metasurface LC-QWP out-coupler campaign (study10–study52), λ = 1310 nm
 **Severity:** **P1 — silent-wrong, user-facing.** Energy-clean results wrong by up to 20×, no warning on
 the affected construction path.
 
@@ -461,7 +461,7 @@ documentation + detection; see R-3 for the principled default.
 
 ## 12. Reproduction
 
-Scripts in `Metasurface_QWP/experiments/exp21/`:
+Scripts in `Metasurface_QWP/experiments/study97/`:
 
 | script | purpose |
 |---|---|
@@ -474,7 +474,7 @@ Scripts in `Metasurface_QWP/experiments/exp21/`:
 | `pmm_pathology_probe.py` | `stabilize='slices'` inertness + simplified-structure control |
 | `verify_fixes.py`, `verify_null_state.py` | verification of the R-1/R-4 fixes (§9) |
 
-**Geometry:** `exp11_common.coated_pillar_geometry(w_c=340, w_f=170, g=95, H=385, t=70, pillar_w=90,
+**Geometry:** `study62_common.coated_pillar_geometry(w_c=340, w_f=170, g=95, H=385, t=70, pillar_w=90,
 sio2_gap=80, d_refl=120, d_below=120)`, `n_slice = n_slice_A = n_refl_slice = 2`, `sidewall_deg = 2.0`,
 λ = 1310 nm, `n_superstrate = 1.50`, `n_substrate = √ε_Cu`, planar anisotropic LC.
 

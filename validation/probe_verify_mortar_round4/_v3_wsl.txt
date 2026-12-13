@@ -58,7 +58,7 @@
   Yconf_x   M=6 g=1.0e-02 warn=0[] R00=0.232052888480 (13.1s)
   Yconf_x   M=6 g=3.0e-03 warn=0[] R00=0.232052888474 (13.4s)
   Yconf_x   M=6 g=1.2e-03 warn=0[] R00=0.232052888481 (11.9s)
-wrote /mnt/c/tmp/lum_vmortar4/validation/probe_verify_mortar_round4/v3_ladder_wsl.json
+wrote <scratch>/lum_vmortar4/validation/probe_verify_mortar_round4/v3_ladder_wsl.json
 patterned Xmort     M4: max_abs_move=7.610e-03 at3e-2=6.513e-03 at1.2e-3=7.610e-03 warn=1['x']
 patterned Xmort     M6: max_abs_move=1.731e-02 at3e-2=1.176e-02 at1.2e-3=1.731e-02 warn=1['x']
 patterned Xconf_y   M4: max_abs_move=2.785e-07 at3e-2=1.506e-07 at1.2e-3=2.370e-07 warn=0[]

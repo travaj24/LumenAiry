@@ -1,9 +1,9 @@
 #!/bin/sh
 # the verifier's mutation matrix against the Phase D unit tests (+ the
 # Phase B verifier file for the D-1 tolerance); one log per kind
-cd /c/tmp/lum_vcurved_d
+cd <scratch>/lum_vcurved_d
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
-export PYTHONPATH="C:/tmp/lum_vcurved_d;C:/tmp/lum_vcurved_d/validation/probe_pmm2d_curved/verify_d"
+export PYTHONPATH="<scratch>/lum_vcurved_d;<scratch>/lum_vcurved_d/validation/probe_pmm2d_curved/verify_d"
 OUT=validation/probe_pmm2d_curved/verify_d/mut_logs
 mkdir -p $OUT
 for k in $*; do

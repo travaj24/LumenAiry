@@ -17,8 +17,8 @@ build's own fixture only where the claim is *about that fixture's numbers*
 ## Running
 
 ```
-cd /c/tmp/lum_vmortar
-PYTHONPATH=/c/tmp/lum_vmortar OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+cd <scratch>/lum_vmortar
+PYTHONPATH=<scratch>/lum_vmortar OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
   MKL_NUM_THREADS=1 python validation/probe_verify_mortar/<script>.py [sections]
 ```
 

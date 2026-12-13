@@ -1,6 +1,6 @@
 {
  "build": "WIN-py3.14",
- "carrier_file": "C:\\Users\\Tesla\\AppData\\Local\\Temp\\claude\\C--Users-Tesla\\372a2d1f-acbe-4b57-a148-eeae3fe1d729\\scratchpad\\c3_trees\\base\\lumenairy\\propagators\\carrier.py",
+ "carrier_file": "<home>\\AppData\\Local\\Temp\\claude\\C--Users-<user>\\372a2d1f-acbe-4b57-a148-eeae3fe1d729\\scratchpad\\c3_trees\\base\\lumenairy\\propagators\\carrier.py",
  "chain": [
   {
    "R": -0.006354783962106833,
@@ -613,7 +613,7 @@
   }
  ],
  "shipped_default_transport": "sziklas",
- "tree": "C:\\Users\\Tesla\\AppData\\Local\\Temp\\claude\\C--Users-Tesla\\372a2d1f-acbe-4b57-a148-eeae3fe1d729\\scratchpad\\c3_trees\\base",
+ "tree": "<home>\\AppData\\Local\\Temp\\claude\\C--Users-<user>\\372a2d1f-acbe-4b57-a148-eeae3fe1d729\\scratchpad\\c3_trees\\base",
  "warning_census": [
   {
    "conditions": [],

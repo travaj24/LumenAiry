@@ -239,7 +239,7 @@ average to the mean (near zero for a balanced order set), so the
 ray launch naturally degenerates to the classical collimated case
 where the 3.1.2 tilt-aware feature would have injected chaotic
 directions and produced an all-NaN OPL map.  Verified on the
-plane_09 plane from an actual TX Design 36 run: max `|L|` dropped
+plane_09 plane from an actual lens design rowan run: max `|L|` dropped
 from 0.5 (clipping active, chaotic) to 0.22 (no clipping, spline
 well-behaved) at `smooth_sigma_px=4`.  Optional
 `multimode_diagnostic` dict parameter logs raw/smoothed RMS and the
@@ -254,7 +254,7 @@ anyway.  Mask dilated by 2 coarse pixels so bilinear interpolation
 near boundaries has real data on both sides.  Self-disables if
 the mask would include >95 % of pixels (overhead not worth it) or
 <1 % (pathological).  Biggest benefit on post-DOE fields at
-downstream lenses (L3/L4 in the TX Design 36 sim), where only the
+downstream lenses (L3/L4 in the lens design rowan sim), where only the
 diffraction-order pixels carry meaningful amplitude.
 
 **Parallelised amp + amp(pw) pass** (`parallel_amp=True`,
@@ -316,7 +316,7 @@ geometric-image caustics.
    pupil-disc masking.
 2. Fit a 4-variable Chebyshev tensor-product polynomial (total degree
    <= `poly_order`, default 4 -> 70 coefficients) to the back-map
-   `s1x(s2, v2)`, `s1y(s2, v2)`, and `OPD(s2, v2)`.  On Design 51 L1
+   `s1x(s2, v2)`, `s1y(s2, v2)`, and `OPD(s2, v2)`.  On Design hazel L1
    with the paraxial-EFL NA scaling the fit residual is
    `~10^-8 waves RMS` — essentially exact.
 3. Optional linear-phase extraction for diffractive surfaces at
@@ -381,7 +381,7 @@ output; passing a scalar multiplies by it.
 
 ### Tested regimes (3.1.7 initial release)
 
-- Design 51 L1 (singlet, F/52, collimated Gaussian input,
+- Design hazel L1 (singlet, F/52, collimated Gaussian input,
   N=1024):  stationary_phase error = 0.17 % RMS intensity at
   `output_subsample=1`, 0.4 % at sub=2 (8.5 s), 1.2 % at sub=4
   (2.2 s).  At sub=4 Maslov is faster than
@@ -398,7 +398,7 @@ output; passing a scalar multiplies by it.
 
 ### Not yet validated (3.1.7)
 
-- Other Design 51 lenses (L2, L3, L4) — only L1 exercised in detail.
+- Other Design hazel lenses (L2, L3, L4) — only L1 exercised in detail.
 - Diverging / converging input fields — only collimated tested.
 - Use inside a forward-path simulation (interactions with
   band-limited ASM, COORDBRK masks, prescription aperture handling).
@@ -435,9 +435,9 @@ which is a per-pixel sum of sag phase screens with no ASM-through-
 glass FFTs.  The omitted physics is the Fresnel-like diffractive
 correction accumulated by ASM through each glass interval — magnitude
 scales as `t * k_perp^2 / (2 k)` and is well under 10 nm OPL for
-Design 51 lenses (F/7 and slower).
+Design hazel lenses (F/7 and slower).
 
-Empirical: on Design 51 L1 (N=1024, `parallel_amp=False`),
+Empirical: on Design hazel L1 (N=1024, `parallel_amp=False`),
 `fast_analytic_phase=True` produces 0.000 % intensity change at the
 exit plane, 9.1 nm RMS phase difference in the pupil, 24 % wall-time
 savings.  The 0 % intensity change is because exit-plane intensity
@@ -471,7 +471,7 @@ higher-order variants).  For surfaces with sharp non-polynomial
 features (kinoforms, metasurfaces, freeforms with very high-order
 Zernike content), stay on `'spline'`.
 
-Empirical: on Design 51 L1 (N=2048, `parallel_amp=False`),
+Empirical: on Design hazel L1 (N=2048, `parallel_amp=False`),
 `newton_fit='polynomial'` produces 0 % intensity change and ~6 %
 wall-time savings.  Bigger wins on larger grids where Newton is a
 larger fraction of total runtime.
@@ -482,7 +482,7 @@ Previously `ray_subsample=1`.  The internal safety floor
 (`min_coarse_samples_per_aperture=32`, giving ~85 nm RMS phase error)
 is already enforced via `on_undersample='error'` — dropping below
 the floor raises a clear error with a recommended safe value.  At
-N=32768 on Design 51 lenses, `ray_subsample=8` gives ~2000-3800
+N=32768 on Design hazel lenses, `ray_subsample=8` gives ~2000-3800
 samples across each aperture — far above the floor — with ~0.005-
 0.02 nm RMS projected phase error.  Users on small grids (N <~ 512)
 get a clean error pointing them to `ray_subsample=4` or smaller.

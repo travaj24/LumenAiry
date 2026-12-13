@@ -8,7 +8,7 @@
   "loaded_kernel": "Haswell",
   "blas_threads": 1,
   "env_threads": "1",
-  "tree": "C:\\tmp\\lum_vbor_pre"
+  "tree": "<scratch>\\lum_vbor_pre"
  },
  "build": "pre",
  "fast": true,

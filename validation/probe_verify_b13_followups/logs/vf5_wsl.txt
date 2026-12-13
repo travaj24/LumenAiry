@@ -1,4 +1,4 @@
-lumenairy.__file__ = /mnt/c/tmp/lum_vpool2/lumenairy/__init__.py
+lumenairy.__file__ = <scratch>/lum_vpool2/lumenairy/__init__.py
 semantics {"resolved_every_seconds": 0.4, "timeout": 1.0, "results_yielded_before_raise": 2, "exception": "TimeoutError", "elapsed_seconds": 1.008, "timeout_is_absolute_deadline_for_the_whole_iteration": true, "cf_TimeoutError_is_builtin_TimeoutError": true, "cf_TimeoutError_mro": ["TimeoutError", "OSError", "Exception", "BaseException", "object"], "cf_TimeoutError_is_OSError_subclass": true}
 clause_reach [
  {

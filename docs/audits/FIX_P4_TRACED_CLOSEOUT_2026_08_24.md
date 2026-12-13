@@ -285,7 +285,7 @@ The open question:
 (`adjudicate.py`).  Five fixtures, 29 fits, 39 solves counting multi-RHS
 columns: a singlet at `ray_subsample=2` and without, the same singlet at
 N = 768 / dx = 20 um, the P4 module's own M5 biconcave with a converging input,
-and a design-121-LIKE arm -- a fast (R = 25 mm) lens with a DECENTRED
+and a design-willow-LIKE arm -- a fast (R = 25 mm) lens with a DECENTRED
 illuminated patch and a tilted carrier, which is what puts the fit disc off the
 basis centre and engages the weighted two-scale rows C13 was written for.
 

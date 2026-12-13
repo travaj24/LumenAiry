@@ -73,7 +73,14 @@ def _base_kw(**over):
     kw = dict(prescription=_presc(), wavelength=_WL, dx=_DX,
               ray_subsample=_SUB, n_workers=1, on_undersample='silent',
               on_noncollimated='off', on_aperture_beam='silent',
-              parallel_amp=False, carrier=_RC)
+              parallel_amp=False, carrier=_RC,
+              # refactor 1b input-sampling guard: a FLAT Gaussian under a
+              # converging carrier has the conjugate 60 mm sphere as its
+              # residual, which these grids alias (7.8 % of the power at
+              # advances >= 0.5 pi rad/px on 384 x 16 um, 1.9 % on
+              # 512 x 12 um); the subject is the banded route, not that
+              # residual.
+              on_input_sampling='ignore')
     kw.update(over)
     return kw
 

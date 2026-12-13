@@ -20,7 +20,9 @@ stays reachable (``_CLUSTER_RULE_LEAN = False``) and every case compares the
 two in one process:
 
 * ``jax.jit``: the LOWERED PROGRAM TEXT is identical (identical program ->
-  identical compiled code), and the values are bit-identical;
+  identical compiled code) once JAX's counter-numbered private symbols are
+  renamed canonically (``_canonical_program``), and the values are
+  bit-identical;
 * eager ``jax.grad``, eager ``jax.vmap`` of it, and the lean path's eager
   vs jit: within 4x 5.50.0's own eager-vs-jit spread (1e-14 floor).
 
@@ -237,6 +239,28 @@ _CASES = {
 }
 
 
+def _canonical_program(txt):
+    """The lowered StableHLO text with every function SYMBOL renamed by the
+    order in which its definition appears (``@F0``, ``@F1``, ...).
+
+    JAX names the private functions it outlines (``@_diag_156``,
+    ``@_lu_solve_191``, ``@block_57`` ...) with a counter, and some JAX
+    versions advance that counter for helpers traced EARLIER in the process.
+    MEASURED 2026-12-05 on pmm_stack_normal, same box, same lumenairy: under
+    JAX 0.11.0 the two paths' raw texts are identical; under JAX 0.10.1 they
+    differ in 116 of 116 private symbol numbers (``_diag_156`` vs
+    ``_diag_larch`` ...) and in NOTHING else -- after this renaming the texts
+    are equal and the compiled gradients bit-identical (-0.07496353279252001
+    on both paths).  A symbol's NAME is not part of the program; its
+    definition, every use of it and the order of definitions still are."""
+    import re
+    names = {}
+    for m in re.finditer(r'func\.func (?:private |public )?@([\w.$-]+)', txt):
+        names.setdefault(m.group(1), 'F%d' % len(names))
+    return re.sub(r'@([\w.$-]+)',
+                  lambda m: '@' + names.get(m.group(1), m.group(1)), txt)
+
+
 def _run(f, x0, xs, lifts):
     import jax
     import jax.numpy as jnp
@@ -268,7 +292,8 @@ def test_lean_path_gradients_agree_with_the_5_50_0_path(
         out[lean] = _run(f, x0, xs, lifts)
         assert (out[lean][4] > 0) == fires, (case, lean, out[lean][4])
     old, new = out[False], out[True]
-    assert old[2] == new[2], "jit: the lowered program changed"
+    assert _canonical_program(old[2]) == _canonical_program(new[2]), (
+        "jit: the lowered program changed")
     assert np.array_equal(old[3], new[3]), ("jit", old[3], new[3])
     # FIXED bars on a CANCELLATION-AWARE scale (not 5.50.0's own
     # eager-vs-jit spread, which can be near zero on one input and platform
@@ -287,6 +312,30 @@ def test_lean_path_gradients_agree_with_the_5_50_0_path(
         dev = _abs_dev(a, b) / scale
         assert dev <= bar, (what, dev, bar, scale)
     assert np.all(np.isfinite(new[0]))
+
+
+def test_the_canonical_program_ignores_symbol_numbers_and_nothing_else():
+    """The renaming equates two lowerings that differ only in JAX's symbol
+    counter, and still separates a changed op, a changed callee and a
+    changed definition order."""
+    a = ("func.func public @main(%a: f64) -> f64 {\n"
+         "  %0 = call @_diag_156(%a) : (f64) -> f64\n"
+         "  %1 = call @_where_116(%0) : (f64) -> f64\n  return %1\n}\n"
+         "func.func private @_diag_156(%x: f64) -> f64 {\n"
+         "  %0 = stablehlo.add %x, %x : f64\n  return %0\n}\n"
+         "func.func private @_where_116(%x: f64) -> f64 {\n"
+         "  %0 = stablehlo.abs %x : f64\n  return %0\n}\n")
+    renamed = a.replace('_diag_156', '_diag_larch').replace('_where_116',
+                                                          '_where_100')
+    assert renamed != a
+    assert _canonical_program(renamed) == _canonical_program(a)
+    op = a.replace('stablehlo.add', 'stablehlo.multiply')
+    assert _canonical_program(op) != _canonical_program(a)
+    callee = a.replace('call @_where_116(%0)', 'call @_diag_156(%0)')
+    assert _canonical_program(callee) != _canonical_program(a)
+    head, d1, d2 = a.split('func.func private')
+    swapped = head + 'func.func private' + d2 + 'func.func private' + d1
+    assert _canonical_program(swapped) != _canonical_program(a)
 
 
 def _concrete_eig_calls(monkeypatch, fn):

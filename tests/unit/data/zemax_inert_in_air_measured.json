@@ -1,0 +1,174 @@
+{
+ "what": "Evidence for the .zmx loader inert-in-air list (_ZEMAX_INERT_IN_AIR_MEASURED_MM): OpticStudio 2023 R1, each surface type placed in air 20 mm behind an N-BK7 singlet (air_mm) and as the front surface of the glass singlet (glass_mm); value = largest change, in mm, of four real pupil rays at the image against the same system with that surface STANDARD of the same radius.  A glass value of 5.022 mm is a ray OpticStudio failed on the strongly shaped surface: it shows the parameters changed the surface, but it is not a ray-deviation measurement.",
+ "rule": "a type is listed only with a non-zero-parameter measurement with air_mm <= 1.8e-15 AND glass_mm >= 1e-4",
+ "listed": {
+  "ALTERNAO": {
+   "opticstudio_type": "AlternateOdd",
+   "air_mm": 4.440892098500626e-16,
+   "glass_mm": 8.659377616461388,
+   "parameters_set": 8,
+   "source_run": "run 2a: base radius 30 mm, every free parameter cell set (1e-3 / 1e-4)"
+  },
+  "AZERNSAG": {
+   "opticstudio_type": "AnnularZernikeSag",
+   "air_mm": 6.661338147750939e-16,
+   "glass_mm": 5.022279325345812,
+   "parameters_set": 9,
+   "source_run": "run 2a: base radius 30 mm, every free parameter cell set (1e-3 / 1e-4)"
+  },
+  "CONJUGAT": {
+   "opticstudio_type": "Conjugate",
+   "air_mm": 4.440892098500626e-16,
+   "glass_mm": 7.359303598143953,
+   "parameters_set": 4,
+   "source_run": "run 2a: base radius 30 mm, every free parameter cell set (1e-3 / 1e-4)"
+  },
+  "CUSPLINE": {
+   "opticstudio_type": "CubicSpline",
+   "air_mm": 4.440892098500626e-16,
+   "glass_mm": 5.6778975144971415,
+   "parameters_set": 8,
+   "source_run": "run 2a: base radius 30 mm, every free parameter cell set (1e-3 / 1e-4)"
+  },
+  "EVENASPH": {
+   "opticstudio_type": "EvenAspheric",
+   "air_mm": 6.661338147750939e-16,
+   "glass_mm": 5.022279325345812,
+   "parameters_set": 8,
+   "source_run": "run 2a: base radius 30 mm, every free parameter cell set (1e-3 / 1e-4)"
+  },
+  "FZERNSAG": {
+   "opticstudio_type": "ZernikeFringeSag",
+   "air_mm": 6.661338147750939e-16,
+   "glass_mm": 5.022279325345812,
+   "parameters_set": 10,
+   "source_run": "run 2a: base radius 30 mm, every free parameter cell set (1e-3 / 1e-4)"
+  },
+  "GRID_SAG": {
+   "opticstudio_type": "GridSag",
+   "air_mm": 4.440892098500626e-16,
+   "glass_mm": 5.022279325345812,
+   "parameters_set": 10,
+   "source_run": "run 2a: base radius 30 mm, every free parameter cell set (1e-3 / 1e-4)"
+  },
+  "IRREGULA": {
+   "opticstudio_type": "Irregular",
+   "air_mm": 1.7763568394002505e-15,
+   "glass_mm": 0.07678025499603258,
+   "parameters_set": 8,
+   "source_run": "run 2a: base radius 30 mm, every free parameter cell set (1e-3 / 1e-4)"
+  },
+  "ODDASPHE": {
+   "opticstudio_type": "OddAsphere",
+   "air_mm": 4.440892098500626e-16,
+   "glass_mm": 27.501131339794675,
+   "parameters_set": 8,
+   "source_run": "run 2a: base radius 30 mm, every free parameter cell set (1e-3 / 1e-4)"
+  },
+  "ODDCOSIN": {
+   "opticstudio_type": "OddCosine",
+   "air_mm": 4.440892098500626e-16,
+   "glass_mm": 5.022279325345812,
+   "parameters_set": 17,
+   "source_run": "run 2b: coefficient cells set to 1e-7 (1e-3 failed a ray in air)"
+  },
+  "POLYNOMI": {
+   "opticstudio_type": "Polynomial",
+   "air_mm": 4.440892098500626e-16,
+   "glass_mm": 87.99299055299458,
+   "parameters_set": 8,
+   "source_run": "run 2a: base radius 30 mm, every free parameter cell set (1e-3 / 1e-4)"
+  },
+  "QED_TYPE": {
+   "opticstudio_type": "QTypeAsphere",
+   "air_mm": 1.1102230246251565e-15,
+   "glass_mm": 20.877217925716316,
+   "parameters_set": 2,
+   "source_run": "run 2a: base radius 30 mm, every free parameter cell set (1e-3 / 1e-4)"
+  },
+  "QFREEFORM": {
+   "opticstudio_type": "QTypeFreeform",
+   "air_mm": 1.3322676295501878e-15,
+   "glass_mm": 0.0014484559794549767,
+   "parameters_set": 2,
+   "source_run": "run 2a: base radius 30 mm, every free parameter cell set (1e-3 / 1e-4)"
+  },
+  "RADNURBS": {
+   "opticstudio_type": "RadialNurbs",
+   "air_mm": 6.661338147750939e-16,
+   "glass_mm": 5.6774876509301055,
+   "parameters_set": 5,
+   "source_run": "run 2a: base radius 30 mm, every free parameter cell set (1e-3 / 1e-4)"
+  },
+  "SUPERCON": {
+   "opticstudio_type": "Superconic",
+   "air_mm": 6.661338147750939e-16,
+   "glass_mm": 0.018501684587638678,
+   "parameters_set": 1,
+   "source_run": "run 2a: base radius 30 mm, every free parameter cell set (1e-3 / 1e-4)"
+  },
+  "SZERNSAG": {
+   "opticstudio_type": "ZernikeStandardSag",
+   "air_mm": 6.661338147750939e-16,
+   "glass_mm": 5.022279325345812,
+   "parameters_set": 10,
+   "source_run": "run 2a: base radius 30 mm, every free parameter cell set (1e-3 / 1e-4)"
+  },
+  "TILTSURF": {
+   "opticstudio_type": "Tilted",
+   "air_mm": 8.881784197001252e-16,
+   "glass_mm": 5.673690557305735,
+   "parameters_set": 2,
+   "source_run": "run 2a: base radius 30 mm, every free parameter cell set (1e-3 / 1e-4)"
+  },
+  "XCUSPLIN": {
+   "opticstudio_type": "ExtendedCubicSpline",
+   "air_mm": 6.661338147750939e-16,
+   "glass_mm": 5.6778975144971415,
+   "parameters_set": 4,
+   "source_run": "run 2a: base radius 30 mm, every free parameter cell set (1e-3 / 1e-4)"
+  }
+ },
+ "not_listed": {
+  "OFFAXISCF": {
+   "opticstudio_type": "OffAxisConicFreeform",
+   "air_mm": 4.440892098500626e-16,
+   "glass_mm": 0.0,
+   "parameters_set": 1,
+   "source_run": "run 2a: base radius 30 mm, every free parameter cell set (1e-3 / 1e-4)",
+   "reason": "only an offset cell was reached; glass change 0"
+  },
+  "PERIODIC": {
+   "opticstudio_type": "Periodic",
+   "air_mm": 4.440892098500626e-16,
+   "glass_mm": 3.340418340158635e-06,
+   "parameters_set": 3,
+   "source_run": "run 2a: base radius 30 mm, every free parameter cell set (1e-3 / 1e-4)",
+   "reason": "glass change 3.3e-6 mm does not show the parameters acted"
+  },
+  "XASPHERE": {
+   "opticstudio_type": "ExtendedAsphere",
+   "air_mm": 4.440892098500626e-16,
+   "glass_mm": 4.440892098500626e-16,
+   "parameters_set": 0,
+   "source_run": "run 2a: base radius 30 mm, every free parameter cell set (1e-3 / 1e-4)",
+   "reason": "no coefficient cell was reached: measured with zero coefficients only"
+  },
+  "XOSPHERE": {
+   "opticstudio_type": "ExtendedOddAsphere",
+   "air_mm": 4.440892098500626e-16,
+   "glass_mm": 4.440892098500626e-16,
+   "parameters_set": 0,
+   "source_run": "run 2a: base radius 30 mm, every free parameter cell set (1e-3 / 1e-4)",
+   "reason": "no coefficient cell was reached: measured with zero coefficients only"
+  },
+  "XPOLYNOM": {
+   "opticstudio_type": "ExtendedPolynomial",
+   "air_mm": 4.440892098500626e-16,
+   "glass_mm": 1.3322676295501878e-15,
+   "parameters_set": 0,
+   "source_run": "run 2a: base radius 30 mm, every free parameter cell set (1e-3 / 1e-4)",
+   "reason": "no coefficient cell was reached: measured with zero coefficients only"
+  }
+ }
+}

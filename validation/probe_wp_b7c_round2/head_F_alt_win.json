@@ -1,7 +1,7 @@
 {
  "fixture": "F_alt",
  "note": "fast N-LASF9 biconvex R=+/-2.2 mm stopped to 0.60 mm (f/2.0), 633 nm [grid 640 x 1.40 um]",
- "lumenairy_file": "C:\\tmp\\lum_mb2\\lumenairy\\__init__.py",
+ "lumenairy_file": "<scratch>\\lum_mb2\\lumenairy\\__init__.py",
  "N": 640,
  "dx": 1.4e-06,
  "rows": [

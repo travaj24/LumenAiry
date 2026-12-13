@@ -12,7 +12,7 @@ which is exactly the small-``|q|`` expansion of the true free-space kernel
 
     phase = z*sqrt(k^2 - |q|^2)                       (exact)
 
-That is fine for design 121 (low-NA, untilted legs -- see the end-to-end test
+That is fine for design willow (low-NA, untilted legs -- see the end-to-end test
 below, which measures 2e-08) but it is NOT fine for a general optical system,
 and ``apply_real_lens_traced`` is meant to be the workhorse for any system.  Two
 distinct errors are removed here, and they are ONE change because they are two
@@ -30,7 +30,7 @@ terms of a single expansion about the carrier wavevector ``k*s``:
 Nothing else in the suite tests either of these: the gap guards
 (``test_niche_d3_guards``, ``test_niche_gap_frame_observable``) only MEASURE
 whether the paraxial frame is being abused, they do not fix it; the in-glass
-propagator is separately already exact ('asm'); and the 121 acceptance runs an
+propagator is separately already exact ('asm'); and the willow acceptance runs an
 untilted low-NA chain where the two kernels agree to 1e-08 and so cannot
 distinguish them.
 
@@ -599,7 +599,7 @@ def test_odd_n_exact_kernels_both_match_the_independent_asm_oracle(N):
 # full-field oracle (the test after that, which also closes review D10 -- the
 # exact kernel had never been adjudicated inside a SCALED step at all).
 
-_SPLIT_Z1 = 51.5393e-3        # design 121's DOE gap_before, to scale
+_SPLIT_Z1 = 51.5393e-3        # design willow's DOE gap_before, to scale
 _SPLIT_Z2 = 7.0e-3            # ... and its gap_after
 _SPLIT_RS = [np.inf, 703.5912, -0.2, -0.045, -0.030, -0.010, -0.003]
 

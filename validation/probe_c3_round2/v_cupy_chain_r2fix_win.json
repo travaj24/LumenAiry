@@ -1,6 +1,6 @@
 {
  "build": "WIN-py3.14-np2.4.4",
- "carrier_file": "C:\\tmp\\lum_c3b\\lumenairy\\propagators\\carrier.py",
+ "carrier_file": "<scratch>\\lum_c3b\\lumenairy\\propagators\\carrier.py",
  "rows": [
   {
    "error": "propagate_traced_carrier_chain: groups[0] must be a prescription dict (with 'surfaces'), a group-spec dict (with 'prescription') or a DOE entry (with 'doe'); got dict.",
@@ -47,5 +47,5 @@
    "outcome": "raised"
   }
  ],
- "tree": "C:\\tmp\\lum_c3b"
+ "tree": "<scratch>\\lum_c3b"
 }

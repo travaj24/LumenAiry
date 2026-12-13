@@ -1,4 +1,4 @@
-lumenairy: c:\tmp\lum_mortarp\lumenairy\__init__.py
+lumenairy: <scratch>\lum_mortarp\lumenairy\__init__.py
 q= 18 (union M=4 | mortar M_A=10, M_B=7; every region eig is 648x648)
     union  err  7.01e-03  closure  6.3e-05     23.6s
     mortar err  9.17e-04  closure  3.7e-07     29.2s

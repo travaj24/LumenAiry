@@ -6,7 +6,7 @@ Two arms, two CHECKOUTS:
   * ``base`` = ``D:/.../Lumenairy`` @ 2efc7a2 -- everything on ``wave2/pmm2d``
     EXCEPT the slant.  It has no ``slant=`` keyword at all, so it runs the
     fixtures bare;
-  * ``tip``  = ``C:/tmp/lum_vslant`` @ 8b9af801 -- the same fixtures bare AND
+  * ``tip``  = ``<scratch>/lum_vslant`` @ 8b9af801 -- the same fixtures bare AND
     once per "zero" spelling (``None``, ``0.0``, ``(0, 0)``, ``[0, 0]``,
     ``np.zeros(2)``).
 

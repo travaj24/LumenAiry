@@ -8,7 +8,7 @@
   "loaded_kernel": "Sandybridge",
   "blas_threads": 1,
   "env_threads": "1",
-  "tree": "/mnt/c/tmp/lum_vbor"
+  "tree": "<scratch>/lum_vbor"
  },
  "build": "post",
  "tag": "wsl_SANDYBRIDGE_t1",

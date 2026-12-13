@@ -1,7 +1,7 @@
-"""Niche C1 -- consolidation of the five open findings the design-121 (D1-D7)
+"""Niche C1 -- consolidation of the five open findings the design-willow (D1-D7)
 adversarial verifiers left behind.
 
-Roadmap ``docs/audits/ROADMAP_DESIGN121_FULL_CONFIGURATION_2026_07_27.md``.
+Roadmap ``docs/audits/ROADMAP_DESIGN_WILLOW_FULL_CONFIGURATION_2026_07_27.md``.
 Everything here is SELF-CONTAINED: synthetic N-BK7 singlets and in-memory
 ``.zmx`` text built inline, no prescription asset, and every physical claim is
 scored against an oracle that shares no code with the thing under test (an
@@ -33,7 +33,7 @@ The five items, and what each pins:
    reads the GLASS/MIRROR span only.
 4. **The tilted exact-leg guard measured the wrong NA.**
    ``on_tilt_exact_grid`` was sized from the chain's PARAXIAL
-   ``w_in/|R_out|``, not the element's own measured exit NA (design 121:
+   ``w_in/|R_out|``, not the element's own measured exit NA (design willow:
    0.4052 vs 0.4780), so it stayed silent on a leg
    ``apply_real_lens_traced`` itself warned was under-sampled.  A second,
    DECISIVE test now runs on the measured NA, with a power budget calibrated
@@ -41,7 +41,7 @@ The five items, and what each pins:
 5. **An unreachable remedy and a silent-typo hole.**  ``on_readout_window`` /
    ``readout_window_tol`` were not in ``_OUTPUT_GRID_PASSTHROUGH``, so the
    remedy the readout guard's own message prescribes could not be reached from
-   the D2 orchestrator the 121 fan uses; and ``focus_readout`` had no key
+   the D2 orchestrator the willow fan uses; and ``focus_readout`` had no key
    whitelist, so a typo'd ``'on_readout_windo'`` was silently accepted and the
    caller kept the hard ``'error'`` default.
 """
@@ -958,7 +958,7 @@ def test_the_guard_stays_silent_where_the_grid_carries_the_measured_na():
     """Tightening the guard must not start refusing what is demonstrably fine.
     At ``n_fine_cap`` 2048/1024 this leg's grid carries NA 0.4192 against the
     measured 0.3407, aliased fraction 4.25e-07, and the guard must not fire --
-    the same shape as the shipped design-121 headline, which measures
+    the same shape as the shipped design-willow headline, which measures
     7.97e-04 against the 1e-2 budget."""
     _ram_guard()
     for cap in (2048, 1024):
@@ -1046,7 +1046,7 @@ def test_the_readout_window_remedy_is_reachable_from_the_multi_orchestrator():
     """The guard's own message prescribes ``on_readout_window='warn'`` (or a
     larger ``readout_window_tol``).  Pre-C1 neither key was in
     ``_OUTPUT_GRID_PASSTHROUGH``, so from ``..._multi`` -- the entry point the
-    design-121 fan uses -- the prescribed remedy raised ``ValueError:
+    design-willow fan uses -- the prescribed remedy raised ``ValueError:
     output_grid has unknown key(s) ['on_readout_window']`` instead.  Measured
     truncation on this stand-in: 1.876 % of the field's power."""
     _ram_guard()
@@ -1133,7 +1133,11 @@ def test_the_focus_readout_whitelist_is_exactly_what_the_chain_consumes():
               # ``on_replica`` has let the window through.  The non-default
               # value, so this fixture proves it survives validation and the
               # forwarding, not just the listing.
-              'replica_fill': 'zero'}
+              'replica_fill': 'zero',
+              # refactor 1b (census H5): the EXACT fine-retrace size.  This
+              # fixture's final leg is paraxial, so it is dropped like
+              # 'on_n_fine_cap' above.
+              'n_fine_retrace': 512}
     assert set(sample) == _FOCUS_READOUT_KEYS
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')

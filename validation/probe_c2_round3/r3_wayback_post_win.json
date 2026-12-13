@@ -24,7 +24,7 @@
     }
   },
   "field_sha256": "a749bf16d75f76977ffd77d8b893054178550a43b964ab6f4dea2f2cc9e5b517",
-  "lumenairy_file": "C:\\tmp\\lum_c2c\\lumenairy\\__init__.py",
+  "lumenairy_file": "<scratch>\\lum_c2c\\lumenairy\\__init__.py",
   "numpy": "2.4.4",
   "python": "3.14.6",
   "signature_defaults": {

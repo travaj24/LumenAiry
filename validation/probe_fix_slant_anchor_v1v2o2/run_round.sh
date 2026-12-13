@@ -5,7 +5,7 @@
 #   PY=~/lumvenv/bin/python ./run_round.sh _postfix     (WSL)
 #
 # The build is decided by the interpreter; ``_lib.arm()`` stamps it -- and
-# refuses any tree but C:/tmp/lum_slfix -- into every JSON.
+# refuses any tree but <scratch>/lum_slfix -- into every JSON.
 SUF="${1:-}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 cd "$HERE" || exit 1

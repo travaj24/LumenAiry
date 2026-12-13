@@ -23,15 +23,15 @@ measures.
 | python | 3.14.6 (MSC v.1944) | 3.12.3 (GCC 13.3.0) |
 | numpy | 2.4.4 | 2.4.6 |
 | interpreter | `python` | `~/lumvenv/bin/python` |
-| tree pin | `PYTHONPATH=C:/tmp/lum_c5` | `PYTHONPATH=/mnt/c/tmp/lum_c5` |
-| baseline pin | `PYTHONPATH=C:/tmp/c5_arch/base` | `PYTHONPATH=/mnt/c/tmp/c5_arch/base` |
+| tree pin | `PYTHONPATH=<scratch>/lum_c5` | `PYTHONPATH=<scratch>/lum_c5` |
+| baseline pin | `PYTHONPATH=<scratch>/c5_arch/base` | `PYTHONPATH=<scratch>/c5_arch/base` |
 
 Every command carried `OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 MKL_NUM_THREADS=1` on the command line, every GBD reading additionally carried
 `LUMENAIRY_MEM_BUDGET_MB=2048`, and every probe writes the resolved
 `lumenairy.__file__` into its JSON so a mis-pinned run is visible in the output
 and not only in a terminal that has scrolled away.  The baseline is a `git
-archive 49ddf4bd` extracted to `C:/tmp/c5_arch/base`; it was diffed against the
+archive 49ddf4bd` extracted to `<scratch>/c5_arch/base`; it was diffed against the
 clean worktree before use and differs only by `__pycache__`.  The comparison is
 ARCHIVE-TO-ARCHIVE: two processes, two `PYTHONPATH`s, one comparison module
 that imports nothing from the package.
@@ -520,7 +520,7 @@ the replica refusal must be waived.
 ### Windows py3.14.6 / numpy 2.4.4
 
 Every command carried `OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
-MKL_NUM_THREADS=1 LUMENAIRY_MEM_BUDGET_MB=2048`, `PYTHONPATH=C:/tmp/lum_c5`,
+MKL_NUM_THREADS=1 LUMENAIRY_MEM_BUDGET_MB=2048`, `PYTHONPATH=<scratch>/lum_c5`,
 `--capture=sys` and `-p no:randomly`.
 
 | what | result |
@@ -555,7 +555,7 @@ no functional CUDA device.
 
 ### WSL py3.12.3 / numpy 2.4.6
 
-Same pins, `PYTHONPATH=/mnt/c/tmp/lum_c5`, `~/lumvenv/bin/python`:
+Same pins, `PYTHONPATH=<scratch>/lum_c5`, `~/lumvenv/bin/python`:
 
 | what | result |
 |---|---|
@@ -733,8 +733,8 @@ Both builds, pinned on every command line with
 |---|---|---|
 | python | 3.14.6 (MSC v.1944) | 3.12.3 (GCC 13.3.0) |
 | numpy / scipy | 2.4.4 / 1.17.1 | 2.4.6 / 1.17.1 |
-| tree pin | `PYTHONPATH=C:/tmp/lum_c5b` | `PYTHONPATH=/mnt/c/tmp/lum_c5b` |
-| PRE pin | `PYTHONPATH=C:/tmp/c5b_arch` -- this round's own `git archive df6c73f3` | the same path under `/mnt/c` |
+| tree pin | `PYTHONPATH=<scratch>/lum_c5b` | `PYTHONPATH=<scratch>/lum_c5b` |
+| PRE pin | `PYTHONPATH=<scratch>/c5b_arch` -- this round's own `git archive df6c73f3` | the same path under `/mnt/c` |
 
 Probes added: `validation/probe_c5_round2/`.  Every probe writes and prints
 its resolved `lumenairy.__file__`.
@@ -891,7 +891,7 @@ consequence in plain language.
 ## The mutation matrix, re-run on this tree
 
 Twelve source mutations, one at a time, on a scratch copy of this branch tip
-(`C:/tmp/c5b_mut` and `/mnt/c/tmp/c5b_mut_wsl`, never the worktree; the driver
+(`<scratch>/c5b_mut` and `<scratch>/c5b_mut_wsl`, never the worktree; the driver
 restores the file in a `finally`), each scored against BOTH C5 test files --
 48 ids now, the five this round adds included.  Driver:
 `validation/probe_verify_c5/v_mutations.py`; results
@@ -935,7 +935,7 @@ Every source edit in this round is a comment, a docstring or a name in prose.
 That is not asserted; it is measured three ways.
 
 **1. Digests, archive to archive.**  The verification's own three probes were
-re-run unchanged against `PYTHONPATH=C:/tmp/c5b_arch` (this round's own
+re-run unchanged against `PYTHONPATH=<scratch>/c5b_arch` (this round's own
 `git archive df6c73f3`, the branch tip round 2 started from) and against this
 tree, on both builds, and the digest maps compared key by key
 (`validation/probe_c5_round2/r2_n_item{1,2,3}_cmp_{win,wsl}.json`).  A digest
@@ -1011,9 +1011,9 @@ is not an added id.
 ## Gates
 
 All Windows runs carried `OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
-MKL_NUM_THREADS=1 LUMENAIRY_MEM_BUDGET_MB=2048 PYTHONPATH=C:/tmp/lum_c5b`,
+MKL_NUM_THREADS=1 LUMENAIRY_MEM_BUDGET_MB=2048 PYTHONPATH=<scratch>/lum_c5b`,
 `--capture=sys`, `-p no:randomly`; WSL the same with
-`PYTHONPATH=/mnt/c/tmp/lum_c5b` and `~/lumvenv/bin/python`.
+`PYTHONPATH=<scratch>/lum_c5b` and `~/lumvenv/bin/python`.
 
 | what | Windows py3.14.6 / numpy 2.4.4 | WSL py3.12.3 / numpy 2.4.6 |
 |---|---|---|

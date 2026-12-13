@@ -44,7 +44,7 @@
   },
   "base": {
     "arm": "default",
-    "lumenairy_file": "C:\\tmp\\lum_c1_base\\lumenairy\\__init__.py",
+    "lumenairy_file": "<scratch>\\lum_c1_base\\lumenairy\\__init__.py",
     "numpy": "2.4.4",
     "platform": "Windows-11-10.0.26200-SP0",
     "python": "3.14.6",
@@ -54,7 +54,7 @@
   "label": "WIN_wayback",
   "new": {
     "arm": "hard",
-    "lumenairy_file": "C:\\tmp\\lum_c1\\lumenairy\\__init__.py",
+    "lumenairy_file": "<scratch>\\lum_c1\\lumenairy\\__init__.py",
     "numpy": "2.4.4",
     "platform": "Windows-11-10.0.26200-SP0",
     "python": "3.14.6",

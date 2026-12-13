@@ -1,7 +1,7 @@
 # VERIFY FINAL -- the release gate for v5.35.0
 
 **2026-08-12/13.  Adversarial re-verification of MERGED MAIN `3154fa7` in a
-FRESH detached worktree `C:/tmp/lum_final` (checkout only; `git status`
+FRESH detached worktree `<scratch>/lum_final` (checkout only; `git status`
 --porcelain empty at start and at end).  REPORT-ONLY: no file in the
 repository was modified by this pass; every probe lives in the session
 scratchpad.  The verifier had no part in any of the work being verified.**
@@ -69,20 +69,20 @@ scratchpad.  The verifier had no part in any of the work being verified.**
 
 ## 1. METHOD, AND WHAT "PINNED" MEANS HERE
 
-`validation/repro_traced_carrier_121/focus_scan_121.py` hard-codes
+`validation/repro_traced_carrier_willow/focus_scan_willow.py` hard-codes
 `sys.path.insert(0, r"D:\...\Lumenairy")` at line 70 -- the MAIN checkout, not
 whatever tree it is invoked from.  A banner run started from the worktree
 therefore measures the WRONG tree unless the package is imported first.  Every
 banner run in this report went through a scratchpad wrapper that
 
-* inserts `C:\tmp\lum_final` on `sys.path`,
+* inserts `<scratch>\lum_final` on `sys.path`,
 * imports `lumenairy` and **asserts** `lumenairy.__file__` starts with that
   root (`SystemExit` otherwise),
 * prints the resolved path and the live flag values,
-* only then `runpy`s `focus_scan_121.py` under `__main__`.
+* only then `runpy`s `focus_scan_willow.py` under `__main__`.
 
 Both runs printed
-`PINNED lumenairy: C:\tmp\lum_final\lumenairy\__init__.py  version=5.34.0`.
+`PINNED lumenairy: <scratch>\lum_final\lumenairy\__init__.py  version=5.34.0`.
 The same insert-and-assert pattern fronts every other probe.
 
 Environment: Windows 11, py3.14.6, numpy 2.4.4, MKL, zarr 3.x present,
@@ -116,7 +116,7 @@ it does not.  `UNVERIFIED-BY-PROBE` = not established by this pass.
 | `ARM_IMAP=0` | 3.350 / 90.3 / 99.7 / 99.8 | **3.350 / 90.3 / 99.7 / 99.8, pk 5.529e+03**, off (+0.00, +0.00) um | **CONFIRMED** |
 
 Both at `N=2048 / NFC=8192 / WF=4.0`, `CREF/AM/PIP` unset, grid check clean
-("the leg ran at the 8192 it was asked for").  `focus_scan_121.py`'s own
+("the leg ran at the 8192 it was asked for").  `focus_scan_willow.py`'s own
 printed acceptance line has been re-baselined in the tree to the 3.450 reading
 and now matches what the default run produces.
 
@@ -245,7 +245,7 @@ P1-2
   previous good artifact SURVIVED: True
   temp leftovers          : []
 
-P0-4   (base spec d121_3order_ab_scalar.json: dx_out=2e-07, n_out=1024)
+P0-4   (base spec d_willow_3order_ab_scalar.json: dx_out=2e-07, n_out=1024)
   capture_reference_tile=False
     decompose   dx_out x4/3: True    n_out halved: False
     chains      dx_out x4/3: False   n_out halved: False
@@ -395,7 +395,7 @@ decades inside the bar and deliberately left.
 
 ### 4.4 The R1 g5 residual
 
-`screen_obliquity_derive.py d121`, import pinned, against the local `.zmx`:
+`screen_obliquity_derive.py d_willow`, import pinned, against the local `.zmx`:
 
 ```
   group 5 r=1.0 mm 54.87 mrad:  SHIPPED 0.02459 -> snell 0.006971 -> +R1 0.000990
@@ -403,9 +403,9 @@ decades inside the bar and deliberately left.
   group 5 r=3.0 mm 54.87 mrad:  SHIPPED 0.25848 -> snell 0.090692 -> +R1 0.012398
 ```
 
-**0.012398 exactly**, and the run regenerated `_screen_obl_d121.json`
+**0.012398 exactly**, and the run regenerated `_screen_obl_d_willow.json`
 byte-identically (`git status` stayed clean, which is itself a determinism
-check on the whole d121 derive path).  Groups 0 and 1 (the plates) read exactly
+check on the whole d_willow derive path).  Groups 0 and 1 (the plates) read exactly
 0.000000 on all three arms.
 
 ### 4.5 The plate byte-null
@@ -624,7 +624,7 @@ durations.  Clear it in the same wave as P1-1.
 direction, with 2x of margin, on rotationally symmetric surfaces only.**
 `_SCREEN_OBLIQUITY_RESIDUAL_FRAC` 0.40 -> 0.10 at `_lens_real.py:1991`.  The
 guard fires on `estimate * FRAC > TOL`, so a smaller FRAC warns LESS; the
-recorded effect is `fires_on: true -> false` on design-121 group 5.  The
+recorded effect is `fires_on: true -> false` on design-willow group 5.  The
 justification is measured and sound (R1 took that group's residual fraction
 from 0.351 to 0.048, and the deleted pin's truth was 36x INSIDE tolerance, i.e.
 a 37x false alarm).  Ranked because the constant's own comment says the
@@ -639,7 +639,7 @@ changes a returned bit; each will mislead the next reader.
 | `validation/pipeline/doe_rcwa.py:256` | `n_orders` "default 12; the convergence ladder and its chosen headroom are in the build note" | `p.get('n_orders', 6)` at `:154`, under a comment reading "DEFAULT 6 IS THE CEILING, NOT A CHOICE ... It is NOT converged" |
 | `lumenairy/elements/_lens_real.py:2896` | the guard fires "when **40%** of it still does" | `_SCREEN_OBLIQUITY_RESIDUAL_FRAC = 0.10` (a 4x error in the documented threshold) |
 | `lumenairy/elements/_lens_imap.py:867-877` | G8 accepts "on **held-out samples**", and quotes a refusal string `G8: held-out OPL error ...` | the held-out node probe is retired; the code emits `off-lattice OPL error` / `off-lattice entrance-position error` at `:1521, 1531, 1537`.  The prose is the union-merge scar itself -- the fingerprint branch's docstring landed unedited on the G8-probe branch's rework |
-| `validation/repro_traced_carrier_121/imap_prod_121.py:11,156` | "held-out ray samples" | same, reporting side |
+| `validation/repro_traced_carrier_willow/imap_prod_willow.py:11,156` | "held-out ray samples" | same, reporting side |
 | `lumenairy/elements/_traced_flags.py:65-75` | "``v5.32.1`` is the current tree"; "``pyproject.toml`` and ``__init__.py`` both still say ``5.32.0``" | newest era is `v5.34`; both say `5.34.0` |
 
 **P2-4.  The era label `v5.34` names two different trees, and contradicts the
@@ -669,7 +669,7 @@ rename that the version bump makes necessary anyway.
   at `21802f9`, and the merge's 42 added lines are pure ASCII.  Nine other
   changed files carry non-ASCII lines, all pre-existing.  Zero non-ASCII lines
   were ADDED anywhere in the 71-file diff.
-* **`validation/repro_traced_carrier_121/probe_c6_energy.py:33,38,40,50`** read
+* **`validation/repro_traced_carrier_willow/probe_c6_energy.py:33,38,40,50`** read
   and write `_lt._REMAP_RESID_TAPER_IN` / `_OUT`, neither of which exists --
   an unguarded `AttributeError` on first `run()`.  Pre-existing and already
   documented as stale in `APPROXIMATION_AUDIT_POST_C6_2026_07_31.md:765`.
@@ -719,7 +719,7 @@ Named so silence is not mistaken for coverage.
    from the imap gate by design).
 4. **No JAX-guarded file was separately verified**; 14 unit files carry a
    module-level `pytest.importorskip('jax')`.
-5. **The 32-order design-121 fan was not re-run** -- only the two banner arms.
+5. **The 32-order design-willow fan was not re-run** -- only the two banner arms.
    The RCWA-vs-scalar A/B (~3.3 h per arm) was not re-run either, so the 134 %
    delta `BUILD_RCWA_DOE_TABLE` flags stands unexamined here.
 6. **`prepare_real_lens` / `PreparedAnalyticLens` and
@@ -751,7 +751,7 @@ Named so silence is not mistaken for coverage.
 
 All under the session scratchpad, never in the repository:
 
-* `pinned_banner.py` -- the import-pinned `focus_scan_121.py` driver with the
+* `pinned_banner.py` -- the import-pinned `focus_scan_willow.py` driver with the
   `SystemExit` assert that makes "pinned" checkable; outputs
   `banner_A_default.txt`, `banner_B_arm0.txt`.
 * `p0_nyquist.py`, `p0_nyquist_f4.py` -- P0-1 / P0-2 / P1-3, the over-refusal

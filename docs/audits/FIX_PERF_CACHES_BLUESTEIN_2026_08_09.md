@@ -25,7 +25,7 @@ measurement confound and is called out wherever it matters (5.2).
 
 ## 0. VERDICT
 
-> **All three items land.  On the design-121 acceptance configuration every
+> **All three items land.  On the design-willow acceptance configuration every
 > banner digit is IDENTICAL to the pre-change reference
 > (`3.350000 / 90.348891 / 99.699520 / 99.796669 / 5.528622557e+03`), captured
 > energy is identical to every printed digit (`0.998014353`), and the readout
@@ -35,7 +35,7 @@ measurement confound and is called out wherever it matters (5.2).
 > BYTE-IDENTICAL to the pre-change reference, which is the proof that items #4
 > and #6 move no bits at all and that #7 is the only thing that does.**
 
-> **Measured reductions.**  On the design-121 production order's shapes:
+> **Measured reductions.**  On the design-willow production order's shapes:
 > retained pyFFTW plan buffers **24.76 -> 10.74 GB (-14.03 GB)**; the
 > `_bluestein_2d` step's own peak **13.32 -> 3.72 GB (-72.1 %)** at **1.74x**
 > the speed; the chirp-kernel cache **1.359 GB -> 0.000 GB per order**, and
@@ -52,12 +52,12 @@ measurement confound and is called out wherever it matters (5.2).
 > (b) By the same arithmetic, `_memory_bounded_n_fine` now needs **137.4 GB of
 > budget** to approve `n_fine = 16384` (it used to need 34.4 GB; at the
 > re-measured `n_work = 22` it is **189.0 GB** -- see sec 2.4), so on a
-> 137.4 GB box design 121's shipped `NFC = 16384` will be CLAMPED to 8192 and
+> 137.4 GB box design willow's shipped `NFC = 16384` will be CLAMPED to 8192 and
 > announce `RESOLUTION-LIMITED (non-converged)` unless the operator raises the
 > budget deliberately.  That is exactly the audit's finding -- "the model being
 > optimistic was the only reason the run completed; that is the absence of a
 > safety margin, not the presence of one" -- but it changes what the shipped
-> runner does, and `focus_scan_121.py:34`'s blanket `filterwarnings('ignore')`
+> runner does, and `focus_scan_willow.py:34`'s blanket `filterwarnings('ignore')`
 > means the announcement is invisible there.  Remedies in 2.4.
 
 ---
@@ -176,7 +176,7 @@ window_factor (currently 4.0); or pass n_fine_cap=None ...
 and still passes.  Before this fix that readout ran at 1024 while its own leg
 ran at 256 -- the two halves of one `n_fine_cap` disagreeing, silently.
 
-### 2.4 The consequence for design 121, stated plainly
+### 2.4 The consequence for design willow, stated plainly
 
 With `frac = 0.5` unchanged and `n_work = 16`, approving `n_fine = 16384`
 needs `16 * 16 B * 16384^2 / 0.5` = **137.4 GB of budget** (it needed 34.4 GB).
@@ -248,7 +248,7 @@ repeats a key still gets its hit.
 ### 3.2 The pyFFTW plan cache gets a per-workspace byte cap
 
 `fft_infra.py`.  8 KEYS x TWO full-grid aligned workspaces, priced only in
-KEYS -- 24.77 GB retained after ONE design-121 order, of which 12.4 GB is the
+KEYS -- 24.77 GB retained after ONE design-willow order, of which 12.4 GB is the
 second buffer of each key.  `set_fft_double_buffer(False)` is the documented,
 byte-identical opt-out (in `set_low_memory()`'s stated SAFE set), but it is
 all-or-nothing and process-global.
@@ -283,7 +283,7 @@ The copy is a ~2.8 GB/s first-touch page-fault cost, so it is the same ORDER
 as the transform at every large shape -- 65 % of it at N = 8192.  A 1 GB cap
 would have taxed the library's most common large shape 1.65x to buy 1.07 GB.
 A 2 GB cap binds at 11586^2 and above -- in practice the 16384^2 family, where
-the design-121 order does ~3 transforms and pays ~1.6 s of a ~900 s order
+the design-willow order does ~3 transforms and pays ~1.6 s of a ~900 s order
 (0.2 %) to give back 8.59 GB of a 98.85 GB peak (8.7 %).
 
 **FAIL-AFTER, and byte-identity asserted per leg
@@ -410,11 +410,11 @@ cache, chirp cache or allocator arena (`perf/probe_after_7b.py`,
 
 ---
 
-## 5. ACCEPTANCE -- DESIGN 121
+## 5. ACCEPTANCE -- DESIGN WILLOW
 
 ### 5.1 Harness
 
-`scratchpad/probe_accept.py`, which reproduces `focus_scan_121.py`'s
+`scratchpad/probe_accept.py`, which reproduces `focus_scan_willow.py`'s
 construction and its `metrics()` VERBATIM (same groups, same source beam, same
 readout, same encircled-energy definition) and stops at the AT-PLANE banner.
 Configuration `N=2048, rs=4, NFC=8192, WF=4.0, NOUT=2048, DT=c128`, no
@@ -528,4 +528,4 @@ paraxial `_par_kw` drop path, since that fixture's final leg is paraxial.  No
 | `probe_after_7.py` / `out_after_7.txt` | #7: primitive at the audit's shapes; replica-guard boundary sweep under both routes |
 | `out_after_7_prod_shape.txt` | #7 at the production readout shape (L = 9216) |
 | `probe_after_7b.py` / `out_after_7b.txt` | #7 end to end, one route per fresh process |
-| `../probe_accept.py`, `../out_accept_v5332_{sep0,sep1,final}.txt` | design-121 acceptance, both routes, against the recorded `c8bcbcb` reference |
+| `../probe_accept.py`, `../out_accept_v5332_{sep0,sep1,final}.txt` | design-willow acceptance, both routes, against the recorded `c8bcbcb` reference |

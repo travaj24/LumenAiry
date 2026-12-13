@@ -1,6 +1,6 @@
 # FIX -- V1, V2 and O2 of the hybrid-slant-anchor verification
 
-**Date:** 2026-09-11 - **Worktree:** `C:/tmp/lum_slfix`, branch
+**Date:** 2026-09-11 - **Worktree:** `<scratch>/lum_slfix`, branch
 `fix/slant-anchor-v1-v2-o2` off `wave2/pmm2d` @ `4a987e3`.
 **Under repair:** the three items
 `docs/audits/VERIFY_HYBRID_SLANT_TRANSMISSION_ANCHOR_2026_09_11.md` left open --
@@ -20,14 +20,14 @@ no number here is transcribed by hand.
 
 | | WIN | WSL |
 |---|---|---|
-| tree (POST-FIX) | `C:/tmp/lum_slfix` | the same tree via `/mnt/c` |
-| tree (PRE-FIX) | `C:/tmp/lum_slfix_pre` | the same via `/mnt/c` |
+| tree (POST-FIX) | `<scratch>/lum_slfix` | the same tree via `/mnt/c` |
+| tree (PRE-FIX) | `<scratch>/lum_slfix_pre` | the same via `/mnt/c` |
 | interpreter | CPython 3.14.6 | CPython 3.12.3 |
 | numpy / scipy | 2.4.4 / 1.17.1 | 2.4.6 / 1.17.1 |
 | jax | 0.11.0, x64 | 0.10.2, x64 |
 | threads | `OMP` = `OPENBLAS` = `MKL` = 1 | `OMP` = `OPENBLAS` = 1 |
 
-"PRE-FIX" means `C:/tmp/lum_slfix_pre` -- a READ-ONLY `git archive` of
+"PRE-FIX" means `<scratch>/lum_slfix_pre` -- a READ-ONLY `git archive` of
 `lumenairy/` at the branch point `4a987e3`, extracted so the fail-before arm
 could run WITHOUT flipping the working tree under a concurrent suite run.
 "POST-FIX" means the branch tip.  `_lib.arm()` decides which is which from
@@ -197,7 +197,7 @@ because it also lets the pre-fix reading be recovered from a post-fix run.
 **All four arms were run DIRECTLY** -- pre-fix and post-fix, WIN and WSL -- and
 every one of the twelve numbers above is identical across all four to the five
 figures printed (`summarize.py derive`).  The pre-fix arms imported
-`C:/tmp/lum_slfix_pre`, a read-only `git archive` of `lumenairy/` at `4a987e3`;
+`<scratch>/lum_slfix_pre`, a read-only `git archive` of `lumenairy/` at `4a987e3`;
 `_lib.arm()` stamps which tree answered into every JSON and refuses any third
 one.
 

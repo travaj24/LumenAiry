@@ -1,4 +1,4 @@
-lumenairy C:\tmp\lum_mb2\lumenairy\__init__.py  F_alt: fast N-LASF9 biconvex R=+/-2.2 mm stopped to 0.60 mm (f/2.0), 633 nm [grid 640 x 1.40 um]
+lumenairy <scratch>\lum_mb2\lumenairy\__init__.py  F_alt: fast N-LASF9 biconvex R=+/-2.2 mm stopped to 0.60 mm (f/2.0), 633 nm [grid 640 x 1.40 um]
 z=  1036.000 br=0.973236336 Cmb=1.0082614 Cret=1.0009042 nbr=    2 deg=     4 zx=55.248018 fold_ring
 z=  1048.000 br=0.949435966 Cmb=0.9974832 Cret=0.9984608 nbr=    2 deg=    20 zx=10.803749 fold_ring
 z=  1056.000 br=0.937134616 Cmb=1.0006646 Cret=1.0002329 nbr=    2 deg=    24 zx=5.6705147 fold_ring

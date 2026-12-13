@@ -1583,13 +1583,13 @@
  },
  "errors": {},
  "kwargs": {},
- "lumenairy_file": "C:\\tmp\\lum_vc2b_pre49\\lumenairy\\__init__.py",
+ "lumenairy_file": "<scratch>\\lum_vc2b_pre49\\lumenairy\\__init__.py",
  "mode": "pre",
  "n_arrays": 1506,
  "n_cases": 37,
  "numpy": "2.4.4",
  "python": "3.14.6",
- "root": "C:\\tmp\\lum_vc2b_pre49",
+ "root": "<scratch>\\lum_vc2b_pre49",
  "spy": {},
  "version": "5.48.1"
 }

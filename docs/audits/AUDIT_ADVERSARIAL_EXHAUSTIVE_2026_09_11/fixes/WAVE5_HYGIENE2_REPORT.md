@@ -12,8 +12,8 @@ moves in any of them.
 
 * **Archive-to-archive, never worktree-to-worktree.**  Both arms of every
   bit-identity claim are read-only `git archive` extractions -- the base commit
-  `f4f18851` into `C:/tmp/hyg2_arch/base` and this branch's tree object into
-  `C:/tmp/hyg2_arch/branch`.  The probe runs in a child process whose `cwd` and
+  `f4f18851` into `<scratch>/hyg2_arch/base` and this branch's tree object into
+  `<scratch>/hyg2_arch/branch`.  The probe runs in a child process whose `cwd` and
   `PYTHONPATH` name one tree, and `hlib.anchor` refuses to continue unless
   `lumenairy.__file__` resolves under it and prints what bound.  pytest is never
   involved, because pytest puts the repository root ahead of `PYTHONPATH` and
@@ -925,8 +925,8 @@ archive-to-archive on BOTH builds**, and the sensitivity control on the same
 ## How this round was gated
 
 * **Archive-to-archive, from `git archive`.**  Both arms are read-only
-  extractions -- `112c3049` into `C:/tmp/r2_arch/base` and this tree's index
-  object into `C:/tmp/r2_arch/branch` -- and the probe runs in a child process
+  extractions -- `112c3049` into `<scratch>/r2_arch/base` and this tree's index
+  object into `<scratch>/r2_arch/branch` -- and the probe runs in a child process
   whose `cwd` and `PYTHONPATH` name one tree.  `hlib.anchor` prints what bound
   and refuses to continue outside it.  Probe and JSON:
   `validation/probe_round2_wave5_hyg2/`.
@@ -1348,7 +1348,7 @@ see "The byte-identity count" below.
   before it was written, on both builds, and any cross-build difference is
   stated as one.
 * **Archive-to-archive, from my own `git archive afee9769`.**  The base arm is
-  a read-only extraction into `C:/tmp/lum_r3_base`; each probe runs in a child
+  a read-only extraction into `<scratch>/lum_r3_base`; each probe runs in a child
   process whose `PYTHONPATH` names one tree and which REFUSES to continue if
   `lumenairy.__file__` does not resolve under it.
 * **One measurement trap worth writing down.**  `sys.path[0]` for a script is

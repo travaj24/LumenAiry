@@ -1,7 +1,7 @@
 # Scoping the three 5.45.0 error-class guards onto the BOR multilayer solver — 2026-09-12
 
 > **STATUS — SCOPING ONLY. No file under `lumenairy/` was modified.** Every number below
-> was measured on the worktree `C:\tmp\lum_borscope` (branch `scope/bor-guards`, commit
+> was measured on the worktree `<scratch>\lum_borscope` (branch `scope/bor-guards`, commit
 > `352173e`, lumenairy 5.44.0 dev), on both local builds (Windows / py3.14 and WSL / py3.12), across a
 > 1 / 2 / 4 / 8 thread ladder, and under three distinct OpenBLAS kernels (Haswell,
 > Katmai, Nehalem -- section 5.1 records why ZEN and SkylakeX were not reachable here).

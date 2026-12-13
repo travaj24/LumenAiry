@@ -1,5 +1,5 @@
 #!/bin/sh
-cd /mnt/c/tmp/lum_sliver4 || exit 1
+cd <scratch>/lum_sliver4 || exit 1
 for k in "$@"; do
   echo "=== wsl $k ==="
   OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \

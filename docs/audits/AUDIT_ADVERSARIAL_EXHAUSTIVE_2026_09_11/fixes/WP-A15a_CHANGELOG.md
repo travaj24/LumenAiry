@@ -152,12 +152,12 @@ Two further `requirements.txt` drifts corrected in the same pass: `cupy>=11.0` -
 Repo-wide `*.png` / `*.jpg` / `*.pdf` / `*.fits` / `*.dat` / `*.log` rules made every binary
 of those types un-addable without `git add -f` -- the audit found 33 `.png` under
 `validation/` in exactly that state.  They are replaced by directory-scoped rules derived
-from `git ls-files --others --ignored` (113 files under `validation/repro_traced_carrier_121`,
+from `git ls-files --others --ignored` (113 files under `validation/repro_traced_carrier_willow`,
 26 under `docs/audits`, 22 under `validation/real_lens_opd`, 9 under `examples/output`, plus
 `importtime.log`), so a fixture in `tests/` or `benchmarks/` is now addable normally while
 the generated trees stay ignored.  `.mypy_cache/`, `.ruff_cache/` and `.benchmarks/` are
 added -- all three appear in a working tree as soon as the tool runs -- and
-`validation/repro_*/` covers the 89 MB untracked `repro_traced_carrier_122` scratch tree.
+`validation/repro_*/` covers the 89 MB untracked `repro_traced_carrier_birch` scratch tree.
 The untracked-file count is unchanged (27 -> 26), i.e. the rewrite adds no noise.
 
 `.test_durations` remains **tracked**, deliberately, with a comment saying so: pytest-split

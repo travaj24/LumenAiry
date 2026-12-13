@@ -21,7 +21,7 @@ Four stack families in this library already draw themselves: `PMMStack.plot_geom
 figure and physics cannot silently diverge.
 
 `PMM2DStackPure` had no viewer. That gap has a cost that is not cosmetic. It was found in
-use, on the exp29 comb campaign: with nothing to draw the cell, the cross-section was drawn
+use, on the study92 comb campaign: with nothing to draw the cell, the cross-section was drawn
 by hand in matplotlib beside the code, and two silent approximations survived into a figure
 presented as the model -- two conformal coats merged into one sleeve, and the wrong material
 beneath a 1 nm adhesion layer. Both were caught within a minute of rendering the cell from

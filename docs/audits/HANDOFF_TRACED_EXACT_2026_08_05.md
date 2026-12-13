@@ -1,4 +1,4 @@
-# Handoff — exact traced chain, speed/memory, and the open 121 grid question
+# Handoff — exact traced chain, speed/memory, and the open willow grid question
 **2026-08-05.** Nothing in this session is committed to git. `git status` shows
 the full working set; `lumenairy/elements/pmm/stack.py` is **NOT part of this
 work** (pre-existing modification, PMM BLAS-pool threading — leave it alone or
@@ -16,8 +16,8 @@ review it separately).
 | Newton pool threshold | single 200 000 | two-tier: 200 000 cold / 8 000 warm | measured; see §3 |
 
 `final_leg` was **not** changed and should not be: `'auto'` already selects the
-exact leg for 121 (measured `na_exit` = 0.405 against the 0.15 threshold).
-The problem was that `validation/repro_traced_carrier_121/_d121_common.py`
+exact leg for willow (measured `na_exit` = 0.405 against the 0.15 threshold).
+The problem was that `validation/repro_traced_carrier_willow/_d_willow_common.py`
 *overrode* it with `final_leg='paraxial'`. Now fixed — and `final_leg` is part
 of the `_chainA_*.npz` **cache key**, because it previously was not: switching
 the leg silently reloaded the old paraxial field and looked like a no-op.
@@ -36,7 +36,7 @@ other backends silently running the *paraxial* transfer function.
 The **Sziklas–Siegman co-moving frame** — the `m = R_out/R` scaling,
 `z_eff = z·R/R_out`, the `1/m` amplitude, the piston. It derives from the
 dilation symmetry of the paraxial wave equation, which `sqrt(k² + ∇⊥²)` breaks,
-so there is no drop-in exact replacement. Everything else on the 121 path is
+so there is no drop-in exact replacement. Everything else on the willow path is
 exact: ray trace, in-glass ASM, exact-sphere carrier reference, exact gap
 kernel, exact final leg.
 
@@ -60,7 +60,7 @@ points     COLD (fresh process)      WARM (pool already alive)
 The cold crossover really is ~200k, so the shipped value was right and lowering
 it outright would make one-shot runs **1.6× slower** at 16k. But a multi-group
 chain calls `apply_real_lens_traced` once per group and only the FIRST is cold —
-so at 121's rs=4 (65 536 points/group) every group used to run serial. Hence
+so at willow's rs=4 (65 536 points/group) every group used to run serial. Hence
 `_POOL_MIN_PIXELS` (cold, 200 000) + `_POOL_MIN_PIXELS_WARM` (8 000).
 
 **Speedup tracks the ratio of Newton work to whole-grid work, not the absolute
@@ -82,7 +82,7 @@ given grid parallelises better than a bigger grid at fixed subsample.
   dimension despite the name. `window_factor=4.0` is documented as the no-op
   regime (≥ 4) and is what d6 uses.
 * **`n_fine_cap`: do NOT lower the default to 8192.** The library's own table on
-  real 121 shows 8192 is 3.7× faster (84 s vs 312 s) at identical FWHM/EE — but
+  real willow shows 8192 is 3.7× faster (84 s vs 312 s) at identical FWHM/EE — but
   D6's paraxial pre-check *refuses* 8192, so it is a valid opt-in for speed
   (with `on_tilt_exact_grid` downgraded), not a safe default.
 * **complex64** would halve the working set; phase precision ~1e-7 rad is far
@@ -97,7 +97,7 @@ given grid parallelises better than a bigger grid at fixed subsample.
    (`_pip_sample_residual` 42.7%, `_poly` 39.6%, `_invert_newton` 18.4%, FFT
    9.2%) was taken with **polynomial**. `_poly` is gone from the CPU path now,
    so any optimisation derived from that profile must be re-derived.
-2. **The 121 chain-grid convergence study — the open correctness question.**
+2. **The willow chain-grid convergence study — the open correctness question.**
    Every convergence measurement in the repo varies `n_fine_cap` at a FIXED
    N=1024, dx0=2.0 µm. Nothing establishes the CHAIN grid is sufficient.
 3. **Full unit-suite regression** for the default flips. Partial run reached 204
@@ -106,7 +106,7 @@ given grid parallelises better than a bigger grid at fixed subsample.
    it fail identically.
 
 ### State of the convergence harness (scratchpad, not in repo)
-`d121_grid_convergence.py` runs pre-DOE → order (−4,−2) → post-DOE 6 groups →
+`d_willow_grid_convergence.py` runs pre-DOE → order (−4,−2) → post-DOE 6 groups →
 image, at fixed 2.048 mm window. **It does not work yet** — the readout still
 returns a non-finite/empty field (`in_window: false`). Fixed so far:
 
@@ -144,4 +144,4 @@ is unchanged and still lands exactly on the ray oracle:
 | peak offset | 0 | −6.3 µm | 0 |
 
 That contrast — for a *tilted* congruence, i.e. the DOE-order case — is the
-reason `final_leg='exact'` matters for 121.
+reason `final_leg='exact'` matters for willow.

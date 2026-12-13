@@ -1,8 +1,8 @@
 {
  "a": "validation/probe_verify_c5/v_item3_base_wsl.json",
- "a_stamp": "/mnt/c/tmp/vc5_arch/base/lumenairy/__init__.py",
+ "a_stamp": "<scratch>/vc5_arch/base/lumenairy/__init__.py",
  "b": "validation/probe_verify_c5/v_item3_head_wsl.json",
- "b_stamp": "/mnt/c/tmp/lum_vc5/lumenairy/__init__.py",
+ "b_stamp": "<scratch>/lum_vc5/lumenairy/__init__.py",
  "identical": [
   "ana/0.6/repeat",
   "ana/0.6/zero",

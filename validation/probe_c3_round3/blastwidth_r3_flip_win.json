@@ -1,6 +1,6 @@
 {
- "tree": "C:\\tmp\\lum_c3d",
- "lumenairy": "C:\\tmp\\lum_c3d\\lumenairy\\__init__.py",
+ "tree": "<scratch>\\lum_c3d",
+ "lumenairy": "<scratch>\\lum_c3d\\lumenairy\\__init__.py",
  "python": "3.14.6",
  "numpy": "2.4.4",
  "default_transport": "collins",

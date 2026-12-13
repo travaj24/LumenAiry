@@ -361,7 +361,7 @@ def apply_thin_lens(
         # equation -k r**2/2f; quartic part = -k r**4/8 *
         # (1/R_out**3 - 1/R_in**3) -- the term the 'paraxial' model
         # omits entirely and 'nonparaxial' only gets right at infinite
-        # conjugates.  Proven on the 121 six-group chain: exact-ASM +
+        # conjugates.  Proven on the willow six-group chain: exact-ASM +
         # stigmatic images at the analytic waist with EE(6um) = 99.9%
         # and no pedestal, where paraxial x exact-ASM left +11.9 rad of
         # fictitious spherical aberration.

@@ -120,7 +120,13 @@ class TestC1FocusReadoutContainment:
         DEFECT, not the 1.5 % model residual."""
         e_phys, r0, dx, w0 = _c1_fixture()
         z = -r0
-        kw = dict(dx_out=w0 / 8.0, N_out=64)
+        # the paraxial-aberration measurement (2026-12-06) warns on this
+        # fixture (0.25 wave at its support radius); this test's claim is the
+        # containment guard's silence and is common to both arms, so that one
+        # measurement is silenced.  NOT an accuracy test: against the EXACT
+        # angular spectrum the paraxial read-out here is 8.0e-2 off in field
+        # (peak 1.108x); the docstring's oracle is a paraxial Gaussian ABCD.
+        kw = dict(dx_out=w0 / 8.0, N_out=64, on_paraxial_aberration='ignore')
 
         env_ref = C.carrier_referenced_envelope(e_phys, r0, LAM, dx)
         f_ref = C.carrier_referenced_focus_readout(env_ref, r0, z, LAM, dx, **kw)

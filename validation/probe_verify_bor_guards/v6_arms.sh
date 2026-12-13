@@ -5,12 +5,12 @@
 # cannot be mistaken for coverage.  One output DIRECTORY per requested arm, so
 # two requests that load the same kernel do not overwrite each other.
 set -u
-BASE=/c/tmp/lum_vbor/validation/probe_verify_bor_guards
+BASE=<scratch>/lum_vbor/validation/probe_verify_bor_guards
 LOG=$BASE/runs; mkdir -p "$LOG"
 for ct in HASWELL NEHALEM PRESCOTT SANDYBRIDGE UNSET; do
   for thr in 1 4; do
     for build in post pre; do
-      tree=/c/tmp/lum_vbor; [ "$build" = pre ] && tree=/c/tmp/lum_vbor_pre
+      tree=<scratch>/lum_vbor; [ "$build" = pre ] && tree=<scratch>/lum_vbor_pre
       tag="win_${ct}_t${thr}_${build}"
       out="$BASE/arms/$tag"; mkdir -p "$out"
       if [ "$ct" = UNSET ]; then

@@ -5,9 +5,9 @@ on `49ddf4bd`; report `WP-C2_ANALYTIC_NORMAL_REPORT.md`; tests
 `tests/unit/test_c2_analytic_normal_default.py`; probes
 `validation/probe_c2_analytic_normal/`.
 
-Verification worktree `C:/tmp/lum_vc2`, branch `verify/c2-analytic-normal`.
+Verification worktree `<scratch>/lum_vc2`, branch `verify/c2-analytic-normal`.
 PRE tree = this verifier's own `git archive 49ddf4bd` extracted read-only to
-`C:/tmp/lum_vc2_pre`.  Builds: **Windows py3.14.6 / numpy 2.4.4** and
+`<scratch>/lum_vc2_pre`.  Builds: **Windows py3.14.6 / numpy 2.4.4** and
 **WSL py3.12.3 / numpy 2.4.6**, every probe on both, every probe in a child
 process with `LUMENAIRY_ROOT` on `sys.path` and `lumenairy.__file__` asserted
 inside it, all with `OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1

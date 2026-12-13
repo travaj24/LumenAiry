@@ -32,7 +32,7 @@ sys.path.insert(0, HERE)
 import numpy as np  # noqa: E402
 import vfix as F  # noqa: E402
 
-TIP = "C:/tmp/lum_vacc"
+TIP = "<scratch>/lum_vacc"
 MAIN = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 
 M_DEG = 6

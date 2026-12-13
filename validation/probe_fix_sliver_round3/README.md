@@ -14,16 +14,16 @@ Every probe asserts which `lumenairy.__file__` it imported and pins one BLAS
 thread before numpy is imported.  Run with
 
 ```
-cd /c/tmp/lum_sliver3
-PYTHONPATH=/c/tmp/lum_sliver3 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+cd <scratch>/lum_sliver3
+PYTHONPATH=<scratch>/lum_sliver3 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
   MKL_NUM_THREADS=1 python validation/probe_fix_sliver_round3/<probe>.py out.json
 ```
 
 and on the second build with
 
 ```
-wsl.exe -e bash -lc "cd /mnt/c/tmp/lum_sliver3 && \
-  PYTHONPATH=/mnt/c/tmp/lum_sliver3 \
+wsl.exe -e bash -lc "cd <scratch>/lum_sliver3 && \
+  PYTHONPATH=<scratch>/lum_sliver3 \
   ~/lumvenv/bin/python validation/probe_fix_sliver_round3/<probe>.py out.json"
 ```
 

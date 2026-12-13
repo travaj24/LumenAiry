@@ -1,10 +1,10 @@
 # BUILD -- the staged field-aggregation pipeline
 
 **2026-08-11.  Branch `feat/carrier-field` @ `71b35d6`, in the dedicated
-worktree at `C:\tmp\lum_cf`.  NEW FILES ONLY, and NONE of them under
+worktree at `<scratch>\lum_cf`.  NEW FILES ONLY, and NONE of them under
 `lumenairy/**`: `validation/pipeline/` (8 modules + 2 spec files),
-`validation/repro_traced_carrier_121/pipeline_accept_121.py` and
-`pipeline_legmode_32_121.py`, `tests/unit/test_pipeline.py`, this note.  No library file was touched --
+`validation/repro_traced_carrier_willow/pipeline_accept_willow.py` and
+`pipeline_legmode_32_willow.py`, `tests/unit/test_pipeline.py`, this note.  No library file was touched --
 `lumenairy/propagators/carrier_field.py`, `carrier.py` and
 `elements/_lens_traced.py` are all consumed read-only.  `CHANGELOG.md` not
 touched.  No `git commit`, no `git push`, no `gh`.**
@@ -19,7 +19,7 @@ into a run-level driver for the architecture
 
 > **BUILT, AND IT REPRODUCES THE PROBE.**
 >
-> The design-121 3-order case driven end to end through the staged pipeline
+> The design-willow 3-order case driven end to end through the staged pipeline
 > returns `PROBE_SUM_AT_APERTURE`'s own numbers **to every printed digit on
 > every scored column**: the S5 null control on all three orders (field
 > relative L2 `2.7785e-05` / `1.4026e-04` / `9.3424e-05`, core phase rms
@@ -68,7 +68,7 @@ into a run-level driver for the architecture
 > `BUILD_CARRIER_FIELD` S3.1 exactly.
 >
 > **40/40 new plumbing tests pass**, no xfail, no skip, on a fresh checkout
-> with no Zemax file, no design-121 cache and no optional dependency.
+> with no Zemax file, no design-willow cache and no optional dependency.
 >
 > **THE PISTON FIX IS NOT IN THIS BRANCH BASE.**  Coherent-sum results require
 > `fix/tilt-quadratic-opl` merged; the pipeline says so at runtime, in a
@@ -91,7 +91,7 @@ and found it **reproducible and WRONG by 0.050 to 0.416 waves** -- 5x to 42x
 outside lambda/100 -- and invariant under grid, ray lattice, Newton cap and
 every element-fit lever.  S3.7 named the mechanism: the tilted-congruence
 transport under-counts the tilt-quadratic (obliquity) chief-ray path by a
-fixed ~4.8 % per group, and because design 121 is an imaging relay whose own
+fixed ~4.8 % per group, and because design willow is an imaging relay whose own
 tilt-quadratic OPL cancels to sub-wave, the uncancelled per-group leftovers
 dominate the inter-order piston by four orders of magnitude.
 
@@ -142,7 +142,7 @@ its own.
 
 ### 2.1 The chain-A cache key makes a library-side driver actively harmful
 
-`_d121_common._chain_a_key` hashes the CONTENT of every `lumenairy/**/*.py`.
+`_d_willow_common._chain_a_key` hashes the CONTENT of every `lumenairy/**/*.py`.
 That is deliberate and its own comment states the consequence:
 
 > *"any edit anywhere in the library invalidates chain A.  That is the
@@ -156,10 +156,10 @@ never appear in a hand-spelled filename.
 
 A staged driver is edited constantly during a campaign.  Under
 `lumenairy/workflows/`, **every edit of the DRIVER would orphan every
-design-121 chain-A cache in every tree on the mesh** -- including caches under
+design-willow chain-A cache in every tree on the mesh** -- including caches under
 running measurements.  `BUILD_CARRIER_FIELD` S0.1 records having to create an
 isolated worktree for exactly this hazard ("merely creating `carrier_field.py`
-in that tree would have orphaned the design-121 caches under a running
+in that tree would have orphaned the design-willow caches under a running
 measurement"), and `PROBE_SUM_AT_APERTURE` S1.2 records the damage when it is
 not respected: a library edit mid-run moved a chain's absolute output phase by
 up to 2.88 rad while every intensity metric held to 0.001 EE points.
@@ -167,10 +167,10 @@ up to 2.88 rad while every intensity metric held to 0.001 EE points.
 ### 2.2 It could not live in the library even if that were free
 
 * `pyproject.toml` packages `lumenairy*` only.
-* The first decomposer needs the design-121 `.zmx`, `tx_design_study_sim` and
+* The first decomposer needs the design-willow `.zmx`, `lens_design_study_sim` and
   the design-study runner's `_NEW_GLASSES` Sellmeier table -- LOCAL-ONLY
-  absolute paths on a dev box (`_d121_common` carries them, behind a
-  `D121_ROOT` override).  A library module importing those is unimportable in
+  absolute paths on a dev box (`_d_willow_common` carries them, behind a
+  `D_WILLOW_ROOT` override).  A library module importing those is unimportable in
   CI and unshippable in a wheel.
 * The run-level machinery it must compose with -- `_grid_intent.preflight`,
   `assert_no_grid_degradation`, `record_warnings` -- is itself runner-side and
@@ -182,8 +182,8 @@ up to 2.88 rad while every intensity metric held to 0.001 EE points.
 `propagate_traced_carrier_chain_multi`, which recombines a whole fan in one
 call.  Run-level machinery -- configuration of record, checkpoints, resume,
 grid-intent pre-flights, acceptance banners, "the grid of record is ASSERTED"
--- lives in `validation/`: `_d121_common.py`, `_grid_intent.py`,
-`fan_multi_121.py`, `sumap_probe_121.py`, `capstone_d121.py` are all exactly
+-- lives in `validation/`: `_d_willow_common.py`, `_grid_intent.py`,
+`fan_multi_willow.py`, `sumap_probe_willow.py`, `capstone_d_willow.py` are all exactly
 that.  This package generalises those four.  There is no `lumenairy/workflows/`
 today.
 
@@ -193,10 +193,10 @@ A runner-side driver is not pip-installable and is not covered by the library's
 own release process.  Two mitigations, both real:
 
 * the package is import-safe and dependency-light: `spec.py` is stdlib only,
-  and `driver.py` / `artifacts.py` import nothing LOCAL-ONLY.  The design-121
-  imports are inside the design-121 decomposer, so
+  and `driver.py` / `artifacts.py` import nothing LOCAL-ONLY.  The design-willow
+  imports are inside the design-willow decomposer, so
   `tests/unit/test_pipeline.py` runs on a fresh checkout with no Zemax file,
-  no design-121 cache and no optional dependency;
+  no design-willow cache and no optional dependency;
 * the physics is all library.  This package computes nothing: every apply-side
   operation is a `lumenairy` call (`carrier_field.re_reference` /
   `aggregate`, `carrier.propagate_traced_carrier_chain`,
@@ -274,7 +274,7 @@ Four validation decisions, each because the alternative is a silent wrong run:
 ### 3.3 The named plane, and why it is an enum and not a comment
 
 `PROBE_SUM_AT_APERTURE` S2: `propagate_traced_carrier_chain` CAN be stopped at
-the last group's exit vertex, and that plane is useless -- design 121 lands
+the last group's exit vertex, and that plane is useless -- design willow lands
 there at `dx = 33.2 um` where the exit sphere needs 4.26 um, **7.8x
 under-sampled** -- while anything before the last group cannot be traced at
 all, because `apply_real_lens_traced` maps entrance to exit along ONE
@@ -307,7 +307,7 @@ that executes arbitrary code.
 
 | registry | shipped | what it is |
 |---|---|---|
-| decomposer | `design121_doe` | the DOE's own order decomposition -- the Dammann cell's DFT, which is the DOE's EXACT action since many periods illuminate the beam.  LOCAL-ONLY. |
+| decomposer | `design_willow_doe` | the DOE's own order decomposition -- the Dammann cell's DFT, which is the DOE's EXACT action since many periods illuminate the beam.  LOCAL-ONLY. |
 | | `sumap_cache` | beams read from `PROBE_SUM_AT_APERTURE`'s archived arm-A metadata.  No `.zmx`, no chain. |
 | | `explicit` | the beam list written out in the spec.  Generic. |
 | chain runner | `traced` | `propagate_traced_carrier_chain` to the fine-retrace exit, spied. |
@@ -315,7 +315,7 @@ that executes arbitrary code.
 
 `register_decomposer` / `register_chain_runner` are public, and
 `tests/unit/test_pipeline.py` uses them -- which is why that file needs no
-Zemax file and no design-121 cache.
+Zemax file and no design-willow cache.
 
 ### 3.5 `aggregate.include` is separate from the beam list, deliberately
 
@@ -396,7 +396,7 @@ was handed).  Stages before the first one to RUN are still VISITED, because a
 downstream key depends on the upstream digest and a resume that cannot verify
 its inputs is a resume that can serve someone else's field.
 
-**What a per-beam checkpoint actually holds**, read back from the design-121
+**What a per-beam checkpoint actually holds**, read back from the design-willow
 `(-4,-2)` store:
 
 ```text
@@ -417,11 +417,11 @@ left alone: it is the honest encoding of a chain that does not yet return an
 absolute optical path, and a checkpoint that omitted the field would make the
 pre- and post-fix cases indistinguishable.
 
-**Resume, demonstrated on the real design-121 artifacts** (not only on the
+**Resume, demonstrated on the real design-willow artifacts** (not only on the
 synthetic fixtures the tests use):
 
 ```text
-$ python run_pipeline.py specs/d121_3order_probe.json
+$ python run_pipeline.py specs/d_willow_3order_probe.json
   [decompose] RESUMED 3 beam(s) from decomposeeams.json
   [chains] 0 run, 3 resumed, 0.0s
   [aggregate] RESUMED sum_p0_p0_m2_p0_m4_m2 (3 beam(s))
@@ -429,7 +429,7 @@ $ python run_pipeline.py specs/d121_3order_probe.json
   [readout] RESUMED 3 frame(s) (crop)
   TOTAL 0.0s   peak working set 0.08 GB
 
-$ python run_pipeline.py specs/d121_3order_probe.json --from leg
+$ python run_pipeline.py specs/d_willow_3order_probe.json --from leg
   [decompose] RESUMED 3 beam(s)          [chains] 0 run, 3 resumed, 0.0s
   [aggregate] RESUMED sum_p0_p0_m2_p0_m4_m2 (3 beam(s))
   [leg] plan (crop) for 3 frame(s) in 21.7s
@@ -443,7 +443,7 @@ printed digit**, piston columns included (`+1.313e-08` / `+1.666e-06` /
 `-6.915e-09`).
 
 **Memory bound.**  `aggregate.batch_size` loads, re-references, accumulates and
-releases fields in batches: 32 design-121 aperture envelopes resident is 34 GB
+releases fields in batches: 32 design-willow aperture envelopes resident is 34 GB
 before any working set.  `batch_size >= K` is ONE `aggregate` call and is
 therefore bit-identical to the un-batched primitive; a smaller batch changes
 only the ORDER of a float64 summation.  Both are asserted.
@@ -452,7 +452,7 @@ only the ORDER of a float64 summation.  Both are asserted.
 
 ## 5. THE 3-ORDER ACCEPTANCE -- reproduces the probe's printed digits
 
-`validation/repro_traced_carrier_121/pipeline_accept_121.py`.  Four pipeline
+`validation/repro_traced_carrier_willow/pipeline_accept_willow.py`.  Four pipeline
 runs over ONE workdir, so the `chains` stage runs once and the
 aggregate/leg/readout artifacts are keyed per include-set:
 
@@ -621,7 +621,7 @@ that was concurrently running the 32-order chains.
 
 ## 6. THE 32-ORDER RUN
 
-`validation/pipeline/specs/d121_32order.json`, one invocation, end to end:
+`validation/pipeline/specs/d_willow_32order.json`, one invocation, end to end:
 the design's own 32-order Dammann table -> 32 independent traced chains to the
 fine-retrace exit -> one common carrier -> one leg plan -> 32 Bluestein zooms,
 each compared against that order's own shipped per-order tile.
@@ -711,7 +711,7 @@ gap between the two legs on THREE orders that sat far apart.  On the full fan
 every frame has up to eight neighbours at a 480 um pitch, and the 4.74 mm crop
 always cuts several of them mid-aperture.
 
-**Discriminated, not argued** (`pipeline_legmode_32_121.py`): the SAME summed
+**Discriminated, not argued** (`pipeline_legmode_32_willow.py`): the SAME summed
 field, the SAME 32 frames, the SAME common carrier, two legs.
 
 | | `crop` (4096 fine, arm A's own window) | `full` (8192 fine, whole aperture) |
@@ -770,10 +770,10 @@ are reproducible at the cost of its 3.32 hours.
 | `tests/unit` collection (import-time health of the whole suite) | 11739/11741 collected, 2 deselected |
 | regression spot-check: `niche_c5` + `niche_c9` + `carrier_referenced` + `carrier_field` + `pipeline` | **190 passed** -- the runner-side package touches nothing |
 | `ruff check lumenairy/ tests/unit/` (the project's own CI scope) | **All checks passed** |
-| design-121 3-order acceptance, `crop` leg, 4 arms | **PASS -- every scored column reproduces the probe's printed digits** (S5) |
+| design-willow 3-order acceptance, `crop` leg, 4 arms | **PASS -- every scored column reproduces the probe's printed digits** (S5) |
 | the same acceptance re-run in a fresh process after a driver edit (every stage recomputed) | **byte-identical tables**; only the wall-clock line differs |
-| design-121 3-order `full` leg, 4 arms | reproduces S6.2 (pistons included) and all nine S6.4 absolute powers (S5.5) |
-| design-121 32-order run, end to end | **completed**: 3.32 h, 28.76 GB peak; `full` leg holds every bar, `crop` leg does not scale to a filled fan (S6) |
+| design-willow 3-order `full` leg, 4 arms | reproduces S6.2 (pistons included) and all nine S6.4 absolute powers (S5.5) |
+| design-willow 32-order run, end to end | **completed**: 3.32 h, 28.76 GB peak; `full` leg holds every bar, `crop` leg does not scale to a filled fan (S6) |
 
 `validation/` is `extend-exclude`d from ruff by `pyproject.toml` and the CI
 workflow lints `lumenairy/ tests/unit/` only, so the new runner-side package
@@ -834,7 +834,7 @@ Grouped, because a count is not evidence:
   entry point separates the ~81 % shareable part of an exact leg from the
   ~19 % per-frame Bluestein (S3.6).  Until one exists the readout stage does
   one full leg per frame.
-* **`aggregate` assumes one common `R`.**  Legal at design 121's shared back
+* **`aggregate` assumes one common `R`.**  Legal at design willow's shared back
   aperture (measured order-independent at -7.712425 mm, and the pipeline
   CHECKS the spread rather than assuming it -- it reads `0.000e+00` across
   the fan).  A design whose exit radius varies needs the mean sphere plus a
@@ -874,7 +874,7 @@ Grouped, because a count is not evidence:
   nothing about the aggregation (which the `full` leg exonerates on the same
   summed field).
 * **One decomposer, one design.**  The protocol is generic and the registry is
-  public, but `design121_doe` is the only physical decomposer written, and
+  public, but `design_willow_doe` is the only physical decomposer written, and
   every number here is on one prescription.
 
 ---
@@ -888,13 +888,13 @@ Grouped, because a count is not evidence:
 | `validation/pipeline/artifacts.py` | the key discipline, checkpoint IO (Zarr + npz fallback), the manifest, peak-RSS accounting |
 | `validation/pipeline/sources.py` | the decomposer / chain-runner registries and the five shipped implementations |
 | `validation/pipeline/driver.py` | the five stages, the resume engine, the admissibility banner |
-| `validation/pipeline/metrics.py` | `spot` / `compare`, verbatim in behaviour from `sumap_score_121` |
+| `validation/pipeline/metrics.py` | `spot` / `compare`, verbatim in behaviour from `sumap_score_willow` |
 | `validation/pipeline/run_pipeline.py` | the CLI (`--from` / `--through` / `--only` / `--set`) |
 | `validation/pipeline/report.py` | read a finished workdir and print what it measured, from the JSON artifacts alone |
-| `validation/pipeline/specs/d121_3order_probe.json` | the acceptance spec (archived arm-A artifacts) |
-| `validation/pipeline/specs/d121_32order.json` | the 32-order scale spec |
-| `validation/repro_traced_carrier_121/pipeline_accept_121.py` | the acceptance runner: 4 arms, scored against the probe's printed digits |
-| `validation/repro_traced_carrier_121/pipeline_legmode_32_121.py` | the S6.4 discriminator: one summed field, one frame set, two legs |
+| `validation/pipeline/specs/d_willow_3order_probe.json` | the acceptance spec (archived arm-A artifacts) |
+| `validation/pipeline/specs/d_willow_32order.json` | the 32-order scale spec |
+| `validation/repro_traced_carrier_willow/pipeline_accept_willow.py` | the acceptance runner: 4 arms, scored against the probe's printed digits |
+| `validation/repro_traced_carrier_willow/pipeline_legmode_32_willow.py` | the S6.4 discriminator: one summed field, one frame set, two legs |
 | `tests/unit/test_pipeline.py` | the stage-plumbing battery |
 
 ### 9.1 Housekeeping
@@ -904,11 +904,11 @@ artifact lands: the 3-order acceptance workdir is **4.3 GB** (three
 8192-square aperture checkpoints plus four aggregated fields, each leg mode's
 frames) and the 32-order workdir is **5.5 GB** (32 aperture checkpoints at
 ~0.12 GB each after 8.5x compression, 32 reference tiles, one summed field and
-one 32-frame `.npz`).  The design-121 caches in the shared tree
-(`D:/.../Lumenairy/validation/repro_traced_carrier_121`) are consumed
+one 32-frame `.npz`).  The design-willow caches in the shared tree
+(`D:/.../Lumenairy/validation/repro_traced_carrier_willow`) are consumed
 READ-ONLY by absolute path; nothing was written there.
 
-`validation/repro_traced_carrier_121/` ignores `_*.npz` only, so
+`validation/repro_traced_carrier_willow/` ignores `_*.npz` only, so
 `_pipe_accept_crop{,2}.json` / `.log` and `_pipe_legmode_32{,_all}.json` /
 `.log` -- the acceptance and discriminator results of record, all small -- are
 NOT ignored.  Keep them or extend the

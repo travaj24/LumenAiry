@@ -31,7 +31,7 @@
  "smallest_ratio": 1.9928227480383884,
  "bar": 1.5,
  "headroom": 1.3285484986922589,
- "lumenairy": "C:\\tmp\\lum_c1b\\lumenairy\\__init__.py",
+ "lumenairy": "<scratch>\\lum_c1b\\lumenairy\\__init__.py",
  "python": "3.14.6",
  "numpy": "2.4.4"
 }

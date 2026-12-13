@@ -1,6 +1,6 @@
 {
  "build": "WSL-py3.12",
- "carrier_file": "/mnt/c/tmp/vc3_head/lumenairy/propagators/carrier.py",
+ "carrier_file": "<scratch>/vc3_head/lumenairy/propagators/carrier.py",
  "chain": [
   {
    "R": -0.006354783962106833,
@@ -616,7 +616,7 @@
   }
  ],
  "shipped_default_transport": "collins",
- "tree": "/mnt/c/tmp/vc3_head",
+ "tree": "<scratch>/vc3_head",
  "warning_census": [
   {
    "conditions": [],

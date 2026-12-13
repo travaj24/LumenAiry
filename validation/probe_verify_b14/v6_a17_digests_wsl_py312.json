@@ -1,6 +1,6 @@
 {
  "python": "3.12.3",
- "root": "/mnt/c/tmp/lum_vreds",
+ "root": "<scratch>/lum_vreds",
  "n_registered": 123,
  "modules": {
   "lumenairy/propagators/carrier.py": {

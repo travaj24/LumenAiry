@@ -4,7 +4,7 @@ import numpy as np
 
 import lumenairy
 
-assert lumenairy.__file__.replace("\\", "/").startswith("C:/tmp/lum_aniso"), \
+assert lumenairy.__file__.replace("\\", "/").startswith("<scratch>/lum_aniso"), \
     lumenairy.__file__
 
 import tests.unit.test_pmm2d_staggered_anisotropic as t  # noqa: E402

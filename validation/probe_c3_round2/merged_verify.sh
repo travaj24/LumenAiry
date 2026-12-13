@@ -2,11 +2,11 @@
 # WP-C3 round 2 -- rebuild the 3-way merge from the FINAL branch tip and run
 # every C3 / C5-listed id on it.
 set -u
-cd /c/tmp/lum_c3b
-git worktree remove --force C:/tmp/c3b_merge 2>/dev/null || true
-rm -rf /c/tmp/c3b_merge
-git worktree add --detach C:/tmp/c3b_merge HEAD 2>&1 | tail -1
-cd /c/tmp/c3b_merge
+cd <scratch>/lum_c3b
+git worktree remove --force <scratch>/c3b_merge 2>/dev/null || true
+rm -rf <scratch>/c3b_merge
+git worktree add --detach <scratch>/c3b_merge HEAD 2>&1 | tail -1
+cd <scratch>/c3b_merge
 git merge --no-commit --no-ff feat/c5-three-defaults-round2 2>&1 | grep -i conflict
 # the documents conflict by design; take OURS for them, they do not affect a
 # test run.  carrier.py auto-merges.
@@ -15,7 +15,7 @@ for f in .test_durations CHANGELOG.md Migration-Guide.md docs/history/carrier.md
 done
 python - <<'PY'
 import io, sys
-P = 'C:/tmp/c3b_merge/tests/unit/test_fix_v1_v8_readout_guard_and_standoff.py'
+P = '<scratch>/c3b_merge/tests/unit/test_fix_v1_v8_readout_guard_and_standoff.py'
 s = io.open(P, encoding='cp1252', newline='').read()
 if '<<<<<<< HEAD' in s:
     a = s.index('<<<<<<< HEAD'); b = s.index('=======', a)

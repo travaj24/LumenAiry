@@ -2,8 +2,8 @@
 
 Run TWICE, once per arm, with PYTHONPATH pointing at that arm's tree:
 
-    V1_TAG=with PYTHONPATH=/c/tmp/lum_vmortar2  python .../v1_bitid.py
-    V1_TAG=pre  PYTHONPATH=/c/tmp/lum_prem2 V1_EXPECT_ROOT=/c/tmp/lum_prem2 \
+    V1_TAG=with PYTHONPATH=<scratch>/lum_vmortar2  python .../v1_bitid.py
+    V1_TAG=pre  PYTHONPATH=<scratch>/lum_prem2 V1_EXPECT_ROOT=<scratch>/lum_prem2 \
                                             python .../v1_bitid.py
 
 then ``python v1_compare.py with pre``.  Hashes are sha256 over

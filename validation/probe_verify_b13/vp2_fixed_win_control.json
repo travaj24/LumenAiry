@@ -5,7 +5,7 @@
  "fit": "spline",
  "identical": true,
  "inflight": 0,
- "lumenairy": "C:\\tmp\\lum_vpool\\lumenairy\\__init__.py",
+ "lumenairy": "<scratch>\\lum_vpool\\lumenairy\\__init__.py",
  "max_abs_delta": 0.0,
  "mode": "control",
  "pool_is_none_after": true,

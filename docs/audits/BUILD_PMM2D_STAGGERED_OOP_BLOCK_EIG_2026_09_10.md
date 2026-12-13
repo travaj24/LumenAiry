@@ -1,7 +1,7 @@
 # BUILD -- the normal-incidence PARITY block reduction for the PURE staggered OUT-OF-PLANE eig
 
 Date: 2026-09-09/10.  Branch `feat/pmm2d-oop-block-eig`, worktree
-`C:/tmp/lum_oopfast`, on top of `fb3fd93` (5.43.0 plus one backend commit).
+`<scratch>/lum_oopfast`, on top of `fb3fd93` (5.43.0 plus one backend commit).
 This closes **open item 3** of
 `docs/audits/BUILD_PMM2D_STAGGERED_OOP_2026_09_09.md` ("the normal-incidence
 involution accelerator was NOT integrated") and the corresponding line of
@@ -15,10 +15,10 @@ verify-then-use discipline copied here, are
 `rcwa._core._generator_block_eig`.
 
 **Mount.**  Windows 11, python 3.14.6, numpy 2.4.4, scipy 1.17.1
-(scipy-openblas), tesla-ryzen, 24 cores / 128 GB.  Every probe and test
+(scipy-openblas), box-a, 24 cores / 128 GB.  Every probe and test
 exported `OMP_NUM_THREADS = OPENBLAS_NUM_THREADS = MKL_NUM_THREADS = 1`
 **before** python started and asserted `lumenairy.__file__` under
-`C:\tmp\lum_oopfast` (version 5.43.0).  Every number below is printed by a
+`<scratch>\lum_oopfast` (version 5.43.0).  Every number below is printed by a
 script in `validation/probe_pmm2d_staggered_oop_blockeig/` (JSON in its
 `results/`).
 
@@ -333,7 +333,7 @@ refusal is bit-identical rather than merely close.
 Command (from the worktree, every run):
 
 ```
-PYTHONPATH=/c/tmp/lum_oopfast OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+PYTHONPATH=<scratch>/lum_oopfast OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
   MKL_NUM_THREADS=1 python -m pytest -q -p no:randomly <files>
 ```
 

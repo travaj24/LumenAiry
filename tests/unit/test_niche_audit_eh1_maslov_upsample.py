@@ -263,7 +263,11 @@ def _roi_kw():
                                   aperture=1.8e-3),
         wavelength=LAM, dx=_DXR, verbose=False, ray_field_samples=10,
         ray_pupil_samples=10, poly_order=4, n_v2=16,
-        integration_method='quadrature')
+        integration_method='quadrature',
+        # passivity guard off: uniform quadrature at n_v2 = 16 on this chart
+        # returns 1.705x the input power (refused by default); the E-H5 tests
+        # judge the ROI / full-grid SCALE contract, not the answer.
+        on_power_gain='ignore')
 
 
 def _roi_input():
@@ -414,7 +418,10 @@ def test_el20_fold_split_forwards_progress():
             E, fold_split=True, prescription=_folded_rx(), wavelength=LAM,
             dx=_DXR, ray_field_samples=8, ray_pupil_samples=8, poly_order=3,
             n_v2=8, integration_method='quadrature',
-            progress=lambda *a, **k: seen.append(a))
+            progress=lambda *a, **k: seen.append(a),
+            # passivity guard off: a leg returns 6.9x its input power at
+            # n_v2 = 8 (refused by default); this test checks the callback.
+            on_power_gain='ignore')
     assert out.shape == (_NR, _NR)
     assert seen, "fold_split=True never invoked the progress callback"
 

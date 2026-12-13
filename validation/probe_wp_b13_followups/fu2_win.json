@@ -1,8 +1,8 @@
 {
- "lumenairy": "C:\\tmp\\lum_pool2\\lumenairy\\__init__.py",
+ "lumenairy": "<scratch>\\lum_pool2\\lumenairy\\__init__.py",
  "python": "3.14.6 (tags/v3.14.6:c63aec6, Jun 10 2026, 10:26:10) [MSC v.1944 64 bit (AMD64)]",
  "platform": "win32",
- "pin_source": "C:\\tmp\\lum_pool2\\tests\\unit\\test_fix_newton_pool_broken_fallback.py",
+ "pin_source": "<scratch>\\lum_pool2\\tests\\unit\\test_fix_newton_pool_broken_fallback.py",
  "cases": {
   "synthetic": {
    "shipped_detector_offenders": [

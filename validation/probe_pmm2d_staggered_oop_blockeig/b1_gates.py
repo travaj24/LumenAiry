@@ -16,7 +16,7 @@ B5  fail-before: force the reduction through with ``tol = 1.0`` on a cell that
     does NOT carry the structure and show the answer is wrong by decades.
 
 Run:
-  cd /c/tmp/lum_oopfast && PYTHONPATH=/c/tmp/lum_oopfast OMP_NUM_THREADS=1 \\
+  cd <scratch>/lum_oopfast && PYTHONPATH=<scratch>/lum_oopfast OMP_NUM_THREADS=1 \\
     OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \\
     python validation/probe_pmm2d_staggered_oop_blockeig/b1_gates.py
 """

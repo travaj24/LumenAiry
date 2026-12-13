@@ -172,7 +172,7 @@
   }
  },
  "build": "WSL-py3.12",
- "lumenairy_file": "/mnt/c/tmp/lum_c4/lumenairy/__init__.py",
+ "lumenairy_file": "<scratch>/lum_c4/lumenairy/__init__.py",
  "numpy_selection": [
   true,
   true,

@@ -1,6 +1,6 @@
 """Reduce the P1-P5 JSONs to the numbers the plan quotes -> summary.json.
 
-Run:  cd /c/tmp/lum_curved && python validation/probe_pmm2d_curved/summarize.py
+Run:  cd <scratch>/lum_curved && python validation/probe_pmm2d_curved/summarize.py
 Every number in docs/audits/PLAN_PMM2D_CURVED_CELLS_2026_09_26.md section 3
 is read from summary.json (or directly from the per-probe JSON it names).
 """

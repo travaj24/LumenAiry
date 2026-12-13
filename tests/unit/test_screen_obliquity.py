@@ -70,7 +70,7 @@ def _plate(thickness=25.4e-3, glass='N-BK7'):
 
 def _singlet(R=19.6e-3, glass='N-SSK2', thickness=4e-3, aperture=3e-3):
     """A FAST curved face (sag 231 um at 3 mm, |grad sag| = 0.155) followed by
-    a flat one -- the steepest single facet in design 121's last group, which
+    a flat one -- the steepest single facet in design willow's last group, which
     is the binding case for this correction."""
     return {'name': 'singlet', 'aperture_diameter': aperture,
             'thicknesses': [thickness], 'surfaces': [
@@ -399,7 +399,7 @@ def test_correction_is_zero_for_zero_sag_at_any_angle():
 # ``-dz grad sag``; the difference is the carrier-free field
 # ``E = [(n2-n1) - dz(p0)] sag``, and the carrier moves the point at which the
 # ray samples it by the drift ``U``.  That advection is 0.081 of the 0.087
-# waves equation (4) leaves on design 121 group 5, and ``-U . grad E`` removes
+# waves equation (4) leaves on design willow group 5, and ``-U . grad E`` removes
 # it.  R1 is identically zero wherever there is no drift, which is every
 # single-facet fixture in this file -- so nothing above moved.
 
@@ -423,7 +423,7 @@ def test_r1_beats_the_sag_obliquity_correction_alone(tilt, floor):
     """The decisive R1 control: against exact rays, adding the drift term must
     cut what equation (4) leaves.  Measured on this fixture at 3 mm:
     0.0201 -> 0.0055 w (54.9 mrad), 0.0335 -> 0.0131 (90), 0.0583 -> 0.0347
-    (150).  Design 121 group 5 -- the campaign's binding case, which needs the
+    (150).  Design willow group 5 -- the campaign's binding case, which needs the
     local .zmx -- goes 0.090692 -> 0.012398 waves, 7.3x."""
     presc = _doublet()
     eq4 = _angular_error_waves(presc, 3e-3, tilt, 0.0, corrected=True)
@@ -540,10 +540,10 @@ def _steep_case():
     pupil, 90 mrad.  The estimator reads 0.129 waves rms there, so the guard
     fires with the correction OFF -- the whole term is in the wavefront.
 
-    Design 121's own group 5 -- the campaign's binding case -- reads 0.24
+    Design willow's own group 5 -- the campaign's binding case -- reads 0.24
     waves and fires the same way; it is not used here because a unit test
     must not depend on the local .zmx.  See
-    ``validation/repro_traced_carrier_121/screen_obliquity_derive.py guard``.
+    ``validation/repro_traced_carrier_willow/screen_obliquity_derive.py guard``.
     """
     return (_singlet(R=15e-3, aperture=5e-3),
             la.TiltedCarrier(float('inf'), 0.09, 0.0))

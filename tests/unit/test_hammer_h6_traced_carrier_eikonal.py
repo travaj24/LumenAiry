@@ -7,7 +7,7 @@ from the per-ray OPL, while the ``preserve_input_phase`` reference leg
 mismatched ``-k0*W`` imprinted on the field cancelled the input
 divergence the wave model correctly carried: EVERY diverging-input trace
 collapsed to the COLLIMATED focal plane ``f`` and the true image at
-``z_img`` smeared by ``NA_exit*(z_img - f)`` (production exp22: energy
+``z_img`` smeared by ``NA_exit*(z_img - f)`` (production study52: energy
 over +/-1.8 mm, EE(100um) = 0.9% -- reproduced to the digit by the
 root-cause reproducer; fixed: EE(100um) = 0.999).  The cruel twist: the
 ``on_noncollimated`` guard measures the POST-carrier residual (~0), so
@@ -147,7 +147,7 @@ def test_h6_collimated_carrier_auto_unchanged():
 def test_h6_per_group_chain_hand_off():
     """Two-group relay applied group-by-group: every intermediate field
     carries finite curvature, so pre-fix carrier='auto' collapsed at
-    EVERY hand-off (production exp22's 6-group smear).  With the eikonal
+    EVERY hand-off (production study52's 6-group smear).  With the eikonal
     term the chain must focus at the relayed image."""
     N, dx, w_L = 2048, 5e-6, 3e-3
     R_in = 150e-3

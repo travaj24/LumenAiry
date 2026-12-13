@@ -1,7 +1,7 @@
 {
  "_arm": {
   "arm": "fix",
-  "lumenairy": "/mnt/c/tmp/lum_vhyb/lumenairy/__init__.py",
+  "lumenairy": "<scratch>/lum_vhyb/lumenairy/__init__.py",
   "version": "5.44.0",
   "python": "3.12.3",
   "platform": "Linux-4.4.0-26100-Microsoft-x86_64-with-glibc2.39",

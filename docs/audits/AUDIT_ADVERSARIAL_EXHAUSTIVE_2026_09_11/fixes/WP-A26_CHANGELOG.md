@@ -73,14 +73,14 @@ off-centre branch; the concentric path is byte-identical and unchanged in
 cost.
 
 CONDITIONING re-measured rather than inherited.  D7's sizing note records that
-on design 121's last group "order 14 starts to LOSE to conditioning"; that
+on design willow's last group "order 14 starts to LOSE to conditioning"; that
 table predates niche C13's `LSTSQ_CONDITIONING_STEPDOWN` (shipped `True`).  The
 census the C13 tests use reads IDENTICALLY at order 10 and at 14 / 16 / 18 / 20
 on both fixtures in the tree: Fermat singlet Gram rcond 5.025e-15 with a
 returned-fit residual ratio 1.000009 against an independent QR, D1's ghost
 1.802e-14 and 1.012192 -- and identical again with the step-down forced off.
 The worst solve of the call is the inverse-characteristic model's own
-total-degree-14 exit fit, not this one.  Design 121's own fixture is local-only
+total-degree-14 exit fit, not this one.  Design willow's own fixture is local-only
 and is not re-measured.
 
 Unchanged: the concentric / on-axis path (byte-identical -- the raise is
@@ -94,7 +94,7 @@ for more still gets more.
 
 Migration note: a decentred call now builds a 153-term fit where it built a
 66-term one, and a coarse ray grid silently takes the highest order its disc
-can constrain -- design 121's last group clears 459 samples by 3.8x at the
+can constrain -- design willow's last group clears 459 samples by 3.8x at the
 default `ray_subsample=8` and takes order 15 at 16; the `_lens_traced.py`
 synthetic f/6 example holds 223 and takes order 10, which is why the two
 "routes to the weighted raised order path" pins in `test_niche_c11_*` and

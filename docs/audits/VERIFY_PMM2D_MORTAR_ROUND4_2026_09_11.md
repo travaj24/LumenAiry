@@ -1,9 +1,9 @@
 # VERIFY -- round 4 of the PURE staggered 2-D PMM per-layer grids (L2 mortar)
 
-**Date** 2026-09-11 · **Worktree** `C:/tmp/lum_vmortar4`, branch
+**Date** 2026-09-11 · **Worktree** `<scratch>/lum_vmortar4`, branch
 `verify/mortar-round4`, created from `b7239bf` (the wave2/pmm2d tip, which
 carries round 4).  The pre-round-4 tree is `15af675` at
-`C:/tmp/lum_vmortar4_pre`.
+`<scratch>/lum_vmortar4_pre`.
 
 **Under verification**
 `docs/audits/FIX_PMM2D_MORTAR_ROUND4_2026_09_11.md` -- the
@@ -90,7 +90,7 @@ independently in `v2_bars.py`, not imported from the fix's instrument.
 | numpy | 2.4.4 | 2.4.6 |
 | scipy | 1.17.1 (scipy-openblas) | 1.17.1 (scipy-openblas) |
 | threads | `OMP/OPENBLAS/MKL_NUM_THREADS = 1`, on the COMMAND LINE | same |
-| `lumenairy` | `C:\tmp\lum_vmortar4\lumenairy\__init__.py` 5.44.0 | `/mnt/c/tmp/lum_vmortar4/...` 5.44.0 |
+| `lumenairy` | `<scratch>\lum_vmortar4\lumenairy\__init__.py` 5.44.0 | `<scratch>/lum_vmortar4/...` 5.44.0 |
 
 Both link scipy-openblas, so **every cross-build spread quoted here is a LOWER
 bound** -- the caveat rounds 2, 3 and 4 and both earlier verifications carry.
@@ -432,8 +432,8 @@ fixed fixture and will not flake; what is wrong is the claim that the bar is
 now family-scoped.  **Reproducer**
 
 ```sh
-cd /c/tmp/lum_vmortar4 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
-  MKL_NUM_THREADS=1 VMORTAR4_TREE=C:/tmp/lum_vmortar4 python \
+cd <scratch>/lum_vmortar4 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+  MKL_NUM_THREADS=1 VMORTAR4_TREE=<scratch>/lum_vmortar4 python \
   validation/probe_verify_mortar_round4/v2_bars.py --tag repro --parts l \
   --ladder-M 5,6
 ```

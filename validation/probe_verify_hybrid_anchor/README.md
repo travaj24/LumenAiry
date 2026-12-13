@@ -25,8 +25,8 @@ scipy and the thread caps into its JSON.
 
 | arm | tree | how it is run |
 |---|---|---|
-| `fix` | `C:/tmp/lum_vhyb` (branch `verify/hybrid-slant-anchor`) | `PYTHONPATH=/c/tmp/lum_vhyb:<this dir>` |
-| `v5440` | `C:/tmp/lum_v5440` (tag `v5.44.0`, READ-ONLY) | `PYTHONPATH=/c/tmp/lum_v5440:<this dir>` |
+| `fix` | `<scratch>/lum_vhyb` (branch `verify/hybrid-slant-anchor`) | `PYTHONPATH=<scratch>/lum_vhyb:<this dir>` |
+| `v5440` | `<scratch>/lum_v5440` (tag `v5.44.0`, READ-ONLY) | `PYTHONPATH=<scratch>/lum_v5440:<this dir>` |
 
 `v5.44.0` is `50824e9`; its `lumenairy/elements/pmm/` tree is byte-identical to
 `9b36ded`, the commit the fix branched from (`git diff v5.44.0 9b36ded --

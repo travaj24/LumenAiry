@@ -2,7 +2,7 @@
 
 **Date** 2026-09-11 · **Branch** `fix/pmmstack-sliver-guard-round3` (from
 `wave2/pmm2d` @ `f2371e0`, i.e. round 1 + its verification + round 2 + the
-independent verification of round 2) · **Worktree** `C:/tmp/lum_sliver3` ·
+independent verification of round 2) · **Worktree** `<scratch>/lum_sliver3` ·
 **Scope** `lumenairy/elements/pmm/stack.py` only
 
 **Subject** defect **D-5** of

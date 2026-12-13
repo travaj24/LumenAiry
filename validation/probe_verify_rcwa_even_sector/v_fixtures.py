@@ -2,8 +2,8 @@
 RCWA modal branch-cut fix (``docs/audits/FIX_RCWA_EVEN_SECTOR_WSL_2026_09_11.md``).
 
 Every probe in this directory runs UNCHANGED against the POST tree
-(``C:/tmp/lum_vrcwa``, the wave2/pmm2d tip carrying the fix) and against the
-PRE tree (``C:/tmp/lum_vrcwa_pre``, the fix's branch point ``48c8747``), so the
+(``<scratch>/lum_vrcwa``, the wave2/pmm2d tip carrying the fix) and against the
+PRE tree (``<scratch>/lum_vrcwa_pre``, the fix's branch point ``48c8747``), so the
 arm is decided by which ``lumenairy`` is importable and never by a flag in the
 probe.  ``arm_stamp()`` records which one actually got imported, so no reading
 can be mis-attributed.
@@ -58,7 +58,7 @@ def claim_output(path):
     Learned the hard way, twice, during this verification: ``dump()`` runs at
     the END of a probe, so a mistyped or mis-rooted output path throws away the
     whole run.  It cost a 20-minute PMM census -- twice, the second time because
-    a Git-Bash path (``/c/tmp/...``) handed to a WINDOWS interpreter resolves to
+    a Git-Bash path (``<scratch>/...``) handed to a WINDOWS interpreter resolves to
     a Windows drive path that does not exist.  Claiming the file first turns
     that into a one-second failure with the RESOLVED path in the message.
     """
@@ -69,8 +69,8 @@ def claim_output(path):
     except OSError as exc:
         raise SystemExit(
             "REFUSED: cannot write the output file %r (resolved to %r): %s.  "
-            "On Windows pass a WINDOWS path (C:/tmp/...), not a Git-Bash one "
-            "(/c/tmp/...)." % (path, full, exc)) from None
+            "On Windows pass a WINDOWS path (<scratch>/...), not a Git-Bash one "
+            "(<scratch>/...)." % (path, full, exc)) from None
     return full
 
 

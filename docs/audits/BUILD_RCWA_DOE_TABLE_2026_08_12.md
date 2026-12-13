@@ -1,15 +1,15 @@
-# BUILD -- the rigorous (RCWA) DOE order table for design 121
+# BUILD -- the rigorous (RCWA) DOE order table for design willow
 
 **2026-08-12.  Branch `feat/rcwa-doe-table` off `origin/main` @ `21802f9`, in
-the dedicated worktree `C:\tmp\lum_doe`.  NEW FILES, and none under
-`lumenairy/**`: `validation/repro_traced_carrier_121/doe_rcwa_table.py`,
+the dedicated worktree `<scratch>\lum_doe`.  NEW FILES, and none under
+`lumenairy/**`: `validation/repro_traced_carrier_willow/doe_rcwa_table.py`,
 `validation/pipeline/doe_rcwa.py`, two spec files, `tests/unit/test_doe_rcwa.py`,
 this note.  `validation/pipeline/sources.py` gains SEVEN LINES (a comment and
 one import, for the registration side effect) and nothing else.  `CHANGELOG.md`
 not touched.  No `git commit`, no `git push`, no `gh`.**
 
 Replaces the scalar Dammann FFT order table of
-`validation/repro_traced_carrier_121/_d121_common.order_table` with a rigorous
+`validation/repro_traced_carrier_willow/_d_willow_common.order_table` with a rigorous
 angle x polarization RCWA table over the reconstructed etched cell, and plugs it
 into the pipeline of `docs/audits/BUILD_PIPELINE_2026_08_11.md` as a second
 decomposer so the two can be A/B'd with one variable moving.
@@ -21,7 +21,7 @@ decomposer so the two can be A/B'd with one variable moving.
 > **BUILT, PLUGGED IN, AND IT PRODUCED THREE FINDINGS -- ONE OF WHICH IS THAT
 > THE RIGOROUS ANSWER IS NOT REACHABLE.**
 >
-> **F1 -- THE TABLE DOES NOT CONVERGE, AND CANNOT.**  The design-121 cell is a
+> **F1 -- THE TABLE DOES NOT CONVERGE, AND CANNOT.**  The design-willow cell is a
 > 113.7566 um period (86.8 wavelengths) carrying 0.8887 um features
 > (0.68 wavelengths).  A converged RCWA needs harmonics out to
 > `+-period/feature = +-128` per axis -- 66049 harmonics, a 132098-square
@@ -94,7 +94,7 @@ decomposer so the two can be A/B'd with one variable moving.
 > two regression tests, one on the array and one on the physics (S4.1).
 >
 > **41 new tests pass** on Windows, no xfail, no skip, in 10 s on a fresh
-> checkout with no Zemax file and no design-121 cache; `test_pipeline.py` +
+> checkout with no Zemax file and no design-willow cache; `test_pipeline.py` +
 > `test_carrier_field.py` + this file = **115 passed**; `ruff check lumenairy/
 > tests/unit/` clean.
 
@@ -111,15 +111,15 @@ corrected value is one re-run.
 
 | # | quantity | status | value used | evidence |
 |---|---|---|---|---|
-| A1 | material / index | **ASSUMED** | fused silica, `n = 1.446804` (Malitson @ 1.31 um) | `.zmx` surfaces 9 and 11 are `DGRATING` with **no `GLAS` line** and `DISZ 0` -- zero-thickness, in air.  `_NEW_GLASSES` registers N-SK2 / N-SF1 / N-PK52A / N-LAK8 / N-LAK9, none at the DOE.  The only DOE substrate named anywhere in this project lineage is the `F_SILICA` alias `tx_design_study_sim` registers for the Design-36/71-era part. |
+| A1 | material / index | **ASSUMED** | fused silica, `n = 1.446804` (Malitson @ 1.31 um) | `.zmx` surfaces 9 and 11 are `DGRATING` with **no `GLAS` line** and `DISZ 0` -- zero-thickness, in air.  `_NEW_GLASSES` registers N-SK2 / N-SF1 / N-PK52A / N-LAK8 / N-LAK9, none at the DOE.  The only DOE substrate named anywhere in this project lineage is the `F_SILICA` alias `lens_design_study_sim` registers for the Design-rowan/cedar-era part. |
 | A2 | relief depth | **DERIVED** | step `dz = 0.366492 um`, total `2.565443 um` | `lambda*phi/(2 pi (n-1))`; no etch depth exists in the tree ("etch" has zero hits). |
 | A3 | phase levels | **RECORDED** | 8 | `DAMMANN_PHASELEVELS = 8`; the cached cell takes exactly 8 values, multiples of `2 pi / 8`. |
 | A3b | mask / etch steps | **NOT 4** | (not needed) | `DAMMANN_PHASESTEPS = 4` is the ANNEALING-SCHEDULE EXPONENT of `makedammann2d` (`phaselevelscur = phaselevels * 2**floor(phasesteps*(itr-it)/itr)`), not a mask count.  An 8-level binary optic is **3** masks.  No mask count is recorded.  **The task brief's "4 steps" is a misreading of that parameter and is corrected here.** |
 | A4 | which face the beam meets first | **ASSUMED** | `relief_first` (air -> relief -> substrate) | Both mountings are admissible and the order tilts do NOT discriminate (S1.1). |
-| A5 | cell resolution | **CHOSEN** | 128 px, pixel `0.888724 um` = 0.679 lambda | The pipeline's own (`_d121_common.order_table(n_per=128)`), so the comparison is on ONE geometry.  The design tree also carries a 174-px variant (`doe_cache/...samp0.5...`), unused here. |
+| A5 | cell resolution | **CHOSEN** | 128 px, pixel `0.888724 um` = 0.679 lambda | The pipeline's own (`_d_willow_common.order_table(n_per=128)`), so the comparison is on ONE geometry.  The design tree also carries a 174-px variant (`doe_cache/...samp0.5...`), unused here. |
 | A6 | walls, rounding, bias, loss | **IDEALISED** | vertical, sharp, unbiased, lossless | Nothing is recorded.  Every real deviation makes the agreement with the scalar table WORSE, so S5's deltas are a LOWER BOUND. |
 | -- | period | **RECORDED** | `113.7566259645458 um` | `WAVELENGTH * abs(B_DOE_TO_MS) / FRAME_PITCH` in the runner; the `.zmx` `PARM 1 = 0.00879` lines/um agrees to 0.008 %; the pre-PDR deck says "DOE 8.79 lines per mm". |
-| -- | design efficiency | **RECORDED** | 88.51 % into 32 orders, per-frame `2.766 +- 0.003 %`, uniformity 0.9954 | `exp26_run.log:10`.  **Reproduced here to six digits by the scalar table: 0.885056, per-order `0.027658 +- 0.000030`, uniformity 0.995435.** |
+| -- | design efficiency | **RECORDED** | 88.51 % into 32 orders, per-frame `2.766 +- 0.003 %`, uniformity 0.9954 | `study27_run.log:10`.  **Reproduced here to six digits by the scalar table: 0.885056, per-order `0.027658 +- 0.000030`, uniformity 0.995435.** |
 
 ### 1.1 The mounting is genuinely undetermined -- and it is tempting to think it is not
 
@@ -154,7 +154,7 @@ The brief asks for deltas to be adjudicated against "the fan's design tolerance
 2-ish-percent figure in the DOE's context is the per-frame POWER SHARE,
 `2.766 +- 0.003 %` (= 100 %/32 x 0.8851), which is a design output, not a
 tolerance.  The bars actually used below are therefore the campaign's own, the
-ones `report.py` and `pipeline_accept_121.py` already score against
+ones `report.py` and `pipeline_accept_willow.py` already score against
 (`BAR_ENERGY = 4e-05` on `|P/P_shipped - 1|`, `BAR_EE_POINTS = 0.1`), plus a 2 %
 line drawn purely so the brief's question has an answer.
 
@@ -162,7 +162,7 @@ line drawn purely so the brief's question has an answer.
 
 ## 2. ANGULAR DOMAIN -- measured from chain A, not assumed
 
-`_d121_common.chain_a(n=1024, rs=4)` to the DOE plane, then the angular
+`_d_willow_common.chain_a(n=1024, rs=4)` to the DOE plane, then the angular
 spectrum of the full field (envelope x carrier) on that grid:
 
 ```text
@@ -317,7 +317,7 @@ measurement of record above) by raising `n_theta` / `n_phi` in the spec.
 
 ### 3.4 Cache key discipline
 
-Same discipline as `_d121_common._chain_a_key`, for the same reason (defect
+Same discipline as `_d_willow_common._chain_a_key`, for the same reason (defect
 D6): the filename is a digest of a key dict that is ALSO stored inside the
 `.npz` and CHECKED on load, so a file renamed onto a matching hash is refused.
 The key covers the schema salt, `lumenairy.__version__`, **a content hash of
@@ -356,7 +356,7 @@ to be defended against the possibility that the RCWA model is simply wrong.
 Four checks, three of which are not RCWA:
 
 1. **The scalar arm is byte-exact.**  `doe_rcwa_table.scalar_table` +
-   `design_order_set` reproduce `_d121_common.order_table` -- the very function
+   `design_order_set` reproduce `_d_willow_common.order_table` -- the very function
    being replaced -- to **1.130e-16** on all 32 complex amplitudes, with
    identical order indices.  So the two sides of every comparison below share
    their reference.
@@ -392,7 +392,7 @@ Four checks, three of which are not RCWA:
 
 `_eps_convolution_2d`'s pixel contract makes `eps_cell[j, i]` the node
 `(j Px/Sx, i Py/Sy)` -- **axis 0 is x**.  The Dammann cell is the other way
-round: `_d121_common` reads `A[my + cy, mx + cx]`, so **axis 0 is y**.
+round: `_d_willow_common` reads `A[my + cy, mx + cx]`, so **axis 0 is y**.
 
 Handing one to the other untransposed solves the TRANSPOSED structure.  It is
 energy-clean (closure 1e-10), it converges, it produces plausible per-order
@@ -513,10 +513,10 @@ of them scatter more power out of band.
 
 ## 6. THE PLUG-IN AND THE A/B
 
-### 6.1 `design121_doe_rcwa`
+### 6.1 `design_willow_doe_rcwa`
 
 Registered in the pipeline's decomposer registry.  It is
-`decompose_design121_doe` with ONE thing changed -- where the complex order
+`decompose_design_willow_doe` with ONE thing changed -- where the complex order
 amplitudes come from.  The chain-A launch, the group split, the period, the
 order tilts, the library's own chief-ray frame centres snapped to the output
 lattice, the exact skew-trace diagnostic, and every context key the `traced`
@@ -548,7 +548,7 @@ over the two incident linear states:
   to the basis and K x A chains -- a pipeline change, not a decomposer change.
 
 **Placement.**  The table BUILDER lives in
-`validation/repro_traced_carrier_121/` next to the scalar `order_table` it
+`validation/repro_traced_carrier_willow/` next to the scalar `order_table` it
 replaces, NOT under `validation/pipeline/`, because every `*.py` under that
 package is content-hashed into every artifact key -- an instrument under active
 development would orphan every checkpoint in every workdir on each edit.
@@ -660,11 +660,11 @@ not the expensive part of anything.
 
 | file | what |
 |---|---|
-| `validation/repro_traced_carrier_121/doe_rcwa_table.py` | the instrument: structure reconstruction, the RCWA stack, the per-order scalar, the angle grid + quadrature, the convergence ladder, the cache and its key, the scalar comparison, and a `ladder` / `sweep` / `compare` CLI (which is what `build_table`'s own refusal message points at).  Design-AGNOSTIC (takes a level map), so the tests need no `.zmx`. |
-| `validation/pipeline/doe_rcwa.py` | the `design121_doe_rcwa` decomposer + `rcwa_weights` (the weight source, callable without a spec and with an injectable structure, which is what makes it testable). |
+| `validation/repro_traced_carrier_willow/doe_rcwa_table.py` | the instrument: structure reconstruction, the RCWA stack, the per-order scalar, the angle grid + quadrature, the convergence ladder, the cache and its key, the scalar comparison, and a `ladder` / `sweep` / `compare` CLI (which is what `build_table`'s own refusal message points at).  Design-AGNOSTIC (takes a level map), so the tests need no `.zmx`. |
+| `validation/pipeline/doe_rcwa.py` | the `design_willow_doe_rcwa` decomposer + `rcwa_weights` (the weight source, callable without a spec and with an injectable structure, which is what makes it testable). |
 | `validation/pipeline/sources.py` | **+7 lines**: a comment and the import that registers the new decomposer. |
-| `validation/pipeline/specs/d121_3order_ab_scalar.json` | A/B arm A. |
-| `validation/pipeline/specs/d121_3order_ab_rcwa.json` | A/B arm B -- identical except `decompose`. |
+| `validation/pipeline/specs/d_willow_3order_ab_scalar.json` | A/B arm A. |
+| `validation/pipeline/specs/d_willow_3order_ab_rcwa.json` | A/B arm B -- identical except `decompose`. |
 | `tests/unit/test_doe_rcwa.py` | 41 tests: structure + conventions, the analytic-slab oracle, closure, the y-invariance axis control, the thin-element trend, the convergence ladder, the angular quadrature, the averaging, the cache key discipline, the decomposer contract. |
 | `docs/audits/BUILD_RCWA_DOE_TABLE_2026_08_12.md` | this note. |
 
@@ -672,14 +672,14 @@ not the expensive part of anything.
 
 ### 7.1 Housekeeping
 
-The cached RCWA tables land in `validation/repro_traced_carrier_121/` as
+The cached RCWA tables land in `validation/repro_traced_carrier_willow/` as
 `_doe_rcwa_v1_<digest16>.npz`, which the existing `_*.npz` ignore rule already
 covers; they are tiny (6.7 KB for a single-node table, 47 KB for the 17-node
 3 x 8 angle sweep).  The two A/B workdirs are **2.7 GB** together under
 `validation/pipeline/_work/`, already covered by that package's `.gitignore`.
-The design-121 caches in the shared tree
-(`D:/.../Lumenairy/validation/repro_traced_carrier_121`) and the `.zmx` /
-design-study runner in `Reverse_Symmetric_ASM` are consumed READ-ONLY by
+The design-willow caches in the shared tree
+(`D:/.../Lumenairy/validation/repro_traced_carrier_willow`) and the `.zmx` /
+design-study runner in `<designs>` are consumed READ-ONLY by
 absolute path; nothing was written there.
 
 ### 7.2 GREEN
@@ -687,18 +687,18 @@ absolute path; nothing was written there.
 | check | result |
 |---|---|
 | `tests/unit/test_doe_rcwa.py` (Windows, py3.14.6, numpy 2.4.4) | **41 passed**, no xfail, no skip, ~7 s |
-| WSL parity -- same file under `/home/travaj/lumen_venv`, a different BLAS, **and no design-121 tree at all** | **41 passed** |
+| WSL parity -- same file under `<home>/lumen_venv`, a different BLAS, **and no design-willow tree at all** | **41 passed** |
 | `test_doe_rcwa.py` + `test_pipeline.py` (WSL) | **81 passed** |
 | `test_doe_rcwa.py` + `test_pipeline.py` + `test_carrier_field.py` (Windows) | **115 passed** -- the pipeline plumbing and the carrier primitives are unaffected |
 | `ruff check lumenairy/ tests/unit/` (the project's own CI scope) | **All checks passed** |
-| design-121 A/B, both arms, end to end | **completed** (S6) |
+| design-willow A/B, both arms, end to end | **completed** (S6) |
 
 **The WSL mount earned its keep.**  Its first run failed 4 tests that passed on
 Windows: `rcwa_weights` reached the table builder through an import that also
-pulled in `_d121_common`, which READS THE DESIGN-STUDY RUNNER AT IMPORT TIME to
+pulled in `_d_willow_common`, which READS THE DESIGN-STUDY RUNNER AT IMPORT TIME to
 register the Sellmeier table -- so it raised `FileNotFoundError` on any machine
 without the LOCAL-ONLY design tree, and Windows (where that tree exists) could
-never see it.  The import is now split (`_import_table` / `_import_d121`) and
+never see it.  The import is now split (`_import_table` / `_import_d_willow`) and
 the weight source needs no design files at all.  That is exactly the class of
 defect the parity mount exists for.
 
@@ -761,7 +761,7 @@ defect the parity mount exists for.
   acceptance triple, and one of them -- `(-4,-2)` -- happens to be the corner
   order S5.2 finds extinguished, so the A/B's 134 % headline is not a typical
   order.  The per-order table of S5 is where the full distribution lives.
-* **The angle-independence result is design-121's, not the DOE's.**  It follows
+* **The angle-independence result is design-willow's, not the DOE's.**  It follows
   from the DOE sitting in collimated space (`R = 703 m`).  A DOE in converging
   space would sample a real cone and the angle-resolved table would then be
   load-bearing -- which is why the sweep machinery is built and kept rather

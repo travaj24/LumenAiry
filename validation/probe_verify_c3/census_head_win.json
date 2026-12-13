@@ -1,6 +1,6 @@
 {
  "build": "WIN-py3.14",
- "carrier_file": "C:\\tmp\\vc3_head\\lumenairy\\propagators\\carrier.py",
+ "carrier_file": "<scratch>\\vc3_head\\lumenairy\\propagators\\carrier.py",
  "chain": [
   {
    "R": -0.006354783962106833,
@@ -616,7 +616,7 @@
   }
  ],
  "shipped_default_transport": "collins",
- "tree": "C:\\tmp\\vc3_head",
+ "tree": "<scratch>\\vc3_head",
  "warning_census": [
   {
    "conditions": [],

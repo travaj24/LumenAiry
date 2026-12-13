@@ -11,8 +11,8 @@ doc comes from one of the commands below.
 ## Environment
 
 ```
-cd /c/tmp/lum_mortarp
-export PYTHONPATH=/c/tmp/lum_mortarp OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+cd <scratch>/lum_mortarp
+export PYTHONPATH=<scratch>/lum_mortarp OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
 ```
 
 Measured on: Windows 11, python 3.14.6, numpy 2.4.4 + MKL, scipy 1.17.1,
@@ -101,7 +101,7 @@ python validation/probe_pmm2d_staggered_mortar/f1_crossbuild.py win
 # the same OpenBLAS forced onto its SSE kernels (a genuinely different code path):
 OPENBLAS_CORETYPE=NEHALEM python validation/probe_pmm2d_staggered_mortar/f1_crossbuild.py win_nehalem
 # WSL / gcc / glibc / python 3.12:
-wsl.exe -e bash -lc "cd /mnt/c/tmp/lum_mortarp && PYTHONPATH=/mnt/c/tmp/lum_mortarp \
+wsl.exe -e bash -lc "cd <scratch>/lum_mortarp && PYTHONPATH=<scratch>/lum_mortarp \
   OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
   ~/lumvenv/bin/python validation/probe_pmm2d_staggered_mortar/f1_crossbuild.py wsl"
 python validation/probe_pmm2d_staggered_mortar/f1_compare.py          # win wsl win_nehalem

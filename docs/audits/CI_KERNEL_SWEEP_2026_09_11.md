@@ -94,7 +94,7 @@ so the kernel is the only moving part.
 ## 2. What the CI matrix actually reported
 
 `--maxfail=5` means **every shard that shows 5 failures stopped early**, so the
-CI logs in `C:/tmp/ci_5450/` are a lower bound, not a census.  Ten of the
+CI logs in `<scratch>/ci_5450/` are a lower bound, not a census.  Ten of the
 sixteen unit shards hit the cap.
 
 Failures, de-duplicated across the 16 unit shards + the jax lane + slow shard 1:

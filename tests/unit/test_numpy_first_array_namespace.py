@@ -128,10 +128,15 @@ elif CASE == 'carrier_referenced':
     C.propagate_carrier_referenced(E, 50e-3, 1e-3, wl, 8e-6)
 elif CASE == 'traced_carrier_chain':
     from lumenairy.propagators import carrier as C
+    # a smooth beam (w 0.12 mm on the 0.512 mm grid): the flat-top E reads
+    # Q_eff 0.167 on the final leg and is refused by the gap guard before the
+    # leg runs, which would hide every import the leg itself makes
+    x = (np.arange(64) - 32) * 8e-6
+    G = np.exp(-(x[None, :] ** 2 + x[:, None] ** 2) / 0.12e-3 ** 2).astype(complex)
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
         C.propagate_traced_carrier_chain(
-            E, [{'prescription': presc, 'gap_before': 2e-3}], wl, 8e-6,
+            G, [{'prescription': presc, 'gap_before': 2e-3}], wl, 8e-6,
             r_in=np.inf, ray_subsample=4, final_distance=40e-3)
 elif CASE == 'random_state':
     from lumenairy.backend.random import RandomState

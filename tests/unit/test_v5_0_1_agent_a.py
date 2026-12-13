@@ -168,6 +168,7 @@ class TestF821ForwardReferencesFixedInV5_0_1:
         confirms the public-API entry point remains clean.
         """
         # audit closure: P1-NEW-V4-1
+        from tests.support.syspath_guard import tree_child_env
         proc = subprocess.run(
             [sys.executable, "-c",
              "import lumenairy as la; "
@@ -176,6 +177,7 @@ class TestF821ForwardReferencesFixedInV5_0_1:
              "assert la.__version__"],
             capture_output=True,
             stdin=subprocess.DEVNULL,
+            env=tree_child_env(),
             text=True,
             timeout=60,
         )

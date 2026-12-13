@@ -1,6 +1,6 @@
 # EXPERIMENT -- a converged reference for the two BOUNDED out-of-plane 2-D cases
 
-Date: 2026-09-10.  Worktree `C:/tmp/lum_oopfast`, branch
+Date: 2026-09-10.  Worktree `<scratch>/lum_oopfast`, branch
 `feat/pmm2d-oop-block-eig`, library 5.43.0 (+ the parity block reduction, which
 does not engage on either fixture -- neither cell is its own parity image, and
 one mount pair is conical).
@@ -18,7 +18,7 @@ extending every ladder and EXTRAPOLATING each to its own limit turns the bound
 into a confirmation, tightens it, or exposes a discrepancy.
 
 **Mount.**  Windows 11, python 3.14.6, numpy 2.4.4, scipy 1.17.1
-(scipy-openblas), tesla-ryzen; `OMP_NUM_THREADS = OPENBLAS_NUM_THREADS =
+(scipy-openblas), box-a; `OMP_NUM_THREADS = OPENBLAS_NUM_THREADS =
 MKL_NUM_THREADS = 1` exported before python started; every probe asserts
 `lumenairy.__file__` under the worktree.  Probes:
 `validation/probe_pmm2d_staggered_oop_reference/t1_ladders.py` (the ladders and

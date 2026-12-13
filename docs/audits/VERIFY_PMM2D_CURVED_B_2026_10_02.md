@@ -2,10 +2,10 @@
 
 Date: 2026-10-02.  Verifier: Claude (Anthropic), model Opus 5.5
 (`claude-opus-5-5`), as an independent agent.
-Mount: worktree `C:/tmp/lum_vcurved_b`, branch `verify/pmm2d-curved-b` on the
+Mount: worktree `<scratch>/lum_vcurved_b`, branch `verify/pmm2d-curved-b` on the
 build tip `91d00288` (`feat/pmm2d-curved-b`, commits `6bc32418..91d00288`
 on the Phase A tip `539ce4a3`).  PRE tree for byte identity: this
-verifier's own `git archive 539ce4a3` in `C:/tmp/vcurved_b_pre`.
+verifier's own `git archive 539ce4a3` in `<scratch>/vcurved_b_pre`.
 Builds: Windows 11 (CPython 3.14.6, numpy 2.4.4, scipy 1.17.1) and WSL
 Ubuntu (CPython 3.12.3, numpy 2.4.6, scipy 1.17.1), BLAS pinned to one
 thread on the command line, `lumenairy.__file__` asserted under the tree in
@@ -735,7 +735,7 @@ immediately before `self.curved_edges[(kind, i, j)] = crv`:
                     f"match its positions.")
 ```
 
-Verified in a patched tree (`C:/tmp/vcurved_b_fix`): the strict-xfail test
+Verified in a patched tree (`<scratch>/vcurved_b_fix`): the strict-xfail test
 flips (XPASS(strict)), and the Phase A + B tests and the other verifier
 tests pass there (s 14).  When it lands, drop the `xfail` marker.
 
@@ -838,9 +838,9 @@ Phase C must carry:
   the shipped premise gate of `test_fix_pmm2d_mortar_round2.py` -- numpy and
   scipy load different OpenBLAS builds here; the xfail is D-1).
 * WSL Ubuntu (CPython 3.12.3, numpy 2.4.6, scipy 1.17.1, BLAS pinned,
-  `LUMENAIRY_DISABLE_JAX=1`, `lumenairy` from `/mnt/c/tmp/lum_vcurved_b`),
+  `LUMENAIRY_DISABLE_JAX=1`, `lumenairy` from `<scratch>/lum_vcurved_b`),
   Phase A + Phase B + verifier files: **`37 passed, 1 xfailed in 232.90s`**.
-* The D-1 fix tree (`C:/tmp/vcurved_b_fix` = `91d00288` + the section 12
+* The D-1 fix tree (`<scratch>/vcurved_b_fix` = `91d00288` + the section 12
   edit), same three files: `1 failed, 37 passed` -- the one failure is the
   strict xfail turning into XPASS(strict), i.e. the edit closes D-1 and
   breaks nothing else.
@@ -854,7 +854,7 @@ Phase C must carry:
   `verify_b/mutants_verifytests.log` (section 10).
 
 Reproduction (from `validation/probe_pmm2d_curved/verify_b`, BLAS pinned,
-`PYTHONPATH=C:/tmp/lum_vcurved_b`; the queues are `queue.py <probe>
+`PYTHONPATH=<scratch>/lum_vcurved_b`; the queues are `queue.py <probe>
 <jobs file> <P> <log>`):
 
 ```

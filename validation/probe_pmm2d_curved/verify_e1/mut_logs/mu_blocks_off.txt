@@ -1,12 +1,12 @@
-C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pytest_benchmark\logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
+<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pytest_benchmark\logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
   warner(PytestBenchmarkWarning(text))
-C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pytest_benchmark\logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
+<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pytest_benchmark\logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
   warner(PytestBenchmarkWarning(text))
-C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pytest_benchmark\logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
+<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pytest_benchmark\logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
   warner(PytestBenchmarkWarning(text))
-C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pytest_benchmark\logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
+<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pytest_benchmark\logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
   warner(PytestBenchmarkWarning(text))
-C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pytest_benchmark\logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
+<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pytest_benchmark\logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
   warner(PytestBenchmarkWarning(text))
 bringing up nodes...
 bringing up nodes...
@@ -14,7 +14,7 @@ bringing up nodes...
 .....FFFFF.F..F.FF..FF.FFx                                               [100%]
 ================================== FAILURES ===================================
 ____________ test_e1_3_both_gauge_constants_are_pinned_under_a_map ____________
-[gw3] win32 -- Python 3.14.6 C:\Users\Tesla\AppData\Local\Programs\Python\Python314\python.exe
+[gw3] win32 -- Python 3.14.6 <home>\AppData\Local\Programs\Python\Python314\python.exe
 
     def test_e1_3_both_gauge_constants_are_pinned_under_a_map():
         """``_OOP_ROT_SIGN`` and ``_OOP_H_GAUGE`` are MAP-INDEPENDENT: at their
@@ -39,7 +39,7 @@ E        +  where 0.05393023998714555 = max((0.003660278251361504, 0.00951749888
 
 tests\unit\test_pmm2d_staggered_curved_e1.py:377: AssertionError
 _________ test_e1_3_oop_slab_under_a_sheared_map_is_the_berreman_slab _________
-[gw2] win32 -- Python 3.14.6 C:\Users\Tesla\AppData\Local\Programs\Python\Python314\python.exe
+[gw2] win32 -- Python 3.14.6 <home>\AppData\Local\Programs\Python\Python314\python.exe
 
     def test_e1_3_oop_slab_under_a_sheared_map_is_the_berreman_slab():
         """The sheared bilinear map (non-diagonal J) is EXACT for a uniform slab
@@ -57,7 +57,7 @@ E        +  where 0.05352091062894539 = max((0.003260367711927503, 0.00764056700
 
 tests\unit\test_pmm2d_staggered_curved_e1.py:356: AssertionError
 _______ test_e1_3_the_permeability_blocks_are_load_bearing_under_a_map ________
-[gw3] win32 -- Python 3.14.6 C:\Users\Tesla\AppData\Local\Programs\Python\Python314\python.exe
+[gw3] win32 -- Python 3.14.6 <home>\AppData\Local\Programs\Python\Python314\python.exe
 
 monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000186B01B76F0>
 
@@ -114,7 +114,7 @@ E           AttributeError: 'Granet2DTransverseE' object has no attribute '_chi_
 
 tests\unit\test_pmm2d_staggered_curved_e1.py:406: AttributeError
 ______________ test_e1_3_chi33_is_seen_only_off_normal_incidence ______________
-[gw1] win32 -- Python 3.14.6 C:\Users\Tesla\AppData\Local\Programs\Python\Python314\python.exe
+[gw1] win32 -- Python 3.14.6 <home>\AppData\Local\Programs\Python\Python314\python.exe
 
 monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001843E2AE520>
 
@@ -143,7 +143,7 @@ E        +  where 0.05386506707207669 = max((0.003276930279043855, 0.00783754188
 
 tests\unit\test_pmm2d_staggered_curved_e1.py:445: AssertionError
 _____ test_e1_3_oop_slab_under_a_stretch_converges_like_the_inplane_film ______
-[gw1] win32 -- Python 3.14.6 C:\Users\Tesla\AppData\Local\Programs\Python\Python314\python.exe
+[gw1] win32 -- Python 3.14.6 <home>\AppData\Local\Programs\Python\Python314\python.exe
 
     def test_e1_3_oop_slab_under_a_stretch_converges_like_the_inplane_film():
         """Under a separable sine stretch (a = 0.15 p, 2 x 2 cells; local stretch
@@ -165,7 +165,7 @@ E        +  where 0.6155012569962562 = max((0.09824229587407918, 0.2433979662892
 
 tests\unit\test_pmm2d_staggered_curved_e1.py:461: AssertionError
 ______ test_e1_3m_oop_eps_with_mu_matches_the_eps_mu_oracle[gyro-shear] _______
-[gw2] win32 -- Python 3.14.6 C:\Users\Tesla\AppData\Local\Programs\Python\Python314\python.exe
+[gw2] win32 -- Python 3.14.6 <home>\AppData\Local\Programs\Python\Python314\python.exe
 
 mu = 'gyro', cmap = 'shear'
 
@@ -195,7 +195,7 @@ E            +  where 0.6377399855555312 = max((0.021791201573701957, 0.17741991
 
 tests\unit\test_pmm2d_staggered_curved_e1.py:503: AssertionError
 _____________ test_e1_5_oop_pillar_lands_on_its_converged_answer ______________
-[gw2] win32 -- Python 3.14.6 C:\Users\Tesla\AppData\Local\Programs\Python\Python314\python.exe
+[gw2] win32 -- Python 3.14.6 <home>\AppData\Local\Programs\Python\Python314\python.exe
 
     def test_e1_5_oop_pillar_lands_on_its_converged_answer():
         """The OOP30 disk (director tilted 30 deg out of the plane), c5 M = 4
@@ -219,7 +219,7 @@ E        +          and   array([2.08468859e-02, 1.79045254e-04, 7.04459299e-04,
 
 tests\unit\test_pmm2d_staggered_curved_e1.py:578: AssertionError
 _____ test_ve1_the_permeability_side_of_B_stays_hpd_under_the_circle_map ______
-[gw2] win32 -- Python 3.14.6 C:\Users\Tesla\AppData\Local\Programs\Python\Python314\python.exe
+[gw2] win32 -- Python 3.14.6 <home>\AppData\Local\Programs\Python\Python314\python.exe
 
     def test_ve1_the_permeability_side_of_B_stays_hpd_under_the_circle_map():
         """``-R = C[chi_t]C`` with the Duffy-weighted vacuum ``chi_t = g / sg``
@@ -258,7 +258,7 @@ E        +  where True = <lumenairy.elements.pmm.twod_staggered.Granet2DTransver
 
 tests\unit\test_verify_pmm2d_curved_e1.py:199: AssertionError
 _ test_e1_7_slant_oop_curved_is_reciprocal_and_a_nonreciprocal_one_obeys_its_transpose _
-[gw0] win32 -- Python 3.14.6 C:\Users\Tesla\AppData\Local\Programs\Python\Python314\python.exe
+[gw0] win32 -- Python 3.14.6 <home>\AppData\Local\Programs\Python\Python314\python.exe
 
     def test_e1_7_slant_oop_curved_is_reciprocal_and_a_nonreciprocal_one_obeys_its_transpose():
         """The hardest case, all three at once: the OOP30 disk SLANTED (0.2, 0)
@@ -293,7 +293,7 @@ E        +          where <ufunc 'absolute'> = np.abs
 
 tests\unit\test_pmm2d_staggered_curved_e1.py:738: AssertionError
 _____________ test_e1_4_oop_film_under_the_circle_map_is_spectral _____________
-[gw3] win32 -- Python 3.14.6 C:\Users\Tesla\AppData\Local\Programs\Python\Python314\python.exe
+[gw3] win32 -- Python 3.14.6 <home>\AppData\Local\Programs\Python\Python314\python.exe
 
     def test_e1_4_oop_film_under_the_circle_map_is_spectral():
         """The four singular vertices of the circle map and the 4 q^2 generator
@@ -314,7 +314,7 @@ E        +  where 0.23201588677038607 = max((0.07944173648841257, 0.144778903669
 
 tests\unit\test_pmm2d_staggered_curved_e1.py:560: AssertionError
 ______ test_ve1_gauge_constants_are_map_independent_on_a_c2_broken_cell _______
-[gw2] win32 -- Python 3.14.6 C:\Users\Tesla\AppData\Local\Programs\Python\Python314\python.exe
+[gw2] win32 -- Python 3.14.6 <home>\AppData\Local\Programs\Python\Python314\python.exe
 
     def test_ve1_gauge_constants_are_map_independent_on_a_c2_broken_cell():
         """A staircase triangle of a general-director tensor (no 180-degree
@@ -341,7 +341,7 @@ E        +          where <ufunc 'absolute'> = np.abs
 
 tests\unit\test_verify_pmm2d_curved_e1.py:251: AssertionError
 ___________ test_e1_6_slanted_uniform_slab_under_a_map_is_the_slab ____________
-[gw3] win32 -- Python 3.14.6 C:\Users\Tesla\AppData\Local\Programs\Python\Python314\python.exe
+[gw3] win32 -- Python 3.14.6 <home>\AppData\Local\Programs\Python\Python314\python.exe
 
     def test_e1_6_slanted_uniform_slab_under_a_map_is_the_slab():
         """A SLANTED uniform slab is the slab (a shear of a homogeneous medium is
@@ -362,7 +362,7 @@ E        +  where 0.05011917683560319 = max((0.002866091921299059, 0.00834990835
 
 tests\unit\test_pmm2d_staggered_curved_e1.py:621: AssertionError
 ___________ test_e1_6_slanted_circle_lands_on_its_converged_answer ____________
-[gw1] win32 -- Python 3.14.6 C:\Users\Tesla\AppData\Local\Programs\Python\Python314\python.exe
+[gw1] win32 -- Python 3.14.6 <home>\AppData\Local\Programs\Python\Python314\python.exe
 
     def test_e1_6_slanted_circle_lands_on_its_converged_answer():
         """A slanted circular pillar (eps 4, r 0.36, public slant (0.2, 0)): the

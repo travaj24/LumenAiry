@@ -188,7 +188,7 @@ round4 part c: 1.78 s
   SOLVED v3:tapered_pillars_8       warn=0 49.749 s
   SOLVED v3:tapered_pillars_4       warn=0 30.12 s
 round4 part d: 364.85 s
-wrote C:\tmp\lum_mortar4\validation\probe_fix_mortar_round4\p1_axis_band_win.json
+wrote <scratch>\lum_mortar4\validation\probe_fix_mortar_round4\p1_axis_band_win.json
 leaves compared           : 801
 ANSWER HASH differences   : 0
 warning differences       : 23

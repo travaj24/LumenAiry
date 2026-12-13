@@ -55,7 +55,7 @@
  "grey_minus_hard_grids": 1.0000358521938324,
  "grey_peak_independent_of_n_sub": true,
  "known_1grid_peak_bytes": 33554592,
- "lumenairy_file": "C:\\tmp\\lum_vc1b\\lumenairy\\__init__.py",
+ "lumenairy_file": "<scratch>\\lum_vc1b\\lumenairy\\__init__.py",
  "numpy": "2.4.4",
  "numpy_allocations_are_traced": true,
  "one_float64_grid_bytes": 33554432.0,

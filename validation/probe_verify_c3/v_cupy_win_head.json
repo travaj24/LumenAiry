@@ -1,7 +1,7 @@
 {
  "bar_ulps_of_one": 8.0,
  "build": "WIN-py3.14-np2.4.4",
- "carrier_file": "C:\\tmp\\vc3_head\\lumenairy\\propagators\\carrier.py",
+ "carrier_file": "<scratch>\\vc3_head\\lumenairy\\propagators\\carrier.py",
  "device_helpers": [
   {
    "R": -0.031,
@@ -355,6 +355,6 @@
    "reached_device_transform": false
   }
  ],
- "tree": "C:\\tmp\\vc3_head",
+ "tree": "<scratch>\\vc3_head",
  "worst_ulps_of_one_excl_c64": 0.7071067811865476
 }

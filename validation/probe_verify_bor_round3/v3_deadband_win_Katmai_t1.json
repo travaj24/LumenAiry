@@ -2,7 +2,7 @@
  "arm": {
   "build": "win",
   "loaded_kernel": "Katmai",
-  "lumenairy_file": "C:\\tmp\\lum_vbor3\\lumenairy\\__init__.py",
+  "lumenairy_file": "<scratch>\\lum_vbor3\\lumenairy\\__init__.py",
   "lumenairy_version": "5.44.0",
   "machine": "AMD64",
   "mkl": "1",

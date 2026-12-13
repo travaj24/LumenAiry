@@ -27,12 +27,12 @@ import os
 import sys
 import traceback
 
-TREE = r"C:\tmp\lum_borscope"
+TREE = r"<scratch>\lum_borscope"
 # The worktree MUST win over any installed lumenairy (there is one on D:).
 if TREE not in sys.path:
     sys.path.insert(0, TREE)
-if os.path.isdir("/mnt/c/tmp/lum_borscope") and "/mnt/c/tmp/lum_borscope" not in sys.path:
-    sys.path.insert(0, "/mnt/c/tmp/lum_borscope")
+if os.path.isdir("<scratch>/lum_borscope") and "<scratch>/lum_borscope" not in sys.path:
+    sys.path.insert(0, "<scratch>/lum_borscope")
 
 import numpy as np  # noqa: E402
 
@@ -62,8 +62,8 @@ def build_tag():
 
 def outdir():
     # the probe directory is THIS file's own directory -- the same physical
-    # folder from Windows (C:\tmp\lum_borscope) and from WSL
-    # (/mnt/c/tmp/lum_borscope), which a hardcoded Windows path is not.
+    # folder from Windows (<scratch>\lum_borscope) and from WSL
+    # (<scratch>/lum_borscope), which a hardcoded Windows path is not.
     return os.path.dirname(os.path.abspath(__file__))
 
 

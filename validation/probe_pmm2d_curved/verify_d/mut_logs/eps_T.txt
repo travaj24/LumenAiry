@@ -1,10 +1,10 @@
-C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pytest_benchmark\logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
+<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pytest_benchmark\logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
   warner(PytestBenchmarkWarning(text))
-C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pytest_benchmark\logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
+<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pytest_benchmark\logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
   warner(PytestBenchmarkWarning(text))
-C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pytest_benchmark\logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
+<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pytest_benchmark\logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
   warner(PytestBenchmarkWarning(text))
-C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pytest_benchmark\logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
+<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pytest_benchmark\logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
   warner(PytestBenchmarkWarning(text))
 bringing up nodes...
 bringing up nodes...
@@ -12,7 +12,7 @@ bringing up nodes...
 ...FFFF...F...............                                               [100%]
 ================================== FAILURES ===================================
 _________ test_d5_li2003_under_the_identity_map_is_the_unmapped_solve _________
-[gw1] win32 -- Python 3.14.6 C:\Users\Tesla\AppData\Local\Programs\Python\Python314\python.exe
+[gw1] win32 -- Python 3.14.6 <home>\AppData\Local\Programs\Python\Python314\python.exe
 
     def test_d5_li2003_under_the_identity_map_is_the_unmapped_solve():
         """Li's gyrotropic crossed grating (J. Opt. A 5:345 2003, Example 1 --
@@ -36,7 +36,7 @@ E       assert np.float64(0.8925553023221948) <= 1e-11
 
 tests\unit\test_pmm2d_staggered_curved_d.py:560: AssertionError
 __________ test_d5_li2003_under_a_stretch_keeps_the_gyrotropic_sign ___________
-[gw1] win32 -- Python 3.14.6 C:\Users\Tesla\AppData\Local\Programs\Python\Python314\python.exe
+[gw1] win32 -- Python 3.14.6 <home>\AppData\Local\Programs\Python\Python314\python.exe
 
     def test_d5_li2003_under_a_stretch_keeps_the_gyrotropic_sign():
         """The same grating under a sine stretch of both axes (a = 0.05 p_x,
@@ -60,7 +60,7 @@ E       assert (np.float64(0.01317898000778168) <= 0.0005)
 
 tests\unit\test_pmm2d_staggered_curved_d.py:579: AssertionError
 _______ test_d2_tensor_films_under_a_stretch_and_a_shear_match_berreman _______
-[gw0] win32 -- Python 3.14.6 C:\Users\Tesla\AppData\Local\Programs\Python\Python314\python.exe
+[gw0] win32 -- Python 3.14.6 <home>\AppData\Local\Programs\Python\Python314\python.exe
 
     def test_d2_tensor_films_under_a_stretch_and_a_shear_match_berreman():
         """A uniform LC (rotated in-plane uniaxial) and a GYROTROPIC film under
@@ -87,7 +87,7 @@ E            +  where 0.14955283270764588 = max(1.4374204049261152e-09, 0.149552
 
 tests\unit\test_pmm2d_staggered_curved_d.py:370: AssertionError
 ___________ test_d3_tensor_films_under_the_circle_map_are_spectral ____________
-[gw2] win32 -- Python 3.14.6 C:\Users\Tesla\AppData\Local\Programs\Python\Python314\python.exe
+[gw2] win32 -- Python 3.14.6 <home>\AppData\Local\Programs\Python\Python314\python.exe
 
     def test_d3_tensor_films_under_the_circle_map_are_spectral():
         """The LC and gyrotropic films under the 3 x 3 CIRCLE map (four singular
@@ -109,7 +109,7 @@ E            +  where 0.1495528326245111 = max(4.413913679002235e-11, 0.14955283
 
 tests\unit\test_pmm2d_staggered_curved_d.py:416: AssertionError
 _________ test_d2_gyrotropic_jones_sees_the_transpose_and_rt_does_not _________
-[gw0] win32 -- Python 3.14.6 C:\Users\Tesla\AppData\Local\Programs\Python\Python314\python.exe
+[gw0] win32 -- Python 3.14.6 <home>\AppData\Local\Programs\Python\Python314\python.exe
 
     def test_d2_gyrotropic_jones_sees_the_transpose_and_rt_does_not():
         """THE transpose-convention gate, both halves asserted.  For a uniform

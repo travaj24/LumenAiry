@@ -1,4 +1,4 @@
-# ABLATION: which construction inside `apply_real_lens_traced` loses design 121's last group?
+# ABLATION: which construction inside `apply_real_lens_traced` loses design willow's last group?
 
 **2026-07-30.  Differential experiments only -- no library change is proposed
 here, and none was left behind (`git diff --stat lumenairy/` is clean).**
@@ -10,13 +10,13 @@ element pass, `Lens S25-S27`) and leaves three constructions untested: the
 Newton initial guess / bracket at large decentre, the entrance-pullback DOMAIN,
 and `preserve_input_phase='remap'`'s resampling.  This document ablates them.
 
-New scripts, all in `validation/repro_traced_carrier_121/` and all named
+New scripts, all in `validation/repro_traced_carrier_willow/` and all named
 `ablate_*`:
 
 ```
 ablate_recon.py             pre-flight: is a per-surface 'decenter' an EXACT rigid translation?
-ablate_last_group_121.py    the ablation driver (monkeypatches the element for the LAST group only)
-ablate_gapleg_121.py        splits a group's step into [gap leg | element pass]   -- INVALIDATED, see S6
+ablate_last_group_willow.py    the ablation driver (monkeypatches the element for the LAST group only)
+ablate_gapleg_willow.py        splits a group's step into [gap leg | element pass]   -- INVALIDATED, see S6
 ablate_exitna_transpose.py  standalone: the measured-exit-NA mask transpose (S7)
 ```
 
@@ -25,7 +25,7 @@ ablate_exitna_transpose.py  standalone: the measured-exit-NA mask transpose (S7)
 ## 0. Headline
 
 **Re-centring the element's numerical frame onto the chief ray recovers
-0.0 of the 24 EE3 points.**  Measured on the REAL design-121 last group with
+0.0 of the 24 EE3 points.**  Measured on the REAL design-willow last group with
 EXACT physics (a rigid translation of beam AND group, so nothing is
 approximated), at the order the scope doc uses:
 
@@ -62,7 +62,7 @@ Two incidental findings that are not the 24 points but are real:
 
 * **`apply_real_lens_traced`'s measured exit NA reads its amplitude mask
   TRANSPOSED** (S7).  Proven on a biconic where x and y NA differ by 2x: the
-  two reported values are swapped.  Design 121's last group therefore reports
+  two reported values are swapped.  Design willow's last group therefore reports
   `NA_exit=0.3633` where the transpose-immune reading of the same beam is
   0.2912 -- and `_exit_na_out` gates the chain's exact-final-leg routing.
 * **Mid-leg hand-off is not a valid measurement instrument** (S6).  My own
@@ -76,7 +76,7 @@ Two incidental findings that are not the 24 points but are real:
 
 ## 1. Method, and why the differences are trustworthy
 
-**Scoring.**  `hybrid_localize_121.main()` at `NMIN=NMAX=6`, unchanged, so every
+**Scoring.**  `hybrid_localize_willow.main()` at `NMIN=NMAX=6`, unchanged, so every
 EE3 below is on the scope doc's own convention and directly comparable with its
 knockout table (`NOUT=61 DXO=0.4 NL=121 RN=1024 RS=4`, whose shipped baseline is
 66.24 at order (-4,-2)).  EE3 = encircled energy inside a 3 um RADIUS about the
@@ -324,7 +324,7 @@ the next experiment** (S9).
 I attempted to split the group-5 step into its two halves -- the 3.3233 mm
 free-space coarse leg to the front vertex, and the element pass -- since the
 scope doc's bisection is by GROUP and a group's step contains both.
-`ablate_gapleg_121.py` runs the chain over groups 0..4 plus a FRACTION `f` of
+`ablate_gapleg_willow.py` runs the chain over groups 0..4 plus a FRACTION `f` of
 the leg, and lets the exact-ray oracle finish.
 
 The reading looked like a major finding:
@@ -395,7 +395,7 @@ The reported values match the OTHER beam's truth to 0.6 % / 2.0 % (the residual
 is my probe disc sampling the launch lattice slightly differently), and miss
 their own by 2x.
 
-**Why it matters here.**  Design 121's last group reports `NA_exit = 0.3633` at
+**Why it matters here.**  Design willow's last group reports `NA_exit = 0.3633` at
 order (-4,-2) -- a number the scope doc quotes as a headline characteristic of
 the failing group ("uniquely at high exit NA").  Rigidly translating the SAME
 beam onto the grid centre, where the transpose is harmless, the same element
@@ -465,7 +465,7 @@ decentre to remove.
    (`k L NA_in^2 w` = 0.08 / 0.71 / 2.7 waves at groups 3 / 4 / 5, against
    measured losses of 0.11 / 0.54 / 24 EE3 points).
 5. **The on-axis 2.34-point floor.**  Untouched here, as in the scope doc.
-6. **Whether the exit-NA transpose has any effect on the shipped 121
+6. **Whether the exit-NA transpose has any effect on the shipped willow
    acceptance** beyond the mis-reported diagnostic -- i.e. whether it has ever
    flipped an `on_tilt_exact_grid` routing decision.  Not tested.
 
@@ -473,8 +473,8 @@ decentre to remove.
 
 ## 10. Reproduction
 
-All commands from `validation/repro_traced_carrier_121/`.  Each
-`ablate_last_group_121.py` run is ~25 s after the chain-A cache is warm
+All commands from `validation/repro_traced_carrier_willow/`.  Each
+`ablate_last_group_willow.py` run is ~25 s after the chain-A cache is warm
 (`_chainA_1024_2000nm_rs4.npz`, written on first use).
 
 ```bash
@@ -482,33 +482,33 @@ All commands from `validation/repro_traced_carrier_121/`.  Each
 python ablate_recon.py
 
 # 1. Baseline (must reproduce the scope doc's 66.24) and the null intervention.
-ORD="-4,-2" MODE=base            python ablate_last_group_121.py
-ORD="-4,-2" MODE="recentre:0"    python ablate_last_group_121.py
+ORD="-4,-2" MODE=base            python ablate_last_group_willow.py
+ORD="-4,-2" MODE="recentre:0"    python ablate_last_group_willow.py
 
 # 2. THE HEADLINE: re-centre the element's numerical frame (experiment 3).
 for f in 0 0.25 0.5 0.75 1.0 2.0 -0.5 -1.0; do \
-  ORD="-4,-2" MODE="recentre:$f" python ablate_last_group_121.py; done
-ORD="-4,0"  MODE=recentre python ablate_last_group_121.py
+  ORD="-4,-2" MODE="recentre:$f" python ablate_last_group_willow.py; done
+ORD="-4,0"  MODE=recentre python ablate_last_group_willow.py
 
 # 3. preserve_input_phase / remap_sampling (experiment 1).
 for t in "remap_sampling=lattice" "preserve_input_phase=False" \
          "preserve_input_phase=True" \
          "preserve_input_phase=True;amplitude_model=screen" \
          "preserve_input_phase=False;amplitude_model=screen"; do \
-  ORD="-4,-2" MODE=base TKW="$t" python ablate_last_group_121.py; done
+  ORD="-4,-2" MODE=base TKW="$t" python ablate_last_group_willow.py; done
 
 # 4. Fit-branch controls.
-ORD="-4,-2" MODE=recentre TKW=newton_poly_order=10 python ablate_last_group_121.py
-ORD="-4,-2" MODE=hardmask                          python ablate_last_group_121.py
-ORD="-4,-2" MODE=base TKW=decentred_fit_poly_order=6 python ablate_last_group_121.py
+ORD="-4,-2" MODE=recentre TKW=newton_poly_order=10 python ablate_last_group_willow.py
+ORD="-4,-2" MODE=hardmask                          python ablate_last_group_willow.py
+ORD="-4,-2" MODE=base TKW=decentred_fit_poly_order=6 python ablate_last_group_willow.py
 
 # 5. The exit-NA mask transpose (no library edit needed).
 python ablate_exitna_transpose.py
 
 # 6. The INVALID gap-leg split, and the control that invalidates it.
-ORD="-4,-2"        WHICH="n5,gap:0.0,gap:0.1,gap:0.3,gap:0.6,gap:1.0,n6" python ablate_gapleg_121.py
-ORD="-4,-2" GRP=4  WHICH="n5,gap:0.5,gap:1.0,n6"                          python ablate_gapleg_121.py   # control
-ORD="0,0"          WHICH="n5,gap:1.0,n6"                                  python ablate_gapleg_121.py   # control
+ORD="-4,-2"        WHICH="n5,gap:0.0,gap:0.1,gap:0.3,gap:0.6,gap:1.0,n6" python ablate_gapleg_willow.py
+ORD="-4,-2" GRP=4  WHICH="n5,gap:0.5,gap:1.0,n6"                          python ablate_gapleg_willow.py   # control
+ORD="0,0"          WHICH="n5,gap:1.0,n6"                                  python ablate_gapleg_willow.py   # control
 ```
 
 ### 10.1 The TEMPORARY library edits (reverted -- reproduce by re-applying)
@@ -528,7 +528,7 @@ is empty.  To reproduce:
    Newton loop print the counts of `active`, of
    `xe^2 + ye^2 <= (0.99*launch_radius)^2`, and of their intersection.
    Then: `LT_ABLATE_SEED=truth LT_ABLATE_TOLF=0.01 LT_ABLATE_DIAG=1 \
-   TKW=newton_max_iters=200 ORD="-4,-2" MODE=base python ablate_last_group_121.py`
+   TKW=newton_max_iters=200 ORD="-4,-2" MODE=base python ablate_last_group_willow.py`
 2. **Exact tilted-sphere eikonal** -- in `_tilted_carrier_parts` (~line 1586),
    before the shipped `rho = ...` lines, add the `LT_ABLATE_EIK=exact` branch
 
@@ -539,4 +539,4 @@ is empty.  To reproduce:
    return sgn*(Wr - D_), sgn*uu/Wr, sgn*vv/Wr
    ```
 
-   Then: `LT_ABLATE_EIK=exact ORD="-4,-2" MODE=base python ablate_last_group_121.py`
+   Then: `LT_ABLATE_EIK=exact ORD="-4,-2" MODE=base python ablate_last_group_willow.py`

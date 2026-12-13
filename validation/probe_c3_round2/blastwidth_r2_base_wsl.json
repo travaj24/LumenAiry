@@ -1,6 +1,6 @@
 {
- "tree": "/mnt/c/tmp/c3b_base",
- "lumenairy": "/mnt/c/tmp/c3b_base/lumenairy/__init__.py",
+ "tree": "<scratch>/c3b_base",
+ "lumenairy": "<scratch>/c3b_base/lumenairy/__init__.py",
  "python": "3.12.3",
  "numpy": "2.4.6",
  "default_transport": "sziklas",

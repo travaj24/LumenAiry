@@ -3,13 +3,13 @@
 Date: 2026-10-03.  Status: BUILT + gated, not pushed (section 1 was
 recorded before the rest was built, as the brief requires).
 Builder: Claude Opus 5.5 (model ID `claude-opus-5-5`).
-Mount: worktree `C:/tmp/lum_curved_e3`, branch `feat/pmm2d-curved-e3-jax`,
-built on `eae470d9` (Phase D); Windows 11 (tesla-ryzen), CPython 3.14.6,
+Mount: worktree `<scratch>/lum_curved_e3`, branch `feat/pmm2d-curved-e3-jax`,
+built on `eae470d9` (Phase D); Windows 11 (box-a), CPython 3.14.6,
 numpy 2.4.4, scipy 1.17.1, jax / jaxlib 0.11.0, `jax_enable_x64` on in every
 probe, `OMP_NUM_THREADS = OPENBLAS_NUM_THREADS = MKL_NUM_THREADS = 1` on the
 command line, `lumenairy.__file__` asserted under the worktree in every
 probe (`build_e3/_e3common.py`).  PRE tree for byte identity: `git archive
-eae470d9` extracted to `C:/tmp/curved_pre_e3/`.  The box was shared with
+eae470d9` extracted to `<scratch>/curved_pre_e3/`.  The box was shared with
 four sibling builds (24-30 single-threaded Python processes on 24 logical
 cores); every WALL TIME below is an upper bound, no accuracy number depends
 on the load.
@@ -587,18 +587,18 @@ accept JAX values.
 ## 8. Reproduction
 
 ```
-cd /c/tmp/lum_curved_e3/validation/probe_pmm2d_curved/build_e3
-export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONPATH=C:/tmp/lum_curved_e3
-# E3-1 (PRE tree = git archive eae470d9 in C:/tmp/curved_pre_e3)
-(cd /c/tmp/curved_pre_e3 && PYTHONPATH=C:/tmp/curved_pre_e3 python C:/tmp/lum_curved_e3/validation/probe_pmm2d_curved/build_e3/e1_bytes.py C:/tmp/curved_pre_e3 pre)
-python e1_bytes.py C:/tmp/lum_curved_e3 post ; python e1_compare.py
+cd <scratch>/lum_curved_e3/validation/probe_pmm2d_curved/build_e3
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONPATH=<scratch>/lum_curved_e3
+# E3-1 (PRE tree = git archive eae470d9 in <scratch>/curved_pre_e3)
+(cd <scratch>/curved_pre_e3 && PYTHONPATH=<scratch>/curved_pre_e3 python <scratch>/lum_curved_e3/validation/probe_pmm2d_curved/build_e3/e1_bytes.py <scratch>/curved_pre_e3 pre)
+python e1_bytes.py <scratch>/lum_curved_e3 post ; python e1_compare.py
 python f1_feasibility.py rect|circle M          # M = 4, 5, 6
 ./runjobs.sh jobs_win.txt 4                     # f2 .. f7, f9 (jobs_win*.txt)
 python f3b_fine_ladder.py 4 ; python f4b_verifier_cases.py 3
 python f8_frozen_vs_moving.py ; python f10_compile_size.py 4 jit
 ./runjobs_wsl.sh jobs_wsl.txt 3                 # second build -> wsl/
 python f3_summary.py ; python e3_unit_readings.py
-cd /c/tmp/lum_curved_e3 && python -m pytest tests/unit/test_pmm2d_staggered_curved_e3.py --capture=sys -p no:randomly
+cd <scratch>/lum_curved_e3 && python -m pytest tests/unit/test_pmm2d_staggered_curved_e3.py --capture=sys -p no:randomly
 ```
 
 Test tails:
@@ -615,7 +615,7 @@ Test tails:
   `stack2d_pure` (its AST changed; re-recorded with the reason, `--check`:
   "every history document matches its module").
 * WSL Ubuntu (CPython 3.12.3, numpy 2.4.6, scipy 1.17.1, jax 0.10.2, BLAS
-  pinned, `lumenairy` from `/mnt/c/tmp/lum_curved_e3`): the E3 file plus
+  pinned, `lumenairy` from `<scratch>/lum_curved_e3`): the E3 file plus
   `test_v5_20_2_pmm_jones_2d_jax.py`, `test_v5_14_2_jax_stacks.py`,
   `test_backend_disable_jax.py`, `test_audit_w3_pmm_jax_guards.py` and
   Phase D's file: `93 passed in 242.92s` (`wsl/_tests_final_wsl.log`).
@@ -639,7 +639,7 @@ Builder: Claude Opus 5.5 (model ID `claude-opus-5-5`).  Object: the
 verifier's report `docs/audits/VERIFY_PMM2D_CURVED_E3_2026_10_03.md`
 (branch `verify/pmm2d-curved-e3`, tip `51aa1fdf`), whose recommendation was
 "do not ship as is" because of one P1 (V-E3-1).  Worktree
-`C:/tmp/lum_curved_e3b`, branch `feat/pmm2d-curved-e3-round2` from
+`<scratch>/lum_curved_e3b`, branch `feat/pmm2d-curved-e3-round2` from
 `51aa1fdf`.  PRE trees: `git archive eae470d9` (NumPy bytes) and
 `git archive d4e92eb5` (the E3 build, forward bytes of the twin).  Builds:
 Windows 11 (CPython 3.14.6, numpy 2.4.4, jax 0.11.0) and WSL Ubuntu
@@ -1055,8 +1055,8 @@ entry names itself), and the documentation commit carrying this section.
 ### 9.14 Reproduction
 
 ```
-cd /c/tmp/lum_curved_e3b/validation/probe_pmm2d_curved/build_e3r2
-export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONPATH=C:/tmp/lum_curved_e3b
+cd <scratch>/lum_curved_e3b/validation/probe_pmm2d_curved/build_e3r2
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONPATH=<scratch>/lum_curved_e3b
 python r1_spectrum.py M ; python r1b_herm.py M ; python r1c_branch.py M ; python r1d_clusters.py M SPLIT
 R2_NAME=_final ./runjobs.sh jobs_win_final.txt 6        # r2_dev, r5_gauge, r6_offsym, r3, r9
 python r2_dev.py M CASE GAP SPLIT [GAP SPLIT ...]        # the scans: R2_ORDER=2|4, R2_NAME=_scan*

@@ -1,6 +1,6 @@
 {
- "root": "C:\\tmp\\lum_aniso_pre",
- "lumenairy": "C:\\tmp\\lum_aniso_pre\\lumenairy\\__init__.py",
+ "root": "<scratch>\\lum_aniso_pre",
+ "lumenairy": "<scratch>\\lum_aniso_pre\\lumenairy\\__init__.py",
  "version": "5.42.1",
  "has_tensor_entry": true,
  "python": "3.14.6",

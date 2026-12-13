@@ -12,9 +12,9 @@
   "loaded_kernel": "Katmai",
   "blas_threads": 4,
   "env_threads": "4",
-  "tree": "/mnt/c/tmp/lum_vbor"
+  "tree": "<scratch>/lum_vbor"
  },
- "lumenairy_file": "/mnt/c/tmp/lum_vbor/lumenairy/__init__.py",
+ "lumenairy_file": "<scratch>/lum_vbor/lumenairy/__init__.py",
  "layer_modes": [
   {
    "name": "theirs_gate_im0",

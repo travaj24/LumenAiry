@@ -139,7 +139,7 @@ class TestAuditFixesV4_11_2_io_EvenAsphParm:
         PARM 1; v4.11.2 correctly stopped dropping it but assigned the wrong
         power via ``power = 2 + 2*parm_num`` (PARM1->4, PARM2->6, ...) and this
         test was written to that off-by-one.  v5.16.1 corrects the loader to
-        ``power = 2*parm_num``, verified against the poc1-19 design: its S9/S38
+        ``power = 2*parm_num``, verified against the proto-19 design: its S9/S38
         EVENASPH surfaces list ``PARM 1 0.0`` (the conventionally-zero r^2 term)
         with the real departure in PARM 2+, and only the 2*parm_num mapping
         reproduces their physical sub-micron aspheric sag (the +2 offset

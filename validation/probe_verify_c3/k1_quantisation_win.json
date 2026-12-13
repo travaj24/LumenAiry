@@ -1,5 +1,5 @@
 {
- "lumenairy": "C:\\tmp\\lum_vc3\\validation\\probe_verify_c3\\..\\..\\lumenairy\\__init__.py",
+ "lumenairy": "<scratch>\\lum_vc3\\validation\\probe_verify_c3\\..\\..\\lumenairy\\__init__.py",
  "python": "3.14.6",
  "numpy": "2.4.4",
  "angle_term_is_quantised": {
@@ -311,7 +311,7 @@
    }
   ]
  },
- "design121_margin_arithmetic": {
+ "design_willow_margin_arithmetic": {
   "reported_k1_N1024": 0.9995812250283026,
   "margin_below_1": 0.00041877497169739986,
   "angle_quantisation_step_at_N1024": 0.001953125,

@@ -1,5 +1,5 @@
 
-FU: injected pre-fix behaviour ['joins'] into C:\tmp\lum_pool2\lumenairy\elements\_lens_traced.py; threads=1
+FU: injected pre-fix behaviour ['joins'] into <scratch>\lum_pool2\lumenairy\elements\_lens_traced.py; threads=1
 FFF..........FF..                                                        [100%]
 ================================== FAILURES ===================================
 ______ test_a_broken_pool_reaches_the_serial_fallback_without_joining_it ______
@@ -62,54 +62,54 @@ seconds = 45.0, what = 'the traced call on a broken, wedged pool'
                 f'seconds on a healthy tree).  Thread dump:\n{_thread_dump()}')
 E           Failed: the traced call on a broken, wedged pool did not return within 45 s -- this is the wedge P1 4.1b is about, not slowness (the same call returns in seconds on a healthy tree).  Thread dump:
 E           Thread 0x000101f4 [deadline-the traced call on a broken, wedged pool] (most recent call first):
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 369 in wait
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 670 in wait
-E             File "C:\tmp\lum_pool2\tests\unit\test_fix_newton_pool_broken_fallback.py", line 217 in shutdown
-E             File "C:\tmp\lum_pool2\validation\probe_verify_b13\vp7_wedge_plugin.py", line 30 in _abandon_pool
-E             File "C:\tmp\lum_pool2\lumenairy\elements\_lens_traced.py", line 1638 in close_worker_pool
-E             File "C:\tmp\lum_pool2\lumenairy\elements\_lens_traced.py", line 12894 in _invert_newton_parallel
-E             File "C:\tmp\lum_pool2\lumenairy\elements\_lens_traced.py", line 13421 in apply_real_lens_traced
-E             File "C:\tmp\lum_pool2\tests\unit\test_fix_newton_pool_broken_fallback.py", line 101 in _traced
-E             File "C:\tmp\lum_pool2\tests\unit\test_fix_newton_pool_broken_fallback.py", line 250 in <lambda>
-E             File "C:\tmp\lum_pool2\tests\unit\test_fix_newton_pool_broken_fallback.py", line 166 in _target
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1024 in run
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1082 in _bootstrap_inner
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1044 in _bootstrap
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 369 in wait
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 670 in wait
+E             File "<scratch>\lum_pool2\tests\unit\test_fix_newton_pool_broken_fallback.py", line 217 in shutdown
+E             File "<scratch>\lum_pool2\validation\probe_verify_b13\vp7_wedge_plugin.py", line 30 in _abandon_pool
+E             File "<scratch>\lum_pool2\lumenairy\elements\_lens_traced.py", line 1638 in close_worker_pool
+E             File "<scratch>\lum_pool2\lumenairy\elements\_lens_traced.py", line 12894 in _invert_newton_parallel
+E             File "<scratch>\lum_pool2\lumenairy\elements\_lens_traced.py", line 13421 in apply_real_lens_traced
+E             File "<scratch>\lum_pool2\tests\unit\test_fix_newton_pool_broken_fallback.py", line 101 in _traced
+E             File "<scratch>\lum_pool2\tests\unit\test_fix_newton_pool_broken_fallback.py", line 250 in <lambda>
+E             File "<scratch>\lum_pool2\tests\unit\test_fix_newton_pool_broken_fallback.py", line 166 in _target
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1024 in run
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1082 in _bootstrap_inner
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1044 in _bootstrap
 E           
 E           Current thread 0x0000e9bc (most recent call first):
-E             File "C:\tmp\lum_pool2\tests\unit\test_fix_newton_pool_broken_fallback.py", line 150 in _thread_dump
-E             File "C:\tmp\lum_pool2\tests\unit\test_fix_newton_pool_broken_fallback.py", line 178 in _with_deadline
-E             File "C:\tmp\lum_pool2\tests\unit\test_fix_newton_pool_broken_fallback.py", line 250 in test_a_broken_pool_reaches_the_serial_fallback_without_joining_it
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\python.py", line 166 in pytest_pyfunc_call
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_callers.py", line 121 in _multicall
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_manager.py", line 120 in _hookexec
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_hooks.py", line 512 in __call__
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\python.py", line 1720 in runtest
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\runner.py", line 179 in pytest_runtest_call
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_callers.py", line 121 in _multicall
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_manager.py", line 120 in _hookexec
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_hooks.py", line 512 in __call__
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\runner.py", line 245 in <lambda>
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\runner.py", line 353 in from_call
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\runner.py", line 244 in call_and_report
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\runner.py", line 137 in runtestprotocol
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\runner.py", line 118 in pytest_runtest_protocol
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_callers.py", line 121 in _multicall
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_manager.py", line 120 in _hookexec
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_hooks.py", line 512 in __call__
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\main.py", line 396 in pytest_runtestloop
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_callers.py", line 121 in _multicall
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_manager.py", line 120 in _hookexec
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_hooks.py", line 512 in __call__
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\main.py", line 372 in _main
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\main.py", line 318 in wrap_session
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\main.py", line 365 in pytest_cmdline_main
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_callers.py", line 121 in _multicall
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_manager.py", line 120 in _hookexec
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_hooks.py", line 512 in __call__
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\config\__init__.py", line 199 in main
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\config\__init__.py", line 223 in console_main
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pytest\__main__.py", line 9 in <module>
+E             File "<scratch>\lum_pool2\tests\unit\test_fix_newton_pool_broken_fallback.py", line 150 in _thread_dump
+E             File "<scratch>\lum_pool2\tests\unit\test_fix_newton_pool_broken_fallback.py", line 178 in _with_deadline
+E             File "<scratch>\lum_pool2\tests\unit\test_fix_newton_pool_broken_fallback.py", line 250 in test_a_broken_pool_reaches_the_serial_fallback_without_joining_it
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\python.py", line 166 in pytest_pyfunc_call
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_callers.py", line 121 in _multicall
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_manager.py", line 120 in _hookexec
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_hooks.py", line 512 in __call__
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\python.py", line 1720 in runtest
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\runner.py", line 179 in pytest_runtest_call
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_callers.py", line 121 in _multicall
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_manager.py", line 120 in _hookexec
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_hooks.py", line 512 in __call__
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\runner.py", line 245 in <lambda>
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\runner.py", line 353 in from_call
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\runner.py", line 244 in call_and_report
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\runner.py", line 137 in runtestprotocol
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\runner.py", line 118 in pytest_runtest_protocol
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_callers.py", line 121 in _multicall
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_manager.py", line 120 in _hookexec
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_hooks.py", line 512 in __call__
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\main.py", line 396 in pytest_runtestloop
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_callers.py", line 121 in _multicall
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_manager.py", line 120 in _hookexec
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_hooks.py", line 512 in __call__
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\main.py", line 372 in _main
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\main.py", line 318 in wrap_session
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\main.py", line 365 in pytest_cmdline_main
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_callers.py", line 121 in _multicall
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_manager.py", line 120 in _hookexec
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_hooks.py", line 512 in __call__
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\config\__init__.py", line 199 in main
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\config\__init__.py", line 223 in console_main
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pytest\__main__.py", line 9 in <module>
 E             File "<frozen runpy>", line 88 in _run_code
 E             File "<frozen runpy>", line 203 in _run_module_as_main
 
@@ -163,50 +163,50 @@ what = 'close_worker_pool on a broken pool'
                 f'seconds on a healthy tree).  Thread dump:\n{_thread_dump()}')
 E           Failed: close_worker_pool on a broken pool did not return within 30 s -- this is the wedge P1 4.1b is about, not slowness (the same call returns in seconds on a healthy tree).  Thread dump:
 E           Thread 0x00010d80 [deadline-close_worker_pool on a broken pool] (most recent call first):
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 369 in wait
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 670 in wait
-E             File "C:\tmp\lum_pool2\tests\unit\test_fix_newton_pool_broken_fallback.py", line 217 in shutdown
-E             File "C:\tmp\lum_pool2\validation\probe_verify_b13\vp7_wedge_plugin.py", line 30 in _abandon_pool
-E             File "C:\tmp\lum_pool2\lumenairy\elements\_lens_traced.py", line 1638 in close_worker_pool
-E             File "C:\tmp\lum_pool2\tests\unit\test_fix_newton_pool_broken_fallback.py", line 166 in _target
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1024 in run
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1082 in _bootstrap_inner
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1044 in _bootstrap
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 369 in wait
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 670 in wait
+E             File "<scratch>\lum_pool2\tests\unit\test_fix_newton_pool_broken_fallback.py", line 217 in shutdown
+E             File "<scratch>\lum_pool2\validation\probe_verify_b13\vp7_wedge_plugin.py", line 30 in _abandon_pool
+E             File "<scratch>\lum_pool2\lumenairy\elements\_lens_traced.py", line 1638 in close_worker_pool
+E             File "<scratch>\lum_pool2\tests\unit\test_fix_newton_pool_broken_fallback.py", line 166 in _target
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1024 in run
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1082 in _bootstrap_inner
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1044 in _bootstrap
 E           
 E           Current thread 0x0000e9bc (most recent call first):
-E             File "C:\tmp\lum_pool2\tests\unit\test_fix_newton_pool_broken_fallback.py", line 150 in _thread_dump
-E             File "C:\tmp\lum_pool2\tests\unit\test_fix_newton_pool_broken_fallback.py", line 178 in _with_deadline
-E             File "C:\tmp\lum_pool2\tests\unit\test_fix_newton_pool_broken_fallback.py", line 277 in test_close_worker_pool_never_joins_a_broken_pool
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\python.py", line 166 in pytest_pyfunc_call
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_callers.py", line 121 in _multicall
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_manager.py", line 120 in _hookexec
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_hooks.py", line 512 in __call__
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\python.py", line 1720 in runtest
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\runner.py", line 179 in pytest_runtest_call
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_callers.py", line 121 in _multicall
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_manager.py", line 120 in _hookexec
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_hooks.py", line 512 in __call__
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\runner.py", line 245 in <lambda>
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\runner.py", line 353 in from_call
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\runner.py", line 244 in call_and_report
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\runner.py", line 137 in runtestprotocol
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\runner.py", line 118 in pytest_runtest_protocol
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_callers.py", line 121 in _multicall
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_manager.py", line 120 in _hookexec
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_hooks.py", line 512 in __call__
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\main.py", line 396 in pytest_runtestloop
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_callers.py", line 121 in _multicall
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_manager.py", line 120 in _hookexec
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_hooks.py", line 512 in __call__
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\main.py", line 372 in _main
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\main.py", line 318 in wrap_session
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\main.py", line 365 in pytest_cmdline_main
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_callers.py", line 121 in _multicall
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_manager.py", line 120 in _hookexec
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_hooks.py", line 512 in __call__
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\config\__init__.py", line 199 in main
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\config\__init__.py", line 223 in console_main
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pytest\__main__.py", line 9 in <module>
+E             File "<scratch>\lum_pool2\tests\unit\test_fix_newton_pool_broken_fallback.py", line 150 in _thread_dump
+E             File "<scratch>\lum_pool2\tests\unit\test_fix_newton_pool_broken_fallback.py", line 178 in _with_deadline
+E             File "<scratch>\lum_pool2\tests\unit\test_fix_newton_pool_broken_fallback.py", line 277 in test_close_worker_pool_never_joins_a_broken_pool
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\python.py", line 166 in pytest_pyfunc_call
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_callers.py", line 121 in _multicall
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_manager.py", line 120 in _hookexec
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_hooks.py", line 512 in __call__
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\python.py", line 1720 in runtest
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\runner.py", line 179 in pytest_runtest_call
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_callers.py", line 121 in _multicall
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_manager.py", line 120 in _hookexec
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_hooks.py", line 512 in __call__
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\runner.py", line 245 in <lambda>
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\runner.py", line 353 in from_call
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\runner.py", line 244 in call_and_report
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\runner.py", line 137 in runtestprotocol
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\runner.py", line 118 in pytest_runtest_protocol
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_callers.py", line 121 in _multicall
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_manager.py", line 120 in _hookexec
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_hooks.py", line 512 in __call__
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\main.py", line 396 in pytest_runtestloop
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_callers.py", line 121 in _multicall
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_manager.py", line 120 in _hookexec
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_hooks.py", line 512 in __call__
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\main.py", line 372 in _main
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\main.py", line 318 in wrap_session
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\main.py", line 365 in pytest_cmdline_main
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_callers.py", line 121 in _multicall
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_manager.py", line 120 in _hookexec
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_hooks.py", line 512 in __call__
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\config\__init__.py", line 199 in main
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\config\__init__.py", line 223 in console_main
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pytest\__main__.py", line 9 in <module>
 E             File "<frozen runpy>", line 88 in _run_code
 E             File "<frozen runpy>", line 203 in _run_module_as_main
 
@@ -266,50 +266,50 @@ what = 'close_worker_pool on a wedged (unbroken) pool'
                 f'seconds on a healthy tree).  Thread dump:\n{_thread_dump()}')
 E           Failed: close_worker_pool on a wedged (unbroken) pool did not return within 30 s -- this is the wedge P1 4.1b is about, not slowness (the same call returns in seconds on a healthy tree).  Thread dump:
 E           Thread 0x00012098 [deadline-close_worker_pool on a wedged (unbroken) pool] (most recent call first):
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 369 in wait
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 670 in wait
-E             File "C:\tmp\lum_pool2\tests\unit\test_fix_newton_pool_broken_fallback.py", line 217 in shutdown
-E             File "C:\tmp\lum_pool2\validation\probe_verify_b13\vp7_wedge_plugin.py", line 38 in _shutdown_pool_bounded
-E             File "C:\tmp\lum_pool2\lumenairy\elements\_lens_traced.py", line 1640 in close_worker_pool
-E             File "C:\tmp\lum_pool2\tests\unit\test_fix_newton_pool_broken_fallback.py", line 166 in _target
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1024 in run
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1082 in _bootstrap_inner
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1044 in _bootstrap
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 369 in wait
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 670 in wait
+E             File "<scratch>\lum_pool2\tests\unit\test_fix_newton_pool_broken_fallback.py", line 217 in shutdown
+E             File "<scratch>\lum_pool2\validation\probe_verify_b13\vp7_wedge_plugin.py", line 38 in _shutdown_pool_bounded
+E             File "<scratch>\lum_pool2\lumenairy\elements\_lens_traced.py", line 1640 in close_worker_pool
+E             File "<scratch>\lum_pool2\tests\unit\test_fix_newton_pool_broken_fallback.py", line 166 in _target
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1024 in run
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1082 in _bootstrap_inner
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\threading.py", line 1044 in _bootstrap
 E           
 E           Current thread 0x0000e9bc (most recent call first):
-E             File "C:\tmp\lum_pool2\tests\unit\test_fix_newton_pool_broken_fallback.py", line 150 in _thread_dump
-E             File "C:\tmp\lum_pool2\tests\unit\test_fix_newton_pool_broken_fallback.py", line 178 in _with_deadline
-E             File "C:\tmp\lum_pool2\tests\unit\test_fix_newton_pool_broken_fallback.py", line 305 in test_close_worker_pool_is_bounded_even_on_a_pool_it_may_join
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\python.py", line 166 in pytest_pyfunc_call
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_callers.py", line 121 in _multicall
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_manager.py", line 120 in _hookexec
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_hooks.py", line 512 in __call__
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\python.py", line 1720 in runtest
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\runner.py", line 179 in pytest_runtest_call
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_callers.py", line 121 in _multicall
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_manager.py", line 120 in _hookexec
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_hooks.py", line 512 in __call__
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\runner.py", line 245 in <lambda>
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\runner.py", line 353 in from_call
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\runner.py", line 244 in call_and_report
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\runner.py", line 137 in runtestprotocol
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\runner.py", line 118 in pytest_runtest_protocol
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_callers.py", line 121 in _multicall
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_manager.py", line 120 in _hookexec
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_hooks.py", line 512 in __call__
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\main.py", line 396 in pytest_runtestloop
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_callers.py", line 121 in _multicall
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_manager.py", line 120 in _hookexec
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_hooks.py", line 512 in __call__
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\main.py", line 372 in _main
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\main.py", line 318 in wrap_session
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\main.py", line 365 in pytest_cmdline_main
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_callers.py", line 121 in _multicall
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_manager.py", line 120 in _hookexec
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_hooks.py", line 512 in __call__
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\config\__init__.py", line 199 in main
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\config\__init__.py", line 223 in console_main
-E             File "C:\Users\Tesla\AppData\Local\Programs\Python\Python314\Lib\site-packages\pytest\__main__.py", line 9 in <module>
+E             File "<scratch>\lum_pool2\tests\unit\test_fix_newton_pool_broken_fallback.py", line 150 in _thread_dump
+E             File "<scratch>\lum_pool2\tests\unit\test_fix_newton_pool_broken_fallback.py", line 178 in _with_deadline
+E             File "<scratch>\lum_pool2\tests\unit\test_fix_newton_pool_broken_fallback.py", line 305 in test_close_worker_pool_is_bounded_even_on_a_pool_it_may_join
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\python.py", line 166 in pytest_pyfunc_call
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_callers.py", line 121 in _multicall
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_manager.py", line 120 in _hookexec
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_hooks.py", line 512 in __call__
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\python.py", line 1720 in runtest
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\runner.py", line 179 in pytest_runtest_call
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_callers.py", line 121 in _multicall
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_manager.py", line 120 in _hookexec
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_hooks.py", line 512 in __call__
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\runner.py", line 245 in <lambda>
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\runner.py", line 353 in from_call
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\runner.py", line 244 in call_and_report
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\runner.py", line 137 in runtestprotocol
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\runner.py", line 118 in pytest_runtest_protocol
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_callers.py", line 121 in _multicall
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_manager.py", line 120 in _hookexec
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_hooks.py", line 512 in __call__
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\main.py", line 396 in pytest_runtestloop
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_callers.py", line 121 in _multicall
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_manager.py", line 120 in _hookexec
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_hooks.py", line 512 in __call__
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\main.py", line 372 in _main
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\main.py", line 318 in wrap_session
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\main.py", line 365 in pytest_cmdline_main
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_callers.py", line 121 in _multicall
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_manager.py", line 120 in _hookexec
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pluggy\_hooks.py", line 512 in __call__
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\config\__init__.py", line 199 in main
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\_pytest\config\__init__.py", line 223 in console_main
+E             File "<home>\AppData\Local\Programs\Python\Python314\Lib\site-packages\pytest\__main__.py", line 9 in <module>
 E             File "<frozen runpy>", line 88 in _run_code
 E             File "<frozen runpy>", line 203 in _run_module_as_main
 

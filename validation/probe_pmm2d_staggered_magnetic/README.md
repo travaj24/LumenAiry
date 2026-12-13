@@ -8,7 +8,7 @@ these scripts.  They are small and self-contained; none writes data files.
 Run any of them from the worktree root:
 
 ```
-PYTHONPATH=/c/tmp/lum_mag OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+PYTHONPATH=<scratch>/lum_mag OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
   MKL_NUM_THREADS=1 python validation/probe_pmm2d_staggered_magnetic/<file>.py
 ```
 

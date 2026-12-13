@@ -1,7 +1,7 @@
 {
  "meta": {
   "cpu_count": 24,
-  "file": "C:\\tmp/lum_vc2\\lumenairy\\__init__.py",
+  "file": "<scratch>/lum_vc2\\lumenairy\\__init__.py",
   "lumenairy": "5.48.1",
   "min_sample_s": 1.5,
   "n_rays": 100000,

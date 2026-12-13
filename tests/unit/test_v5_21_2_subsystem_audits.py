@@ -550,7 +550,12 @@ def test_zx1_coordbreak_disz_folded_into_flat_thicknesses(tmp_path):
     p.write_text(_ZMX_CB_BETWEEN, encoding='utf-8')
     # Explicit range spans the front (1) and back (3) lens surfaces across
     # the intervening COORDBRK (2).
-    presc = load_zemax_zmx(str(p), surface_range=(1, 3))
+    # s1-apertures step 1: the fixture's COORDBRK tilt x 2 deg (with a
+    # DISZ) puts the back lens surface off the flat axis, which is now
+    # refused; this test is about the flat thickness fold, so it states
+    # the centred import explicitly.
+    presc = load_zemax_zmx(str(p), surface_range=(1, 3),
+                           ignore_lens_decenter_tilt=True)
     # Front->back gap = SURF1 DISZ (5mm) + CB DISZ (3mm) = 8mm.
     assert abs(presc['thicknesses'][0] - 8e-3) < 1e-9
     # The CB's own axial gap is still available for the world path.
@@ -599,7 +604,12 @@ def test_s4_1_coordbreak_disz_folded_into_flat_thicknesses_txt(tmp_path):
     # near-duplicate loaders must not diverge again -- S4-8).
     q = tmp_path / 'cb.zmx'
     q.write_text(_ZMX_CB_BETWEEN, encoding='utf-8')
-    presc_zmx = load_zemax_zmx(str(q), surface_range=(1, 3))
+    # s1-apertures step 1: the fixture's COORDBRK tilt x 2 deg (with a
+    # DISZ) puts the back lens surface off the flat axis, which is now
+    # refused; this test is about the flat thickness fold, so it states
+    # the centred import explicitly.
+    presc_zmx = load_zemax_zmx(str(q), surface_range=(1, 3),
+                               ignore_lens_decenter_tilt=True)
     assert abs(presc['thicknesses'][0] - presc_zmx['thicknesses'][0]) < 1e-9
 
 
@@ -684,7 +694,10 @@ def test_zx5_stop_on_coordbrk_reassigned_to_next_surface(tmp_path):
     p = tmp_path / 'stopcb.zmx'
     p.write_text(_ZMX_STOP_ON_CB, encoding='utf-8')
     with pytest.warns(UserWarning, match='STOP declared on COORDBRK'):
-        presc = load_zemax_zmx(str(p), surface_range=(1, 3))
+        # s1-apertures step 1: the COORDBRK tilt puts the back surface
+        # off the flat axis (refused by default); stated explicitly.
+        presc = load_zemax_zmx(str(p), surface_range=(1, 3),
+                               ignore_lens_decenter_tilt=True)
     assert presc['stop_index'] == 1
     assert presc['surfaces'][1]['is_stop'] is True
     assert presc['surfaces'][0]['is_stop'] is False
@@ -831,7 +844,12 @@ def test_zx6_include_coord_breaks_reverses_zx1_fold(tmp_path):
     from lumenairy.raytrace.trace import surfaces_from_prescription
     p = tmp_path / 'cb.zmx'
     p.write_text(_ZMX_CB_BETWEEN, encoding='utf-8')
-    presc = load_zemax_zmx(str(p), surface_range=(1, 3))
+    # s1-apertures step 1: the fixture's COORDBRK tilt x 2 deg (with a
+    # DISZ) puts the back lens surface off the flat axis, which is now
+    # refused; this test is about the flat thickness fold, so it states
+    # the centred import explicitly.
+    presc = load_zemax_zmx(str(p), surface_range=(1, 3),
+                           ignore_lens_decenter_tilt=True)
     sl = surfaces_from_prescription(presc, include_coord_breaks=True)
     assert [s.is_coordbrk for s in sl] == [False, True, False]
     # Preceding gap restored to the raw SURF1 DISZ (5mm; the ZX-1 fold

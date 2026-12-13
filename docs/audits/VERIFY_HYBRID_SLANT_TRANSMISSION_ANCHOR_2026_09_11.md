@@ -1,6 +1,6 @@
 # VERIFICATION -- the HYBRID 2-D PMM frame-anchor fix, and the JAX slant refusal
 
-**Date:** 2026-09-11 - **Worktree:** `C:/tmp/lum_vhyb`, branch
+**Date:** 2026-09-11 - **Worktree:** `<scratch>/lum_vhyb`, branch
 `verify/hybrid-slant-anchor` off `wave2/pmm2d` @ `39bd54e`.
 **Under verification:** `docs/audits/FIX_HYBRID_SLANT_TRANSMISSION_ANCHOR_2026_09_11.md`
 -- commits `0ebd632` (the per-order frame anchor on the transmitted
@@ -45,7 +45,7 @@ JSONs.
 
 | | WIN | WSL | WITHOUT |
 |---|---|---|---|
-| tree | `C:/tmp/lum_vhyb` | same via `/mnt/c` | `C:/tmp/lum_v5440` (tag `v5.44.0` = `50824e9`), READ-ONLY |
+| tree | `<scratch>/lum_vhyb` | same via `/mnt/c` | `<scratch>/lum_v5440` (tag `v5.44.0` = `50824e9`), READ-ONLY |
 | interpreter | CPython 3.14.6 | CPython 3.12.3 | as the build using it |
 | numpy / scipy | 2.4.4 / 1.17.1 | 2.4.6 / 1.17.1 | as above |
 | jax | 0.11.0, x64 | 0.10.2, x64 | as the build using it |

@@ -5,7 +5,7 @@
  "exception": null,
  "final_inflight": 0,
  "hung": false,
- "lumenairy": "/mnt/c/tmp/lum_vpool/lumenairy/__init__.py",
+ "lumenairy": "<scratch>/lum_vpool/lumenairy/__init__.py",
  "python": "3.12.3",
  "scenario": "closerace",
  "seconds": 7.455

@@ -12,10 +12,10 @@
   "loaded_kernel": "Katmai",
   "blas_threads": 4,
   "env_threads": "4",
-  "tree": "/mnt/c/tmp/lum_vbor"
+  "tree": "<scratch>/lum_vbor"
  },
- "lumenairy_file": "/mnt/c/tmp/lum_vbor/lumenairy/__init__.py",
- "eme_2d_file": "/mnt/c/tmp/lum_vbor/lumenairy/elements/eme/eme_2d.py",
+ "lumenairy_file": "<scratch>/lum_vbor/lumenairy/__init__.py",
+ "eme_2d_file": "<scratch>/lum_vbor/lumenairy/elements/eme/eme_2d.py",
  "strip": [
   {
    "name": "split_Nx48_k20pi_im0_qz0",

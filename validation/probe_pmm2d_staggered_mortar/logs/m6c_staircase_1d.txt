@@ -1,4 +1,4 @@
-lumenairy: c:\tmp\lum_mortarp\lumenairy\__init__.py
+lumenairy: <scratch>\lum_mortarp\lumenairy\__init__.py
 
 === case A: per-layer N = [2, 3, 6], LCM = 6 ===
   q= 12 (dim 288) PER-LAYER  M_i=[7, 5, 3]  err  6.89e-02  closure  2.4e-03      2.5s

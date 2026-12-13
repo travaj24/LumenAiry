@@ -396,7 +396,7 @@
  "B6b_hybrid": "NotImplementedError: _layer_eigenmodes_tensor: a SLANTED layer with OUT-OF-PLANE coupling (eps_xz/yz/zx/zy) is not supported.  The 2-D slant metric is validated for IN-PLANE tensors only; the slant x out-of-plane composit",
  "wall_s": 64.47610688209534,
  "build": {
-  "lumenairy": "C:\\tmp\\lum_slant\\lumenairy\\__init__.py",
+  "lumenairy": "<scratch>\\lum_slant\\lumenairy\\__init__.py",
   "version": "5.43.0",
   "python": "3.14.6",
   "numpy": "2.4.4",

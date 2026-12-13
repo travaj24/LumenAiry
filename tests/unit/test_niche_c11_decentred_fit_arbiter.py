@@ -10,7 +10,7 @@ weighted restriction, order ``_DECENTRED_FIT_POLY_ORDER``).  0.05 w was chosen
 to kill a discontinuity at NULL decentre and its own note says so -- it was
 never the crossover.  Measured, the crossover is at **0.55 w** on a synthetic
 f/3 N-BK7 singlet, at **0 w** on an f/6 one, and anywhere in **0.46-0.69 w**
-across design 121's six groups: it is not a property of the decentre at all,
+across design willow's six groups: it is not a property of the decentre at all,
 but of how much aberration the concentric fit's lower order leaves over the
 beam, so no single constant can be right for every design.
 
@@ -143,7 +143,7 @@ def _step(A, B):
 # ===========================================================================
 def test_the_arbiter_ships_on_since_5_32_1():
     """THE DEFAULT MOVED (5.32.1, 2026-08-03).  C11 shipped this flag OFF
-    because on design 121 it improves four of five tilted orders and makes one
+    because on design willow it improves four of five tilted orders and makes one
     worse by 0.026 points -- "a judgement about a design rather than a library
     fact".  That judgement was made explicitly, and re-measured on BOTH BLAS
     builds first (`C13_DEGREE6_CONDITIONING_2026_08_03` S10).

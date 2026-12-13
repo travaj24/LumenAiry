@@ -1,4 +1,4 @@
-{"log": "C:/tmp/lum_pool/validation/probe_newton_pool/events_b4_capsys.jsonl", "event": "plugin_loaded", "t": 0.0327, "tid": 51444, "tname": "MainThread", "pid": 580}
+{"log": "<scratch>/lum_pool/validation/probe_newton_pool/events_b4_capsys.jsonl", "event": "plugin_loaded", "t": 0.0327, "tid": 51444, "tname": "MainThread", "pid": 580}
 {"capture": "sys", "event": "pytest_configure", "t": 3.4612, "tid": 51444, "tname": "MainThread", "pid": 580}
 {"requested": 24, "n_total": 1048576, "fit_points": 6027025, "resolved": 5, "event": "resolve", "t": 192.7843, "tid": 51444, "tname": "MainThread", "pid": 580}
 {"n_workers": 5, "cached": null, "rebuild": false, "event": "getpool_enter", "t": 193.2267, "tid": 51444, "tname": "MainThread", "pid": 580}

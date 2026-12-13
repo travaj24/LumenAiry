@@ -16,11 +16,11 @@ refactored into ``_chi_R / _chi_Ktz / _chi_Gw``) plus Phase C mapped scalar
 ones and the ``_homog_geom_cache`` tuple (now a NamedTuple).
 
 usage:
-  cd /c/tmp/vce1_pre_eae4 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
-    MKL_NUM_THREADS=1 PYTHONPATH=C:/tmp/vce1_pre_eae4 python \
-    C:/tmp/lum_vcurved_e1/validation/probe_pmm2d_curved/verify_e1/v1_bytes.py \
-    C:/tmp/vce1_pre_eae4 pre
-  cd /c/tmp/lum_vcurved_e1 && ... python .../v1_bytes.py C:/tmp/lum_vcurved_e1 post
+  cd <scratch>/vce1_pre_eae4 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+    MKL_NUM_THREADS=1 PYTHONPATH=<scratch>/vce1_pre_eae4 python \
+    <scratch>/lum_vcurved_e1/validation/probe_pmm2d_curved/verify_e1/v1_bytes.py \
+    <scratch>/vce1_pre_eae4 pre
+  cd <scratch>/lum_vcurved_e1 && ... python .../v1_bytes.py <scratch>/lum_vcurved_e1 post
 A 4th arg ``trap`` (post only): the three Phase E1 kernels
 (``_assemble_oop_general``, ``_stag_map_slant_weights``,
 ``_stag_scale_weight``) RAISE for the whole run -- every UNMAPPED key must

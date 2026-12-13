@@ -6,7 +6,7 @@ Subject: `refactor/wave5-hygiene-2` (`2796d551` H2-1 direct-matrix MFT opt-in,
 base `f4f18851`.  Author's report:
 `docs/audits/AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11/fixes/WAVE5_HYGIENE2_REPORT.md`.
 
-Verification branch `verify/wave5-hygiene-2`, worktree `C:/tmp/lum_vhyg2`.
+Verification branch `verify/wave5-hygiene-2`, worktree `<scratch>/lum_vhyg2`.
 Probes and JSON: `validation/probe_verify_wave5_hyg2/`.  Decision tests:
 `tests/unit/test_verify_wave5_hyg2.py`.
 
@@ -17,7 +17,7 @@ Probes and JSON: `validation/probe_verify_wave5_hyg2/`.  Decision tests:
   is on a DIFFERENT fixture from the author's wherever the claim is about a
   property rather than about a specific reading.
 * **Archive-to-archive.**  Bit-identity runs extract `f4f18851` and `b86fe31f`
-  with `git archive` into `C:/tmp/vhyg2_arch/{base,branch}` and run a child
+  with `git archive` into `<scratch>/vhyg2_arch/{base,branch}` and run a child
   process whose `cwd` and `PYTHONPATH` name one tree.  Every probe prints
   `lumenairy.__file__` and refuses to continue outside its tree.
 * **Both builds, every time.**  Windows py3.14 (numpy 2.4.4, scipy 1.17.1, jax
@@ -29,7 +29,7 @@ Probes and JSON: `validation/probe_verify_wave5_hyg2/`.  Decision tests:
   copy under the session scratchpad; defects carry the exact requested edit.
 
 **A trap worth recording before anything else.**  A dev-install of lumenairy
-exists on this box at `D:\Metacept\...\Lumenairy\lumenairy`, and it is what
+exists on this box at `<workspace>\...\Lumenairy\lumenairy`, and it is what
 `import lumenairy` resolves to when `PYTHONPATH` is not pinned.  Two of this
 verification's first probe runs bound it.  The author's `hlib.anchor` and this
 verification's `vlib.anchor` both caught it -- but see **V-D20**: the refusal
@@ -156,7 +156,7 @@ introduces, not pre-existing staleness.
 
 Reproducer:
 ```
-cd /c/tmp/lum_vhyg2 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
+cd <scratch>/lum_vhyg2 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
   LUMENAIRY_MEM_BUDGET_MB=8192 python -m pytest \
   tests/unit/test_audit2609_a15a_durations_staleness.py -q --capture=sys
 ```
@@ -237,8 +237,8 @@ and would pass even if `_collins_transport`'s JAX arm were deleted.
 
 Reproducer:
 ```
-cd /c/tmp/lum_vhyg2 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
-  LUMENAIRY_MEM_BUDGET_MB=8192 PYTHONHASHSEED=0 PYTHONPATH=C:/tmp/lum_vhyg2 \
+cd <scratch>/lum_vhyg2 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
+  LUMENAIRY_MEM_BUDGET_MB=8192 PYTHONHASHSEED=0 PYTHONPATH=<scratch>/lum_vhyg2 \
   python validation/probe_verify_wave5_hyg2/v0_backend_reach.py
 ```
 
@@ -698,7 +698,7 @@ truth is conditional on a measurement the assertion does not make.
 `os.path.commonpath([got, want])`, which raises
 `ValueError: Paths don't have the same drive` instead of the intended
 `SystemExit("WRONG TREE: ...")` when the resolved install is on another drive --
-which it is on this box (`D:\Metacept\...\Lumenairy`).  It still refuses, loudly,
+which it is on this box (`<workspace>\...\Lumenairy`).  It still refuses, loudly,
 but with a message that does not say what went wrong.
 **Requested edit:**
 ```python
@@ -866,7 +866,7 @@ the branch entirely.**
 * `test_v5_2_3_walker_changelog_content.py::test_v16_synthetic_fabrication_is_caught`
   -- the walker needs `git diff v5.1.0..v5.1.1`, and from WSL this WINDOWS
   worktree's gitdir pointer does not resolve: `fatal: not a git repository:
-  /mnt/c/tmp/lum_vhyg2/D:/Metacept/.../Lumenairy/.git/worktrees/lum_vhyg2`.  It
+  <scratch>/lum_vhyg2/<workspace>/.../Lumenairy/.git/worktrees/lum_vhyg2`.  It
   gets rc=2 where it wants rc=1.  Green on Windows in both full sweeps.
 
 `.test_durations`: this verification's 12 ids were measured serially with BLAS

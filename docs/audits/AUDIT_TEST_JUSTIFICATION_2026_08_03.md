@@ -205,7 +205,7 @@ arguably better as a `--collect`-time report than a collected test.
    mechanism (chunks 4 and 9 both searched explicitly and found nothing) — the Part-E revert left no
    orphaned test debt behind.
 3. **A live inconsistency worth flagging alongside C12:** the working tree currently has
-   `DECENTRED_FIT_ARBITER = True` (uncommitted, in-flight work on `feat/d121-final-closure`), which
+   `DECENTRED_FIT_ARBITER = True` (uncommitted, in-flight work on `feat/d_willow-final-closure`), which
    contradicts `C11_PHYSICAL_DECENTRE_GATE_2026_08_03.md`'s stated ship value of `False` (chunk 5). If
    the arbiter is about to ship default-on, `test_niche_d6_exact_tilted_leg.py` and
    `test_niche_d7_decentred_fit.py`'s branch-selection pins should be re-confirmed against whichever

@@ -341,7 +341,7 @@ Measured signature: `['E_in','z','wavelength','dx','prescription','method','accu
 4. **The pyFFTW path earns its keep.** Measured forward 2-D complex128 (min of 5, loaded box): N=1024 — `_fft2` 8.7 ms vs `scipy.fft workers=-1` 29.2 ms vs `numpy.fft` 51.1 ms; N=2048 — 146.9 / 285.3 / 372.8 ms; N=4096 — 788 / 1197 / — ms. No change recommended.
 5. **`stream_transfer_function` costs ~2× the warm plain path** (measured 1848 ms vs 915 ms at N=2048) for a 1.5-grid peak saving, exactly as the docstring says. With opportunity (1) applied the plain path's peak drops below what the streamed path achieves today, which weakens the case for the streamed path below the `_H_CACHE_MAX_BYTES_PER_ENTRY` threshold.
 6. **`fresnel_tf_propagate` at complex64** (P3 above): 2× memory and ~1.6× time for no accuracy gain over an f64-carrier-then-cast H.
-7. **`_bluestein_axis_1d` does not use the `_H_FFT_CACHE`.** `_bluestein.py:218` recomputes `_fft_1d(h)` on every call, while the 2-D route caches its kernel FFT (`:450–465`). The 1-D kernel is two length-`L` vectors (0.15 MB at design-121 shapes, per the module's own note) — the cheapest possible cache entry, and the `separable=True` route is the one the memory work pushed callers toward.
+7. **`_bluestein_axis_1d` does not use the `_H_FFT_CACHE`.** `_bluestein.py:218` recomputes `_fft_1d(h)` on every call, while the 2-D route caches its kernel FFT (`:450–465`). The 1-D kernel is two length-`L` vectors (0.15 MB at design-willow shapes, per the module's own note) — the cheapest possible cache entry, and the `separable=True` route is the one the memory work pushed callers toward.
 
 ---
 

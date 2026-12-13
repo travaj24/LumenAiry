@@ -6,9 +6,9 @@ round-2 fix) in the context of `FIX_RCWA_EVEN_SECTOR_WSL_2026_09_11.md`
 Every number below was **re-measured on fixtures built here**, on both builds;
 none is read from the fix document.
 
-Worktree `verify/branch-cut-round2` at `C:/tmp/lum_vbc2`, cut from `664a84b`
+Worktree `verify/branch-cut-round2` at `<scratch>/lum_vbc2`, cut from `664a84b`
 (the `wave2/pmm2d` tip carrying round 2).  The PRE tree is `2898767` (round 1 +
-its verification, without round 2), mounted detached at `C:/tmp/lum_vbc2_pre`
+its verification, without round 2), mounted detached at `<scratch>/lum_vbc2_pre`
 and removed at the end; probes were run from BOTH trees unchanged, so for the
 PMM claims the ARM IS THE TREE rather than an in-process patch.  For the RCWA
 claims (X-1, the band) both trees carry round 1, so there the arm is
@@ -579,17 +579,17 @@ Five conditions, all documentation or test-comment work, none blocking:
 ## 10. Reproduction
 
 ```
-git worktree add -b verify/branch-cut-round2 C:/tmp/lum_vbc2 664a84b
-git -C C:/tmp/lum_vbc2 worktree add --detach C:/tmp/lum_vbc2_pre 2898767
-cp C:/tmp/lum_vbc2/validation/probe_verify_branch_cut_round2/*.py \
-   C:/tmp/lum_vbc2_pre/validation/probe_verify_branch_cut_round2/
+git worktree add -b verify/branch-cut-round2 <scratch>/lum_vbc2 664a84b
+git -C <scratch>/lum_vbc2 worktree add --detach <scratch>/lum_vbc2_pre 2898767
+cp <scratch>/lum_vbc2/validation/probe_verify_branch_cut_round2/*.py \
+   <scratch>/lum_vbc2_pre/validation/probe_verify_branch_cut_round2/
 
 # sys.path[0] is the SCRIPT's directory, and this box carries an editable
 # install of lumenairy pointing at a DIFFERENT tree, so every probe calls
 # _vcommon.pin_tree() FIRST: it puts the worktree at the head of sys.path and
 # then ASSERTS that lumenairy.__file__ came from it, refusing to produce a
 # number if anything got in first.  PYTHONPATH=. is belt and braces.
-cd C:/tmp/lum_vbc2 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+cd <scratch>/lum_vbc2 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
   MKL_NUM_THREADS=1 PYTHONPATH=. python -u \
   validation/probe_verify_branch_cut_round2/v2_hybrid.py out.json
 ```

@@ -44,7 +44,7 @@ from lumenairy.elements.pmm.oned import pmm_jones_1d
 from lumenairy.elements.pmm.stack2d_pure import PMM2DStackPure
 from lumenairy.elements.rcwa.oned import rcwa_jones_1d
 
-assert lumenairy.__file__.startswith("C:\\tmp\\lum_vmag"), lumenairy.__file__
+assert lumenairy.__file__.startswith("<scratch>\\lum_vmag"), lumenairy.__file__
 
 _PX = 0.90e-6
 _WL = 0.55e-6
@@ -136,7 +136,7 @@ def census():
            r"permeability|\bmu_|\bmu\b|\bmu=", "lumenairy/elements/rcwa",
            "lumenairy/elements/pmm", "lumenairy/elements/berreman.py"]
     out = subprocess.run(cmd, capture_output=True, text=True,
-                         cwd="C:\\tmp\\lum_vmag").stdout.splitlines()
+                         cwd="<scratch>\\lum_vmag").stdout.splitlines()
     hits = {}
     for line in out:
         f = line.split(":", 1)[0]

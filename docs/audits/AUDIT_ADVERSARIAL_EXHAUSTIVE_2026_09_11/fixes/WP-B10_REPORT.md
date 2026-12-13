@@ -526,11 +526,11 @@ second floating-point order that the pool's bit-identity contract is about.  Not
 ships opt-in and the cost is stated.
 
 **B10-D3 -- the crossover order is a property of the FIXTURE, and making the default move would need the
-design-121 surface.**  What sets it is `R_data / R_disc` -- 4.01 on the D7 singlet -- through the
+design-willow surface.**  What sets it is `R_data / R_disc` -- 4.01 on the D7 singlet -- through the
 `(R_data/R_disc)^2`-per-degree decay measured in section 6.  A wider beam, a tighter launch square or a
 disc-shaped launch lattice all move it, and on a geometry whose retained samples really are the fit disc
 there is no crossover at all (the concentric branch, section 4).  A default change would have to be
-measured on design 121's own chain, which is local-only (`validation/repro_traced_carrier_121/`), and it is
+measured on design willow's own chain, which is local-only (`validation/repro_traced_carrier_willow/`), and it is
 not proposed.
 
 **B10-D4 -- A26-7 is the change that would make this basis the right default, and it is not a basis

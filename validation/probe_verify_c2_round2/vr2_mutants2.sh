@@ -16,12 +16,12 @@
 # Usage:  bash vr2_mutants2.sh <win|wsl>
 set -u
 BUILD="${1:-win}"
-SRC=/c/tmp/lum_vc2b
-MUT=/c/tmp/lum_vc2b_mut2
+SRC=<scratch>/lum_vc2b
+MUT=<scratch>/lum_vc2b_mut2
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
 
 if [ "$BUILD" = "wsl" ]; then
-  RUN() { wsl -e bash -lc "cd /mnt/c/tmp/lum_vc2b_mut2 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONPATH=/mnt/c/tmp/lum_vc2b_mut2 ~/lumvenv/bin/python -m pytest $* -q -p no:randomly --capture=sys -rf 2>&1 | tail -12"; }
+  RUN() { wsl -e bash -lc "cd <scratch>/lum_vc2b_mut2 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONPATH=<scratch>/lum_vc2b_mut2 ~/lumvenv/bin/python -m pytest $* -q -p no:randomly --capture=sys -rf 2>&1 | tail -12"; }
 else
   RUN() { (cd "$MUT" && PYTHONPATH="$MUT" python -m pytest $* -q -p no:randomly --capture=sys -rf 2>&1 | tail -12); }
 fi

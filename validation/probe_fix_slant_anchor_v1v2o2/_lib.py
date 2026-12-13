@@ -25,12 +25,12 @@ def arm():
     """Which LIBRARY is imported -- decided from ``lumenairy.__file__``, never
     from a flag.
 
-    Two trees are legitimate and no others.  ``C:/tmp/lum_slfix`` is the branch
-    tip (POST-FIX).  ``C:/tmp/lum_slfix_pre`` is a READ-ONLY ``git archive`` of
+    Two trees are legitimate and no others.  ``<scratch>/lum_slfix`` is the branch
+    tip (POST-FIX).  ``<scratch>/lum_slfix_pre`` is a READ-ONLY ``git archive`` of
     ``lumenairy/`` at the branch point ``4a987e3`` (PRE-FIX), extracted so the
     fail-before arm can run WITHOUT flipping the working tree under a
     concurrent suite run; it is never edited and never imported by anything but
-    these probes (``PYTHONPATH=C:/tmp/lum_slfix_pre`` from this directory).
+    these probes (``PYTHONPATH=<scratch>/lum_slfix_pre`` from this directory).
     Both stamp ``arm = 'slfix'`` so the file naming stays uniform -- the
     ``_prefix`` / ``_postfix`` SUFFIX is what separates the arms -- and the
     ``tree`` field records which one actually answered."""

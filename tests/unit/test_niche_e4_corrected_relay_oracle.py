@@ -6,7 +6,7 @@ HISTORY / WHY THIS FILE CHANGED
 This file began (2026-07-23) as the "generality gate" for the experimental
 ``wavefront_aware`` (carrier-relative residual) ray launch (roadmap Part E).
 That feature was **reverted** (2026-07-24) — it did not help (and hurt the real
-121) — so all ``wavefront_aware`` assertions are gone.  What remains is the
+willow) — so all ``wavefront_aware`` assertions are gone.  What remains is the
 DURABLE, feature-independent finding that the Part E investigation uncovered:
 
   The traced-carrier chain reproduces a well-posed corrected relay to the
@@ -291,11 +291,37 @@ def _chain_strehl(ap, N=1536, dx=7e-6, guard='default'):
     tkw = dict(parallel_amp=False)
     if guard != 'default':
         tkw['fit_radius_beam_factor'] = guard
+    # s1-gap-guard: the gap guards run at their defaults.  The relay's 5 mm
+    # gap reads Q_eff 0.026-0.134 (spread fraction at most 0.24 against F
+    # 0.426) on every cell this file runs except the collapsed 10 mm
+    # unguarded fit (below), inside the refusal bar; the cells above 0.05
+    # warn.  The pre-cliff Strehl > 0.99 below is a statement that
+    # the cliff guard leaves pre-cliff apertures alone, NOT a percent-level
+    # accuracy claim: Strehl 0.99 allows about 10 % in field.
+    ckw = {}
+    if guard is None:
+        # on_poly_fit_residual='ignore' (refactor 1b poly-fit guard): the
+        # un-guarded arm IS the unrestricted polynomial (12.1 waves rms at the
+        # cliff), which the default 'auto' would replace with the spline.
+        tkw['on_poly_fit_residual'] = 'ignore'
+        # on_multi_congruence='warn' (refactor 1b multi-congruence gate): the
+        # cliff scrambles group 1's exit phase and group 2's front reads it as
+        # outside the single-congruence envelope (spread 0.0297 rad > 0.02) --
+        # a correct refusal of the wrong answer this arm exists to DEMONSTRATE.
+        ckw['on_multi_congruence'] = 'warn'
+    if guard is None and ap > 9e-3:
+        # on_gap_q_eff='warn' (s1-gap-guard), for the same reason, on the one
+        # cell that needs it: the collapsed 10 mm unguarded fit, whose 5 mm
+        # gap reads Q_eff 0.311 (spread fraction 0.309 against F 0.426, which
+        # passes) and is refused by default.  The other unguarded cells run
+        # at the defaults: Q_eff 0.034 (5 mm), 0.026 (6 mm), 0.042 (7 mm)
+        # pass; 0.134 (4 mm) and 0.060 (8 mm) warn.
+        ckw['on_gap_q_eff'] = 'warn'
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
         res = la.propagate_traced_carrier_chain(
             env0, _groups(ap), _WL, dx, r_in=np.inf, ray_subsample=4, n_workers=1,
-            traced_kwargs=tkw, final_distance=0.0)
+            traced_kwargs=tkw, final_distance=0.0, **ckw)
     env = carrier_referenced_envelope(np.asarray(res.field), float(res.R), _WL, float(res.dx))
     rms = _wavefront_rms(env, float(res.dx))
     out = float(np.exp(-rms ** 2))
@@ -441,7 +467,7 @@ def test_e4_cliff_guard_conserves_energy():
     """The guard restricts the ray-FIT domain only -- it must NOT vignette
     (the failure mode of clamping the aperture, audit
     AUDIT_WAVEFRONT_AWARE_RAY_LAUNCH_2026_07_23 §4c.3, where a 3x-beam
-    aperture clamp cost the design-121 22 EE6 points of real halo power).
+    aperture clamp cost the design-willow 22 EE6 points of real halo power).
     Exit power with and without the guard must agree to <0.1%."""
     _skip_if_low_ram(1536)
     N, dx = 1536, 7e-6

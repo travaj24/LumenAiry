@@ -2,15 +2,15 @@
 
 Date: 2026-10-03.  Status: BUILT + gated + VERIFIED (verifier fold-in,
 section 10), not pushed.
-Mount: worktree `C:/tmp/lum_curved_e2`, branch `feat/pmm2d-curved-e2-perlayer`,
+Mount: worktree `<scratch>/lum_curved_e2`, branch `feat/pmm2d-curved-e2-perlayer`,
 built on `eae470d9` (Phase D), with the Phase C verifier branch merged
 (`verify/pmm2d-curved-c`, `eff64792`) and its defects folded in (section 6).
-Windows 11 (tesla-ryzen), CPython 3.14.6, numpy 2.4.4, scipy 1.17.1,
+Windows 11 (box-a), CPython 3.14.6, numpy 2.4.4, scipy 1.17.1,
 `OMP_NUM_THREADS = OPENBLAS_NUM_THREADS = MKL_NUM_THREADS = 1` on the command
 line, `lumenairy.__file__` asserted under the tree being measured in every
 probe (`build_e2/_common.py`; the BEFORE arms set `LUM_TREE` to the PRE
 tree).  PRE tree for byte identity: `git archive eae470d9` extracted to
-`C:/tmp/curved_pre_e2/`.  The box was shared with four sibling agents and
+`<scratch>/curved_pre_e2/`.  The box was shared with four sibling agents and
 other jobs throughout (37 Python processes, 100 % CPU at the worst), so every
 WALL TIME below is an upper bound; no accuracy number depends on the load.
 Plan: `docs/audits/PLAN_PMM2D_CURVED_CELLS_2026_09_26.md` section 4.5
@@ -562,12 +562,12 @@ merged cleanly).  Applied:
 ## 8. Reproduction
 
 ```
-cd /c/tmp/lum_curved_e2/validation/probe_pmm2d_curved/build_e2
-export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONPATH=C:/tmp/lum_curved_e2
+cd <scratch>/lum_curved_e2/validation/probe_pmm2d_curved/build_e2
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONPATH=<scratch>/lum_curved_e2
 python e0_smoke.py 4 ; python e0b_consistency.py 4 ; python e2_x_separable.py 5
 python e2_d_design.py 4                                   # the design measurement
-(cd /c/tmp/curved_pre_e2 && PYTHONPATH=C:/tmp/curved_pre_e2 python C:/tmp/lum_curved_e2/validation/probe_pmm2d_curved/build_e2/e2_1_bytes.py C:/tmp/curved_pre_e2 pre)
-python e2_1_bytes.py C:/tmp/lum_curved_e2 post idmap ; python e2_1_compare.py
+(cd <scratch>/curved_pre_e2 && PYTHONPATH=<scratch>/curved_pre_e2 python <scratch>/lum_curved_e2/validation/probe_pmm2d_curved/build_e2/e2_1_bytes.py <scratch>/curved_pre_e2 pre)
+python e2_1_bytes.py <scratch>/lum_curved_e2 post idmap ; python e2_1_compare.py
 python e2_2_same_map.py 4
 python e2_3_stretches.py <M>                              # M = 4 .. 7
 python e2_4_overlap.py closure|absorb|vacuum|merged <M>   # M = 4 .. 8
@@ -577,7 +577,7 @@ python e2_9_cost.py <M>                                   # M = 6, 8
 python e2_h_host.py <arm> <M> [theta phi]                 # E2H_VACUUM=1, E2H_MS=a,b
 python e2_v_spacer_shipped.py <M> ; python e2_w_shipped_baseline.py <M>
 python e2_m_overrefusal.py <M>
-cd /c/tmp/lum_curved_e2 && python -m pytest tests/unit/test_pmm2d_staggered_curved_e2.py --capture=sys -p no:randomly
+cd <scratch>/lum_curved_e2 && python -m pytest tests/unit/test_pmm2d_staggered_curved_e2.py --capture=sys -p no:randomly
 ```
 
 ## 9. Test tails
@@ -593,7 +593,7 @@ cd /c/tmp/lum_curved_e2 && python -m pytest tests/unit/test_pmm2d_staggered_curv
   `material_key` walker red the Phase C build doc reported is green on this
   base).
 * WSL Ubuntu second build (CPython 3.12.3, numpy 2.4.6, scipy 1.17.1, BLAS
-  pinned, `lumenairy` from `/mnt/c/tmp/lum_curved_e2`): curved A-D + E2 +
+  pinned, `lumenairy` from `<scratch>/lum_curved_e2`): curved A-D + E2 +
   the A / B / C verifier files + the mortar, per-layer-grid and mortar-fix
   files, `-n 4`: `180 passed, 1 skipped in 537.82s`.  Kernel readings on
   WSL (`e2_x_separable_M5_wsl.json`, `e2_5_quadrature_M4_wsl.json`): the

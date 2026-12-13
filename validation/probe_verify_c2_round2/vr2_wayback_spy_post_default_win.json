@@ -1583,13 +1583,13 @@
  },
  "errors": {},
  "kwargs": {},
- "lumenairy_file": "C:\\tmp\\lum_vc2b\\lumenairy\\__init__.py",
+ "lumenairy_file": "<scratch>\\lum_vc2b\\lumenairy\\__init__.py",
  "mode": "post_default",
  "n_arrays": 1506,
  "n_cases": 37,
  "numpy": "2.4.4",
  "python": "3.14.6",
- "root": "C:\\tmp\\lum_vc2b",
+ "root": "<scratch>\\lum_vc2b",
  "spy": {
   "apply_real_lens_maslov[asph]": [
    {

@@ -402,14 +402,14 @@
  "base": {
   "arm": "default",
   "file": "fx_PRE_WSL_default.json",
-  "lumenairy_file": "/mnt/c/tmp/lum_vc1_base/lumenairy/__init__.py",
+  "lumenairy_file": "<scratch>/lum_vc1_base/lumenairy/__init__.py",
   "python": "3.12.3"
  },
  "label": "WSL_move",
  "new": {
   "arm": "default",
   "file": "fx_NEW_WSL_default.json",
-  "lumenairy_file": "/mnt/c/tmp/lum_vc1/lumenairy/__init__.py",
+  "lumenairy_file": "<scratch>/lum_vc1/lumenairy/__init__.py",
   "python": "3.12.3"
  },
  "plain": {

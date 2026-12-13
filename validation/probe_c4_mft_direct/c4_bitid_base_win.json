@@ -422,11 +422,11 @@
   "live/wayback_sep/plain/r1o8/s1/sep0": "0d86f528a3f7c4aa95b5a054202d61de3ad2729cc30fae53ba082dc441de8361",
   "live/wayback_sep/plain/r1o8/s1/sep1": "0d86f528a3f7c4aa95b5a054202d61de3ad2729cc30fae53ba082dc441de8361"
  },
- "lumenairy_file": "C:\\tmp\\lum_c4_base\\lumenairy\\__init__.py",
+ "lumenairy_file": "<scratch>\\lum_c4_base\\lumenairy\\__init__.py",
  "python": "3.14.6",
  "ratio": NaN,
  "rule_says": {},
- "tree": "C:/tmp/lum_c4_base/lumenairy",
+ "tree": "<scratch>/lum_c4_base/lumenairy",
  "version": "5.48.1",
  "warned": {
   "live/nokw/asm/p_same": [

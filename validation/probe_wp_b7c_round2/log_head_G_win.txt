@@ -1,4 +1,4 @@
-lumenairy C:\tmp\lum_mb2\lumenairy\__init__.py  G: fast N-SF11 biconvex R=+/-2.0 mm, t=0.85 mm, stopped to 0.85 mm (NA ~ 0.33), 850 nm
+lumenairy <scratch>\lum_mb2\lumenairy\__init__.py  G: fast N-SF11 biconvex R=+/-2.0 mm, t=0.85 mm, stopped to 0.85 mm (NA ~ 0.33), 850 nm
 z=   860.000 br=0.996096828 Cmb=0.9998008 Cret=0.9998831 nbr=    2 deg=    20 zx=565.76456 fold_ring
 z=   890.000 br=0.991672267 Cmb=0.9996003 Cret=0.9999323 nbr=    2 deg=     8 zx=7.8718329 fold_ring
 z=   920.000 br=0.986148448 Cmb=0.9995065 Cret=1.0001380 nbr=    2 deg=    12 zx=2.1680706 fold_ring

@@ -6,7 +6,7 @@
     "tomli"
   ],
   "pytest_argv": [
-    "C:\\Users\\Tesla\\AppData\\Local\\Programs\\Python\\Python314\\python.exe",
+    "<home>\\AppData\\Local\\Programs\\Python\\Python314\\python.exe",
     "-m",
     "pytest",
     "tests/unit/test_audit2609_a15a_packaging.py",

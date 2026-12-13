@@ -43,7 +43,7 @@ declined list in the fix report).
 R-3/R-4/R-5/R-6/R-7 `bcb568d`, E-H1/E-H5 `03fa01e`, E-H2/E-H3/E-H4/E-H7 +
 E-M2..M5 `0a443d6`, E-H8/E-H9/E-H10 + E-L12..L17 + E-M13 `5f9d82b` (incl. the
 CONVENTIONS.md IEEE relabel), M2/M3/M4/M5/M6/M9 `4602b7f`.  238 pins, each set
-verified failing pre-fix; the 121 acceptance battery gated every traced-engine
+verified failing pre-fix; the willow acceptance battery gated every traced-engine
 edit.  Corrections to this report found while fixing: (a) **M3's suggested
 one-liner is insufficient AND mis-sited** — `_require_propagating_incidence`
 lives in `rcwa/_core.py:563`, `pmm/_core.py:786` is `_assemble_jones_farfield`,

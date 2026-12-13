@@ -1,7 +1,7 @@
 #!/bin/bash
 # VERIFY-WP-B12: the WSL (py3.12) half, in sequence.
 set -u
-R=/mnt/c/tmp/lum_vb12
+R=<scratch>/lum_vb12
 P=$R/validation/probe_verify_b12
 PY=$HOME/lumvenv/bin/python
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1

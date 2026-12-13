@@ -33,7 +33,7 @@
 >   (1) Aperture:beam cliff guard — `fit_radius_beam_factor` (chain default
 >   2.0; element opt-in) restricts the ray-FIT domain to a beam-relative
 >   disc, energy-neutral to 4 digits: E4 exit Strehl 0.105/0.042/0.039 at
->   7/8/10 mm apertures → 0.9995, pre-cliff and 121 acceptance unchanged;
+>   7/8/10 mm apertures → 0.9995, pre-cliff and willow acceptance unchanged;
 >   warn-only `on_aperture_beam` flags the >1.5×-beam regime.  §4's cliff
 >   mechanism CORRECTED by measurement: it is the un-carriered launch
 >   SQUARE's corner samples — a collimated `carrier=inf` eikonal is NaN so
@@ -67,8 +67,8 @@
 > and states the large-N position. All rows below are the **shipped defaults**
 > (`carrier_reference='sphere'` + `amplitude_model='ray_density'` +
 > `preserve_input_phase='remap'` + `remap_sampling='full'`, i.e. no chain
-> kwargs at all), design-121 8-group relay via
-> `validation/repro_traced_carrier_121/focus_scan_121.py`, NFC = 8192,
+> kwargs at all), design-willow 8-group relay via
+> `validation/repro_traced_carrier_willow/focus_scan_willow.py`, NFC = 8192,
 > WF = 4.0, readout 2048 x 0.05 µm, through-focus scan, ray pitch held at the
 > reference 4 µm on every row.
 
@@ -103,7 +103,7 @@ recommended.** This is a COST statement, not an accuracy one, and it is the
 consumer lesson of this whole study: *grid size stopped being the accuracy
 lever.*
 
-* **Measured cost.** The 121 chain costs **82 / 104 / 191 / 556 s** at
+* **Measured cost.** The willow chain costs **82 / 104 / 191 / 556 s** at
   N = 1024 / 2048 / 4096 / 8192 (24-thread box, `n_workers=8`), i.e. ~2.9x per
   octave. At N = 16384 just the **first two of eight groups exceeded 600 s**
   (`n_workers=12`), so a full run is > 40 min — to move a 4-digit-converged
@@ -136,7 +136,7 @@ This position is stated where a consumer reads it, not only here: the
 > ones that survived. What was wrong, recorded because each cost a revision:
 > (a) the gate had **one tooth** — `preserve_input_phase=True` and `False`
 > both passed it with an EMPTY violation list (0.03 EE points) while the same
-> flip costs 35.7 EE3 points on the real design 121, because with every group
+> flip costs 35.7 EE3 points on the real design willow, because with every group
 > individually stigmatic the residual each group hands the next is ~0 and
 > `'remap'` coincides with `False` **by construction**; (b) the level half was
 > three RATIOS against a reference sharing the chain's last stage, so
@@ -147,7 +147,7 @@ This position is stated where a consumer reads it, not only here: the
 `tests/unit/test_niche_d5_dx_flatness_gate.py` (13 tests, **137 s / 3.16 GiB
 peak RSS** on Windows, 167 s / 3.34 GiB on the WSL Linux proxy; every
 chain-running test RAM-guarded at 4 GiB available) gates the chain on a
-**synthetic four-group stand-in with design 121's structure** — small-waist
+**synthetic four-group stand-in with design willow's structure** — small-waist
 (4 µm) diverging launch -> collimate -> focus -> re-collimate -> fast final
 group, per-group exit NA 0.000 / 0.078 / 0.000 / 0.189 with final-leg
 `na_exit` = 0.2021, so it crosses `na_exact_threshold` and takes the SAME
@@ -157,9 +157,9 @@ exact high-NA final leg.
 flat exit carries an `r^4` pre-shaping term (2.0 rad at r = w) and G4's flat
 entrance carries the compensating term 2 mm downstream in the same collimated
 space, so the chain must **hand a large `r^4` residual across a group
-boundary** and the final group must consume it — design 121's own situation
+boundary** and the final group must consume it — design willow's own situation
 (`AUDIT_TRACED_FROZEN_AMPLITUDE_2026_07_24.md` S12: the carried residual is
-"the design's own correction, r^4-dominant", 9.2 rad on the 121 final leg).
+"the design's own correction, r^4-dominant", 9.2 rad on the willow final leg).
 That single structural change is what gives the gate teeth on
 `preserve_input_phase`. The correction is proved in CI by an exact meridional
 raytrace through the actual conic + aspheric sags: transverse ray error
@@ -216,7 +216,7 @@ Four results worth carrying out of building it:
 
 1. **dx-flatness ALONE is not a sufficient gate.**
    `carrier_reference='parabola'` — the pre-v5.29 default, the single flip the
-   121 acceptance turns on — is dx-**flat** to 0.005 % on the stand-in while
+   willow acceptance turns on — is dx-**flat** to 0.005 % on the stand-in while
    sitting **3.67x** wide of the independent oracle. A flatness-only gate —
    which is all the shipped `self_check='dx'` is, on a coarser metric set —
    passes it silently. The absolute level half is what has the teeth, and it
@@ -295,9 +295,9 @@ Consequences, all measured on the D5 stand-in:
   `na_exact_threshold` = 0.15 does.
 
 **Not a regression** (it is the pre-existing behaviour of the shipped
-default), and **design 121 is not obviously exposed** — its final group is fed
+default), and **design willow is not obviously exposed** — its final group is fed
 by a non-collimated beam, so a carrier does engage there and the fit is
-referenced to a small residual, which is consistent with the 121 acceptance
+referenced to a small residual, which is consistent with the willow acceptance
 sitting at its measured ideal-field ceiling. But "a fast final group after a
 collimated space" is the single most common architecture in free-space relay
 design, so this belongs on the roadmap. Suggested consumer-side mitigation
@@ -307,7 +307,7 @@ against `apply_real_lens_gbd`.
 
 **Purpose:** a clean-slate reassessment of what stands between the traced-carrier propagator
 (`apply_real_lens_traced` + `propagate_traced_carrier_chain`) and being (a) production-ready for the
-**design-121** relay and (b) a trustworthy **daily-driver** propagator for arbitrary designs. Written
+**design-willow** relay and (b) a trustworthy **daily-driver** propagator for arbitrary designs. Written
 as a **handoff** — the current box hit its RAM ceiling; work continues on a larger box.
 
 **Discipline used:** claims below are tagged **[VERIFIED-2026-07-24]** (re-measured directly this
@@ -326,7 +326,7 @@ contain only those dx-scaling fixes on top of v5.28.0.
 
 **This is the central production blocker and it supersedes every "fix" chased earlier this session.**
 
-The design-121 chain's absolute focal metrics (EE, FWHM) **do not converge** as the grid is refined —
+The design-willow chain's absolute focal metrics (EE, FWHM) **do not converge** as the grid is refined —
 they drift monotonically and then break down. Two independent resolution axes both show it:
 
 **(A) Chain-grid axis** — vary `N` / launch `dx0` **[EVIDENCE-PRIOR: `AUDIT_TRACED_CHAIN_DX_SCALING_2026_07_22.md` F-B matrix]:**
@@ -352,7 +352,7 @@ Two disqualifying behaviors, on **both** axes:
 1. **No convergence / no plateau.** Refining the grid changes EE6 by tens of points with no sign of
    settling. On axis A finer = monotonically worse (82.8% → 46.5%); on axis B it improves then
    collapses (50 → 60 → 28%, FWHM ballooning to 15.5 µm). There is **no dx at which the answer is
-   stable**, so **no absolute EE/FWHM number from the traced-121 chain is currently trustworthy.**
+   stable**, so **no absolute EE/FWHM number from the traced-willow chain is currently trustworthy.**
 2. **Energy non-conservation at fine grids.** At N=28672 the readout window holds **130.8%** of the
    launch power and EE6 reads **102.3%** — physically impossible. This is a hard bug (spurious energy
    **gain**), distinct from the F-A clamp bug already fixed, and it appears only when the grid is
@@ -360,9 +360,9 @@ Two disqualifying behaviors, on **both** axes:
    mechanism is resolution-triggered.)
 
 **Consequence for the narrative:** the "EE6 ≈ 50%" (this session, memory-limited) and "≈ 69.7%"
-(prior R9 table, N=2048) numbers that have been treated as *the* traced-121 result are just two
+(prior R9 table, N=2048) numbers that have been treated as *the* traced-willow result are just two
 points on a non-converged, eventually-unphysical curve. They carry **no fidelity meaning**. The
-true converged traced-121 EE6 is **unknown**. (Zemax POP — a converged reference — images this
+true converged traced-willow EE6 is **unknown**. (Zemax POP — a converged reference — images this
 well-corrected relay to 2.74 µm, i.e. ≈ diffraction-limited / EE6 high; the traced chain should
 converge there and instead diverges away from it as dx→0.)
 
@@ -370,21 +370,21 @@ converge there and instead diverges away from it as dx→0.)
 
 ## 2. What was RULED OUT this session (so the next box does not re-chase it)
 
-- **Ray-launch congruence is NOT the 121 blocker [VERIFIED-2026-07-24].** The Part E "wavefront-aware"
-  (carrier-relative residual) launch was implemented and tested: it *regressed* the 121 (EE6
+- **Ray-launch congruence is NOT the willow blocker [VERIFIED-2026-07-24].** The Part E "wavefront-aware"
+  (carrier-relative residual) launch was implemented and tested: it *regressed* the willow (EE6
   50% → 10%) and gave no improvement on a synthetic corrected relay. **Reverted.** The R9-addendum's
   "~1.68 rad launch-discarded residual" diagnosis is **[UNVERIFIED]** and is contradicted by these
   results — do not assume it.
-- **Aperture / ray-fit-domain corruption is NOT the 121 blocker [VERIFIED-2026-07-24].** Clamping the
-  per-group apertures to 3× the beam made the 121 *worse* (50 → 27.7%, via vignetting); a clean
+- **Aperture / ray-fit-domain corruption is NOT the willow blocker [VERIFIED-2026-07-24].** Clamping the
+  per-group apertures to 3× the beam made the willow *worse* (50 → 27.7%, via vignetting); a clean
   `_CARRIER_FIT_RADIUS_FRAC` sweep (0.5→0.2, no vignetting) was **flat** at ~50%. So the fit-domain is
-  not the 121's issue.
+  not the willow's issue.
 - **The synthetic "chain fails corrected relays" result was a TEST ARTIFACT [VERIFIED-2026-07-24].**
   The E4 synthetic relay had a 2.5×-oversized aperture; at a beam-matched aperture the plain
   sphere-only chain is diffraction-limited (Strehl 0.997, ties GBD). The traced-carrier machinery does
   **not** fundamentally fail corrected relays. (This overturned an earlier reading in this session.)
 
-Net: the 121 gap is **neither launch nor aperture/fit** — it is the **non-convergence / energy bug**
+Net: the willow gap is **neither launch nor aperture/fit** — it is the **non-convergence / energy bug**
 of §1. That is where all effort should go.
 
 ---
@@ -396,7 +396,7 @@ of §1. That is where all effort should go.
   repurposed-E4 suites pass (R8 F3 behavior restored; E4 16/16).
 - **The chain CAN be diffraction-limited [VERIFIED-2026-07-24].** On a well-posed corrected relay
   (E4, beam-matched 6 mm aperture) the sphere-only chain reaches Strehl **0.997** (focus-independent
-  exit-wavefront rms). So the architecture is capable; the 121 non-convergence is a *numerical*
+  exit-wavefront rms). So the architecture is capable; the willow non-convergence is a *numerical*
   defect, not an architectural impossibility.
 - **Per-group fidelity fixes (R6 auto-carrier, R7 intra-group curvature, R8 API, R9 exact high-NA
   final leg) and dx-scaling F-A/F-C/F-D are in place** [EVIDENCE-PRIOR + green tests]. F-A restored
@@ -428,7 +428,7 @@ of §1. That is where all effort should go.
 
 ### P0 — Root-cause and fix the non-convergence + energy-gain (§1). *Everything else is secondary.*
 
-1. **Isolate element vs machinery (stigmatic control).** Run the 121 chain with **ideal thin/stigmatic
+1. **Isolate element vs machinery (stigmatic control).** Run the willow chain with **ideal thin/stigmatic
    elements** (no traced OPL) through the SAME carrier → reconstruct → gap-transport → exact-readout
    machinery, and sweep N and n_fine_cap. Prior claim (**[UNVERIFIED]** — the audit asserts stigmatic
    → 2.97 µm / EE6 100%) must be re-checked *as a convergence sweep*:
@@ -446,8 +446,8 @@ of §1. That is where all effort should go.
 3. **Fix to convergence.** Acceptance: on both axes, EE6 stable to **< ~2%** across N = 1024…8192 (and
    n_fine_cap comparably), window-total **≤ ~96%** (stop losses) at every grid — a genuine plateau.
 
-### P1 — Only after P0: measure the TRUE converged 121 fidelity vs Zemax POP (2.74 µm).
-- If it converges to ≈ diffraction-limited (matching POP within a few % EE) → **121 production-ready.**
+### P1 — Only after P0: measure the TRUE converged willow fidelity vs Zemax POP (2.74 µm).
+- If it converges to ≈ diffraction-limited (matching POP within a few % EE) → **willow production-ready.**
 - If it converges to a plateau **below** POP → *then* investigate residual physics (this is the only
   point at which launch/wavefront questions may legitimately re-enter — grounded on a converged
   baseline, never before).
@@ -458,7 +458,7 @@ of §1. That is where all effort should go.
 - **Built-in convergence self-check:** a cheap 2-grid (dx, dx/√2) comparison that flags when a returned
   metric is not dx-stable, so the daily driver never silently returns a non-converged number.
 - **Design test battery:** singlet / doublet / triplet / corrected-relay at varied NA and aperture:beam
-  ratios, each with reference truth (Zemax POP or analytic), replacing reliance on the 121 alone.
+  ratios, each with reference truth (Zemax POP or analytic), replacing reliance on the willow alone.
 
 ### P3 — Housekeeping.
 - **Commit the F-A/F-C/F-D dx-scaling fixes** (verified, still uncommitted; keep separate from the
@@ -469,7 +469,7 @@ of §1. That is where all effort should go.
 
 ## 6. Acceptance criteria for "production ready"
 
-**Design-121:** traced chain (a) **converges** — monotone approach + plateau — under dx refinement on
+**Design-willow:** traced chain (a) **converges** — monotone approach + plateau — under dx refinement on
 both axes; (b) **conserves energy** (window ≤ stop losses) at every grid; (c) matches **Zemax POP**
 FWHM/EE within a stated tolerance at a **memory-feasible** setting.
 
@@ -482,10 +482,10 @@ defaults preserved vs v5.28.0 on the existing pinned suites; (c) a documented **
 
 ## 7. Reproduction / artifacts for the next box
 
-- **Repro (needs the 121 `.zmx` + `run_poc_119_120_v518.py` Sellmeier registrations):**
-  `validation/repro_traced_carrier_121/{carrier_chain_121.py, traced_group_oracle.py, repro_dx_scaling.py}`.
+- **Repro (needs the willow `.zmx` + `run_poc_maple_alder_v518.py` Sellmeier registrations):**
+  `validation/repro_traced_carrier_willow/{carrier_chain_willow.py, traced_group_oracle.py, repro_dx_scaling.py}`.
 - **Scratch scripts used this session** (single-box temp, NOT in the repo — recreate on the new box):
-  a 121 settings sweep over `(n_fine_cap, window_factor)`; an E4 aperture:beam sweep; a 121
+  a willow settings sweep over `(n_fine_cap, window_factor)`; an E4 aperture:beam sweep; a willow
   aperture-clamp and a `_CARRIER_FIT_RADIUS_FRAC` sweep. Their *results* are captured in §1–§2 and in
   `AUDIT_WAVEFRONT_AWARE_RAY_LAUNCH_2026_07_23.md` §4b–§4c.
 - **Recommended box:** ≥ 64 GB RAM to run the converged N-sweep at full `n_fine_cap`/`window_factor`
@@ -497,6 +497,6 @@ defaults preserved vs v5.28.0 on the existing pinned suites; (c) a documented **
 
 **One-line status:** the traced propagator is architecturally capable (diffraction-limited on a
 well-posed relay) and robust at its default settings, but is **NOT production-ready** — its absolute
-121 metrics do not converge with resolution and violate energy conservation at fine grids (P0), and it
+willow metrics do not converge with resolution and violate energy conservation at fine grids (P0), and it
 lacks the aperture-cliff / memory / convergence-self-check guards a daily driver needs (P2). The
 launch and aperture hypotheses are **ruled out**; the convergence/energy defect is the target.

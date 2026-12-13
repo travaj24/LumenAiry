@@ -146,7 +146,7 @@ H.run('eval_image_plane_wfe: marginal OPD positive (undercorrected)',
 def t_wfe_pv_matches_rayoptics():
     """The PV for our reference L1 lens should be near 1.16 waves,
     which is the rayoptics ``eval_wavefront`` value cross-checked
-    in OPDPy_Lumenairy_Crosscheck/xcheck_lens_variety.py."""
+    in <crosscheck>/xcheck_lens_variety.py."""
     n = 1.5168
     p = la.make_singlet(R1=(n - 1) * 100e-3, R2=float('inf'),
                           d=4.1e-3, glass='N-BK7', aperture=12e-3)

@@ -1,6 +1,6 @@
 {
  "build": "wsl",
- "root": "/mnt/c/tmp/lum_symgrad_verify2_base",
+ "root": "<scratch>/lum_symgrad_verify2_base",
  "cache_leak": {
   "jit": 0.0609369767574745,
   "jit_grad": "UnexpectedTracerError",

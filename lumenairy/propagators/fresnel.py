@@ -21,6 +21,7 @@ from typing import Optional, Tuple
 
 import numpy as np
 
+from .. import _fingerprint as _fpr  # numerics fingerprint (review F11)
 from . import fft_infra as _state
 from .fft_infra import (
     _fft2,
@@ -231,6 +232,7 @@ def fresnel_tf_propagate(
     return out.copy()
 
 
+@_fpr.records_numerics
 def fresnel_propagate(
     E_in: np.ndarray,
     z: float,
@@ -350,6 +352,11 @@ def fresnel_propagate(
         target_cdtype = E_in.dtype
     else:
         target_cdtype = np.dtype(_state.DEFAULT_COMPLEX_DTYPE)
+    # Review F11: dy None -> dx and the complex dtype inferred from E_in.
+    _fpr.note_resolved(dy=dy,
+                       complex_dtype=_fpr.dtype_name(np.dtype(target_cdtype)),
+                       backend='jax' if is_jax else getattr(
+                           xp, '__name__', type(xp).__name__))
 
     # -- input / output coordinates -----------------------------------------
     # v5.17.x (P2-29): coordinate grids are ALWAYS float64 so the

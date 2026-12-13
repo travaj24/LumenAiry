@@ -34,15 +34,15 @@ sin_tan tang_missed ['1.8e-05', '2.2e-07', '5.5e-09', '4.0e-12', '8.4e-15', '1.0
 adaptive n 41 change 8.4e-15 tangency ends 0 warnings 0
 wrote v2b_tangent_sin_tan_M4_win.json
 Traceback (most recent call last):
-  File "C:\tmp\lum_vcurved_e2\validation\probe_pmm2d_curved\verify_e2\v2b_tangent_ladder.py", line 68, in <module>
+  File "<scratch>\lum_vcurved_e2\validation\probe_pmm2d_curved\verify_e2\v2b_tangent_ladder.py", line 68, in <module>
     Xad, nad, chg = CMOR.curved_cross_mass_adaptive(ga, gb)
                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^
-  File "c:\tmp\lum_vcurved_e2\lumenairy\elements\pmm\_curvemortar.py", line 1058, in curved_cross_mass_adaptive
+  File "<scratch>\lum_vcurved_e2\lumenairy\elements\pmm\_curvemortar.py", line 1058, in curved_cross_mass_adaptive
     X0 = curved_cross_mass(ga, gb, n)
-  File "c:\tmp\lum_vcurved_e2\lumenairy\elements\pmm\_curvemortar.py", line 940, in curved_cross_mass
+  File "<scratch>\lum_vcurved_e2\lumenairy\elements\pmm\_curvemortar.py", line 940, in curved_cross_mass
     default, exc = _assign_pairs(A, B)
                    ~~~~~~~~~~~~~^^^^^^
-  File "c:\tmp\lum_vcurved_e2\lumenairy\elements\pmm\_curvemortar.py", line 889, in _assign_pairs
+  File "<scratch>\lum_vcurved_e2\lumenairy\elements\pmm\_curvemortar.py", line 889, in _assign_pairs
     raise NotImplementedError(
     ...<7 lines>...
         f"when the outlines do not cross.")

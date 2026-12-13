@@ -354,7 +354,7 @@
  "B10_worst": 2.7580225103740474e-06,
  "wall_s": 14.620379447937012,
  "build": {
-  "lumenairy": "/mnt/c/tmp/lum_slant/lumenairy/__init__.py",
+  "lumenairy": "<scratch>/lum_slant/lumenairy/__init__.py",
   "version": "5.43.0",
   "python": "3.12.3",
   "numpy": "2.4.6",

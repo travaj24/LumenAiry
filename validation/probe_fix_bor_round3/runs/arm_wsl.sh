@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # ONE ARM of the round-3 matrix on the WSL build (py3.12), invoked as
-#   wsl -e bash -lc '/mnt/c/tmp/lum_bor3/validation/probe_fix_bor_round3/runs/arm_wsl.sh HASWELL 1'
+#   wsl -e bash -lc '<scratch>/lum_bor3/validation/probe_fix_bor_round3/runs/arm_wsl.sh HASWELL 1'
 set -u
 CT="${1:-HASWELL}"
 TH="${2:-1}"
-ROOT=/mnt/c/tmp/lum_bor3
+ROOT=<scratch>/lum_bor3
 OUT="$ROOT/validation/probe_fix_bor_round3/runs"
 mkdir -p "$OUT"
 TAG="wsl_${CT}_t${TH}"

@@ -1,6 +1,6 @@
 {
  "build": "WIN-py3.14-np2.4.4",
- "carrier_file": "C:\\tmp\\vc3_head\\lumenairy\\propagators\\carrier.py",
+ "carrier_file": "<scratch>\\vc3_head\\lumenairy\\propagators\\carrier.py",
  "rows": [
   {
    "Ax": 0.8268657805510325,
@@ -87,5 +87,5 @@
    "th_x": 0.055955561863725016
   }
  ],
- "tree": "C:\\tmp\\vc3_head"
+ "tree": "<scratch>\\vc3_head"
 }

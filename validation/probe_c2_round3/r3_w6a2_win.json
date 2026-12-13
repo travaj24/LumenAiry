@@ -31,7 +31,7 @@
   }
  },
  "first_step_norm": 8.011184398095828e-16,
- "lumenairy_file": "C:\\tmp/lum_c2c\\lumenairy\\__init__.py",
+ "lumenairy_file": "<scratch>/lum_c2c\\lumenairy\\__init__.py",
  "numpy": "2.4.4",
  "python": "3.14.6",
  "second_step_ratios": {

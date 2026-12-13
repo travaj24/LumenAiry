@@ -113,7 +113,7 @@ rotationally-symmetric envelope, use `apply_real_lens_traced` (validated to
   matched, and the plano-convex split (42/127, ratio ~0.33) -- both against the
   stored dual-oracle numbers with provenance.
 
-## G1 NO-121 matrix measurement (2026-07-19, phase G1 item 3)
+## G1 NO-willow matrix measurement (2026-07-19, phase G1 item 3)
 
 `surface_model='displaced'` vs the extended Debye/Huygens oracle (`debye_oracle2.py`,
 conic + even-aspheric sag; self-checks to the spherical oracle at 0.000%),

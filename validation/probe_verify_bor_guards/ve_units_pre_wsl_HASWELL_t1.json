@@ -12,9 +12,9 @@
   "loaded_kernel": "Haswell",
   "blas_threads": 1,
   "env_threads": "1",
-  "tree": "/mnt/c/tmp/lum_vbor_pre"
+  "tree": "<scratch>/lum_vbor_pre"
  },
- "lumenairy_file": "/mnt/c/tmp/lum_vbor_pre/lumenairy/__init__.py",
+ "lumenairy_file": "<scratch>/lum_vbor_pre/lumenairy/__init__.py",
  "synthetic_units": [
   {
    "M": 200.0,

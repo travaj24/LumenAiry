@@ -1,20 +1,20 @@
 """``REMAP_STATIONARY_PHASE_FIT_GUARD`` -- the opt-in remedy for the niche-C6
 ON-AXIS GHOST, and the CONTRACT that makes it safe to leave in the tree.
 
-WHAT THE GHOST IS (measured on design 121, not reproducible from unit-test
+WHAT THE GHOST IS (measured on design willow, not reproducible from unit-test
 assets -- see docs/audits/APPROXIMATION_AUDIT_POST_C6_2026_07_31.md S3).  The
 C6 stationary-phase launch augments every ray direction by ``grad(a_fit)`` of a
 general, NON-RADIAL polynomial.  ``_FIT_DISC_OUTSIDE_WEIGHT_REL`` records that
 the concentric hard NaN mask on the entrance->exit ray fit is safe only while
 "the unconstrained directions of the fit inherit the map's RADIAL SYMMETRY", so
 C6 destroys that precondition and the D1 fold returns on the one branch D1 left
-alone.  On design 121's on-axis last-group call it costs a spurious annulus at
+alone.  On design willow's on-axis last-group call it costs a spurious annulus at
 6.298-7.216 mm exit radius carrying 1.03e-03 of the input power at 33 % of peak
 amplitude -- invisible to every encircled-energy metric, which is why it is
 pinned with halo metrics there and with a pure CONTRACT here.
 
 WHY THE FLAG IS OPT-IN.  The knob is a conditioning lottery, not a cure: on
-design 121 on axis the weighted branch is exactly clean and the mask ghosts, on
+design willow on axis the weighted branch is exactly clean and the mask ghosts, on
 a SYNTHETIC singlet at the same scale the mask is exactly clean and the
 weighted branch ghosts at 4.5e-03, and the same reversal appears along
 ``fit_radius_beam_factor`` and ``_FIT_DISC_OUTSIDE_WEIGHT_REL``.  So what is
@@ -33,7 +33,7 @@ pinned here is not "the guard is better" -- it is:
 CORRECTION 2026-07-31 (docs/audits/C6_FIT_GUARD_DECISION_2026_07_31.md).  An
 earlier version of this docstring read the decentre inertness above as "which
 is every tilted order".  It is not.  The gate is per GROUP, not per order, and
-the reach was measured at chain level: on design 121 the guard moves all six
+the reach was measured at chain level: on design willow the guard moves all six
 groups of (0,0), the first TWO of (-1,0), the first of (-2,0) and (-3,0), and
 none of (-4,0) or (-4,-2) -- because a group is on the concentric branch
 whenever its own beam decentre is <= ``_DECENTRE_GATE_W_FRAC`` (0.05 w), and
@@ -166,8 +166,12 @@ def test_inert_without_an_engaged_carrier(_warm):
     """No carrier -> the de-chirp is the identity -> C6 does not engage -> the
     guard cannot either."""
     E, _X, _Y = _field()
-    a = _run(E, False, carrier=None)
-    b = _run(E, True, carrier=None)
+    # on_input_sampling='ignore' (refactor 1b): without its carrier the input
+    # is the converging sphere itself, which this grid aliases (28 % of the
+    # power at advances >= 0.5 pi rad/px); the subject is the switch's
+    # inertness on exactly that call.
+    a = _run(E, False, carrier=None, on_input_sampling='ignore')
+    b = _run(E, True, carrier=None, on_input_sampling='ignore')
     assert np.array_equal(a, b), float(np.abs(a - b).max())
 
 
@@ -183,7 +187,7 @@ def test_inert_outside_remap(_warm, pip):
 
 
 def test_inert_on_a_decentred_beam(_warm):
-    """THE PIN THAT PROTECTS C6's RECOVERY.  Every tilted order of design 121
+    """THE PIN THAT PROTECTS C6's RECOVERY.  Every tilted order of design willow
     is decentred, so it already takes the weighted branch and the guard has
     nothing to add.  Verified here on a beam decentred by 0.8 w, which clears
     the niche-C1 null-decentre gates."""
@@ -196,7 +200,22 @@ def test_inert_on_a_decentred_beam(_warm):
 def test_inert_without_a_fit_radius_restriction(_warm):
     """The guard rides on the same ``_beam_fit_radius is not None`` condition
     the D1 branch does -- with no ``fit_radius_beam_factor`` there is no
-    beam-tied disc to restrict and nothing changes."""
+    beam-tied disc to restrict and nothing changes.
+
+    2026-12-05: ``C6_BEAM_FIT_DISC`` now GIVES a C6-engaged call with no
+    ``fit_radius_beam_factor`` the beam disc (the whole-aperture fit put the
+    launch's freeze kink inside the fit -- design-larch g4 corner order 2.6e-2
+    -> 1.25e-4), so on that call the guard is no longer inert by design.
+    The "no disc at all" premise is pinned with that switch off."""
+    old_disc = LT.C6_BEAM_FIT_DISC
+    LT.C6_BEAM_FIT_DISC = False
+    try:
+        _inert_without_disc()
+    finally:
+        LT.C6_BEAM_FIT_DISC = old_disc
+
+
+def _inert_without_disc():
     E, _X, _Y = _field()
     a = _run(E, False, fit_radius_beam_factor=None)
     b = _run(E, True, fit_radius_beam_factor=None)
@@ -288,7 +307,7 @@ def test_guard_raises_the_fit_order_like_d7(_warm):
 
 def test_guard_does_not_manufacture_energy_on_this_fixture(_warm):
     """A free leg's ray map cannot fold, so neither branch may gain power here.
-    This is the null side of the design-121 halo measurement: the guard is
+    This is the null side of the design-willow halo measurement: the guard is
     allowed to move the wavefront, never the energy budget."""
     E, X, Y = _field()
     p_in = float((np.abs(E) ** 2).sum())

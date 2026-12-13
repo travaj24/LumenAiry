@@ -2,42 +2,42 @@
  "arms": {
   "base": {
    "bind_stdout": [
-    "[bind] lumenairy.__file__ = C:\\tmp\\vc3b_base49\\lumenairy\\__init__.py",
+    "[bind] lumenairy.__file__ = <scratch>\\vc3b_base49\\lumenairy\\__init__.py",
     "[bind] lumenairy.__version__ = 5.48.1",
-    "[bind] tree = C:\\tmp\\vc3b_base49",
+    "[bind] tree = <scratch>\\vc3b_base49",
     "[probe_wayback] spelling=default keys=103 build=WIN-py3.14"
    ],
    "build": "WIN-py3.14",
    "n_keys": 103,
    "seconds": 32.9,
    "spelling": "default",
-   "tree": "C:\\tmp\\vc3b_base49"
+   "tree": "<scratch>\\vc3b_base49"
   },
   "fix": {
    "bind_stdout": [
-    "[bind] lumenairy.__file__ = C:\\tmp\\lum_vc3b\\lumenairy\\__init__.py",
+    "[bind] lumenairy.__file__ = <scratch>\\lum_vc3b\\lumenairy\\__init__.py",
     "[bind] lumenairy.__version__ = 5.48.1",
-    "[bind] tree = C:\\tmp\\lum_vc3b",
+    "[bind] tree = <scratch>\\lum_vc3b",
     "[probe_wayback] spelling=default keys=103 build=WIN-py3.14"
    ],
    "build": "WIN-py3.14",
    "n_keys": 103,
    "seconds": 33.3,
    "spelling": "default",
-   "tree": "C:\\tmp\\lum_vc3b"
+   "tree": "<scratch>\\lum_vc3b"
   },
   "fixsz": {
    "bind_stdout": [
-    "[bind] lumenairy.__file__ = C:\\tmp\\lum_vc3b\\lumenairy\\__init__.py",
+    "[bind] lumenairy.__file__ = <scratch>\\lum_vc3b\\lumenairy\\__init__.py",
     "[bind] lumenairy.__version__ = 5.48.1",
-    "[bind] tree = C:\\tmp\\lum_vc3b",
+    "[bind] tree = <scratch>\\lum_vc3b",
     "[probe_wayback] spelling=sziklas keys=103 build=WIN-py3.14"
    ],
    "build": "WIN-py3.14",
    "n_keys": 103,
    "seconds": 31.9,
    "spelling": "sziklas",
-   "tree": "C:\\tmp\\lum_vc3b"
+   "tree": "<scratch>\\lum_vc3b"
   }
  },
  "comparisons": {
@@ -2844,6 +2844,6 @@
    "verdict": "IDENTICAL"
   }
  },
- "python": "C:\\Users\\Tesla\\AppData\\Local\\Programs\\Python\\Python314\\python.exe",
+ "python": "<home>\\AppData\\Local\\Programs\\Python\\Python314\\python.exe",
  "tag": "r2v_wayback_win"
 }

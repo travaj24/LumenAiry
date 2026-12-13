@@ -1,7 +1,7 @@
 <!-- lumenairy-history-doc
 module: lumenairy/elements/_lens_real.py
-ast_sha256: e9244e0147afd0b964be0a10a7ecde302784b59c2399b2ab610613e706a9dafb
-token_sha256: 33f89f4b634ef8d9c817735d7be6afcb0d6040d141abd93b4f7b49985fd50915
+ast_sha256: 9692f10b8c942e8b8d7ec2119dc1919c023e5316e2bf87bd576831a555b35dcd
+token_sha256: eb907addf15d81c40788bc302af2c449985adf8b34d009a8db3d71d6f97261bb
 pre_relocation_lines: 8117
 recorded_by: WP-A17 SWEEP-4 (audit AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11, finding P2-4 / sec. 14 V6)
 checker: tests/unit/test_audit2609_a17_history_relocation.py
@@ -18,6 +18,17 @@ re_recorded: 2026-09-14 -- Wave-5 item D (CI run 34914295323): DIGEST-SCHEME cha
 re_recorded: 2026-09-14 -- WP-B11c: the optional CuPy / numba / numexpr plumbing and the two surface-sag builders move to the _lens_kernels leaf, closing the _lens_real <-> lenses module-level import cycle; lenses re-exports them and forwards the live slots both ways, _lens_real reads the leaf.  Bit-identical (40/40 archive-to-archive hashes, both builds).
 re_recorded: 2026-09-15 -- merge of verify/wp-b11c into wave5/audit-leftovers: the WP-B11c moves and the Wave-5 item D digest-scheme change land in one tree (both sides' re_recorded lines kept)
 re_recorded: 2026-09-20 -- WP-C2 round 3 (VR2-D1): apply_real_lens and _apply_real_lens_impl take keyword-only renormalize= / sphere_normal= (default None) and forward them through trace._way_back_kwargs to the aliased _rt_trace call that fits the Seidel residual.  Inert unless seidel_correction=True; byte-identical with and without the keywords when it is off, and byte-identical to git archive 49ddf4bd when they name the old routes, on three prescriptions and both builds.
+re_recorded: 2026-12-05 -- refactor 1a: numerics fingerprint instrumentation (records_numerics decorator on public entry points, guard/substitution/resolution notes, FFT backend counters)
+re_recorded: 2026-12-05 -- refactor 1a review fixes: guard verdicts recorded whatever the disposition, worker records adopted, pyFFTW probe cached, material tables readable in one place; no numerical change (bitwise identical on 11 cases)
+re_recorded: 2026-12-05 -- refactor 1b, conventions audit: field-kind guard on the two focus readouts (#4), odd-N refusal in the tangent-facet remap and one pixel-centre convention in the fga estimators (#11), dy honoured by the GBD sampling helpers (#16)
+re_recorded: 2026-12-05 -- audit D3: displaced remap resamples the residual field with the shared cubic complex resampler (DISPLACED_REMAP_INTERP)
+re_recorded: 2026-12-05 -- merge of fix/fastpath-field-curvature (D1 ring fill, D3 one complex resampler, D4 residual pre-upsample, refined frame guard) into refactor 1b; the fit-residual check stays the per-call guard on_poly_fit_residual
+re_recorded: 2026-12-05 -- displaced remap: cubic complex resampler only where the field is negligible at the grid edge (mirror-symmetry contract)
+re_recorded: 2026-12-05 -- displaced remap: bilinear default kept (exact mirror contract); quintic shared resampler opt-in via DISPLACED_REMAP_INTERP='spline'
+re_recorded: 2026-12-05 -- 2026-12-05 -- merge of fix/fastpath-field-curvature (audit D1 ring fill, field-independent quintic residual transport, displaced remap bilinear default, private beam-position helper) into the integration branch
+re_recorded: 2026-12-05 -- merge of the integration head (fixed-order quintic residual transport, private beam-position helper) into refactor 1b
+re_recorded: 2026-12-06 -- refactor 1b review condition 3: the odd-grid refusal of tangent_facet_remap is removed (no measured error; odd and even grids equally accurate)
+re_recorded: 2026-12-13 -- project-wide name change: identifiers and string literals renamed, no logic change
 -->
 
 # Version history -- `lumenairy/elements/_lens_real.py`

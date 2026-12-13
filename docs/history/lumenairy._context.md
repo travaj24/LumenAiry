@@ -1,10 +1,11 @@
 <!-- lumenairy-history-doc
 module: lumenairy/_context.py
-ast_sha256: 7f580564d74cad6444ebbeb5d6a2ada18ea5bae4056b4ee3c1d6d8ee531ff0b9
-token_sha256: 401ffd6d0ee935d94eb8e7bf65d38bb809dbce894b80946eec3df461f9bfaf42
+ast_sha256: ad8e965415169525a176a5382b5ae4563736a253a6eb5bade55be2bbe9fc6586
+token_sha256: 3f5821e670f49a3e2278d2d471186ec1d9f6a7c280a98cccb34a5c55e35a09b8
 pre_relocation_lines: 365
 recorded_by: WP-A17 SWEEP-3 (audit AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11, finding P2-4 / sec. 14 V6)
 checker: tests/unit/test_audit2609_a17_history_relocation.py
+re_recorded: 2026-12-05 -- refactor 1a: numerics fingerprint instrumentation (records_numerics decorator on public entry points, guard/substitution/resolution notes, FFT backend counters)
 -->
 
 

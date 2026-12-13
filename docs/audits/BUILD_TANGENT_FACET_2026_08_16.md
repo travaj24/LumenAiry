@@ -1,7 +1,7 @@
 # BUILD -- route 3, the per-pixel tangent-facet screen
 
 **2026-08-16.  Branch `feat/tangent-facet-screens`, cut from `origin/main`
-@ `40f28ae` = v5.35.5, in the worktree `C:/tmp/lum_tf`.  Commit on the branch
+@ `40f28ae` = v5.35.5, in the worktree `<scratch>/lum_tf`.  Commit on the branch
 only -- no merge, no push, no `gh`.**
 
 Route 3 of the analytic real-lens obliquity generalisation.  Routes 1 and 2
@@ -16,7 +16,7 @@ it.
 > **SHIPPED AS `surface_model='tangent_facet'`, OPT-IN AND DEFAULT-OFF.  THE
 > CLOSED FORM IS EXACT TO 1.7e-13 RELATIVE ON THE CONFIGURATION WHERE
 > "EXACT" IS DEFINED, IT BEATS THE SHIPPED v5.35.5 CORRECTION ON EVERY
-> POWERED GROUP OF DESIGN 121 BY 6x TO 108x, AND IT REPAIRS A DEFECT NO
+> POWERED GROUP OF DESIGN WILLOW BY 6x TO 108x, AND IT REPAIRS A DEFECT NO
 > CARRIER CAN REACH.  THE PRIZE'S 0.000372 IS *NOT* REACHED, AND THE REASON
 > IS A PROOF RATHER THAN AN EXCUSE.**
 >
@@ -27,7 +27,7 @@ it.
 > arm is an excellent RAY model and not a Lagrangian one, so no screen can
 > reproduce it.  Measured directly (S2.2): with the arm's momentum carried
 > along the ray and its OPD kept, replacing only the kick by the gradient of
-> that OPD moves design 121 group 5 from **0.000372 to 0.009305 waves rms**.
+> that OPD moves design willow group 5 from **0.000372 to 0.009305 waves rms**.
 > That 25x is the arm's own inconsistency, not a shortfall of route 3.
 >
 > **2. THE IDENTITY IS EXACT, AND NOW MEASURED WITHOUT A RAY-VS-WAVE SCORE.**
@@ -50,7 +50,7 @@ it.
 >
 > **4. AND IT IS BETTER WITH A CARRIER.**  100 mrad, R = 19.6 mm N-SSK2
 > singlet, same arm: blind 0.00423 -> `carrier=` 0.00050 -> **0.00017**.  On
-> design 121's own prescriptions against exact rays, 3 mm pupil (waves rms):
+> design willow's own prescriptions against exact rays, 3 mm pupil (waves rms):
 >
 > ```
 >   group          blind      v5.35.5      ROUTE 3      facet arm
@@ -220,15 +220,15 @@ the bundle's own Jacobian.  That is the only faithful way to score a model
 whose screens are gradients of accumulator FIELDS; a scattered-ray arm has to
 nest finite differences and its noise floor swamps the terms being measured.
 
-The instrument is calibrated before it is trusted: on design 121 group 5 it
+The instrument is calibrated before it is trusted: on design willow group 5 it
 reproduces the published blind screen (**0.258480**), the shipped
 eq-(4)+R1 arm (**0.012398**) and the tangent-facet arm (**0.000372**) to every
 printed digit, and it is converged (n = 33 / 65 / 129 / 257 read 0.0072400 /
 0.0073091 / 0.0073098 / 0.0073182 for (T1)).
 
-### 2.1 Design 121, the four powered groups
+### 2.1 Design willow, the four powered groups
 
-`tangent_facet_derive.py d121`, waves rms, exit-plane common-mode control
+`tangent_facet_derive.py d_willow`, waves rms, exit-plane common-mode control
 `D(theta) - D(0)` with piston and tilt removed:
 
 | group | tilt | pupil | blind | ROUTE 3 | gain | facet arm |
@@ -391,7 +391,7 @@ are +10.0 / +14.0.  At N = 32768 one grid is 8.59 GB, so the carriered model
 costs **+187 GB** -- affordable only with the grid budget the preflight now
 enforces, and the honest reason banding is the first follow-on.
 
-`Reverse_Symmetric_ASM/tx_design_study_sim.py` (outside the repo, not git)
+`<designs>/lens_design_study_sim.py` (outside the repo, not git)
 gains a `LENS_SURFACE_MODEL` selector and a version-gated
 `_preflight_memory_check` term, ANCHOR 2026-08-16.  The gate is inverted
 relative to the `screen_obliquity` term and the comment says so: an
@@ -407,8 +407,8 @@ would refuse runs that will fit.
 |---|---|
 | `lumenairy/elements/_lens_real.py` | the route-3 derivation block, `_tangent_facet_screen` / `_tangent_facet_transport` / `_TANGENT_FACET_MIN_PZ_SQ`; `_VALID_SURFACE_MODELS` gains `'tangent_facet'`; the validators in `_check_screen_obliquity_support` and `_check_displaced_support`; `_tf_active` / `_tf_px` / `_tf_py`; the whole-grid screen block, the gap transport, the two band-gate exclusions, the guard gate, the accumulator teardown, and the `surface_model` docstring |
 | `tests/unit/test_tangent_facet.py` | NEW.  68 tests |
-| `validation/repro_traced_carrier_121/tangent_facet_derive.py` | NEW.  `facet` / `d121` / `ladder` |
-| `validation/repro_traced_carrier_121/_tangent_facet_all.json` | results of record |
+| `validation/repro_traced_carrier_willow/tangent_facet_derive.py` | NEW.  `facet` / `d_willow` / `ladder` |
+| `validation/repro_traced_carrier_willow/_tangent_facet_all.json` | results of record |
 | `CHANGELOG.md` | `[Unreleased]` |
 | `docs/audits/BUILD_TANGENT_FACET_2026_08_16.md` | this note |
 
@@ -418,7 +418,7 @@ would refuse runs that will fit.
 
 ```
 Windows 11 Pro 10.0.26200        AMD Ryzen 9 5950X
-python 3.14.6   numpy 2.4.4      lumenairy 5.35.5 (worktree C:/tmp/lum_tf,
+python 3.14.6   numpy 2.4.4      lumenairy 5.35.5 (worktree <scratch>/lum_tf,
 numexpr 2.14.1                   branch feat/tangent-facet-screens off
                                  origin/main 40f28ae)
 ```
@@ -448,8 +448,8 @@ repeated on the committed tree for completeness.
 Reproducing the study:
 
 ```
-cd validation/repro_traced_carrier_121
+cd validation/repro_traced_carrier_willow
 python tangent_facet_derive.py facet    # S1.2, the closed form vs exact algebra
-python tangent_facet_derive.py d121     # S2.1, the four powered groups
+python tangent_facet_derive.py d_willow     # S2.1, the four powered groups
 python tangent_facet_derive.py ladder   # S2.3, the term ladder
 ```

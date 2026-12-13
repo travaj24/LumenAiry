@@ -1,7 +1,7 @@
 <!-- lumenairy-history-doc
 module: lumenairy/propagators/system.py
-ast_sha256: d0c77f23cc59d21e8f3ab144dc4c5a35417b31dee010629d5b0ae4fc97695f0e
-token_sha256: 0d82e19122e561698ac4eac2c43987b6d47e1836bb415b2191a5702e123a8114
+ast_sha256: 2d4f3a9c78132e2f6ed9ea852d3ea0d644a4f27542330833c73dfa9dd2e3a921
+token_sha256: c424c2911467032f8470822acc00c0200c3ff9646fce3031a60601a264100dde
 pre_relocation_lines: 1919
 recorded_by: WP-A17 SWEEP-1 (audit AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11, finding P2-4 / sec. 14 V6)
 checker: tests/unit/test_audit2609_a17_history_relocation.py
@@ -13,6 +13,10 @@ re_recorded: 2026-09-20 -- WP-C1: the 'aperture' element forwards edge/edge_samp
 re_recorded: 2026-09-20 -- VERIFY-C1 D1: _aperture_edge_kwargs now validates the element through elements._validate_edge_kwargs, so the jit'd kernel's static signature can no longer accept an element the NumPy chain and the eager JAX route refuse.
 re_recorded: 2026-09-20 -- VERIFY-C1 D4: evaluate gains aperture_edge= / aperture_edge_samples=, stamped by _prescription_to_elements onto every 'aperture' element it emits for an is_stop surface, so the entry point's way back is reachable without a private call; validated once through the shared guard before the decomposition runs.
 re_recorded: 2026-09-20 -- WP-C1 round 3 R1: the rim reader _aperture_edge_kwargs(elem) is hoisted ABOVE the _resolve_aperture_params gate in _system_element_signature and in propagate_through_system_jax's slow path, so an 'aperture' element whose params do not resolve is read -- and refused -- once on every route.  Before the hoist both JAX routes returned before reading the rim and carried an illegal edge / edge_samples silently past, while propagate_through_system (which calls the reader unconditionally) raised: 7 element shapes out of 7 split on both builds, 0 of 7 after.  Also documentation: evaluate's aperture_edge paragraph gains the FACTORY-shape clause (a surfaces+thicknesses prescription becomes one 'real_lens' element, so the keyword is validated and then inert).
+re_recorded: 2026-12-05 -- refactor 1a: numerics fingerprint instrumentation (records_numerics decorator on public entry points, guard/substitution/resolution notes, FFT backend counters)
+re_recorded: 2026-12-05 -- refactor 1b: refusing guards (multi-congruence detector C at every group, stationary-phase launch refusal, source-window refusal, announced retrace cap / exact n_fine_retrace, on_aliased / on_aperture_beam fatal, real_lens element key validation, pyFFTW import fallback)
+re_recorded: 2026-12-05 -- refactor 1c: public entry point(s) record a numerics fingerprint with their internal resolutions (review F11); values unchanged
+re_recorded: 2026-12-05 -- merge of the integration head (numerics record 1c, config-block order, stationary-phase launch slope span and beam fit disc, GPU ring on host) into refactor 1b
 -->
 
 # Version history -- `lumenairy/propagators/system.py`

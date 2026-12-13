@@ -1,0 +1,60 @@
+Full unit suite on fix/fastpath-field-curvature (box A, -n 3, 2026-12-05): 24 failed.
+Each failure re-run SERIALLY (-n 0) on the branch AND on base 6752ebae (5.51.2, the
+perf_base worktree, read-only).  Logs: <scratch>\dbg_fastpath_failed_on_branch.log,
+<scratch>\dbg_fastpath_failed_on_base.log.  Per-id list: suite_ids_branch_2026-12-05.txt.
+
+A. PRE-EXISTING (fail on base 5.51.2 as well, serially) -- 10
+   environment / UI / stale-install, nothing to do with this branch
+  tests/unit/test_audit2609_a9_ui.py::test_u6i_workers_honour_request_interruption
+  tests/unit/test_audit2609_a9_ui.py::test_u7_file_new_keeps_display_preferences
+  tests/unit/test_audit2609_a9_ui.py::test_u7_matplotlib_is_not_imported_by_the_dock_modules
+  tests/unit/test_audit2609_a9_verify_ui.py::test_u4_the_real_worker_restores_the_globals_on_every_exit_path
+  tests/unit/test_audit2609_a9_verify_ui.py::test_followup_86_interrupted_optimizer_reports_cancelled
+  tests/unit/test_audit2609_a15a_durations_staleness.py::test_durations_covers_at_least_98_percent_of_collected_ids   (.test_durations stale: 2.46 % untimed)
+  tests/unit/test_niche_audit_w3_infra.py::TestA6EstimateAsmMemory::test_est_bounds_measured_first_call_peak[512-complex128]   (ASM first-call peak model off by 3.5 MB on this box)
+  tests/unit/test_niche_audit_w3_infra.py::TestA6EstimateAsmMemory::test_est_bounds_measured_first_call_peak[1024-complex128]
+  tests/unit/test_public_api.py::test_installed_metadata_version_matches_source_version   (editable install metadata says 5.49.0)
+  tests/unit/test_v4_15_agent_e.py::TestUI6and7PsfMtfDockRayAccumulation::test_no_last_write_wins
+
+B. LOAD-DEPENDENT (failed under -n 3 alongside the rest of the suite; PASS serially on the
+   branch AND on base) -- 4.  Not caused by the branch; they read resource-dependent
+   dispatch behaviour.
+  tests/unit/test_niche_newton_pool_both_fits.py::test_a_spline_chain_does_not_promote_a_following_polynomial_chain
+  tests/unit/test_niche_perf_round2_2026_08_10.py::test_the_element_builds_its_coords_without_np_indices
+  tests/unit/test_niche_perf_round2_2026_08_10.py::test_the_guard_still_carries_a_real_nan_mask
+  tests/unit/test_niche_perf_round2_2026_08_10.py::test_the_dispatch_sends_the_blob_once_and_the_key_thereafter
+
+C. CAUSED BY THE BRANCH, FIXED ON THE BRANCH -- 10
+  history fingerprints (code changed deliberately; re-recorded with --reason):
+  tests/unit/test_audit2609_a22_history_fingerprint_tool.py::test_every_committed_history_document_matches_its_module
+  tests/unit/test_audit2609_a17_history_relocation.py::test_the_module_ast_is_unchanged_since_the_history_move[lumenairy.elements._lens_traced]
+  tests/unit/test_audit2609_a17_history_relocation.py::test_the_module_ast_is_unchanged_since_the_history_move[lumenairy.propagators.gbd]
+  tests/unit/test_audit2609_a17_history_relocation.py::test_the_module_token_stream_is_unchanged_since_the_history_move[lumenairy.elements._lens_traced]
+  tests/unit/test_audit2609_a17_history_relocation.py::test_the_module_token_stream_is_unchanged_since_the_history_move[lumenairy.propagators.gbd]
+  new keyword remap_interp classified in lens_config.KWARG_ONLY (model-private, like remap_sampling):
+  tests/unit/test_audit2609_a16_lens_config_round_trip.py::test_every_keyword_is_classified_as_field_contract_or_documented_exclusion[apply_real_lens_traced]
+  CHANGELOG [5.47.0] source-line citations moved by inserted lines; re-anchored with scripts/reanchor_citations.py:
+  tests/unit/test_v5_3_2_walker_source_line_citation.py::test_v18_5_the_5_47_0_block_citations_name_the_right_lines
+  GBD launch-direction fix (PIN CHANGE, physics): GBD's caustic peak error 0.13 -> 0.0546, now below FGA's 0.0784;
+  "FGA beats GBD" was a property of the bug.  Assertion now: FGA < 0.15 (unchanged floor), GBD < 0.08.
+  tests/unit/test_fga.py::test_fga_beats_gbd_at_spherical_aberration_caustic
+  linear remap transport moves the Collins readout K1 (PIN CHANGE, fixture): 82.36 -> 74.96 (N=256, 8 mm) and
+  0.986 -> 1.009 (N=1024, 46 mm; tips that fixture over the K1<=1 bar).  Attributed by
+  collins_k1_attribution.py (K1 depends on remap_interp only; the poly-fit guard does not move it).  These
+  tests are about Collins/Sziklas routing; their shared fixture (_CHAIN_TKW in the b4 test) now pins
+  remap_interp='phasor', the transport all their quoted numbers were measured on.  The
+  _collins_readout_k1 docstring notes the field-transport reading (74.96).
+  tests/unit/test_audit2609_b4_collins_transport.py::TestVocabulary::test_the_stop_plane_readout_keys_SELECT_the_sziklas_readout
+  tests/unit/test_verify_c3_collins_default.py::TestOpenDefectsFiledByVerifyWpC3::test_the_readout_k1_docstring_quotes_the_measured_reading
+
+Pins changed earlier on the branch (for the record): test_hammer_h7_gbd_diverging.py and
+test_niche_p4_gbd_reexpand.py (6 pins: their "lossy edge" was the GBD bug; re-expansion gate raised to
+0.9999); test_niche_s12_remap_sampling.py arm (c) and test_niche_d1_tilted_carrier.py scalar arm pinned to
+remap_interp='phasor'.
+New tests: test_gbd_husimi_tilt_energy.py, test_traced_remap_linearity.py,
+test_traced_poly_fit_residual_guard.py.
+
+Caveat: the polynomial-fit guard (_lens_traced.py, POLY_FIT_RESIDUAL_ACTION) was edited WHILE the full
+run was in progress (its default was 'spline' then; it is 'warn' now).  Pool workers spawned after the
+edit loaded it.  The failure reruns above, the warning-strict traced test files and the touched files
+were re-run on the final tree.

@@ -337,26 +337,26 @@ near-focus landing, a long reduced leg, a deliberately coarse grid -- is where
 the flip is visible, and that condition is checkable per design without
 running anything.
 
-### 2.5 The design-121 chain -- WP-B4's first missing gate, run
+### 2.5 The design-willow chain -- WP-B4's first missing gate, run
 
 WP-B4 section 5 lists four gates it supplied and four it did not, and the
 FIRST of the missing four is the strongest sentence in that report:
 
-> **the design-121 acceptance** (FWHM 3.450 / EE3 88.8 % / EE6 99.6 %, and the
-> 8x4 Dammann fan).  Its assets are in `validation/repro_traced_carrier_122/`
+> **the design-willow acceptance** (FWHM 3.450 / EE3 88.8 % / EE6 99.6 %, and the
+> 8x4 Dammann fan).  Its assets are in `validation/repro_traced_carrier_birch/`
 > and are UNTRACKED on this machine -- the same reason WP-A6 sec. 6.1 deferred
 > the whole item.  **Until that runs, the flip is not defensible**: it is the
 > only fixture in the library where a whole DOE fan, a tilted congruence, a
 > `final_leg='auto'` route flip and a per-order readout tile all interact.
 
 **The premise of that sentence no longer holds on this box.**  The assets are
-here and they are TRACKED -- `validation/repro_traced_carrier_121/`, 430 files
+here and they are TRACKED -- `validation/repro_traced_carrier_willow/`, 430 files
 under git -- and the local `.zmx` and design-study runner both resolve at the
-paths `_d121_common.py` expects.  So the gate is runnable, and not running it
+paths `_d_willow_common.py` expects.  So the gate is runnable, and not running it
 would have been a choice.
 
-`validation/probe_c3_collins_default/probe_d121_acceptance.py` drives the REAL
-geometry (`_d121_common.geometry()`, read from the same `.zmx`) with the
+`validation/probe_c3_collins_default/probe_d_willow_acceptance.py` drives the REAL
+geometry (`_d_willow_common.geometry()`, read from the same `.zmx`) with the
 design's OWN launch (a `w0 = 4 um` waist 2 mm before the first surface, on the
 runner's pitch law `dx0 = 1 um * 2048/N`) through this tree's
 `propagate_traced_carrier_chain` on both transports, in one process, with the
@@ -391,7 +391,7 @@ condition it is decided on crossed 1.
 
 **WHAT THIS IS NOT, and it matters.**  The absolute numbers are not the
 shipped acceptance's 3.450 / 88.8 / 99.6.  That acceptance is
-`focus_scan_121.py` with `final_leg='auto'` (the exact fine retrace at
+`focus_scan_willow.py` with `final_leg='auto'` (the exact fine retrace at
 NFC = 8192), `dx_out = 0.05 um` over `N_out = 2048`, and a through-focus scan
 reporting at BEST focus; this probe reads the fixed MSoP plane on
 `final_leg='paraxial'` at `dx_out = 0.25 um` over `N_out = 256`.  So the
@@ -948,7 +948,7 @@ on fine grids), unchanged by this fix.
 | `carrier.py` | "exit pitch 76.5 um, exit support 5.76 mm, K1 = 56.0" | on the array the chain itself hands the condition: exit pitch **76.5444 um**, exit support radius **6.7359 mm**, K1 = **82.36047** |
 | §1.1 | `carrier.py:9518` and `:12275` take the default | the three that did are now four; at this commit they are **1156**, **4381** (the focus readout, new in round 2), **9775** and **12587** |
 | §4.4 | the four pre-existing WSL reds "say they are red on the base tree too" | three are red on a base ARCHIVE; the fourth (`test_v16_synthetic_fabrication_is_caught`) **SKIPS** there ("git not available"), because an extracted archive is not a git repo.  The claim needs a base-tree WORKTREE to be taken |
-| §2.5 / probes | `probe_d121_acceptance.py` reproduces the d121 rows | it could not RUN as committed -- the sibling design-121 checkout asserts `LUMENAIRY_ROOT`.  It exports it now, and all six rows reproduce to every printed digit INCLUDING after round 2 (N = 512 sziklas route at K1 = 1.0292860630174718; N = 1024 collins at 0.9995812250283026; N = 2048 collins at 0.5857281125141514; zero Kelly warnings) |
+| §2.5 / probes | `probe_d_willow_acceptance.py` reproduces the d_willow rows | it could not RUN as committed -- the sibling design-willow checkout asserts `LUMENAIRY_ROOT`.  It exports it now, and all six rows reproduce to every printed digit INCLUDING after round 2 (N = 512 sziklas route at K1 = 1.0292860630174718; N = 1024 collins at 0.9995812250283026; N = 2048 collins at 0.5857281125141514; zero Kelly warnings) |
 
 ### R2.2 The decisions round 2 took
 
@@ -960,7 +960,7 @@ angle` with both support radii read off GRID COORDINATES, so `angle` lies in
 `{2j/N}` and is bounded above by exactly 1: a margin quoted below one quantum
 `2/N` describes nothing (measured: at N = 512 a w-ladder jumps from
 0.99983553 straight to 1.00409618), and where the envelope's angular support
-is grid-clipped `K1 > 1` at every leg length.  The design-121 N = 1024 route
+is grid-clipped `K1 > 1` at every leg length.  The design-willow N = 1024 route
 is stable because the containment INDEX `j = 504` is stable, not because
 0.99958 is 4e-4 below 1.  And the bar itself is a choice on a slope: relative
 L2 against an analytic Gaussian is flat at the fixture floor (5.33e-06 to
@@ -1169,7 +1169,7 @@ is `dx_out`.
   that runs the leg on the device and compares it to NumPy is written and has
   never executed.  What IS closed is the decision around it: the public chain
   now reaches that import instead of dying earlier on a host demotion.
-* **The shipped design-121 ACCEPTANCE** (3.450 / 88.8 / 99.6 and the 8x4
+* **The shipped design-willow ACCEPTANCE** (3.450 / 88.8 / 99.6 and the 8x4
   Dammann fan through `..._multi`) still has not been run against this
   branch; what runs is the six-row reduction above.
 * **Where `1.2359` came from.**  It is in no saved probe JSON and no spelling

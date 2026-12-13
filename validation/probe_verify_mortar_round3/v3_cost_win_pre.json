@@ -1,8 +1,8 @@
 {
  "tag": "win_pre",
- "root": "C:\\tmp\\lum_vmortar3_pre",
+ "root": "<scratch>\\lum_vmortar3_pre",
  "has_screen_kwarg": false,
- "lumenairy": "C:\\tmp\\lum_vmortar3_pre\\lumenairy\\__init__.py",
+ "lumenairy": "<scratch>\\lum_vmortar3_pre\\lumenairy\\__init__.py",
  "python": "3.14.6",
  "numpy": "2.4.4",
  "rows": [

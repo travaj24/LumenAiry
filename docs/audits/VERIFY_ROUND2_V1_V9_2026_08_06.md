@@ -59,7 +59,7 @@ elsewhere in the repo:
 
 * the `newton_fit` revert rationale -- why spline must not be the default (the
   three `newton_fit != 'spline'` gates, and the measured non-finite exit field
-  on design 121's post-DOE groups);
+  on design willow's post-DOE groups);
 * the correction that `6dfc79d`'s test status was read off a ~34%-complete run,
   and the 15 real failures it hid (`c6` 2, `c11` 7, `c12` 6);
 * the repository-state / authorship notes telling the next agent which
@@ -94,7 +94,7 @@ actually decides which evaluator runs:
 ```
   lumenairy/elements/_lens_traced.py:62
       _NUMBA_AVAILABLE = _ilu.find_spec("numba") is not None       <- the GATE
-  validation/repro_traced_carrier_121/_d121_common.py:197
+  validation/repro_traced_carrier_willow/_d_willow_common.py:197
       def _numba_available():  try: import numba; return True      <- the KEY
 
   digest with _lens_traced._NUMBA_AVAILABLE flipped:
@@ -543,5 +543,5 @@ non-ASCII byte.  The only encoding item is V9 above, which is a deletion.
 * **Accuracy impact of the decentre-blind standoff** (R9).  The resolver's
   behaviour is measured; whether the 6.3x shorter leg is actually less accurate
   for a decentred beam was not scored.
-* **CuPy / JAX backends**, **design 121**, **a full-suite regression** --
+* **CuPy / JAX backends**, **design willow**, **a full-suite regression** --
   unchanged from round 1.

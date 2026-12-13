@@ -6,7 +6,7 @@ From:
   phase file roundtrip, multi-plane)
 - physics_extended_test.py (Zemax export reimport)
 - physics_remaining_test.py (load_zemax_zmx)
-- deep_audit.py (zemax export files valid, load Zemax TXdesign)
+- deep_audit.py (zemax export files valid, load Zemax lens design)
 """
 from __future__ import annotations
 
@@ -209,23 +209,24 @@ H.run('Zemax: load_zemax_zmx on generated file',
       t_load_zemax_zmx)
 
 
-def t_load_zemax_txdesign():
+def t_load_zemax_lens_design():
     from lumenairy.io.prescriptions import (
         load_zemax_prescription_data_txt)
     from lumenairy.raytrace import surfaces_from_prescription
-    _here = os.path.dirname(os.path.abspath(__file__))
-    _lib = os.path.normpath(os.path.join(_here, '..'))
-    tx_path = os.path.normpath(os.path.join(
-        _lib, '..', 'Reverse_Symmetric_ASM',
-        'TXdesignstudy36-prescription.txt'))
+    # The local design data: LUMENAIRY_PRIVATE_DESIGNS (see
+    # tests/support/design_data.py); _harness has put the tree root
+    # on sys.path.
+    from tests.support.design_data import design_data_path
+    tx_path = design_data_path('designs',
+                               'design_study_rowan-prescription.txt')
     if not os.path.exists(tx_path):
-        return True, 'TXdesign prescription file not present (skip)'
+        return True, 'lens design prescription file not present (skip)'
     rx = load_zemax_prescription_data_txt(tx_path, surface_range=(1, 13))
     surfs = surfaces_from_prescription(rx)
     return len(surfs) > 0, f'{len(surfs)} surfaces loaded'
 
 
-H.run('load Zemax TXdesign prescription', t_load_zemax_txdesign)
+H.run('load Zemax lens design prescription', t_load_zemax_lens_design)
 
 
 # ---------------------------------------------------------------------

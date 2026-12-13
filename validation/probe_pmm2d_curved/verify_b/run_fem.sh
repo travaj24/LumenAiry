@@ -1,6 +1,6 @@
 #!/bin/bash
 # VERIFY-B: FEM oracle at r = 360 (provenance re-run of one saved mesh) and at two NEW radii.
-cd /c/tmp/lum_vcurved_b/validation/probe_pmm2d_curved/verify_b
+cd <scratch>/lum_vcurved_b/validation/probe_pmm2d_curved/verify_b
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
 python fem_circle_r.py --rad 360 --h 1.0 --p 4 --tag h1.0 --threads 6
 for R in 480 240; do

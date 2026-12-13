@@ -4,14 +4,14 @@ Date: 2026-10-04.  Status: PLAN (pending the maintainer's answers in
 section 11).
 Author: Claude Opus 5.5 (model ID `claude-opus-5-5`), planning agent.
 Branch: `docs/plan-pmm-z-profiles` on `a0aa054d` (the 5.50.0 release),
-worktree `C:/tmp/lum_zplan`.  No library code or test is changed by this
+worktree `<scratch>/lum_zplan`.  No library code or test is changed by this
 plan.
 Target release: 5.51.0 (MINOR -- a new solver capability) for Phases Z1-Z4;
 Phases Z5 (rounded rims) and Z6 (JAX twin) later.
 Evidence: every number quoted as MEASURED is read from a JSON file in
 `validation/probe_pmm_z_profiles/` (the probe scripts sit next to their
 outputs; `_zcommon.py` is the one-dimensional scratch solver they share).
-The probes ran on tesla-ryzen (Windows 11, CPython 3.14.6, numpy 2.4.4,
+The probes ran on box-a (Windows 11, CPython 3.14.6, numpy 2.4.4,
 scipy 1.17.1), BLAS pinned to two threads on the command line,
 `lumenairy.__file__` asserted under this worktree in every script.  The box
 was shared with other agents, so every WALL TIME is an upper bound; no
@@ -1040,7 +1040,7 @@ be run the verifier states which oracle replaced it.
    rim edge in `M` (curved-cell plan 3.4); route B + Richardson reaches it at
    `K` = 8-16 on the probes' tapers.
 6. **The FEM oracle.**  Recommendation: extend the NGSolve quarter-cell
-   script (NGSolve 6.2.2604 is installed on tesla-ryzen) to a cone for Z3 and
+   script (NGSolve 6.2.2604 is installed on box-a) to a cone for Z3 and
    run it on box B; the verifier owns it.  Cost: hours of box-B time.
 7. **The tilt bound.**  Recommendation: refuse wall tilts above 2 (63
    degrees from the vertical), warn above 1 (45 degrees), and re-derive both

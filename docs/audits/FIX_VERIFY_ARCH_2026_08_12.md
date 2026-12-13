@@ -2,7 +2,7 @@
 # the things they police
 
 **2026-08-12.  Branch `fix/verify-arch` off `origin/main` @ `21802f9`, worked
-in `C:/tmp/lum_varch`.  Target: every MANDATED finding of
+in `<scratch>/lum_varch`.  Target: every MANDATED finding of
 `docs/audits/VERIFY_ARCHITECTURE_2026_08_12.md` -- five P0s, three P1s, three
 siblings.  Every fix carries the verifier's OWN probe as its reproducer, run
 before and after; no `xfail`, no `skip`, no CHANGELOG edit.**
@@ -227,7 +227,7 @@ The number that catches it was already computed, already stored and never
 compared.  Added:
 
 * `field_power_on_disk(path)` -- integrates `|env|^2 dx dy` straight off the
-  checkpoint, chunked over row blocks so a 1.07 GB design-121 aperture is
+  checkpoint, chunked over row blocks so a 1.07 GB design-willow aperture is
   never materialised whole just to be checked;
 * `field_is_complete(path, expect_power, rtol=FIELD_POWER_RTOL)` -- returns
   `(ok, reason)`.  `FIELD_POWER_RTOL = 1e-9`: about five decades of headroom
@@ -665,11 +665,11 @@ No `xfail` and no `skip` was added by this work.
 
 Named so the next reader does not mistake silence for coverage.
 
-* **Design-121-scale re-runs.**  The band term tightens the `reconstruct`
-  bound as well as the `ramp` bound.  On a Gaussian estimate of the d121 back
+* **Design-willow-scale re-runs.**  The band term tightens the `reconstruct`
+  bound as well as the `ramp` bound.  On a Gaussian estimate of the d_willow back
   aperture that is a 0.7 % tightening (2.018 -> ~2.005 um) against a shipped
   1.53 um working pitch, so it should be inert -- but it is an ESTIMATE, and
-  the d121 banner was not re-run here.  It is the one thing worth running
+  the d_willow banner was not re-run here.  It is the one thing worth running
   before this is considered closed.
 * **The remaining P2/P3 rows** of VERIFY_ARCHITECTURE (G8's scoring region vs
   its consumption region, the map's 10.6 %-smaller valid domain, the

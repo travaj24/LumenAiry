@@ -58,6 +58,7 @@ from typing import List, Optional
 
 import numpy as np
 
+from .._numba_cache import kernel_cache as _kernel_cache
 from ._conic_core import (
     check_even_aspheric_powers,
     reflect_mirror,
@@ -1134,7 +1135,7 @@ def _build_adrt_numba_kernel():
     # parallel=True dwarfs that little work and measured ~2x SLOWER.  The
     # compiled serial loop already removes all the Python-object / per-op NumPy
     # dispatch overhead that dominated the dual path.
-    @njit(cache=True)
+    @njit(cache=_kernel_cache())
     def _kernel(x, y, ux, uy, radius, conic, ismir, n1a, n2a, thick, semidia,
                 applyt, jac, ox, oy, oux, ouy, oopd, oalive):
         n = x.shape[0]

@@ -1,6 +1,6 @@
 {
  "build": "win",
- "root": "C:\\tmp\\lum_symgrad_verify2",
+ "root": "<scratch>\\lum_symgrad_verify2",
  "cache_leak": {
   "jit": 0.060936976757475336,
   "jit_grad": 0.0035400524508484056,

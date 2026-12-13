@@ -4,7 +4,7 @@ Independent verification of branch `fix/wood-list-fffnv`
 (`f827ee1`, `a811a76`, `7248caa`, `b5b54d7`, off `main` `fb3fd93`), whose
 claims are in `docs/audits/FIX_WOOD_LIST_AND_FFFNV_2026_09_10.md`.
 
-Worktree `C:/tmp/lum_vwood`, branch `verify/wood-fffnv`, starting at `b5b54d7`.
+Worktree `<scratch>/lum_vwood`, branch `verify/wood-fffnv`, starting at `b5b54d7`.
 Binding: `docs/TESTING_STANDARDS.md`.  Nothing here is read from the builder's
 probes: every number below was produced by a probe in
 `validation/probe_verify_wood_fffnv/` on fixtures of the verifier's own
@@ -20,7 +20,7 @@ Three configurations throughout:
 | **WSL** | `~/lumvenv/bin/python` py3.12.3 | numpy 2.4.6, scipy-openblas | `= 1` |
 
 The PRE-FIX arm is the read-only main clone at
-`<workspace>/Python_Test_Scripts/Free_Space_Optics/Lumenairy`
+`<repo>`
 (HEAD `fb3fd93`).  Every probe takes the lumenairy root its arm must come from
 as `argv[1]` and asserts `lumenairy.__file__` against it.
 

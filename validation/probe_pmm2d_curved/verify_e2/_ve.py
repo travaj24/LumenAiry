@@ -2,11 +2,11 @@
 
 Every probe asserts that ``lumenairy`` is imported from the tree it is meant
 to measure: this worktree, or the tree named by ``LUM_TREE`` (the PRE tree =
-``git archive eae470d9`` extracted to ``C:/tmp/vcurved_e2_pre``).  Run with
+``git archive eae470d9`` extracted to ``<scratch>/vcurved_e2_pre``).  Run with
 BLAS pinned on the command line:
 
-  cd /c/tmp/lum_vcurved_e2 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
-    MKL_NUM_THREADS=1 PYTHONPATH=C:/tmp/lum_vcurved_e2 \
+  cd <scratch>/lum_vcurved_e2 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+    MKL_NUM_THREADS=1 PYTHONPATH=<scratch>/lum_vcurved_e2 \
     python validation/probe_pmm2d_curved/verify_e2/<probe>.py ...
 
 JSON files are suffixed ``_win`` (Windows build) or ``_wsl`` (WSL Ubuntu

@@ -313,7 +313,7 @@
   }
  },
  "build": "WIN-py3.14",
- "lumenairy_file": "C:\\tmp\\lum_c4\\lumenairy\\__init__.py",
+ "lumenairy_file": "<scratch>\\lum_c4\\lumenairy\\__init__.py",
  "numpy_selection": [
   true,
   true,

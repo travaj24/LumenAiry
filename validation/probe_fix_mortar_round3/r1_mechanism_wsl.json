@@ -1,6 +1,6 @@
 {
  "tag": "wsl",
- "lumenairy": "/mnt/c/tmp/lum_mortar3/lumenairy/__init__.py",
+ "lumenairy": "<scratch>/lum_mortar3/lumenairy/__init__.py",
  "version": "5.44.0",
  "rows": {
   "oop_scalar_M4": {

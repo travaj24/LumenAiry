@@ -44,7 +44,7 @@ import numpy as np
 import lumenairy
 from lumenairy.elements.pmm.stack2d_pure import PMM2DStackPure
 
-assert lumenairy.__file__.startswith("C:\\tmp\\lum_vmag"), lumenairy.__file__
+assert lumenairy.__file__.startswith("<scratch>\\lum_vmag"), lumenairy.__file__
 
 _PX = 0.90e-6
 _WL = 0.55e-6

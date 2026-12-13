@@ -64,7 +64,7 @@
    ]
   }
  },
- "lumenairy_file": "/mnt/c/tmp/lum_c1c/lumenairy/__init__.py",
+ "lumenairy_file": "<scratch>/lum_c1c/lumenairy/__init__.py",
  "numpy": "2.4.6",
  "power": {
   "cast_over_grey_mask": "8912.423525997028",

@@ -49,6 +49,8 @@ recursive-exclude validation/repro_* *
 
 # Unit + integration tests.
 recursive-include tests *.py
+# Vendored measurement evidence a unit test reads (never skipped).
+recursive-include tests/unit/data *.json
 
 # Example scripts.
 recursive-include examples *.py *.md

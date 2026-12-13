@@ -68,11 +68,11 @@
   "z_final": 0.008
  },
  "build": "WIN-py3.14",
- "carrier_file": "C:\\tmp\\lum_c3\\lumenairy\\propagators\\carrier.py",
+ "carrier_file": "<scratch>\\lum_c3\\lumenairy\\propagators\\carrier.py",
  "oracle_convergence": {
   "peak_ratio_512_over_256": 1.630897433677521,
   "power_ratio_512_over_256": 0.3736221863317045
  },
- "tree": "C:\\tmp\\lum_c3",
+ "tree": "<scratch>\\lum_c3",
  "wavelength": 1.31e-06
 }

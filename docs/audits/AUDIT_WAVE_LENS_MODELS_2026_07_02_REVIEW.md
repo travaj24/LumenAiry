@@ -1,11 +1,11 @@
 # Wave Lens Models — Companion Review, Fix Plan & Performance Ledger — 2026-07-02 (v5.18.1)
 
-Companion to `AUDIT_WAVE_LENS_MODELS_2026_07_02.md` (the field-driven design-119 audit).
+Companion to `AUDIT_WAVE_LENS_MODELS_2026_07_02.md` (the field-driven design-maple audit).
 Scope of this review: full read of `lumenairy/elements/_lens_traced.py` (2,680 lines) and
 `lumenairy/elements/lenses_maslov.py` (1,082 lines); targeted read of
 `lumenairy/elements/_lens_real.py` (per-surface loop, `_propagate_through_glass`, banding
 path).  Method: **code-level verification** of the original audit's claims plus independent
-physics analysis of each model's kernel.  The design-119 end-to-end *measurements* in the
+physics analysis of each model's kernel.  The design-maple end-to-end *measurements* in the
 original report were NOT rerun here — they are accepted as reported; every verdict below is
 grounded in the current source at the cited lines, not in new simulations.  Read-only — the
 fixes below are recommendations.
@@ -42,10 +42,10 @@ universal form — but three load-bearing details change what the right fixes ar
   receive `G` in their signatures and never touch it (N1).  Hoisting one allocation makes
   `local_quadrature` runnable at `output_subsample=1`, full 16384² resolution, in bounded
   memory, **today**.  Separately, quadrature mode at `n_v2=32` is *physically*
-  under-resolved at the 119 NA regardless of memory (N2) — banding alone would have made it
+  under-resolved at the maple NA regardless of memory (N2) — banding alone would have made it
   fit and still speckle.
 
-* **Maslov has an unflagged input-coverage hole** that affects exactly the 119 workload: the
+* **Maslov has an unflagged input-coverage hole** that affects exactly the maple workload: the
   pupil-direction chart is sized from the *lens* EFL (`na_proxy`), not from the *input
   field's* angular content, with no `input_na` parameter and no coverage guard (N3).  A
   0.1–0.2 rad divergent source can fall off the chart and return silently dim/wrong output
@@ -161,7 +161,7 @@ pickle than splines), or document the limitation at the `n_workers` parameter.
 `apply_real_lens` applies per-surface **normal-projected** thin screens
 (`(n₂−n₁)·sag(x,y)`, `_lens_real.py:971-984`) with exact homogeneous propagation between
 surfaces.  Its oblique error per surface grows with sag × angle² (plus walk-off within the
-sag zone) and is *design-dependent*; the sharp 5.4 µm result on 119 benefited from a
+sag zone) and is *design-dependent*; the sharp 5.4 µm result on maple benefited from a
 **symmetric relay** (even-order model errors partially cancel across the symmetric groups).
 "Analytic is the correct default for divergent sources" is right for this family of designs
 but is not a universality claim — the decision table (§5.4) should carry this caveat so the
@@ -377,7 +377,7 @@ runtime rather than blurring silently.
   stationary-phase mode carries the Hessian-signature (Maslov) phase
   (`lenses_maslov.py:883-887`).
 * Not covered: `_lens_real.py` beyond the per-surface loop and glass propagation; the JAX
-  twins (`_lens_jax.py`); re-running the design-119 measurements (accepted as reported).
+  twins (`_lens_jax.py`); re-running the design-maple measurements (accepted as reported).
   Recommended follow-up validation once fixes land: re-run the original §3 table with
   (a) carrier-referenced traced, (b) Maslov `local_quadrature` at `output_subsample=1`
   post-N1/N3 — the two rows the original could not measure.

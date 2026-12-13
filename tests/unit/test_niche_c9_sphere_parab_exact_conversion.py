@@ -1,7 +1,7 @@
 """Niche C9 (2026-08-02) -- the parabola <-> exact-sphere carrier-convention
 conversion is applied EXACTLY, with no ``cos^2`` band-limit taper.
 
-Record: ``docs/audits/D121_FINAL_CLOSURE_2026_08_02.md``.
+Record: ``docs/audits/D_WILLOW_FINAL_CLOSURE_2026_08_02.md``.
 
 WHAT THE CHANGE IS.  ``_sphere_parab_conversion`` used to multiply its exact
 factor ``exp(sign*i*k*(S(R) - r^2/2R))`` by a ``cos^2`` roll-off from
@@ -96,7 +96,7 @@ def test_the_fail_before_restores_the_taper_bit_for_bit(exact_off):
 def test_the_two_arms_are_byte_identical_inside_the_onset(exact_off):
     """The taper is identically 1 inside ``0.75*r_safe``, so the change cannot
     touch the beam core -- it acts only in the annulus.  Measured on design
-    121's worst plane the onset sits at 1.42-1.64 beam radii."""
+    willow's worst plane the onset sits at 1.42-1.64 beam radii."""
     n, dx, R = 512, 40e-6, -8e-3
     off = _sphere_parab_conversion((n, n), dx, _WL, R, +1)
     CM.SPHERE_PARAB_CONVERSION_EXACT = True

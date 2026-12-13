@@ -1,5 +1,5 @@
 """Chain guard rails -- niche D3 (roadmap
-ROADMAP_DESIGN121_FULL_CONFIGURATION_2026_07_27 P3 + P5).
+ROADMAP_DESIGN_WILLOW_FULL_CONFIGURATION_2026_07_27 P3 + P5).
 
 Why they exist.  Every failure guarded here is a SILENT one -- the run
 completes, returns a populated array, and the number looks like an answer:
@@ -8,29 +8,29 @@ completes, returns a populated array, and the number looks like an answer:
   propagates ONE congruence; ``apply_real_lens_traced``'s entrance->exit map
   assumes one congruence per exit pixel and names "comparable-power beams at
   well-separated angles (post-DOE at large split)" as the excluded case.  At
-  v5.28 the design-121 32-order fan was pushed through MULTIPLEXED anyway and
+  v5.28 the design-willow 32-order fan was pushed through MULTIPLEXED anyway and
   produced a populated, credible-looking frame lattice whose per-frame power
   was scrambled (0.47 +/- 0.51 % against a design 2.78 %/frame).  Nothing
   raised and nothing warned.
 * **P5a, exit-NA near miss.**  ``final_leg='auto'`` flips between the exact
   and the PARAXIAL focus readout at ``na_exact_threshold``, and the paraxial
-  side is ~200 rad of wavefront wrong at a design-121-class exit NA, so a
+  side is ~200 rad of wavefront wrong at a design-willow-class exit NA, so a
   design sitting near the threshold gets moved across it by one beam-size
-  change with no symptom.  Design 121 itself is NOT such a design: its
+  change with no symptom.  Design willow itself is NOT such a design: its
   measured ``na_exit`` (``w_entrance`` / ``|R_out|``, the quantity the router
   actually branches on) is **0.405**, 170 % above the 0.15 default -- matching
   ``AUDIT_TRACED_CARRIER_CHAIN_2026_07_21.md``'s "last leg at NA ~ 0.46,
-  R_out = -7.71 mm".  The 0.152 quoted for design 121 elsewhere is its
+  R_out = -7.71 mm".  The 0.152 quoted for design willow elsewhere is its
   geometric aperture/EFL system NA, a different quantity.  These pins are
   therefore expressed RELATIVE to the synthetic relay's own measured
-  ``na_exit`` and encode no design-121 margin.
+  ``na_exit`` and encode no design-willow margin.
 * **P5b, RAM-capped readout.**  The cap degrades the fine grid and labels the
   result "RESOLUTION-LIMITED (non-converged)" in a ``RuntimeWarning`` -- easy
   to lose in an unattended batch log, and the degraded number reads like a
   converged one.
 * **P5c, ``rs_fine`` clamp.**  When the capped ``dx_fine`` is coarser than the
   chain's physical ray pitch, the F-C pitch-preservation contract stops
-  holding (measured 5.25x at the N=28672 / ``n_fine_cap``=16384 design-121
+  holding (measured 5.25x at the N=28672 / ``n_fine_cap``=16384 design-willow
   condition) and the final leg fits its OPL on a coarser ray lattice than the
   rest of the chain.
 
@@ -66,7 +66,7 @@ derivations and the full battery live in the "P3" note in
   carrier, so the entire signal sits in the vanishing-amplitude pixels at the
   fringe nulls -- and the detector therefore went BLINDER as the grid got
   finer.  ``test_the_detector_does_not_go_blind_as_the_grid_gets_finer`` is the
-  FAIL-BEFORE: a 121-class 8x4 fan goes SILENT on the pre-canonical score at
+  FAIL-BEFORE: a willow-class 8x4 fan goes SILENT on the pre-canonical score at
   dx0 = 0.25 um, the production pitch roadmap P4 names.
 * it is divided by a FIXED reference NA (0.15), NOT by the first group's
   ``fga._system_na``.  That quantity saturates at 0.375 and floors at 0.03125,
@@ -90,6 +90,7 @@ import pytest
 
 import lumenairy as la
 import lumenairy.elements._lens_traced as _lens_traced
+import lumenairy.propagators.carrier as C
 from lumenairy.elements._lens_traced import (
     _NONCOLLIMATED_RESID_THRESH,
     _carrier_residual_rms,
@@ -103,6 +104,7 @@ from lumenairy.propagators.carrier import (
     _paraxial_group_r_out,
 )
 from lumenairy.propagators.fga import _system_na, _tilt_dispersion
+from tests.support import propagation_invariants as PI
 
 # Slow lane (audit 2026-09-11, V5).  MEASURED from the committed
 # ``.test_durations``: this file totals 187.5 s across 41 tests, over the
@@ -260,7 +262,9 @@ def test_entry_stats_use_a_fixed_reference_na_not_the_prescription():
     import inspect
     params = list(inspect.signature(_chain_entry_congruence_stats)
                   .parameters)
-    assert params == ['env', 'dx', 'wavelength'], (
+    # ``dy`` (the grid's second pitch, refactor 1b) is grid geometry, not
+    # prescription; anything beyond the field and its grid is refused.
+    assert params == ['env', 'dx', 'wavelength', 'dy'], (
         f'the entry-stats helper took {params}: if it is handed the '
         f'prescription again, the first lens can steer the verdict again')
 
@@ -346,15 +350,15 @@ def test_the_verdict_does_not_depend_on_the_first_groups_f_number():
     slow, fast = _slow_relay_groups(), _fast_relay_groups()
     na_slow = _system_na(slow[0]['prescription'], _WL)
     na_fast = _system_na(fast[0]['prescription'], _WL)
-    na_121 = _system_na(_relay_groups()[0]['prescription'], _WL)
+    na_willow = _system_na(_relay_groups()[0]['prescription'], _WL)
     assert na_fast > 0.37, na_fast              # fga's saturation cap
     assert na_slow < 0.032, na_slow             # fga's floor
-    assert 0.05 < na_121 < 0.10, na_121         # a 121-class relay group
+    assert 0.05 < na_willow < 0.10, na_willow         # a willow-class relay group
 
-    # -- MISS side: design 121's own 8x4 order fan.  Detector A is blind
+    # -- MISS side: design willow's own 8x4 order fan.  Detector A is blind
     #    (symmetric orders, residual ~1e-17 rad), so only B can fire, and the
     #    pre-fix score behind the fast group was below cutoff.
-    fan = _fan_121_8x4(_FANDX)
+    fan = _fan_willow_8x4(_FANDX)
     resid, mv, raw, _canon = _chain_entry_congruence_stats(fan, _FANDX, _WL)
     assert resid < _NONCOLLIMATED_RESID_THRESH, resid
     assert mv > _MULTI_CONGRUENCE_MV_THRESH, (mv, raw)
@@ -381,16 +385,51 @@ def test_the_verdict_is_identical_through_a_slow_and_a_fast_chain():
     """The same two fields through the LIVE chain, at the two f-numbers that
     used to decide the verdict: the fan must warn behind BOTH, and the clipped
     single beam must stay silent behind BOTH."""
-    cases = ((_fan_121_8x4(_FANDX), _FANDX, 1),
+    # Expected P3 message counts.  Refactor 1b measures the gate at chain
+    # entry AND at every group front (two groups here), and under 'warn'
+    # each fire reports once: the fan 3 (entry + groups[0] + groups[1],
+    # measured behind both relays, deterministic over repeated runs), the
+    # clipped single beam 0.  (Before 1b: 1 and 0, entry only.)
+    cases = ((_fan_willow_8x4(_FANDX), _FANDX, 3),
              (_clipped_and_propagated(), _CDX, 0))
     for groups in (_slow_relay_groups(), _fast_relay_groups()):
         for field, dx, want in cases:
             with warnings.catch_warnings(record=True) as rec:
                 warnings.simplefilter('always')
+                # refactor 1b: default is 'error' and the gate also runs
+                # at every group front; 'warn' keeps this a verdict test.
                 la.propagate_traced_carrier_chain(
                     np.ascontiguousarray(field), groups, _WL, dx,
                     r_in=float('inf'), ray_subsample=8,
-                    final_distance=_CFD, traced_kwargs=dict(_TKW))
+                    final_distance=_CFD,
+                    # the fan is a multi-congruence field run through the
+                    # single-congruence chain on purpose ('warn' above); its
+                    # polynomial fit misses (1.18 waves) and the spline is
+                    # not valid under it, so the fit guard -- not under test
+                    # here -- is told to warn as well.
+                    traced_kwargs={**_TKW, 'on_poly_fit_residual': 'warn'},
+                    on_multi_congruence='warn',
+                    # on_final_leg_focus='ignore' (refactor 1b final-leg
+                    # guard): the fan's plain leg ends 4.5 of the way past
+                    # its carrier focus and is refused by default; the
+                    # subject here is the multi-congruence verdict.
+                    on_final_leg_focus='ignore',
+                    # on_input_sampling='ignore' (refactor 1b input-sampling
+                    # guard): the fan's envelope at the second group's front
+                    # is no longer resolved (3.0 % / 38 % of its power at
+                    # advances >= 0.5 pi rad/px behind the slow / fast first
+                    # group; the clipped single beam reads 0.17 % / 0.001 %)
+                    # and is refused by default; same subject.
+                    on_input_sampling='ignore',
+                    # on_gap_*='ignore' (s1-gap-guard): every case here is
+                    # refused by a gap guard by default -- the final legs by
+                    # the spread guard (fraction 0.58-1.34 against F
+                    # 0.28-0.33) and one by Q_eff (0.72), the slow relay's
+                    # second gap by spread (0.83 against 0.33), the fast
+                    # relay's by the focus guard (W_rms 0.67 waves); same
+                    # subject.
+                    on_gap_spread='ignore', on_gap_q_eff='ignore',
+                    on_gap_focus='ignore')
             msgs = _p3_msgs(rec)
             assert len(msgs) == want, (
                 groups[0]['prescription']['name'], want, msgs)
@@ -441,8 +480,8 @@ _DXSWEEP = (4.0e-6, 2.0e-6, 1.0e-6, 0.5e-6, 0.25e-6)
 _FANDX = 1.0e-6                      # the N=512 row of that sweep
 
 
-def _fan_121_8x4(dx):
-    """The design-121 order fan -- 8x4 at +-46 / +-23 mrad with EQUAL order
+def _fan_willow_8x4(dx):
+    """The design-willow order fan -- 8x4 at +-46 / +-23 mrad with EQUAL order
     phases -- on a FIXED 0.512 mm physical window, so only the grid pitch
     changes between calls."""
     n = int(round(_DXSWEEP_WINDOW / dx))
@@ -466,7 +505,7 @@ def test_the_detector_does_not_go_blind_as_the_grid_gets_finer():
     that multiplies it falls as (dx / fringe)^2.  The raw rms therefore scales
     as sqrt(dx) and the detector goes BLINDER as the grid gets more accurate.
 
-    On ONE unchanged physical field -- design 121's own 8x4 order fan on a
+    On ONE unchanged physical field -- design willow's own 8x4 order fan on a
     fixed 0.512 mm window -- the pre-canonical score falls monotonically with
     the pitch and drops below the cutoff, while detector A is blind by
     symmetry.  The canonical score is flat and fires at every pitch."""
@@ -476,7 +515,7 @@ def test_the_detector_does_not_go_blind_as_the_grid_gets_finer():
 
     raws, canons, silent_pre = [], [], []
     for dx in _DXSWEEP:
-        fan = _fan_121_8x4(dx)
+        fan = _fan_willow_8x4(dx)
         resid, mv, raw, canon = _chain_entry_congruence_stats(fan, dx, _WL)
         raws.append(raw)
         canons.append(canon)
@@ -485,7 +524,7 @@ def test_the_detector_does_not_go_blind_as_the_grid_gets_finer():
             silent_pre.append(dx)
         # PASS-AFTER: fires at EVERY pitch
         assert mv > _MULTI_CONGRUENCE_MV_THRESH, (
-            f'dx0={dx * 1e6:.3f} um: the 121 order fan scored {mv:.4f}, at or '
+            f'dx0={dx * 1e6:.3f} um: the willow order fan scored {mv:.4f}, at or '
             f'below the {_MULTI_CONGRUENCE_MV_THRESH} cutoff')
         if dx <= 2e-6:
             # ...and it is not detector A doing the work at the fine pitches
@@ -499,7 +538,7 @@ def test_the_detector_does_not_go_blind_as_the_grid_gets_finer():
                        f'longer decays with the grid pitch -- {raws}')
     assert silent_pre, (
         'the fail-before premise moved: the pre-canonical score no longer '
-        f'goes silent on the 121 fan at any pitch down to '
+        f'goes silent on the willow fan at any pitch down to '
         f'{_DXSWEEP[-1] * 1e6:.3f} um -- {raws}')
     # PASS-AFTER, quantitatively: the canonical score is grid-STABLE.
     assert max(canons) < 2.0 * min(canons), canons
@@ -544,6 +583,9 @@ def test_entry_stats_survive_a_degenerate_field():
 _CN, _CDX, _CW = 512, 4.0e-6, 300e-6     # 2.048 mm window, fringes ~7 px
 _CFD = 0.05
 _TKW = dict(on_undersample='silent', on_noncollimated='silent')
+#: the same, with the element's one-congruence check in 'record' (the
+#: multiplexed-fan claims below are about the C6 launch ON such a fan).
+_TKW_REC = dict(_TKW, _c6_congruence_policy='record')
 # D3 (2026-08-06): ``on_replica='ignore'`` -- this file's fixtures read a
 # 358 um window against a ~77 um Bluestein period, which they always did.
 # Nothing here reads the outer window: every assertion in this file is about
@@ -626,14 +668,31 @@ def test_clean_single_congruence_is_byte_identical_under_the_guard(
 def test_multi_congruence_input_warns_and_names_the_route(_fan_input):
     """PASS-AFTER: the fan trips the gate, and the message NAMES the
     multi-congruence route (the D2 orchestrator) rather than merely
-    complaining."""
+    complaining.
+
+    Refactor 1b: the DEFAULT is now ``'error'`` (the condition is, by this
+    gate's own measurement, a wrong answer) and the gate is measured at every
+    group front as well as at entry; the default refusal is
+    ``test_multi_congruence_refuses_by_default`` below.  Under ``'warn'`` the
+    entry and every group front each report once."""
     with warnings.catch_warnings(record=True) as rec:
         warnings.simplefilter('always')
-        _chain(_fan_input)
+        _chain(_fan_input, on_multi_congruence='warn')
     msgs = _p3_msgs(rec)
-    assert len(msgs) == 1, _runtime_msgs(rec)
+    # exactly 3: chain entry + the fronts of the relay's two groups (measured,
+    # identical over repeated runs; 1 before 1b, entry only)
+    assert len(msgs) == 3, _runtime_msgs(rec)
+    assert 'groups[0]' in msgs[1] and 'groups[1]' in msgs[2], msgs
     assert 'propagate_traced_carrier_chain_multi' in msgs[0]
     assert 'TiltedCarrier' in msgs[0]
+
+
+def test_multi_congruence_refuses_by_default(_fan_input):
+    """Refactor 1b: no keyword needed -- the fan is refused."""
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        with pytest.raises(RuntimeError, match='MULTI-CONGRUENCE ROUTE'):
+            _chain(_fan_input)
 
 
 def test_multi_congruence_error_policy_raises(_fan_input):
@@ -656,6 +715,49 @@ def test_multi_congruence_ignore_reproduces_the_pre_d3_silence(_fan_input):
     assert _p3_msgs(rec) == []
     assert np.all(np.isfinite(res.field))
     assert float(np.max(np.abs(res.field))) > 0.0
+
+
+def test_the_relay_tf_leg_past_the_focus_is_refused_on_the_b1_rule(
+        _clean_input):
+    """s1-final-leg-recal, condition B1: this relay's plain tf leg ends 2.46
+    of the way past the carrier focus (NA ~0.008, |R| 20.3 mm).  Measured
+    against the exact angular spectrum of the chain's own exit field
+    (zero-padded x4): 3.006e-2 for the clean Gaussian and 3.074e-2 for one
+    0.5 mrad part; the round-1 model predicted 2.3e-5 / 2.5e-5 and ran both.
+    Now both are refused, by the beam-fill model (5.8e-2 / 6.2e-2) AND by the
+    stated rule for the region where the bridge's hand-off cap binds (h > 1)
+    and the beam fills more than 0.10 of the grid's half-width -- reason
+    'tf_bridge_handoff_clipped'.  On the default Collins transport the same
+    leg takes chirp-z (measured <= 1.8e-4) and runs."""
+    X, Y = _grid(_CN, _CDX)
+    part = np.asarray(_clean_input) * np.exp(1j * _K0 * 0.5e-3 * (X + Y))
+    for field, kw, pred in ((_clean_input, {}, 5.84e-2),
+                            (part, dict(traced_kwargs=_TKW_REC), 6.23e-2)):
+        kw = dict(kw, focus_readout=None, on_multi_congruence='ignore',
+                  transport='sziklas')
+        with pytest.raises(RuntimeError,
+                           match="'tf_bridge_handoff_clipped'") as ei:
+            _chain(field, quiet=True, **kw)
+        assert "transport='collins'" in str(ei.value)
+        with la.recording_numerics() as recs:
+            st = _chain(field, quiet=True, on_final_leg_focus='warn',
+                        **kw).stages[-1]
+        v = [x for x in recs[-1]['guards']
+             if x['guard'] == 'on_final_leg_focus'][0]['value']
+        assert v['route'] == 'tf' and v['frac'] > 2.4
+        assert st['final_leg_focus_model_reason'] == v['model_reason'] \
+            == 'tf_bridge_handoff_clipped'
+        rule = v['bridge_rule']
+        assert rule['bridge_handoff_ratio'] > C._FINAL_LEG_TF_BRIDGE_H_MAX
+        assert rule['beam_fill'] > C._FINAL_LEG_TF_BRIDGE_FILL_MAX
+        # measured: 5.84e-2 / 6.23e-2 (beam fill 0.274 / 0.278, h 4.32 / 4.21)
+        assert v['predicted_field_err'] == pytest.approx(pred, rel=0.02)
+    with la.recording_numerics() as recs:
+        _chain(_clean_input, quiet=True, focus_readout=None,
+               on_multi_congruence='ignore')                   # runs
+    v = [x for x in recs[-1]['guards']
+         if x['guard'] == 'on_final_leg_focus'][0]['value']
+    assert v['route'] == 'chirp-z' and v['model_reason'] == 'route'
 
 
 def _one_ulp(G, kind):
@@ -736,13 +838,56 @@ def _linearity_error(tilt, *, nudge=False):
         G = _one_ulp(G, 'up' if nudge is True else nudge)
     parts = [G * np.exp(1j * _K0 * tilt * (sx * X + sy * Y))
              for sx in (-1, 1) for sy in (-1, 1)]
+    # the multiplexed answer this claim measures is the one the C6 launch
+    # gives ON the fan; the one-congruence check is therefore in 'record'
+    # (2026-12-06, D3 follow-up -- under the chain's 'ignore' it would switch
+    # the launch off and the fan would become linear).
+    # on_final_leg_focus='ignore' (s1-final-leg-recal): every run's plain
+    # leg ends 2.46 of the way past the carrier focus on the tf route and is
+    # now refused.  23 mrad: the tf model reads 2.2e2 / 2.7e2 for one part /
+    # the fan (beam fill 1.57 / 1.64, far outside the fitted 0.046 - 0.434:
+    # flagged in the record, and the message quotes "above 1"; the
+    # route-blind model read 2.3e-2 / 2.7e-2); measured against the exact angular spectrum of the chain's own
+    # exit field (zero-padded x4) the leg's field error is 1.00 -- the tilted
+    # beams walk out of the leg's output window (7.5e-4 / 3.3e-4 of their
+    # power left in it), which the fill also measures.  0.5 mrad: refused on
+    # the stated B1 rule ('tf_bridge_handoff_clipped'; one part measures
+    # 3.07e-2, the fan 8.96e-3).  WHY THE
+    # SUBJECT DOES NOT DEPEND ON IT: at 0.5 mrad, the only tilt asserted to
+    # be SMALL, the bridge's hand-off cap binds on every run (h 4.2 - 5.4), so
+    # the leg is one and the same LINEAR map on all five runs and cannot add a
+    # non-linearity; at 23 mrad (h 0.12 - 0.13) the hand-off is sized from
+    # each run's own envelope radius, so the leg map differs between the parts
+    # and the fan and may itself contribute -- but that tilt is only asserted
+    # to be LARGE, and what is attributed to the traced lens map rests on
+    # comparisons across upstream switches (degree, launch) through this
+    # DETERMINISTIC leg -- equal inputs give bit-equal outputs, so a
+    # difference comes from upstream (see _mux_chain_field).
+    # on_gap_spread='ignore' (s1-gap-guard): the same plain leg, past the
+    # carrier focus, reads an envelope-spread fraction 0.66-0.88 against
+    # F(N_w) 0.28 (N_w 2106, extrapolated; measured 8a26dac8 and unchanged
+    # on the current head: 0.663-0.878, Q_eff 13-22 in the crossing-leg
+    # mode, which only warns) and is refused
+    # by default, and a gap guard only records or refuses, never changing the
+    # field it lets through.
     kw = dict(focus_readout=None, on_multi_congruence='ignore',
-              transport='sziklas')
+              transport='sziklas', traced_kwargs=_TKW_REC,
+              on_final_leg_focus='ignore', on_gap_spread='ignore')
+    runs = [_chain(p, quiet=True, **kw) for p in parts]
+    run_mux = _chain(sum(parts), quiet=True, **kw)
+    # The one-lattice property the paragraph above relies on, CHECKED rather
+    # than assumed (refactor s1, linearity grids): a refusal (RuntimeError),
+    # never a number.  Measured dc9858b6 on the 23 mrad fan: Sziklas 3.3697 um
+    # for all five runs (equal to the last bit or one ulp); Collins 1.2274 um
+    # for the four tilts against 1.2288 um for the fan, which read as a
+    # "linearity" of 1.74 (0.5 mrad pair: 1.4672 / 1.4188 um, 0.187 against
+    # 7.6e-3 pinned).
+    PI.assert_same_lattice(*runs, run_mux, label=f'd3 fan tilt={tilt}')
     ref = None
-    for p in parts:
-        f = _chain(p, quiet=True, **kw).field
+    for r in runs:
+        f = r.field
         ref = f if ref is None else ref + f
-    mux = _chain(sum(parts), quiet=True, **kw).field
+    mux = run_mux.field
     return float(np.linalg.norm(mux - ref) / np.linalg.norm(ref))
 
 
@@ -977,9 +1122,26 @@ def _mux_chain_field(tilt, *, degree, launch):
     _lens_traced._REMAP_RESID_EIKONAL_DEGREE = degree
     _lens_traced.REMAP_STATIONARY_PHASE_LAUNCH = launch
     try:
+        # a TRUE multiplexed fan: the one-congruence check measures it as
+        # such and, under the chain's 'ignore', would switch the launch off;
+        # this claim is ABOUT the launch on this fan, so it runs the check in
+        # 'record' (2026-12-06, D3 follow-up).
+        # on_final_leg_focus='ignore': the refused tf leg past the focus,
+        # see _linearity_error (s1-final-leg-recal).  The subject does
+        # not depend on it: the claims compare this field between upstream
+        # switches (residual degree, launch), and the leg that follows is a
+        # DETERMINISTIC function of its input -- field-dependent at 23 mrad,
+        # its hand-off sized from the envelope radius, so its error is NOT
+        # common to two different inputs -- which is enough for what is
+        # asserted: equal inputs give bit-equal outputs (the equality and
+        # repeatability arms), and a difference can only come from upstream.
+        # on_gap_spread='ignore' (s1-gap-guard): the same leg is refused by
+        # the spread guard by default (see _linearity_error), and a gap guard
+        # only records or refuses, never changing the field it lets through.
         return _chain(_mux_fan(tilt), quiet=True, focus_readout=None,
-                      on_multi_congruence='ignore',
-                      transport='sziklas').field
+                      on_multi_congruence='ignore', traced_kwargs=_TKW_REC,
+                      transport='sziklas', on_final_leg_focus='ignore',
+                      on_gap_spread='ignore').field
     finally:
         _lens_traced._REMAP_RESID_EIKONAL_DEGREE = _deg
         _lens_traced.REMAP_STATIONARY_PHASE_LAUNCH = _lch
@@ -1036,14 +1198,74 @@ def _mux_last_bit_noise(tilt, *, degree, launch, kind='up'):
     _lens_traced._REMAP_RESID_EIKONAL_DEGREE = degree
     _lens_traced.REMAP_STATIONARY_PHASE_LAUNCH = launch
     try:
+        # on_gap_spread='ignore' (s1-gap-guard): same final leg and reading
+        # as _mux_chain_field above.
         nudged = _chain(fan, quiet=True, focus_readout=None,
-                        on_multi_congruence='ignore').field
+                        on_multi_congruence='ignore',
+                        traced_kwargs=_TKW_REC, on_gap_spread='ignore').field
     finally:
         _lens_traced._REMAP_RESID_EIKONAL_DEGREE = _deg
         _lens_traced.REMAP_STATIONARY_PHASE_LAUNCH = _lch
     ref = float(np.linalg.norm(base))
     assert ref > 0.0, 'the unperturbed multiplexed answer is identically zero'
     return float(np.linalg.norm(nudged - base)) / ref
+
+
+def test_the_multiplexed_fan_final_leg_is_refused_by_the_spread_guard():
+    """s1-gap-guard, pinned, in two parts.  The multiplexed fan's plain final
+    leg (2.46 of the way past its carrier's focus, tf route) that the tests
+    above run with both knobs at 'ignore':
+
+    * at every default it is REFUSED by the final-leg focus guard, which
+      runs first on a plain final leg -- a true refusal: measured against the
+      exact angular spectrum of the chain's own exit field the leg's field
+      error is 1.00, with 3.3e-4 of the beam's power left in its window;
+    * with ``on_final_leg_focus='ignore'`` it is REFUSED by the
+      envelope-spread guard -- fraction 0.66 against F(N_w) 0.28 at walk
+      number ~2100, above the calibrated 20, so the bound is extrapolated,
+      and the message says so and names the remedy.  That refusal record
+      carries the bound and the extrapolated flag and equals the record of
+      the same leg run with ``on_gap_spread='warn'`` (only ``refused_by`` /
+      ``dispositions`` differ)."""
+    kw = dict(focus_readout=None, on_multi_congruence='ignore',
+              traced_kwargs=_TKW_REC, transport='sziklas')
+    with pytest.raises(RuntimeError) as ei:
+        _chain(_mux_fan(0.023), quiet=True, **kw)
+    msg = str(ei.value)
+    assert 'PAST the focus' in msg and "('tf', model 'tf')" in msg, msg[:400]
+    assert "on_final_leg_focus='warn'" in msg, msg[-400:]
+    # condition B3: the tf model reads 2.7e2 at beam fill 1.64, far outside
+    # the fills it was fitted on (0.046 - 0.434); the message quotes no number
+    # above 1 and says why (the leg measures 1.00 either way)
+    assert 'predicted field error above 1' in msg, msg[:900]
+    assert 'beam fill 1.6' in msg and 'outside the fitted 0.046-0.434' in msg
+    # on_final_leg_focus='ignore': the leg's measured field error is 1.00
+    # (3.3e-4 of the power left in its window), so the focus guard's refusal
+    # stands; ignoring it here reaches the spread guard this test pins.
+    kw['on_final_leg_focus'] = 'ignore'
+    with pytest.raises(RuntimeError) as ei:
+        _chain(_mux_fan(0.023), quiet=True, **kw)
+    msg = str(ei.value)
+    assert 'on_gap_spread' in msg and 'final leg' in msg, msg[:300]
+    assert 'ABOVE THE REFUSAL' in msg and 'EXTRAPOLATED' in msg, msg[:600]
+    assert 'refine the gap pitch by a factor s' in msg, msg
+    # the REFUSAL record itself is complete (written before the raise)
+    legs = ei.value.numerics_fingerprint['resolved']['gap_legs']
+    fin = [g for g in legs if g['leg'] == 'final'][-1]
+    assert fin['crosses_focus'] is True and fin['n_walk'] > 20.0, fin
+    assert fin['spread_extrapolated'] is True, fin
+    assert fin['env_nyq_frac'] > fin['spread_F'], fin
+    assert fin['verdict_spread'] == 'refuse', fin
+    assert fin['refused_by'] == 'on_gap_spread', fin
+    assert fin['dispositions']['on_gap_spread'] == 'error', fin
+    # ... and is the record the same leg has when the knob only warns
+    res = _chain(_mux_fan(0.023), quiet=True, on_gap_spread='warn', **kw)
+    fin_w = [g for g in la.numerics_fingerprint(res)['resolved']['gap_legs']
+             if g['leg'] == 'final'][-1]
+    assert fin_w['refused_by'] is None, fin_w
+    drop = {'refused_by', 'dispositions'}
+    assert ({k: v for k, v in fin.items() if k not in drop}
+            == {k: v for k, v in fin_w.items() if k not in drop})
 
 
 def test_the_residual_degree_moves_the_multiplexed_route_only_through_c6():
@@ -1068,6 +1290,43 @@ def test_the_residual_degree_moves_the_multiplexed_route_only_through_c6():
     "and is caused by it" cannot rot the way the era-pinned magnitude did --
     the HOW MUCH is the sibling above's question.  Five chain calls, no
     linear-superposition reference legs."""
+    # 2026-12-05: with RESID_SLOPE_SPAN_STRIDE (each C6 slope sample spans
+    # the decimation step, every step unaliased) the residual fit DECLINES on
+    # this two-congruence fan -- its interference fringes alias across the
+    # span -- so C6 does not engage and the degree is inert by construction
+    # (measured: fit None at degree 6 and 4, the outputs bit-equal).  This
+    # test's claim is about the state in which C6 DOES engage here, so it is
+    # pinned with the one-pixel reading; the decline is asserted at the end.
+    #
+    # The decline is FIXTURE-SPECIFIC and is kept only as a regression marker
+    # for THIS fan: "the C6 fit declines on a two-congruence field" does NOT
+    # hold in general (on the reviewer's two-beam fields behind a singlet the
+    # fit engages at every separation, 0.5-16 mrad).  What stops C6 on a
+    # multi-congruence input is the one-congruence check
+    # (``C6_CONGRUENCE_CHECK``, ``_congruence_spectrum_check``), not the fit's
+    # decline; it is put in 'record' mode for the engaged half below, whose
+    # claim is about the degree, not about the input.
+    _span = _lens_traced.RESID_SLOPE_SPAN_STRIDE
+    _cong = _lens_traced.C6_CONGRUENCE_CHECK
+    _lens_traced.RESID_SLOPE_SPAN_STRIDE = False
+    _lens_traced.C6_CONGRUENCE_CHECK = 'record'
+    try:
+        _degree_attribution_with_c6_engaged()
+    finally:
+        _lens_traced.RESID_SLOPE_SPAN_STRIDE = _span
+        _lens_traced.C6_CONGRUENCE_CHECK = _cong
+    _lens_traced.RESID_SLOPE_SPAN_STRIDE = True
+    try:
+        sp6 = _mux_chain_field(0.023, degree=6, launch=True)
+        sp4 = _mux_chain_field(0.023, degree=4, launch=True)
+    finally:
+        _lens_traced.RESID_SLOPE_SPAN_STRIDE = _span
+    assert np.array_equal(sp6, sp4), (
+        'with the step-spanning slope samples the C6 fit no longer declines '
+        'on the two-congruence fan')
+
+
+def _degree_attribution_with_c6_engaged():
     off6 = _mux_chain_field(0.023, degree=6, launch=False)
     off4 = _mux_chain_field(0.023, degree=4, launch=False)
     assert np.array_equal(off6, off4), (
@@ -1230,7 +1489,7 @@ def test_exit_na_just_under_the_threshold_warns(_clean_input,
     """na_exit 10 % BELOW the threshold -> inside the default 20 % band ->
     the near miss is announced, and the message says which side it fell on.
     (The band is placed relative to this relay's OWN measured na_exit, so the
-    pin carries no design-121 margin -- design 121 sits at na_exit 0.405,
+    pin carries no design-willow margin -- design willow sits at na_exit 0.405,
     nowhere near the 0.15 default.)"""
     thr = _measured_na_exit / 0.90
     with warnings.catch_warnings(record=True) as rec:
@@ -1363,7 +1622,7 @@ def _clamp_case():
     """A setup that forces the corner: ``n_fine_cap`` small enough that
     ``dx_fine`` lands COARSER than the chain's physical ray pitch
     ``ray_subsample * cur_dx``, so the pitch-preserving rescale rounds below
-    1 and is clamped to 1 (the N=28672 / n_fine_cap=16384 design-121
+    1 and is clamped to 1 (the N=28672 / n_fine_cap=16384 design-willow
     condition, reproduced small)."""
     presc = _singlet(30e-3, -30e-3, 2.0e-3, 'N-BK7', 2.0e-3, 'strong')
     R_out = _paraxial_group_r_out(presc, np.inf, _WL)
@@ -1386,9 +1645,13 @@ def test_rs_fine_clamp_warns_by_default(_clamp_case):
     presc, R_out, env, cur_dx, na_exit, call_kw = _clamp_case
     with warnings.catch_warnings(record=True) as rec:
         warnings.simplefilter('always')
+        # refactor 1b: this corner is ALSO below the exit sphere's bare
+        # Nyquist (dx_fine 80 um vs 32 um), which now refuses by default
+        # (on_tilt_exact_grid); the subject here is the rs clamp, so the
+        # under-sampled grid is accepted explicitly.
         _fine_trace_group_exit(
             env, np.inf, cur_dx, presc, _WL, 4, 1, call_kw, R_out, na_exit,
-            window_factor=7.0, n_fine_cap=32)
+            window_factor=7.0, n_fine_cap=32, on_tilt_exact_grid='warn')
     msgs = _clamp_msgs(rec)
     assert len(msgs) == 1, _runtime_msgs(rec)
     assert 'ray pitch' in msgs[0] and 'on_rs_fine_clamp' in msgs[0]
@@ -1405,7 +1668,7 @@ def test_rs_fine_clamp_strict_mode_raises(_clamp_case):
             _fine_trace_group_exit(
                 env, np.inf, cur_dx, presc, _WL, 4, 1, call_kw, R_out,
                 na_exit, window_factor=7.0, n_fine_cap=32,
-                on_rs_fine_clamp='error')
+                on_rs_fine_clamp='error', on_tilt_exact_grid='warn')
 
 
 def test_rs_fine_strict_mode_is_inert_when_the_contract_holds(_clamp_case):

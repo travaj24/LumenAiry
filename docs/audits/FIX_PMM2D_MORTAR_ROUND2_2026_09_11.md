@@ -1,6 +1,6 @@
 # FIX -- round 2 of the PURE staggered 2-D PMM per-layer grids (L2 mortar)
 
-**Date** 2026-09-11 · **Worktree** `C:/tmp/lum_mortar2`, branch
+**Date** 2026-09-11 · **Worktree** `<scratch>/lum_mortar2`, branch
 `fix/pmm2d-mortar-round2` off `wave2/pmm2d` `1a142dd` (the mortar VERIFICATION
 merge) · **Scope** `lumenairy/elements/pmm/twod_staggered.py`,
 `lumenairy/elements/pmm/_core.py`,

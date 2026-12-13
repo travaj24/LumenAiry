@@ -466,7 +466,7 @@ telling the truth on every run, including the green ones.
 ### The new DECISION test, `tests/unit/test_fix_rcwa_even_sector_wsl.py`
 
 Run against a read-only `git archive` of `lumenairy/` at `48c8747`
-(`C:/tmp/lum_wslfix_pre`), one thread:
+(`<scratch>/lum_wslfix_pre`), one thread:
 
 ```
 === WINDOWS, pre-fix tree, 1 thread ===
@@ -580,7 +580,7 @@ read-only `48c8747` archive / an untouched worktree and fail identically there:
 * `test_v5_2_3_walker_changelog_content.py::test_v16_synthetic_fabrication_is_
   caught` (WSL) needs real `git` plumbing.  A Windows-created LINKED worktree
   carries a `.git` file pointing at a `D:/...` path, which Linux cannot resolve
-  (`fatal: not a git repository: /mnt/c/tmp/lum_wslfix/D:/...`), so the walker
+  (`fatal: not a git repository: <scratch>/lum_wslfix/D:/...`), so the walker
   cannot diff and returns the wrong code.  It fails identically in the
   UNTOUCHED `9af9376` worktree under WSL.  It is a mount artifact of running a
   Windows worktree from WSL, not a repository or CHANGELOG defect -- the same

@@ -5,8 +5,8 @@ verification worktree), leaving every other file alone, and prints what it
 changed.  ``--revert`` restores the file from the pristine tree.
 
 Usage:
-    python mutate.py --root C:/tmp/lum_ve_mut --pristine C:/tmp/lum_ve NAME
-    python mutate.py --root C:/tmp/lum_ve_mut --pristine C:/tmp/lum_ve --revert
+    python mutate.py --root <scratch>/lum_ve_mut --pristine <scratch>/lum_ve NAME
+    python mutate.py --root <scratch>/lum_ve_mut --pristine <scratch>/lum_ve --revert
 """
 import argparse
 import os

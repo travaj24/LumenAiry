@@ -24,7 +24,7 @@
   "python": "3.14.6",
   "requested_coretype": "(unset)",
   "scipy": "1.17.1",
-  "tree": "C:\\tmp\\lum_bor2"
+  "tree": "<scratch>\\lum_bor2"
  },
  "pre": {
   "blas_threads": 1,
@@ -35,6 +35,6 @@
   "python": "3.14.6",
   "requested_coretype": "(unset)",
   "scipy": "1.17.1",
-  "tree": "C:\\tmp\\lum_bor2_pre"
+  "tree": "<scratch>\\lum_bor2_pre"
  }
 }

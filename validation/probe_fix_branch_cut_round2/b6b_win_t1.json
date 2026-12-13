@@ -18,8 +18,8 @@
     "exact_pin": false
    }
   },
-  "lumenairy_file": "C:\\tmp\\lum_bc2\\lumenairy\\__init__.py",
-  "node": "Tesla_Ryzen",
+  "lumenairy_file": "<scratch>\\lum_bc2\\lumenairy\\__init__.py",
+  "node": "Box_A",
   "numpy": "2.4.4",
   "platform": "Windows",
   "pmm_cut_band_rel": null,

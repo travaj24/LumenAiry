@@ -6,8 +6,8 @@ set to its OWN tree and nothing else; ``probe_wayback.py`` asserts and prints
 ``lumenairy.__file__`` under that tree before it measures anything.
 
     python run_wayback.py --out-dir D --tag NAME \
-        --arm base=/c/tmp/vc3_base:default \
-        --arm mine=/c/tmp/vc3_v_mine:sziklas \
+        --arm base=<scratch>/vc3_base:default \
+        --arm mine=<scratch>/vc3_v_mine:sziklas \
         --compare base:mine [--compare ...]  [--python EXE]
 """
 from __future__ import annotations

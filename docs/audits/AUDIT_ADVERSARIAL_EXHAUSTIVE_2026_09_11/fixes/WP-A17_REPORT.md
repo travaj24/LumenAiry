@@ -87,7 +87,7 @@ derivations are in the document.
 **(b) A comment correcting an earlier COMMENT.**  "an earlier cut of this note
 got wrong … in both magnitude and DIRECTION"; "the old wording told callers the
 opposite"; "an earlier revision of this note cited a 5.5× pitch split for design
-121's own leg"; "The counter-evidence on record was a mis-citation".  These are
+willow's own leg"; "The counter-evidence on record was a mis-citation".  These are
 notes about the documentation's own history.  They moved; the source now states
 the corrected rule once, plainly.
 

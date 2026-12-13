@@ -3,7 +3,7 @@
 estimate_sim_memory / check_sim_memory / set_low_memory).
 
 The estimator is calibrated to MEASURED peak RSS (system-wide, incl. the Newton
-worker pool) on a 137 GB / 24-core box for design-119's biggest relay lens
+worker pool) on a 137 GB / 24-core box for design-maple's biggest relay lens
 (apply_real_lens_traced, parallel_amp=False).  The v5.17.1 recalibration (see
 the anchor table in ``lumenairy/memory.py``) fits the 3-parameter model EXACTLY
 to the whole-grid deltas measured AFTER the v4.10 tilt-check leak was fixed:

@@ -12,8 +12,8 @@ Run each from the repo root, one BLAS thread, with the worktree on
 writes a JSON next to itself (`*_wsl.json` for the WSL arm):
 
 ```
-cd /c/tmp/lum_sliver2
-PYTHONPATH=/c/tmp/lum_sliver2 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+cd <scratch>/lum_sliver2
+PYTHONPATH=<scratch>/lum_sliver2 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
   MKL_NUM_THREADS=1 python validation/probe_pmmstack_sliver_round2/r1_populations.py
 ```
 

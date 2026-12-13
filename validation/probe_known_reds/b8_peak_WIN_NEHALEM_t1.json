@@ -4,7 +4,7 @@
  "platform": "win32",
  "N": 1024,
  "grid_bytes": 16777216,
- "lumenairy_file": "C:\\tmp\\lum_reds\\lumenairy\\__init__.py",
+ "lumenairy_file": "<scratch>\\lum_reds\\lumenairy\\__init__.py",
  "env": {
   "OPENBLAS_CORETYPE": "NEHALEM",
   "OMP_NUM_THREADS": "1"

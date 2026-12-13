@@ -193,7 +193,7 @@
   "plain.32x16.b1e+15.separable.nwarn": "0",
   "plain.32x16.b1e+15.separable.warned": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
  },
- "lumenairy_file": "C:\\tmp\\vh3arch\\pre112\\lumenairy\\__init__.py",
+ "lumenairy_file": "<scratch>\\vh3arch\\pre112\\lumenairy\\__init__.py",
  "n": 192,
  "platform": "win32"
 }

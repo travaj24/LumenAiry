@@ -21,10 +21,10 @@
    "MKL_NUM_THREADS": "1",
    "OMP_NUM_THREADS": "1",
    "OPENBLAS_NUM_THREADS": "1",
-   "PYTHONPATH": "/mnt/c/tmp/lum_gbd2:/mnt/c/tmp/lum_gbd2/validation/probe_wp_b12b_round2",
-   "R2_TREE": "/mnt/c/tmp/lum_gbd2"
+   "PYTHONPATH": "<scratch>/lum_gbd2:<scratch>/lum_gbd2/validation/probe_wp_b12b_round2",
+   "R2_TREE": "<scratch>/lum_gbd2"
   },
-  "lumenairy_file": "/mnt/c/tmp/lum_gbd2/lumenairy/__init__.py",
+  "lumenairy_file": "<scratch>/lum_gbd2/lumenairy/__init__.py",
   "lumenairy_version": "5.47.1",
   "numpy": "2.4.6",
   "platform": "Linux-4.4.0-26100-Microsoft-x86_64-with-glibc2.39",

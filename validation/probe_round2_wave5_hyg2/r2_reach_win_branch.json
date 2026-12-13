@@ -23,6 +23,6 @@
   "outcome": "raised",
   "type": "ValueError"
  },
- "tree": "C:/tmp/r2_arch/branch",
+ "tree": "<scratch>/r2_arch/branch",
  "version": "5.47.0"
 }

@@ -2,15 +2,15 @@
 
 Branch `verify/wp-b7c` off `fix/multibranch-zeta-envelope` (`f6c7eec7`,
 `e3a7ee98`, `a985bf42`, `119b8bb6`), base `96cb2096`.  Worktree
-`C:/tmp/lum_vmb`; the base tree `C:/tmp/lum_vmb_pre`.  I did not write WP-B7c.
+`<scratch>/lum_vmb`; the base tree `<scratch>/lum_vmb_pre`.  I did not write WP-B7c.
 
 Every number below is mine, taken on **five prescriptions WP-B7c never used**
 and on **two builds**:
 
 | build | interpreter | numpy | tree |
 |---|---|---|---|
-| **win** | Windows py3.14.6 | 2.4.4 | `C:/tmp/lum_vmb` (head) and `C:/tmp/lum_vmb_pre` (`96cb2096`) |
-| **wsl** | WSL py3.12.3 | 2.4.6 | `/mnt/c/tmp/lum_vmb` |
+| **win** | Windows py3.14.6 | 2.4.4 | `<scratch>/lum_vmb` (head) and `<scratch>/lum_vmb_pre` (`96cb2096`) |
+| **wsl** | WSL py3.12.3 | 2.4.6 | `<scratch>/lum_vmb` |
 
 Probes and their JSON: `validation/probe_verify_b7c/`.  Decision tests:
 `tests/unit/test_verify_b7c_multibranch.py`.
@@ -501,7 +501,7 @@ No red anywhere, on either build.  `.test_durations` carries the six new ids,
 spliced in sorted position with the measured values (6.31 / 2.95 / 2.80 /
 2.03 / 0.96 / 0.05 s; 15.9 s for the file, inside the 60 s budget).
 
-Commands (every one from `cd /c/tmp/lum_vmb`, with
+Commands (every one from `cd <scratch>/lum_vmb`, with
 `OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1` on the command
 line, `--capture=sys`, and `PYTHONPATH` pinning the tree):
 
@@ -514,5 +514,5 @@ python -m pytest tests/ -q --capture=sys -k census
 python -m pytest tests/ -q --capture=sys -k walker
 python -m pytest tests/ -q --capture=sys -k dispatcher_pin
 python -m pytest tests/unit/test_public_api.py tests/unit/test_v4_16_2_dispatcher_pin_doc_consistency.py -q --capture=sys
-wsl -e bash -lc 'cd /mnt/c/tmp/lum_vmb && ~/lumvenv/bin/ruff check lumenairy/ tests/ validation/probe_verify_b7c/'
+wsl -e bash -lc 'cd <scratch>/lum_vmb && ~/lumvenv/bin/ruff check lumenairy/ tests/ validation/probe_verify_b7c/'
 ```

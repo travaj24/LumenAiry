@@ -1,7 +1,7 @@
 {
- "lumenairy_file": "C:\\tmp\\lum_reds\\lumenairy\\__init__.py",
+ "lumenairy_file": "<scratch>\\lum_reds\\lumenairy\\__init__.py",
  "version": "5.47.0",
- "package_root": "C:\\tmp\\lum_reds\\lumenairy",
+ "package_root": "<scratch>\\lum_reds\\lumenairy",
  "probe_file": "probe_carrier_attribution.py",
  "env": {
   "OPENBLAS_CORETYPE": null,

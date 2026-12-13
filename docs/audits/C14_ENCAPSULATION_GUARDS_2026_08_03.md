@@ -1,6 +1,6 @@
 # Niche C14 -- encapsulation, and the guards that were passing silently
 
-**Date** 2026-08-03.  **Tree** `feat/d121-final-closure`, uncommitted.
+**Date** 2026-08-03.  **Tree** `feat/d_willow-final-closure`, uncommitted.
 **Subjects** `lumenairy/elements/_lens_traced.py`,
 `lumenairy/propagators/carrier.py`, and one new module
 `lumenairy/elements/_traced_flags.py`.
@@ -220,7 +220,7 @@ correct field can answer yes.
 | C8's `_GHOST` fixture, C8 ON and OFF, guard ON | silent | the lobe is at 3 w, but the peak is still at the focus |
 | C8's `_CLEAN` fixture, C8 ON and OFF | silent | |
 | a clean singlet at `rs=4` | silent | |
-| design 121 production focus scan (six-order energy audit + focus scan) | **silent, 0 firings** | S5 |
+| design willow production focus scan (six-order energy audit + focus scan) | **silent, 0 firings** | S5 |
 
 The instrument therefore separates populations rather than firing everywhere,
 and it is not a restatement of C7 (which is silent on E-M6 under the bound) or
@@ -235,7 +235,7 @@ inside, and everything beyond `hull_rmax + w` has `s > w`.
 brute-force evaluation rather than assuming it.
 
 **It inherits C7's declination**, deliberately.  On a grid whose extent is
-comparable to its own exit fan -- design 121's production readout leg -- the
+comparable to its own exit fan -- design willow's production readout leg -- the
 band check declines for the same measured reason C7 does.  Closing the blind
 spot *there* needs a hull that fits the grid, which is a different problem, and
 it is recorded as open (S7).
@@ -371,7 +371,7 @@ green.  This work adds four ways to speak and zero ways to cry wolf.
 
 ### 5.1 Byte-identity -- 36 configs, both builds
 
-`validation/repro_traced_carrier_121/probe_c14_byte_identity.py`, against the
+`validation/repro_traced_carrier_willow/probe_c14_byte_identity.py`, against the
 working tree captured verbatim immediately before the edit
 (`_c14_pre_baseline_lens_traced.py`, md5 `c8e1a870221565832545144bb1baeb5d`,
 8827 lines), loaded as a shadow module inside the live package.
@@ -394,7 +394,7 @@ stale on 17 of its 29 arms.
 ### 5.2 Production acceptance -- exact
 
 ```
-LUMEN_PIN=0 STEPDOWN=1 SELECTOR=arbiter python -u c13_with_stepdown.py focus_scan_121.py
+LUMEN_PIN=0 STEPDOWN=1 SELECTOR=arbiter python -u c13_with_stepdown.py focus_scan_willow.py
 ```
 (`SELECTOR=arbiter` is the SHIPPED pair: `DECENTRED_FIT_ARBITER=True`,
 `DECENTRED_FIT_PREDICTOR=False` -- the post-flip default, after C13 reverted the
@@ -414,7 +414,7 @@ best-focus plane does not move.
 
 ```
 LUMEN_PIN=0 STEPDOWN=1 SELECTOR=arbiter ORDERS='0,0 -1,0 -2,0 -3,0 -4,0 -4,-2' \
-    CONFIGS='ship' NULL=1 python -u c13_with_stepdown.py energy_stage_audit_121.py
+    CONFIGS='ship' NULL=1 python -u c13_with_stepdown.py energy_stage_audit_willow.py
 ```
 
 | order | `P_out/P_in` | `g4` | `amax4` | `r_rms` (mm) | NULL |
@@ -541,7 +541,7 @@ lumenairy/propagators/carrier.py                       _warn_undeduped; _chain_m
 tests/unit/test_niche_c14_encapsulation.py             NEW -- 32 tests
 docs/audits/TRACED_LAYER_MAP.md                        NEW -- the living map
 docs/audits/C14_ENCAPSULATION_GUARDS_2026_08_03.md     this document
-validation/repro_traced_carrier_121/
+validation/repro_traced_carrier_willow/
     probe_c14_byte_identity.py                         NEW -- 36-config extraction proof
     _c14_pre_baseline_lens_traced.py                   the verbatim pre-edit reference
     _c14_focus_ship.txt, _c14_energy_ship.txt          the two production logs

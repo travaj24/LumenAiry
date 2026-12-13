@@ -1,5 +1,5 @@
 """The OFF-CENTRE ray fit -- niche D7 (roadmap
-ROADMAP_DESIGN121_FULL_CONFIGURATION_2026_07_27, D6 retraction + D7 correction).
+ROADMAP_DESIGN_WILLOW_FULL_CONFIGURATION_2026_07_27, D6 retraction + D7 correction).
 
 Why it exists.  Niche D6 reported that ``apply_real_lens_traced`` under a
 DECENTRED carrier invents 3.7 -> 408 urad of exit slope from 0 to 0.97 beam
@@ -136,6 +136,10 @@ def _apply(cx=0.0, cy=0.0, pre_d7=False, n=_N, dx=_DX, w=_W, rs=_RS,
                 on_noncollimated='silent', on_aperture_beam='silent')
     if pre_d7:
         opts['decentred_fit_poly_order'] = int(kw.get('newton_poly_order', 6))
+        # on_poly_fit_residual='ignore' (refactor 1b poly-fit guard): the
+        # pre-D7 arm IS the low-order polynomial (0.044 / 0.053 waves rms at
+        # 0.5 / 1.0 w); 'auto' would swap in the spline and void the arm.
+        opts['on_poly_fit_residual'] = 'ignore'
     opts.update(kw)
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
@@ -659,8 +663,8 @@ def test_the_fold_regularisation_is_still_load_bearing_at_the_d7_order(
     are kept WORD FOR WORD; the SHIPPED era is scored separately, as a
     measurement rather than a requirement, in the sibling test below.  Nothing
     is relaxed, and the guard is still load-bearing where it matters: on
-    design 121's real chain, degenerating this weight from 1e-8 to 1e-4 costs
-    41 EE3 points (docs/audits/D121_RESIDUAL_CLOSURE_2026_08_02.md S5.2).
+    design willow's real chain, degenerating this weight from 1e-8 to 1e-4 costs
+    41 EE3 points (docs/audits/D_WILLOW_RESIDUAL_CLOSURE_2026_08_02.md S5.2).
 
     RE-ARMED 2026-08-12 (fix/verify-arch CI reconciliation).  The fail-before
     used to be ``r_bad > 0.1`` -- the off-beam magnitude of the hard-mask arm.
@@ -706,6 +710,10 @@ def test_the_fold_regularisation_is_still_load_bearing_at_the_d7_order(
     monkeypatch.setattr(_lt, 'LSTSQ_CONDITIONING_STEPDOWN', False)
     good, _f_good, rows_good = _solve_census(inverse_map=False)
     monkeypatch.setattr(_lt, '_FIT_DISC_OUTSIDE_WEIGHT_REL', 0.0)
+    # another independent cure of the same hard-mask ghost: the forward
+    # ring fill (2026-12-05) takes the band beyond the disc's image from
+    # the traced map, so the fail-before arm switches it off too
+    monkeypatch.setattr(_lt, 'REMAP_FORWARD_RING_FILL', False)
     bad, folds_bad, rows_bad = _solve_census(inverse_map=False)
     r_good = _offbeam_ratio(good)
     r_bad = _offbeam_ratio(bad)
@@ -744,7 +752,7 @@ def test_the_hard_mask_arm_ghosts_on_every_build(monkeypatch):
 
     It says nothing about whether the restriction is still needed (it is --
     see the sibling's docstring, and the 41-72 EE3 points it costs on design
-    121 when degenerated there).
+    willow when degenerated there).
 
     Niche C11 (2026-08-03) REMOVED the shrink assertion entirely, and the
     reason is a measurement across three builds rather than a judgement.
@@ -804,6 +812,10 @@ def test_the_hard_mask_arm_ghosts_on_every_build(monkeypatch):
     _ram_guard()
     monkeypatch.setattr(_lt, 'LSTSQ_CONDITIONING_STEPDOWN', False)
     monkeypatch.setattr(_lt, '_FIT_DISC_OUTSIDE_WEIGHT_REL', 0.0)
+    # another independent cure of the same hard-mask ghost: the forward
+    # ring fill (2026-12-05) takes the band beyond the disc's image from
+    # the traced map, so the fail-before arm switches it off too
+    monkeypatch.setattr(_lt, 'REMAP_FORWARD_RING_FILL', False)
     # This test DELIBERATELY builds the halo the v5.32 self-check exists to
     # report, so its firing here is the fixture working, not a finding -- and
     # leaving it on would put the campaign's "zero HALO self-check firings
@@ -856,7 +868,7 @@ def test_c13_cures_the_hard_mask_fold_at_the_d7_order(monkeypatch):
 
     (This says nothing about whether the restriction is still needed -- it is;
     see the siblings' docstrings and the 41-72 EE3 points it costs on design
-    121 when degenerated there.)
+    willow when degenerated there.)
 
     RE-ARMED 2026-08-12 (fix/verify-arch CI reconciliation).  The cure used to
     be scored as ``r_pre > 0.1`` and ``r_pre > 100 r_post`` -- a RATIO OF TWO
@@ -890,6 +902,10 @@ def test_c13_cures_the_hard_mask_fold_at_the_d7_order(monkeypatch):
     monkeypatch.setattr(_lt, 'RAY_DENSITY_HALO_CHECK', 'silent')
     monkeypatch.setattr(_lt, '_REMAP_RESID_EIKONAL_DEGREE', 4)
     monkeypatch.setattr(_lt, '_FIT_DISC_OUTSIDE_WEIGHT_REL', 0.0)
+    # another independent cure of the same hard-mask ghost: the forward
+    # ring fill (2026-12-05) takes the band beyond the disc's image from
+    # the traced map, so the fail-before arm switches it off too
+    monkeypatch.setattr(_lt, 'REMAP_FORWARD_RING_FILL', False)
 
     with monkeypatch.context() as m:
         m.setattr(_lt, 'LSTSQ_CONDITIONING_STEPDOWN', False)

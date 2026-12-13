@@ -217,7 +217,7 @@
   "surface_sag_biconic",
   "surface_sag_general"
  ],
- "tree": "/mnt/c/tmp/vhyg2_arch/base",
+ "tree": "<scratch>/vhyg2_arch/base",
  "type_mro": [
   "_LensesFacade",
   "module",

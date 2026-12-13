@@ -1,6 +1,6 @@
 {
- "pre_tree": "C:\\tmp\\lum_e_b12pre\\lumenairy\\__init__.py",
- "post_tree": "C:\\tmp\\lum_e\\lumenairy\\__init__.py",
+ "pre_tree": "<scratch>\\lum_e_b12pre\\lumenairy\\__init__.py",
+ "post_tree": "<scratch>\\lum_e\\lumenairy\\__init__.py",
  "platform": "win32",
  "python": "3.14.6",
  "numpy": "2.4.4",

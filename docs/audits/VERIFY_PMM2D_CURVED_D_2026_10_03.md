@@ -2,10 +2,10 @@
 
 Date: 2026-10-03.  Verifier: Claude Opus 5.5 (model ID `claude-opus-5-5`),
 independent adversarial verification.
-Mount: worktree `C:/tmp/lum_vcurved_d`, branch `verify/pmm2d-curved-d`, on the
+Mount: worktree `<scratch>/lum_vcurved_d`, branch `verify/pmm2d-curved-d`, on the
 builder's tip `eae470d9` (`feat/pmm2d-curved-d`, commits `074226d2` ..
 `eae470d9` on the Phase C tip `607d43b0`).  PRE tree: the verifier's own
-`git archive 607d43b0` in `C:/tmp/vcd_pre_607d` (not the builder's).
+`git archive 607d43b0` in `<scratch>/vcd_pre_607d` (not the builder's).
 Builds: Windows 11 (CPython 3.14.6, numpy 2.4.4, scipy 1.17.1) and WSL Ubuntu
 (CPython 3.12.3, numpy 2.4.6, scipy 1.17.1, `~/lumvenv`), BLAS pinned to one
 thread on the command line, `lumenairy.__file__` asserted under the tree being
@@ -592,11 +592,11 @@ field `inv_plain_gram` and read it by name in both consumers.
 ## 15. Reproduction
 
 ```
-cd /c/tmp/lum_vcurved_d/validation/probe_pmm2d_curved/verify_d
-export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONPATH=C:/tmp/lum_vcurved_d
+cd <scratch>/lum_vcurved_d/validation/probe_pmm2d_curved/verify_d
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONPATH=<scratch>/lum_vcurved_d
 python v0_oracle.py
-(cd /c/tmp/vcd_pre_607d && PYTHONPATH=C:/tmp/vcd_pre_607d python .../verify_d/v1_bytes.py C:/tmp/vcd_pre_607d pre)
-python v1_bytes.py C:/tmp/lum_vcurved_d post ; python v1_bytes.py C:/tmp/lum_vcurved_d posttrap trap
+(cd <scratch>/vcd_pre_607d && PYTHONPATH=<scratch>/vcd_pre_607d python .../verify_d/v1_bytes.py <scratch>/vcd_pre_607d pre)
+python v1_bytes.py <scratch>/lum_vcurved_d post ; python v1_bytes.py <scratch>/lum_vcurved_d posttrap trap
 sh runjobs.sh jobs_v2mut.txt 4 ; sh runjobs.sh jobs_v2.txt 6 ; python v2_summary.py
 sh runjobs.sh jobs_v4.txt 2 ; python v4_pillar.py curved c3 10|11|12 ; python v4_pillar.py curved c5 7 ; python v4_pillar.py summary
 sh runjobs.sh jobs_v5.txt 3          # Li 2003

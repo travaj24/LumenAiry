@@ -2,14 +2,14 @@
 
 Date: 2026-10-03.  Status: BUILT + gated, not pushed.
 Builder: Claude Opus 5.5 (model ID `claude-opus-5-5`).
-Mount: worktree `C:/tmp/lum_curved_d`, branch `feat/pmm2d-curved-d`, built on
+Mount: worktree `<scratch>/lum_curved_d`, branch `feat/pmm2d-curved-d`, built on
 `607d43b0` (Phase C) with the Phase B verifier branch merged
 (`verify/pmm2d-curved-b`, `5d2272fd`, as merge `074226d2`); Windows 11
-(tesla-ryzen), CPython 3.14.6, numpy 2.4.4, scipy 1.17.1,
+(box-a), CPython 3.14.6, numpy 2.4.4, scipy 1.17.1,
 `OMP_NUM_THREADS = OPENBLAS_NUM_THREADS = MKL_NUM_THREADS = 1` on the command
 line, `lumenairy.__file__` asserted under the tree being measured in every
 probe (`build_d/_common.py`; the BEFORE arm sets `LUM_TREE`).  PRE tree for
-byte identity: `git archive 607d43b0` extracted to `C:/tmp/curved_pre_d/`.
+byte identity: `git archive 607d43b0` extracted to `<scratch>/curved_pre_d/`.
 The box was saturated for the whole build (24 to 30 single-threaded Python
 processes on 24 logical cores, 100 % CPU, the maintainer's own scripts and
 two sibling verifiers), so every WALL TIME below is an upper bound, several
@@ -629,12 +629,12 @@ example (a liquid-crystal-filled circular hole).  History fingerprints of
 ## 8. Reproduction and test tails
 
 ```
-cd /c/tmp/lum_curved_d/validation/probe_pmm2d_curved/build_d
-export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONPATH=C:/tmp/lum_curved_d
-# D1 (PRE tree = git archive 607d43b0 in C:/tmp/curved_pre_d)
-(cd /c/tmp/curved_pre_d && PYTHONPATH=C:/tmp/curved_pre_d python C:/tmp/lum_curved_d/validation/probe_pmm2d_curved/build_d/d1_bytes.py C:/tmp/curved_pre_d pre)
-python d1_bytes.py C:/tmp/lum_curved_d post idmap ; python d1_compare.py
-(cd ../verify_a && VA_ROOT=C:/tmp/curved_pre_d PYTHONPATH="C:/tmp/curved_pre_d;." python v1_bytes.py phaseDpre)   # and phaseDpost on this tree; moved to d1_v1bytes_*.json
+cd <scratch>/lum_curved_d/validation/probe_pmm2d_curved/build_d
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONPATH=<scratch>/lum_curved_d
+# D1 (PRE tree = git archive 607d43b0 in <scratch>/curved_pre_d)
+(cd <scratch>/curved_pre_d && PYTHONPATH=<scratch>/curved_pre_d python <scratch>/lum_curved_d/validation/probe_pmm2d_curved/build_d/d1_bytes.py <scratch>/curved_pre_d pre)
+python d1_bytes.py <scratch>/lum_curved_d post idmap ; python d1_compare.py
+(cd ../verify_a && VA_ROOT=<scratch>/curved_pre_d PYTHONPATH="<scratch>/curved_pre_d;." python v1_bytes.py phaseDpre)   # and phaseDpost on this tree; moved to d1_v1bytes_*.json
 python d1_v1compare.py
 python d0_norders_cap.py
 python runjobs.py jobs_d2.txt 6 ; python d2_film.py arms ; python d2_film.py scalar
@@ -645,7 +645,7 @@ python runjobs.py jobs_d8.txt 3 ; python d8_oblique.py summary
 python runjobs.py jobs_d9.txt 4 ; python d9_mutations.py summary
 python runjobs.py jobs_d10.txt 1
 python runjobs.py jobs_unit.txt 4         # the unit-test readings d_unit_*.json
-cd /c/tmp/lum_curved_d && python -m pytest tests/unit/test_pmm2d_staggered_curved_d.py --capture=sys -p no:randomly
+cd <scratch>/lum_curved_d && python -m pytest tests/unit/test_pmm2d_staggered_curved_d.py --capture=sys -p no:randomly
 ```
 
 Test tails, both builds:
@@ -666,7 +666,7 @@ Test tails, both builds:
   nothing to verify in the `[5.49.0]` block).  The `__all__` walker on
   `material_key` that was red on `607d43b0` is green (section 6).
 * WSL Ubuntu (CPython 3.12.3, numpy 2.4.6, scipy 1.17.1, BLAS pinned,
-  `lumenairy` from `/mnt/c/tmp/lum_curved_d`): Phases A + B + C + D, both
+  `lumenairy` from `<scratch>/lum_curved_d`): Phases A + B + C + D, both
   verifiers' files and the `__all__` walker: `90 passed in 341.16s`
   (`suite_wsl.txt`).
 * `python -m mypy` (the configured strict list): `Success: no issues found

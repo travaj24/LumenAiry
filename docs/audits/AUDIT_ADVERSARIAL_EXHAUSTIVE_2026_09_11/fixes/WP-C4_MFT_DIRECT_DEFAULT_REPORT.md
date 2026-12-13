@@ -503,7 +503,7 @@ moved.
 ## 6.  Byte identity, archive to archive
 
 `validation/probe_c4_mft_direct/c4_bitid.py` against a read-only
-`git archive 49ddf4bd` extraction at `C:\tmp\lum_c4_base`, run from the probe
+`git archive 49ddf4bd` extraction at `<scratch>\lum_c4_base`, run from the probe
 directory with `PYTHONPATH` naming ONE tree and `lumenairy.__file__` asserted
 under it.  **562 keys on the branch, 419 on the base** (the base has no
 `_MFT_DIRECT_MAX_RATIO`, so it produces no `never/*` group); digests are SHA-256
@@ -927,7 +927,7 @@ command line and `pytest -q --capture=sys -p no:randomly`.
 
 `VERIFY_WP-C4.md` beside this file said SHIP AFTER two P1 defects, with four
 smaller corrections.  All of them are closed here, on branch
-`feat/c4-mft-direct-round2` (worktree `C:/tmp/lum_c4b`), re-measured rather
+`feat/c4-mft-direct-round2` (worktree `<scratch>/lum_c4b`), re-measured rather
 than adopted: every number below is this round's own, on BOTH builds --
 Windows py3.14 (numpy 2.4.4, scipy 1.17.1) and WSL py3.12 (numpy 2.4.6 on
 scipy-openblas, scipy 1.17.1) -- with

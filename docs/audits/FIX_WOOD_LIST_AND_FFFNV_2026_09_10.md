@@ -1,6 +1,6 @@
 # FIX 2026-09-10 -- one Wood-anomaly eps list (Task G) + the fff_nv 1-D ladder (Task H)
 
-Branch `fix/wood-list-fffnv`, worktree `C:/tmp/lum_wood`, off `main`
+Branch `fix/wood-list-fffnv`, worktree `<scratch>/lum_wood`, off `main`
 `fb3fd93` (= 5.43.0 + the `LUMENAIRY_DISABLE_JAX` backend commit).
 Binding: `docs/TESTING_STANDARDS.md`.
 
@@ -19,7 +19,7 @@ Two independent, bounded tasks:
 Every measurement below was taken with `OMP_NUM_THREADS=OPENBLAS_NUM_THREADS=
 MKL_NUM_THREADS=1` unless a row says otherwise, and every probe asserts
 `lumenairy.__file__` for its arm.  The PRE-FIX arm is the read-only main clone
-at `<workspace>/Python_Test_Scripts/Free_Space_Optics/Lumenairy`
+at `<repo>`
 (HEAD `fb3fd93`, i.e. the same commit this branch starts from).
 
 Builds used:
@@ -93,7 +93,7 @@ which are the media whose orders a caller sees in the far field.
 
 `g1_hash.py` hashes (sha256 of the raw float64 bytes) `R` and `T` for 11
 fixtures and records every `_grazing_safe_wavelength` call's input and output.
-Run on this branch (`PYTHONPATH=/c/tmp/lum_wood`) and on the main clone
+Run on this branch (`PYTHONPATH=<scratch>/lum_wood`) and on the main clone
 (`PYTHONPATH=D:/...` , `lumenairy.__file__` asserted to start with `D:/`),
 same interpreter, same thread pins.  `diff` of the two JSON outputs is EMPTY:
 
@@ -237,7 +237,7 @@ asserts directly over four wavelengths including the on-cut-off one.
 ## H.1 The failure, reproduced and located
 
 ```
-PYTHONPATH=/c/tmp/lum_wood OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+PYTHONPATH=<scratch>/lum_wood OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
   MKL_NUM_THREADS=1 python -m pytest -q tests/unit/test_v5_20_12_rcwa_jones_2d_fff_nv.py
 -> 1 failed, 9 passed, 113.66 s        (Windows py3.14.6 / numpy 2.4.4)
 ```

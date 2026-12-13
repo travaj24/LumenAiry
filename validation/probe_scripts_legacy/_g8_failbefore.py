@@ -8,7 +8,7 @@ worse than the incumbent, on niche C6's own fixture, both backends:
      refused, and the ladder must show WHERE the guard's knee is.
   B  the S6.5b PRE-RESTRICTION model.  ``fit_radius_beam_factor=None`` leaves
      the model fitting the whole launch square unweighted -- the regime that
-     read 4.5258e-01 waves against a restricted 1.9965e-05 on design 121.
+     read 4.5258e-01 waves against a restricted 1.9965e-05 on design willow.
 
 Scratch driver for FIX_G8_PROBE_2026_08_12; not a test.
 """

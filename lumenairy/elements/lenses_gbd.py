@@ -36,6 +36,7 @@ from typing import Any, Dict, Optional, Tuple
 
 import numpy as np
 
+from .. import _fingerprint as _fpr  # numerics fingerprint (census H1/H6)
 from ..propagators.gbd import (
     BeamletBundle,
     apply_prescription_persurface_to_beamlets,
@@ -253,6 +254,7 @@ def _carrier_referenced_bundle(
         amplitude=amp.astype(Q.dtype), waist0=bundle.waist0), n_kept)
 
 
+@_fpr.records_numerics
 def apply_real_lens_gbd(
     E_in: np.ndarray,
     *,
@@ -335,6 +337,16 @@ def apply_real_lens_gbd(
         conjugate) image rather than collapsing to the collimated focal plane
         and shedding frame energy.  ``True`` / ``False`` force the Husimi /
         axial launch explicitly.
+
+        CORRECTION (2026-12-04): the "frame-completeness edge" described
+        below was produced by the launch-direction estimator, which read the
+        local tilt as ``Im(grad E / E) = sin(k L dx)/dx`` and so under-read
+        any tilt whose per-pixel phase step is not small (27 % at 1.3 rad).
+        With the wrapping-safe estimator (``propagators.gbd._local_wavevector``)
+        the plain Husimi frame conserves power on the M5 reconvergence (0.996)
+        and on tilted collimated inputs to 46 mrad on an 8 um grid (0.9995,
+        was 0.014); ``reexpand='auto'`` no longer fires there.  The historical
+        text is kept for reference.
 
         Envelope (G1, 2026-07-19): power conservation > 0.99 for a diverging
         input (any lens), a converging input through a POSITIVE lens, and a

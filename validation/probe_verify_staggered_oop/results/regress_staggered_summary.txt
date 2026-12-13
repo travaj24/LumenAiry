@@ -1,20 +1,20 @@
-# tail of regress_staggered.log (2026-09-09, C:/tmp/lum_aniso, OMP=OPENBLAS=MKL=1)
+# tail of regress_staggered.log (2026-09-09, <scratch>/lum_aniso, OMP=OPENBLAS=MKL=1)
 
     _o, R, T, _J = P.pmm_jones_2d(PER, PER, cell, 1.5, 1.0, DEPTH, WL,
 
 tests/unit/test_niche_audit_w7_pmm.py::test_w7_even_parity_fold_reproduces_the_full_solve[(1.5+0j)-0.0-False]
 tests/unit/test_niche_audit_w7_pmm.py::test_w7_even_parity_fold_reproduces_the_full_solve[(1.5+0j)-0.0-False]
-  C:\tmp\lum_aniso\tests\unit\test_niche_audit_w7_pmm.py:877: _EnergyWarning: pmm_jones_2d: lossless energy closure violated (sum R+T - 2 = -1.105e-04, structure is provably lossless): the truncation is numerically unstable here and the PER-ORDER efficiencies are suspect.  Pass stabilize=True (retries nearby truncations) or change n_orders.
+  <scratch>\lum_aniso\tests\unit\test_niche_audit_w7_pmm.py:877: _EnergyWarning: pmm_jones_2d: lossless energy closure violated (sum R+T - 2 = -1.105e-04, structure is provably lossless): the truncation is numerically unstable here and the PER-ORDER efficiencies are suspect.  Pass stabilize=True (retries nearby truncations) or change n_orders.
     _o, R, T, J = P.pmm_jones_2d(PER, PER, cell, n_sub, 1.0, DEPTH, WL,
 
 tests/unit/test_niche_audit_w7_pmm.py::test_w7_even_parity_fold_reproduces_the_full_solve[(1.5+0.3j)-0.0-False]
 tests/unit/test_niche_audit_w7_pmm.py::test_w7_even_parity_fold_reproduces_the_full_solve[(1.5+0.3j)-0.0-False]
-  C:\tmp\lum_aniso\tests\unit\test_niche_audit_w7_pmm.py:877: _EnergyWarning: pmm_jones_2d: lossless energy closure violated (sum R+T - 2 = +2.187e-04, structure is provably lossless): the truncation is numerically unstable here and the PER-ORDER efficiencies are suspect.  Pass stabilize=True (retries nearby truncations) or change n_orders.
+  <scratch>\lum_aniso\tests\unit\test_niche_audit_w7_pmm.py:877: _EnergyWarning: pmm_jones_2d: lossless energy closure violated (sum R+T - 2 = +2.187e-04, structure is provably lossless): the truncation is numerically unstable here and the PER-ORDER efficiencies are suspect.  Pass stabilize=True (retries nearby truncations) or change n_orders.
     _o, R, T, J = P.pmm_jones_2d(PER, PER, cell, n_sub, 1.0, DEPTH, WL,
 
 tests/unit/test_niche_audit_w7_pmm.py::test_w7_even_parity_fold_reproduces_the_full_solve[(1.5+0j)-0.3-False]
 tests/unit/test_niche_audit_w7_pmm.py::test_w7_even_parity_fold_reproduces_the_full_solve[(1.5+0j)-0.3-False]
-  C:\tmp\lum_aniso\tests\unit\test_niche_audit_w7_pmm.py:877: _EnergyWarning: pmm_jones_2d: lossless energy closure violated (sum R+T - 2 = -1.091e-04, structure is provably lossless): the truncation is numerically unstable here and the PER-ORDER efficiencies are suspect.  Pass stabilize=True (retries nearby truncations) or change n_orders.
+  <scratch>\lum_aniso\tests\unit\test_niche_audit_w7_pmm.py:877: _EnergyWarning: pmm_jones_2d: lossless energy closure violated (sum R+T - 2 = -1.091e-04, structure is provably lossless): the truncation is numerically unstable here and the PER-ORDER efficiencies are suspect.  Pass stabilize=True (retries nearby truncations) or change n_orders.
     _o, R, T, J = P.pmm_jones_2d(PER, PER, cell, n_sub, 1.0, DEPTH, WL,
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html

@@ -1,7 +1,7 @@
 # BUILD -- MAGNETIC (permeability-tensor) anisotropy for the PURE staggered 2-D PMM
 
 Date: 2026-09-10.  Status: BUILT + gated in the worktree
-`C:/tmp/lum_mag`, branch `feat/pmm2d-staggered-magnetic` (off `main` fb3fd93 =
+`<scratch>/lum_mag`, branch `feat/pmm2d-staggered-magnetic` (off `main` fb3fd93 =
 5.43.0 + one backend commit).  Follows
 `PLAN_PMM2D_STAGGERED_ANISOTROPIC_2026_09_09.md` Section 5, which named
 magnetic anisotropy out of scope for Stage A and predicted "the paper's

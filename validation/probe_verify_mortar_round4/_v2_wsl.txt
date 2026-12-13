@@ -38,7 +38,7 @@
   M=5 e_ord=1.647715e-01 e_band=7.799080e-02 ratio=0.4733 warn=0/1 (6.4 s)
   M=6 e_ord=9.780604e-03 e_band=1.456122e-02 ratio=1.4888 warn=0/1 (33.2 s)
   M=7 e_ord=2.499662e-03 e_band=7.225423e-03 ratio=2.8906 warn=0/1 (84.6 s)
-wrote /mnt/c/tmp/lum_vmortar4/validation/probe_verify_mortar_round4/v2_bars_wsl.json
+wrote <scratch>/lum_vmortar4/validation/probe_verify_mortar_round4/v2_bars_wsl.json
 {
  "both_promoted": {
   "max_on_max": 0.9263762379058831,

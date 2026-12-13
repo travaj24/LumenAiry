@@ -776,7 +776,7 @@
    "scope": "returned_field_quadrature_only"
   }
  ],
- "lumenairy": "/mnt/c/tmp/lum_vmb3/lumenairy/__init__.py",
+ "lumenairy": "<scratch>/lum_vmb3/lumenairy/__init__.py",
  "python": "3.12.3",
  "numpy": "2.4.6",
  "bars": {

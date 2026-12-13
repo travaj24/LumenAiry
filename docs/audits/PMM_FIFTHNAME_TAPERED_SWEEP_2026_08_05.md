@@ -56,7 +56,7 @@ arithmetic as `solve()`; the only variable is the BLAS reduction order.
 
 > **Correction to the referral's premise.** The referral stated the failure
 > reproduces on both mounts. It does not: this WSL venv
-> (`/home/travaj/lumen_venv`) has no `threadpoolctl`, so the cap is inert there
+> (`<home>/lumen_venv`) has no `threadpoolctl`, so the cap is inert there
 > and both paths run at the ambient pool. WSL's BLAS *is* genuinely
 > multithreaded (measured 16.0 effective threads on a 2000x2000 zgemm, 24
 > cores), so the mount is not single-threaded -- it is *cap-less*. The
@@ -201,7 +201,7 @@ the old one fail. Sensitivity went up, not down.
 ## 4. Evidence matrix
 
 Command: `python -m pytest <file> -q -p no:randomly`.
-WSL leg prefix: `wsl -e bash -c "source /home/travaj/lumen_venv/bin/activate &&
+WSL leg prefix: `wsl -e bash -c "source <home>/lumen_venv/bin/activate &&
 cd /mnt/d/.../Lumenairy && ..."`, run serially.
 
 ### 4.1 Target file -- `tests/unit/test_v5_13_0_pmm_tapered.py`
@@ -252,7 +252,7 @@ verified ASCII-clean in the edited regions (the 12 non-ASCII bytes in
 ## 6. Open / follow-on
 
 * **`threadpoolctl` missing from the WSL venv.** It is declared in the `[dev]`
-  extra, but `/home/travaj/lumen_venv` does not have it, so every BLAS cap in
+  extra, but `<home>/lumen_venv` does not have it, so every BLAS cap in
   the library is inert on that mount -- which is why this bug, and the M4 race
   before it, could never reproduce there. WSL is therefore **not** a valid
   mount for validating cap-related behaviour today. Installing it would make

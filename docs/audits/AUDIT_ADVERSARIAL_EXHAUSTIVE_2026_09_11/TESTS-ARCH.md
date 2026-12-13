@@ -1,7 +1,7 @@
 # TESTS-ARCH audit — tests, CI, packaging, architecture
 
 Auditor partition: cross-cutting (test suite, validation, benchmarks, CI, packaging,
-whole-library architecture). Repo `D:/Metacept/.../Lumenairy`, branch `main`, v5.45.1,
+whole-library architecture). Repo `<workspace>/.../Lumenairy`, branch `main`, v5.45.1,
 commit `e2ed280d release: 5.45.1`. Read-only; no repo file created, modified or deleted.
 
 ---
@@ -24,7 +24,7 @@ commit `e2ed280d release: 5.45.1`. Read-only; no repo file created, modified or 
 | Representative run (part C) | `-k real_lens`, 3 smallest files | 2 of 3 complete, both **pass** |
 
 **Correction to the brief:** `.github/workflows/unit-tests.yml` has **no uncommitted
-modifications**. `git status --short` returns exactly one line — `?? validation/repro_traced_carrier_122/`
+modifications**. `git status --short` returns exactly one line — `?? validation/repro_traced_carrier_birch/`
 — and `git diff .github/workflows/unit-tests.yml` is empty. The working tree is otherwise clean.
 
 ---

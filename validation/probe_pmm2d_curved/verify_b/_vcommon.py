@@ -9,8 +9,8 @@ Every map here is built by THIS file from the public primitives
 Run every probe with BLAS pinned on the command line and the worktree on
 PYTHONPATH:
 
-  cd /c/tmp/lum_vcurved_b && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
-    MKL_NUM_THREADS=1 PYTHONPATH=C:/tmp/lum_vcurved_b \
+  cd <scratch>/lum_vcurved_b && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+    MKL_NUM_THREADS=1 PYTHONPATH=<scratch>/lum_vcurved_b \
     python validation/probe_pmm2d_curved/verify_b/<probe>.py ...
 
 Fixture (the planning / build fixture, so the saved FEM applies): lambda 1,

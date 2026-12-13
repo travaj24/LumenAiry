@@ -1,4 +1,4 @@
-lumenairy: c:\tmp\lum_mortarp\lumenairy\__init__.py
+lumenairy: <scratch>\lum_mortarp\lumenairy\__init__.py
 neighbours: q_A = 14, q_B = 18  ->  target q_u = 18
   theta=0.00
      grid=1 M_u= 7 (q_u= 6, eig   72): 5.00e-02 [  7.4s]

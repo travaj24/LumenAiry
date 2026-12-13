@@ -1,7 +1,7 @@
 {
  "provenance": {
   "tag": "PRE_win_HASWELL_t1",
-  "lumenairy_file": "C:\\tmp\\lum_vbor2_pre\\lumenairy\\__init__.py",
+  "lumenairy_file": "<scratch>\\lum_vbor2_pre\\lumenairy\\__init__.py",
   "python": "3.14.6",
   "numpy": "2.4.4",
   "scipy": "1.17.1",

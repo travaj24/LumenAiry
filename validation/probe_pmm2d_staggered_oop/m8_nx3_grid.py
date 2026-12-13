@@ -13,7 +13,7 @@ structure M7 T2 looks for.  Measured:
   * energy closure and the forward/backward split count.
 
 Run:
-  cd /c/tmp/lum_aniso_oop && PYTHONPATH=/c/tmp/lum_aniso_oop \
+  cd <scratch>/lum_aniso_oop && PYTHONPATH=<scratch>/lum_aniso_oop \
     OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
     python validation/probe_pmm2d_staggered_oop/m8_nx3_grid.py
 """

@@ -7,7 +7,7 @@
 # 24-thread box that means OpenBLAS takes 24 threads on eigenproblems a few
 # hundred wide, which is far slower than pinned, so this rung is run on a
 # declared SUBSET of the table -- see the docstring of p4_decisions.main.
-cd /c/tmp/lum_sliver4 || exit 1
+cd <scratch>/lum_sliver4 || exit 1
 k="$1"; shift
 echo "=== win $k tUNPINNED $* ==="
 PMM_PROBE_UNPINNED=1 \

@@ -565,7 +565,7 @@
   "never/resample/chirpz/rs_same": "dda6bc7e127cfe045d43d674769f7cd4b3dcc8051b3b6090517e0904ddd9c923",
   "never/resample/chirpz/rs_up": "8a5dc68887c1ae4091d5d6a4db1cc7079ba6befdad0a1be47963dfa49a6eed65"
  },
- "lumenairy_file": "/mnt/c/tmp/lum_c4/lumenairy/__init__.py",
+ "lumenairy_file": "<scratch>/lum_c4/lumenairy/__init__.py",
  "python": "3.12.3",
  "ratio": 0.03125,
  "rule_says": {
@@ -587,7 +587,7 @@
   "prop/p_tiny_out": true,
   "prop/p_zoom": false
  },
- "tree": "/mnt/c/tmp/lum_c4/lumenairy",
+ "tree": "<scratch>/lum_c4/lumenairy",
  "version": "5.48.1",
  "warned": {
   "live/nokw/asm/p_same": [

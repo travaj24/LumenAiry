@@ -66,6 +66,8 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 
 import numpy as np
 
+from .._numba_cache import kernel_cache as _kernel_cache
+
 # Optional CuPy / numba backends (lazy).  The availability probe, the first-use
 # import and the isinstance test live in ONE place for the whole library
 # (``backend/_optional.py``; audit 2026-09-11 TESTS-ARCH P2-9).  It is a
@@ -645,7 +647,7 @@ def _get_aspheric_sag_accum_numba():
         _NUMBA_KERNELS["aspheric_sag"] = None
         return None
 
-    @_njit(cache=True, parallel=True, fastmath=True)
+    @_njit(cache=_kernel_cache(), parallel=True, fastmath=True)
     def _aspheric_sag_accum_numba(h_sq, sag, powers, coeffs):
         """In-place accumulate sum_i coeff_i * h_sq**(power_i // 2) onto
         ``sag``.  Single fused pass over h_sq, no temporary arrays.

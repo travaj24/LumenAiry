@@ -1,9 +1,9 @@
 # FIX -- round 3 of the PURE staggered 2-D PMM per-layer grids (L2 mortar)
 
-**Date** 2026-09-11 · **Worktree** `C:/tmp/lum_mortar3`, branch
+**Date** 2026-09-11 · **Worktree** `<scratch>/lum_mortar3`, branch
 `fix/pmm2d-mortar-round3`, based on `wave2/pmm2d` at `1957da2` · **`without`
 arm** a pristine copy of the three changed files at that same commit
-(`C:/tmp/lum_r3pre`, read-only)
+(`<scratch>/lum_r3pre`, read-only)
 
 **Under repair** `docs/audits/VERIFY_PMM2D_MORTAR_ROUND2_2026_09_11.md` --
 **DEFECT V1** (P1, ship-blocking, S6.3), the non-blocking **S5.4** ask, and the
@@ -108,7 +108,7 @@ question is not "how many digits" but "is there a solution at all".
 | numpy | 2.4.4 | 2.4.6 |
 | scipy | 1.17.1 (scipy-openblas) | 1.17.1 (scipy-openblas) |
 | threads | `OMP/OPENBLAS/MKL_NUM_THREADS = 1` | same |
-| `lumenairy` | `C:\tmp\lum_mortar3\lumenairy\__init__.py` v5.44.0 | `/mnt/c/tmp/lum_mortar3/...` v5.44.0 |
+| `lumenairy` | `<scratch>\lum_mortar3\lumenairy\__init__.py` v5.44.0 | `<scratch>/lum_mortar3/...` v5.44.0 |
 
 Same BLAS family on both, so every cross-build spread below is a LOWER bound --
 the same caveat the build, both fixes and both verifications carry.  The box is
@@ -586,8 +586,8 @@ magnetic, `retain_internal`, uniform-ARRAY and INTEGER spellings; four 1-D
 
 ```
 IDENTICAL 165 / 165 hashes; 0 mismatches; 0 warning-set differences
-r3with: C:\tmp\lum_mortar3\lumenairy\__init__.py  py3.14.6 np2.4.4
-r3pre : C:\tmp\lum_r3pre\lumenairy\__init__.py    py3.14.6 np2.4.4
+r3with: <scratch>\lum_mortar3\lumenairy\__init__.py  py3.14.6 np2.4.4
+r3pre : <scratch>\lum_r3pre\lumenairy\__init__.py    py3.14.6 np2.4.4
 ```
 
 **Nothing in the battery moved a bit, and nothing gained or lost a warning.**
@@ -726,17 +726,17 @@ for s in r1_mechanism r2_populations r3_residual_screen r4_cost \
          r5_degradation_band r6_v2_conforming; do
   python validation/probe_fix_mortar_round3/$s.py win
 done
-wsl -e bash -lc 'cd /mnt/c/tmp/lum_mortar3 && for s in ...; do \
+wsl -e bash -lc 'cd <scratch>/lum_mortar3 && for s in ...; do \
   ~/lumvenv/bin/python validation/probe_fix_mortar_round3/$s.py wsl; done'
 
 # bit-identity (the round-2 verifier's own harness, against a pristine copy of
 # the three changed files at 1957da2)
-mkdir -p /c/tmp/lum_r3pre && cp -r lumenairy /c/tmp/lum_r3pre/
+mkdir -p <scratch>/lum_r3pre && cp -r lumenairy <scratch>/lum_r3pre/
 for f in lumenairy/elements/pmm/{_core,twod_staggered,stack2d_pure}.py; do
-  git show HEAD:$f > /c/tmp/lum_r3pre/$f; done
-V1_TAG=r3pre  PYTHONPATH=/c/tmp/lum_r3pre  V1_EXPECT_ROOT=/c/tmp/lum_r3pre \
+  git show HEAD:$f > <scratch>/lum_r3pre/$f; done
+V1_TAG=r3pre  PYTHONPATH=<scratch>/lum_r3pre  V1_EXPECT_ROOT=<scratch>/lum_r3pre \
   python validation/probe_verify_mortar_round2/v1_bitid.py
-V1_TAG=r3with PYTHONPATH=/c/tmp/lum_mortar3 V1_EXPECT_ROOT=/c/tmp/lum_mortar3 \
+V1_TAG=r3with PYTHONPATH=<scratch>/lum_mortar3 V1_EXPECT_ROOT=<scratch>/lum_mortar3 \
   python validation/probe_verify_mortar_round2/v1_bitid.py
 python validation/probe_verify_mortar_round2/v1_compare.py r3with r3pre
 
@@ -760,7 +760,7 @@ python -m pytest $(ls tests/unit | grep -iE \
   | sed 's#^#tests/unit/#') -q -x -p no:randomly
 
 # ruff
-wsl -e bash -lc 'cd /mnt/c/tmp/lum_mortar3 && ~/lumvenv/bin/ruff check \
+wsl -e bash -lc 'cd <scratch>/lum_mortar3 && ~/lumvenv/bin/ruff check \
   lumenairy/ tests/ validation/probe_fix_mortar_round3/'
 ```
 

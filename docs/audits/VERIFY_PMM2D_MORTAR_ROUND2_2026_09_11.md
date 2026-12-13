@@ -1,11 +1,11 @@
 # VERIFY -- round 2 of the PURE staggered 2-D PMM per-layer grids (L2 mortar)
 
-**Date** 2026-09-11 · **Worktree** `C:/tmp/lum_vmortar2`, branch
+**Date** 2026-09-11 · **Worktree** `<scratch>/lum_vmortar2`, branch
 `verify/mortar-round2`, HEAD `fbf493c` (the integration branch `wave2/pmm2d`
 merged in during the audit; its library delta over the `8be752b` the audit
 started on is `lumenairy/elements/_lens_traced.py` ALONE -- nothing on the PMM
 path, so every measurement below stands) · **`without` arm** `24651c8`
-(`C:/tmp/lum_prem2`, read-only, removed at the end)
+(`<scratch>/lum_prem2`, read-only, removed at the end)
 
 **Under verification** `docs/audits/FIX_PMM2D_MORTAR_ROUND2_2026_09_11.md`
 (D1 / D2 / D3) and the merged tree it now shares with the 1-D sliver round-2
@@ -62,7 +62,7 @@ out-of-plane per-layer stacks.**  Details in S6.3.
 | numpy | 2.4.4 | 2.4.6 |
 | scipy | 1.17.1 (scipy-openblas) | 1.17.1 (scipy-openblas) |
 | threads | `OMP/OPENBLAS/MKL_NUM_THREADS = 1` | same |
-| `lumenairy` | `C:\tmp\lum_vmortar2\lumenairy\__init__.py` v5.44.0 | `/mnt/c/tmp/lum_vmortar2/...` v5.44.0 |
+| `lumenairy` | `<scratch>\lum_vmortar2\lumenairy\__init__.py` v5.44.0 | `<scratch>/lum_vmortar2/...` v5.44.0 |
 
 Same BLAS family on both, so every cross-build spread here is a LOWER bound --
 the same caveat the build, the fix and the verification carry.  The one place
@@ -152,8 +152,8 @@ is restated and passes on both builds.
 
 ```
 IDENTICAL 165 / 165 hashes; 0 mismatches; 0 warning-set differences
-with: C:\tmp\lum_vmortar2\lumenairy\__init__.py   py3.14.6 np2.4.4
-pre : C:\tmp\lum_prem2\lumenairy\__init__.py      py3.14.6 np2.4.4
+with: <scratch>\lum_vmortar2\lumenairy\__init__.py   py3.14.6 np2.4.4
+pre : <scratch>\lum_prem2\lumenairy\__init__.py      py3.14.6 np2.4.4
 ```
 
 **A trap worth recording, because I fell into it and it produces a FALSE

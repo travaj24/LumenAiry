@@ -21,7 +21,7 @@ kernel, the thread count, the wheel or the interpreter is a library defect.**
 | numpy | 2.4.4 |
 | BLAS | `libscipy_openblas64_` 0.3.31.188.0, `pthreads`, architecture **Haswell** by default |
 | kernel ladder | `OPENBLAS_CORETYPE` in {HASWELL, NEHALEM, KATMAI, SANDYBRIDGE} x `*_NUM_THREADS` {1, 4}, confirmed per arm with `threadpoolctl` (ZEN aliases Haswell here; SKYLAKEX crashes and was not used) |
-| tree pinning | every invocation carries `PYTHONPATH=/c/tmp/lum_reds`; every probe asserts `lumenairy.__file__` contains `lum_reds` (the `pip -e` install points at `D:\...\Lumenairy`, a different branch) |
+| tree pinning | every invocation carries `PYTHONPATH=<scratch>/lum_reds`; every probe asserts `lumenairy.__file__` contains `lum_reds` (the `pip -e` install points at `D:\...\Lumenairy`, a different branch) |
 | invocation | `OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1` on the command line, pytest with `--capture=sys` (handoff 4.1b) |
 
 Probes and their per-arm JSON: `validation/probe_known_reds/`.
@@ -483,7 +483,7 @@ mechanical substitution.  It is deliberately untouched and stays on the handoff
 
 34 jobs, 30 red, on the 5.47.0 release commit.  The matrix now runs Python
 3.10-3.14 x 5 shards, a 5-shard slow lane, a JAX job and a strict mypy job.
-Downloaded logs: `C:/tmp/ci_5470/<job>/`.  Job-level outcome as found:
+Downloaded logs: `<scratch>/ci_5470/<job>/`.  Job-level outcome as found:
 
 | lane | outcome as found |
 |---|---|
@@ -860,7 +860,7 @@ local arm.
 ## 7. Runs
 
 All with `OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1` on the
-command line, `--capture=sys`, `PYTHONPATH=/c/tmp/lum_reds`, and every tail
+command line, `--capture=sys`, `PYTHONPATH=<scratch>/lum_reds`, and every tail
 grepped for `passed|failed|error|no tests ran`.
 
 ### 7.1 The two builds

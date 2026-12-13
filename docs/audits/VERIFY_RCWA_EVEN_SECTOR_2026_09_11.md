@@ -10,9 +10,9 @@ both builds, against both trees.  Nothing was accepted by reading.  The probes
 and their JSON are in `validation/probe_verify_rcwa_even_sector/`; the gates
 this verification adds are in `tests/unit/test_verify_rcwa_even_sector.py`.
 
-Trees: POST = `75a0c81` (worktree `C:/tmp/lum_vrcwa`, branch
+Trees: POST = `75a0c81` (worktree `<scratch>/lum_vrcwa`, branch
 `verify/rcwa-even-sector`); PRE = `48c8747` (detached worktree
-`C:/tmp/lum_vrcwa_pre`), the fix's branch point.
+`<scratch>/lum_vrcwa_pre`), the fix's branch point.
 
 Builds: **WIN** = Windows 11, python 3.14.6, numpy 2.4.4, scipy 1.17.1,
 scipy-openblas dispatching **Haswell**.  **WSL** = Ubuntu on the same box,
@@ -1000,11 +1000,11 @@ Conditions, none of them blocking:
 ## 16. Reproduction
 
 ```
-git worktree add -b verify/rcwa-even-sector C:/tmp/lum_vrcwa 75a0c81
-git worktree add --detach C:/tmp/lum_vrcwa_pre 48c8747
+git worktree add -b verify/rcwa-even-sector <scratch>/lum_vrcwa 75a0c81
+git worktree add --detach <scratch>/lum_vrcwa_pre 48c8747
 
 # every probe, either tree, either build -- PYTHONPATH=. is REQUIRED
-cd C:/tmp/lum_vrcwa && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+cd <scratch>/lum_vrcwa && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
   MKL_NUM_THREADS=1 PYTHONPATH=. python -u \
   validation/probe_verify_rcwa_even_sector/v3_band.py out.json
 ```

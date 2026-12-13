@@ -1,6 +1,6 @@
 # Architecture assessment -- can the traced-lens correction layers be encapsulated?
 
-**Date** 2026-08-03. **Tree** `feat/d121-final-closure` @ `5af1edf`.
+**Date** 2026-08-03. **Tree** `feat/d_willow-final-closure` @ `5af1edf`.
 **Subjects** `lumenairy/elements/_lens_traced.py` (8,035 lines) and
 `lumenairy/propagators/carrier.py` (7,389 lines).
 **Scope** READ-ONLY. No library, test or validation file was modified by this
@@ -266,7 +266,7 @@ imports and returns the element's flag at call time. A broken Sphinx
 cross-reference, not a behaviour defect.
 
 **(b) A stale "still open" entry, verified against source.** The roadmap
-(`ROADMAP_DESIGN121_FULL_CONFIGURATION_2026_07_27.md`, "Still open
+(`ROADMAP_DESIGN_WILLOW_FULL_CONFIGURATION_2026_07_27.md`, "Still open
 (2026-07-30)") records that C3 converted the chain's group step to an exact
 chief-ray trace but left `_chain_chief_ray_at_target` on the lumped paraxial
 ABCD, quoting a 12.372 um error on the D6 stand-in. `CHANGELOG.md` says the
@@ -344,7 +344,7 @@ ravelled against an `indexing='ij'` launch grid, fixed by a single `.T` at
 `_lens_traced.py:5691` whose comment now reads *"the `.T` is load-bearing"*. It
 survived because *"a rotationally symmetric beam is invariant under that swap"*,
 and it mattered because `_exit_na_out` feeds the chain's `on_tilt_exact_grid`
-routing: design 121's last group reported `na_exit` 0.3633 against a
+routing: design willow's last group reported `na_exit` 0.3633 against a
 transpose-immune 0.2912, 25 % overstated. That is the same failure mode as the
 three-site invariant -- **a relationship that is true by circumstance rather
 than by construction, and therefore silent when the circumstance changes.**
@@ -462,7 +462,7 @@ inspectable from one place instead of inferred from a predicate spread over
 **Two live open defects sit inside this unit**, and both argue for giving it a
 home rather than leaving it as a predicate:
 
-* **The order-10 anomaly** (`D121_RESIDUAL_CLOSURE` S7 item 1). Sweeping
+* **The order-10 anomaly** (`D_WILLOW_RESIDUAL_CLOSURE` S7 item 1). Sweeping
   `_DECENTRED_FIT_POLY_ORDER`, orders 6, 8 and 12 all close the (-1,0) chain
   residual (-0.066 / -0.051 / -0.017 points) and **the shipped 10 does not**
   (+0.934); at (-4,-2), order 6 helps by 0.10 and order 8 *hurts* by 0.08. The
@@ -473,7 +473,7 @@ home rather than leaving it as a predicate:
   neighbourhood, and it is untouched."*
 * **The C1 gate sits 10-14x below its own measured crossover.** Forcing the
   branch puts the concentric/off-centre crossover between **0.48 w and 0.72 w**
-  on design 121, while `_DECENTRE_GATE_W_FRAC` switches at **0.05 w**. Raising
+  on design willow, while `_DECENTRE_GATE_W_FRAC` switches at **0.05 w**. Raising
   it would recover 0.89 points at (-1,0) and 0.69 at (-2,0), and was **not
   attempted** because the crossover is design-dependent and the other branch
   fails catastrophically above it (concentric-branch residuals reach 9.77 /
@@ -600,8 +600,8 @@ named views, not one rule.**
   **The second `cos^2` taper, and why I am not calling it the same defect.**
   `carrier._tilt_exactness_phase` (1871, the C5 chain-side helper) applies
   *"the same `cos^2` roll-off `_sphere_parab_conversion` uses"* over its own
-  band-limit radius, and `D121_RESIDUAL_CLOSURE` S7 item 8 lists it as unpriced
-  (`rc_c5taper_121.py` written, not run; onset quoted at 2.5 beam radii for the
+  band-limit radius, and `D_WILLOW_RESIDUAL_CLOSURE` S7 item 8 lists it as unpriced
+  (`rc_c5taper_willow.py` written, not run; onset quoted at 2.5 beam radii for the
   group-6 exit at (-4,0)). Read as "the same defect exists one function over,
   unfixed", that would be the strongest single argument in this document for a
   conversion-invariant abstraction. **It does not survive reading the source.**
@@ -611,13 +611,13 @@ named views, not one rule.**
   is precisely the property C9's taper lacked -- C9's whole defect was that the
   entrance and exit conventions bracketing a group *disagreed*, which is why
   three of its four live calls were worse ablated alone than left alone. And it
-  is measured, not argued: `probe_c5_byte_identity.py` part (c), design 121 at
+  is measured, not argued: `probe_c5_byte_identity.py` part (c), design willow at
   (-4,-2), reports that removing this taper entirely moves the result by
   **2.3e-5** and widening it 1.5x by the same 2.3e-5, while halving it moves the
   result by 0.13 -- i.e. converged at and above the shipped radius.
 
   What remains open is narrower and worth stating exactly: the docstring's onset
-  figure (9.97 mm = **3.2 beam radii** on design 121's coarse grid) and the
+  figure (9.97 mm = **3.2 beam radii** on design willow's coarse grid) and the
   residual-closure's (**2.5 beam radii**, group-6 exit at (-4,0)) do not agree,
   and the per-call census that would reconcile them is written and unrun. That
   is a one-run item, not an architecture item -- but it is a good example of why
@@ -635,7 +635,7 @@ named views, not one rule.**
   `carrier._chain_envelope_stats` (4214). This looks like the textbook
   duplication finding and it is **mostly not one**: `_axis_amp_radius` is the
   1-D marginal analogue; `_gap_amp_radius` is a separable formulation that
-  exists because the full meshgrid would be 6.6 GB each at the design-121
+  exists because the full meshgrid would be 6.6 GB each at the design-willow
   production grid (N=28672) and it runs on *every* inter-group leg;
   `_input_beam_amp_radius` accumulates in row bands to avoid a 0.5 GiB temporary
   at N=8192. Each has a stated, load-bearing reason. **But they carry three
@@ -793,7 +793,7 @@ criticism if the goal was stated as size reduction.
 
 * 13 behaviour-changing module-level switches across two modules (S2.1).
 * **37 flag-assignment sites in `tests/`** and roughly 80 more in
-  `validation/repro_traced_carrier_121/`, by identifier:
+  `validation/repro_traced_carrier_willow/`, by identifier:
   `REMAP_STATIONARY_PHASE_LAUNCH` 35, `REMAP_INVERSE_SUPPORT_BOUND` 21,
   `REMAP_STATIONARY_PHASE_FIT_GUARD` 16, `TILTED_CARRIER_EXACT_EIKONAL` 15,
   `_REMAP_RESID_EIKONAL_DEGREE` 14, `_DECENTRE_GATE_W_FRAC` 5,
@@ -863,7 +863,7 @@ historical hard NaN mask exactly -- **that is the fail-before switch the D1 test
 use, not a supported configuration**" (D1). An era switch would have to
 re-state each of these as "era `v5.31` restores ... **and also** these four
 unrelated things", which is a strictly weaker contract and a strictly harder one
-to verify. C10's own fail-before probe (`rc_failbefore_121.py`) makes the point
+to verify. C10's own fail-before probe (`rc_failbefore_willow.py`) makes the point
 explicitly: it needed only an in-process patch, where C9 needed a whole
 `git archive` device, *because* C10 changes one integer read at one site.
 
@@ -927,14 +927,14 @@ machinery to prove it, which is the single strongest argument for Path A:
 
 * `probe_c8_byte_identity.py` -- **26 configs** (12 synthetic covering every
   `preserve_input_phase` x `amplitude_model` combination at `rs` 1 and 4, plus 7
-  design-121 chain runs at (0,0) and 7 at (-4,-2)), compared against a **shadow
+  design-willow chain runs at (0,0) and 7 at (-4,-2)), compared against a **shadow
   module** built from `git show HEAD:lumenairy/elements/_lens_traced.py`
   imported inside the live package.
 * `probe_c6_byte_identity.py` -- **29 configs**, same mechanism.
 * `fc_c9_byte_identity.py` -- **52 configs** against a whole-package
   `git archive HEAD` export in a **separate process**, which is the device
   required when the changed code is reached through more than one module name.
-  D121_FINAL_CLOSURE records the result: *"52 of 52. With
+  D_WILLOW_FINAL_CLOSURE records the result: *"52 of 52. With
   `SPHERE_PARAB_CONVERSION_EXACT = False` the working tree IS `HEAD`, bit for
   bit."*
 
@@ -968,7 +968,7 @@ copy would be reached by some call sites and not others."*
 **What breaks if Path A is done wrong:** everything, silently. A single changed
 bit in a fit's operand order propagates through Newton into the amplitude and
 shows up as a fraction-of-a-point EE3 change on one order -- which is inside the
-noise of most of the suite and outside the noise of the design-121 acceptance.
+noise of most of the suite and outside the noise of the design-willow acceptance.
 The byte-identity devices are the only defence and they must be run.
 
 ### S6.2 Path B -- re-baseline (consolidate the flags, retire the redundant ones)
@@ -1009,7 +1009,7 @@ says otherwise. Retiring the C6 fit guard alone touches 16 assignment sites and
 a 13-test file.
 
 **What breaks:** the fail-before contracts, one at a time, each requiring the
-adjudication above. And the reproduction record: `validation/repro_traced_carrier_121/`
+adjudication above. And the reproduction record: `validation/repro_traced_carrier_willow/`
 holds ~70 runners whose whole value is that they can be re-run against a named
 commit. A flag migration invalidates every one that names a flag.
 
@@ -1172,7 +1172,7 @@ and they are the ones worth finding first (S8 step 1).
 ### S7.5 The structural problem era-pinning has, independent of any refactor
 
 This is the most important thing in S7 and it is not caused by the layering --
-it is caused by the layers *working*. `D121_RESIDUAL_CLOSURE` S8.3 states it:
+it is caused by the layers *working*. `D_WILLOW_RESIDUAL_CLOSURE` S8.3 states it:
 
 > "every 'the guard is still needed' test is a race between the guard's value
 > and the rest of the library, and it will lose eventually."
@@ -1254,7 +1254,7 @@ Contents, all of which this assessment has already derived:
    * the C1 decentre gate sitting 10-14x below its measured crossover;
    * `_REMAP_RESID_DEGREE_CAP` now equal to the default, i.e. vestigial;
    * the two `cos^2` taper onset figures that disagree (3.2 w vs 2.5 w) and the
-     written-but-unrun `rc_c5taper_121.py` census;
+     written-but-unrun `rc_c5taper_willow.py` census;
    * the dangling `CHAIN_EXACT_TILTED_REFERENCE` reference, and the roadmap's
      stale "`_chain_chief_ray_at_target` still on the lumped ABCD" entry (it was
      converted; `carrier.py:6455-6461`).
@@ -1286,7 +1286,7 @@ default moved.** These are the sharpest argument in the whole campaign for a
 registry, and they are all from the campaign's own instruments:
 
 1. **`TAPER='on'` stopped meaning "the taper" the moment the library default
-   flipped.** `fc_sampling_121.py` returned byte-identical taper-on/off rows,
+   flipped.** `fc_sampling_willow.py` returned byte-identical taper-on/off rows,
    and `fc_production_taper.py` ran a nine-minute "BASELINE (taper as shipped)"
    row that was in fact the *exact* conversion -- its baseline read 89.235 where
    v5.32.0 reads 87.834. The lesson, quoted: *"An intervention expressed as
@@ -1376,7 +1376,7 @@ Everything asserted above, and where it comes from.
 | C7 `e^-9` gate understates support (1.6161 vs 1.8115 mm); D6 labels swapped | `ORACLE_ENERGY_AND_D6_HALO_2026_08_01.md` S6.1-S6.2 |
 | "the containment the direct-fit path has had all along" | `C8_INVERSE_SUPPORT_BOUND_2026_08_01.md` S3.1 |
 | 26-config / 29-config shadow-module devices; 17-of-29 staleness; both-sides pinning | `probe_c8_byte_identity.py` header; `C8_INVERSE_SUPPORT_BOUND` S7.1, S11.8 |
-| 52-of-52 `git archive` device, and why `carrier.py` needs it | `fc_c9_byte_identity.py` header; `D121_FINAL_CLOSURE_2026_08_02.md` line 659 |
+| 52-of-52 `git archive` device, and why `carrier.py` needs it | `fc_c9_byte_identity.py` header; `D_WILLOW_FINAL_CLOSURE_2026_08_02.md` line 659 |
 | C6 guard = 3 executable lines / 231 doc lines | `APPROXIMATION_AUDIT_POST_C6_2026_07_31.md` |
 | C7 = ~55 executable lines in two places | `C6_FIT_GUARD_DECISION_2026_07_31.md` |
 | C8 = ~30 + ~25 lines + one multiply, "no signature moved" | `C8_INVERSE_SUPPORT_BOUND` S9.1 |
@@ -1388,13 +1388,13 @@ Everything asserted above, and where it comes from.
 | `CHAIN_EXACT_TILTED_REFERENCE` does not exist | `grep -rn` over the whole repo; actual mechanism at `carrier.py:1855-1868` |
 | `_chain_chief_ray_at_target` WAS converted (roadmap's "still open" is stale) | `carrier.py:6455-6461`, read directly |
 | C4 `.T` transpose; `na_exit` 0.3633 vs 0.2912 | `_lens_traced.py:5691` and its comment |
-| order-10 anomaly; C1 gate 10-14x below crossover; degree cap now vestigial | `D121_RESIDUAL_CLOSURE_2026_08_02.md` S7 items 1, 2, 7 |
+| order-10 anomaly; C1 gate 10-14x below crossover; degree cap now vestigial | `D_WILLOW_RESIDUAL_CLOSURE_2026_08_02.md` S7 items 1, 2, 7 |
 | EE blind to the halo (+1.691 EE3 while manufacturing 0.486 %); 82 %/121 % reads as 0.005 EE3 | `REMAP_INVERSE_SUPPORT_BOUND` note; `APPROXIMATION_AUDIT_POST_C6_2026_07_31.md` S3.7 |
-| conservation/halo blind to a destroyed spot (6/6 while losing 19.9 EE3) | `D121_RESIDUAL_CLOSURE` S5.1 |
+| conservation/halo blind to a destroyed spot (6/6 while losing 19.9 EE3) | `D_WILLOW_RESIDUAL_CLOSURE` S5.1 |
 | `_tilt_exactness_phase` taper is applied identically on +1/-1, round trip exact to 2e-16; ablation 2.3e-5 | `carrier.py:1871-1935` docstring, read directly |
-| the two taper onset figures disagree (3.2 w vs 2.5 w); census unrun | `carrier.py:1920` vs `D121_RESIDUAL_CLOSURE` S7 item 8 |
-| era-pinning doctrine; D7 witness 0.35 -> 1.8e-04; D6 ratio 3.19x -> 1.857x -> 1.762x -> 1.25x | `D121_RESIDUAL_CLOSURE` S8.3; commit `ff7c703` |
-| the three harness traps (`TAPER='on'`, `LUMEN_PIN`, cache key) | `D121_FINAL_CLOSURE` / `D121_RESIDUAL_CLOSURE` harness sections |
+| the two taper onset figures disagree (3.2 w vs 2.5 w); census unrun | `carrier.py:1920` vs `D_WILLOW_RESIDUAL_CLOSURE` S7 item 8 |
+| era-pinning doctrine; D7 witness 0.35 -> 1.8e-04; D6 ratio 3.19x -> 1.857x -> 1.762x -> 1.25x | `D_WILLOW_RESIDUAL_CLOSURE` S8.3; commit `ff7c703` |
+| the three harness traps (`TAPER='on'`, `LUMEN_PIN`, cache key) | `D_WILLOW_FINAL_CLOSURE` / `D_WILLOW_RESIDUAL_CLOSURE` harness sections |
 
 ## Appendix B -- the three-site table (UNIT A), for the layer map
 

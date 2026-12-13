@@ -485,8 +485,9 @@ def test_traced_fit_runs_under_multithread_blas_with_jax():
     env['OMP_NUM_THREADS'] = '4'
     env['OPENBLAS_NUM_THREADS'] = '4'
     env.pop('LUMENAIRY_MEM_BUDGET_MB', None)
+    from tests.support.syspath_guard import tree_child_env
     try:
-        proc = subprocess.run([sys.executable, '-c', code], env=env,
+        proc = subprocess.run([sys.executable, '-c', code], env=tree_child_env(env),
                               capture_output=True, stdin=subprocess.DEVNULL, text=True, timeout=300)
     except subprocess.TimeoutExpired:
         pytest.fail("traced fit hung under multi-thread BLAS + JAX (deadlock)")

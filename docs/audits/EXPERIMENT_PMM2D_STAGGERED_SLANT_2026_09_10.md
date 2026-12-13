@@ -1,7 +1,7 @@
 # EXPERIMENT -- a NATIVE SLANT for the PURE staggered 2-D PMM (roadmap Phase D)
 
 **Date:** 2026-09-10 - **Branch:** `probe/pmm2d-staggered-slant` off `main` @ `fb3fd93`
-(the commit after the 5.43.0 release; ancestry verified) - **Worktree:** `C:/tmp/lum_slantp`
+(the commit after the 5.43.0 release; ancestry verified) - **Worktree:** `<scratch>/lum_slantp`
 **Scope:** prototype + verdict + integration route.  **No library code was written.**
 Everything lives under `validation/probe_pmm2d_staggered_slant/`.
 **Binding law:** `docs/TESTING_STANDARDS.md`.
@@ -67,10 +67,10 @@ that does not grow with depth, and M5's forward/backward split is exactly
 |---|---|
 | interpreter | CPython 3.14.6 |
 | numpy / scipy | 2.4.4 / 1.17.1 (scipy-openblas) |
-| `lumenairy.__file__` | `C:\tmp\lum_slantp\lumenairy\__init__.py` -- **asserted on import** by `slant_lib.py` |
+| `lumenairy.__file__` | `<scratch>\lum_slantp\lumenairy\__init__.py` -- **asserted on import** by `slant_lib.py` |
 | version | 5.43.0 + `fb3fd93` |
 | thread caps | `OMP_NUM_THREADS = OPENBLAS_NUM_THREADS = MKL_NUM_THREADS = 1` set before python |
-| host | Windows 11, tesla-ryzen |
+| host | Windows 11, box-a |
 
 Single-build campaign.  Per `TESTING_STANDARDS.md` rule 5 **no test bar may be
 derived from these numbers** until they are re-measured on a second build.  They

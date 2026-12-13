@@ -5,7 +5,7 @@ MKL_NUM_THREADS=1` on the command line, on **Windows py3.14.6 / numpy
 2.4.4** and **WSL py3.12.3 / numpy 2.4.6**, with the tree under test pinned
 through `PYTHONPATH` and `lumenairy.__file__` recorded inside each JSON.
 The PRE tree is this round's own `git archive 49ddf4bd`, unpacked at
-`C:/tmp/lum_c2c_pre49` (`/mnt/c/tmp/lum_c2c_pre49` from WSL).
+`<scratch>/lum_c2c_pre49` (`<scratch>/lum_c2c_pre49` from WSL).
 
 | probe | defect | what it measures |
 |---|---|---|

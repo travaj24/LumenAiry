@@ -75,8 +75,8 @@
   "python": "3.12.3",
   "numpy": "2.4.6",
   "scipy": "1.17.1",
-  "lumenairy": "/mnt/c/tmp/lum_vcurved_b/lumenairy/__init__.py",
-  "machine": "TeslaRyzen",
+  "lumenairy": "<scratch>/lum_vcurved_b/lumenairy/__init__.py",
+  "machine": "Box-A",
   "platform": "Linux-4.4.0-26100-Microsoft-x86_64-with-glibc2.39",
   "threads": {
    "OMP_NUM_THREADS": "1",

@@ -403,7 +403,7 @@ def test_the_spectral_tail_carries_the_whole_candidate_residual():
     # beyond-q content that the same restriction cannot absorb
     assert abs(full - tail) <= 2.0 * gap
     # ... and that gap is itself small against the residual, i.e. the fixture's
-    # spectrum IS resolved at this order (design 121's is not; audit S3.4)
+    # spectrum IS resolved at this order (design willow's is not; audit S3.4)
     assert gap < full
 
 

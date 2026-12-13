@@ -45,10 +45,13 @@ focuses it strongly, flooring ``p_max`` at the beamlet completeness width
 excess-momentum beamlets that the strong lens sprays into a halo of radius
 ``~efl*p_max``, corrupting the SHAPE (not just the scale).  The auto sampler now
 DETECTS this (angular content far below the completeness floor) and instead sizes
-``p_max`` to the field content, restoring the beamlet-completeness energy by
-power-normalizing the output automatically (a ``RuntimeWarning`` reports the
-choice; H5).  Passing an explicit ``p_max`` (~ the angular content) with
-``normalize_output='power'`` reproduces this manually.  This is a
+``p_max`` to the field content (a ``RuntimeWarning`` reports the choice; H5).  The
+content-sized swarm is under-complete, so the unscaled output's absolute power
+is not the transmitted power (0.065-0.29 of it, pitch dependent): an explicit or
+default ``normalize_output='none'`` is REFUSED there (``on_uncalibrated_scale``,
+default ``'error'``); pass ``normalize_output='power'`` or an explicit
+``p_max``.  It used to be rescaled automatically, even under an explicit
+``'none'``.  This is a
 representation-regime effect, not the O(eps) FGA transport error (which is
 negligible for lens-like Hamiltonians).  Note ``gbd``/``traced`` remain faster
 and equally accurate for a smooth single-valued focusing caustic; reach for FGA
@@ -68,7 +71,9 @@ modest ``n_p``.  Pass explicit ``p_max``/``n_p`` to override.
 ``momentum_sampling='adaptive'`` (opt-in; default ``'uniform'`` is byte-identical)
 concentrates the ``n_p`` nodes where the field's angular spectrum lives (importance
 sampling from the marginal Wigner / local-frequency estimate, with the matching
-per-node quadrature weights + auto power-normalization).  NOTE (measured, N6b): it
+per-node quadrature weights; its absolute scale is uncalibrated, so
+``normalize_output='none'`` is refused on it -- pass ``'power'``).  NOTE
+(measured, N6b): it
 is a NON-improvement in practice -- the reconstruction integrand is the spectrum
 convolved with the beamlet momentum width ``~1/(k w0)``, so it is too broad for
 importance sampling to beat uniform (which already converges: e.g. fidelity 1.000
@@ -89,6 +94,15 @@ from typing import Any, Dict, Optional
 
 import numpy as np
 
+from .. import _fingerprint as _fpr  # numerics fingerprint (census H1/H6)
+from .._numba_cache import kernel_cache as _kernel_cache
+from .._passivity import (
+    PASSIVITY_MARGIN as _PASSIVITY_MARGIN,
+    UncalibratedScaleError as _UncalibratedScaleError,
+    check_passive as _check_passive,
+    guard_policy as _guard_policy,
+    power_gain_policy as _power_gain_policy,
+)
 from ..backend import array_namespace
 from ..backend._optional import load_numba as _optional_load_numba
 
@@ -135,7 +149,7 @@ def _build_kernels():
     identical (ULP) to their direct counterparts."""
     from numba import njit, prange
 
-    @njit(cache=True, parallel=True, fastmath=True)
+    @njit(cache=_kernel_cache(), parallel=True, fastmath=True)
     def _coeff(u0r, u0i, qx, qy, px, py, x0, y0, dx, dyg, w0, k, Ag, nsig,
                cr, ci):
         Ny, Nx = u0r.shape
@@ -188,7 +202,7 @@ def _build_kernels():
                 cr[iq, ip] = sr * dx * dyg
                 ci[iq, ip] = si * dx * dyg
 
-    @njit(cache=True, parallel=True, fastmath=True)
+    @njit(cache=_kernel_cache(), parallel=True, fastmath=True)
     def _coeff_sep(u0r, u0i, qx, qy, qix, qiy, x0, y0, dx, dyg, w0, k, Ag, nsig,
                    n_p, moff, loff, gx, gy, Exr, Exi, Eyr, Eyi, cr, ci):
         """Separable (tensor-momentum) Gabor analysis -- numerically identical to
@@ -276,7 +290,7 @@ def _build_kernels():
                     cr[iq, ip] = Adxy * sr
                     ci[iq, ip] = Adxy * si
 
-    @njit(cache=True, parallel=True, fastmath=True)
+    @njit(cache=_kernel_cache(), parallel=True, fastmath=True)
     def _scatter(Qx, Qy, Px, Py, Wr, Wi, x0, y0, dx, dyg, Ny, Nx,
                  w0, k, Ag, nsig, outr, outi):
         Nb = Qx.shape[0]
@@ -312,7 +326,7 @@ def _build_kernels():
                     outr[i, j] += mag * (wr * cph - wi * sph)
                     outi[i, j] += mag * (wr * sph + wi * cph)
 
-    @njit(cache=True, parallel=True, fastmath=True)
+    @njit(cache=_kernel_cache(), parallel=True, fastmath=True)
     def _scatter_sep(Qx, Qy, Px, Py, Wr, Wi, x0, y0, dx, dyg, Ny, Nx,
                      w0, k, Ag, nsig, outr, outi):
         """Frozen-Gaussian scatter -- numerically identical to ``_scatter``
@@ -974,8 +988,8 @@ def _resolve_sampling(E_in, dx, dyg, wavelength, w0, prescription, p_max, n_p,
     reconstructs to ~round-off).  An explicit ``p_max`` / ``n_p`` is honoured.
 
     When a mutable ``info`` dict is passed, ``info['content_override']`` reports
-    whether the H5 near-collimated content-sizing path was taken (the caller then
-    power-normalizes the output to restore the beamlet-completeness energy)."""
+    whether the H5 near-collimated content-sizing path was taken (the caller
+    records it; it no longer rescales the output unless asked)."""
     content_override = False
     if p_max is None:
         na_cap = _default_p_max(prescription, wavelength, powerless_uncapped=True)
@@ -1010,9 +1024,12 @@ def _resolve_sampling(E_in, dx, dyg, wavelength, w0, prescription, p_max, n_p,
                 f"angular content {content:.3g} is <{1.0 / _PMAX_CONTENT_OVERRIDE_RATIO:.2g} "
                 f"of the beamlet completeness floor {beamlet_floor:.3g}). Sizing "
                 f"p_max to the field content ({p_max:.3g}) instead of the floor "
-                "to avoid a spurious focused-halo artifact, and power-normalizing "
-                "the output to restore the completeness energy. Pass an explicit "
-                "p_max / normalize_output to override.",
+                "to avoid a spurious focused-halo artifact.  The content-sized "
+                "swarm is under-complete, so the unscaled output's absolute power "
+                "is NOT the transmitted power (its shape is): normalize_output="
+                "'none' is refused on this path (on_uncalibrated_scale); pass "
+                "normalize_output='power', or an explicit p_max to choose the "
+                "swarm yourself.",
                 RuntimeWarning, stacklevel=2)
         else:
             p_max = float(min(1.5 * na_cap, max(beamlet_floor, 1.5 * content)))
@@ -1713,6 +1730,7 @@ def _fga_through_lens(u0, dx, dyg, prescription, wavelength, w0, z_image,
     return outr + 1j * outi
 
 
+@_fpr.records_numerics
 def apply_real_lens_fga(
     E_in: np.ndarray,
     *,
@@ -1736,6 +1754,8 @@ def apply_real_lens_fga(
     cache_trace: bool = False,
     normalize_output: str = "none",
     momentum_sampling: str = "uniform",
+    on_power_gain: str = "error",
+    on_uncalibrated_scale: str = "error",
     geometry: Optional['LensGeometry'] = None,
     numerics: Optional['LensNumerics'] = None,
     resources: Optional['LensResources'] = None,
@@ -1890,14 +1910,19 @@ def apply_real_lens_fga(
         pointless for a one-shot call.  The field-dependent rim is recomputed each
         call, so the result is identical whether cached or not.
     normalize_output : {'none', 'power'}
-        ``'none'`` returns the raw FGA field
-        ``'power'`` rescales it so the
-        output power equals the input power (energy conservation improves with
-        ``w0_factor`` -- see the module docstring).  When the auto sampler takes
-        the H5 near-collimated content-sizing path (see ``p_max``), power
-        normalization is applied AUTOMATICALLY even under ``'none'`` (the
-        content-sized swarm is under-complete, so the raw scale is wrong); a
-        ``RuntimeWarning`` reports it.
+        ``'none'`` (default) returns the unscaled FGA field; ``'power'``
+        rescales it so the output power equals the input power (energy
+        conservation improves with ``w0_factor`` -- see the module docstring).
+        ``'none'`` means none on EVERY path -- there is no silent rescale.  When
+        the auto sampler takes the H5 near-collimated content-sizing path (see
+        ``p_max``; a ``RuntimeWarning`` reports it) or
+        ``momentum_sampling='adaptive'`` is set, the unscaled field's SHAPE is
+        right but its absolute power is not the transmitted power, so
+        ``'none'`` is REFUSED there (``on_uncalibrated_scale``).  Before the
+        Unreleased change both paths rescaled even under an explicit
+        ``'none'``.  The applied mode, the unscaled ``P_out / P_in`` and the
+        scale factor are recorded in the numerics fingerprint
+        (``resolved``).
     momentum_sampling : {'uniform', 'adaptive'}
         Momentum-swarm node placement.  ``'uniform'`` (default) is the equally
         spaced ``pv = linspace(-p_max, p_max, n_p)`` grid -- byte-identical to
@@ -1914,8 +1939,36 @@ def apply_real_lens_fga(
         the full ``[-p_max, p_max]`` (beamlet-completeness coverage preserved).
         Because the non-uniform quadrature carries the correct RELATIVE per-node
         weights (the SHAPE) but not the calibrated uniform absolute scale, the
-        adaptive output is AUTO power-normalized to the input power (as the H5 path
-        is).
+        adaptive output's absolute power is not the transmitted power; pass
+        ``normalize_output='power'`` to rescale it (it is no longer rescaled
+        automatically).
+    on_power_gain : {'error', 'warn', 'ignore'}, default 'error'
+        Passivity guard (:mod:`lumenairy._passivity`): the element is
+        lossless, so an UNSCALED output power above ``1 + 1e-2`` of the input
+        is wrong and the call refuses it (``PowerGainError``, a
+        ``ValueError``) whichever ``normalize_output`` is asked for -- except
+        ``momentum_sampling='adaptive'`` with ``'power'`` (uncalibrated scale
+        by design; recorded as not judged).  Measured: a beam 15 mrad off
+        axis on a coarse grid 1.46x, a plate at 50 mrad near Nyquist 4.4x.
+        ``'warn'`` returns the result with a ``RuntimeWarning``; ``'ignore'``
+        records only.  The ratio is recorded either way.  The check is
+        NECESSARY, not sufficient: a result can pass it and still be wrong
+        (a loss-direction failure, such as a missing stop, lowers the power).
+    on_uncalibrated_scale : {'error', 'warn', 'ignore'}, default 'error'
+        What to do when ``normalize_output='none'`` meets a momentum swarm whose
+        unscaled power is not a physical quantity: an under-complete swarm,
+        ``p_max`` at or below 0.75 of the beamlet completeness floor whoever chose
+        it (the auto sampler's content-sized swarm: measured 0.065-0.29 of the
+        transmitted power on an f ~ 6 mm singlet, falling as dx^2; an explicit
+        p_max 0.005 gave 0.593), or the adaptive swarm (see
+        ``PMAX_COMPLETE_FRACTION`` for the measured threshold).  ``'error'``
+        raises ``UncalibratedScaleError`` (a ``ValueError``) naming the
+        remedies (``normalize_output='power'``, or an explicit ``p_max`` above
+        0.75 of the beamlet completeness floor -- the message prints the
+        smallest such value to 3 significant figures, rounded up -- or uniform
+        sampling);
+        ``'warn'`` returns the unscaled field with a ``RuntimeWarning``;
+        ``'ignore'`` records only.  Recorded as guard ``fga:uncalibrated_scale``.
 
     geometry, numerics, resources, config : optional
         :class:`~lumenairy.LensGeometry` / :class:`~lumenairy.LensNumerics` /
@@ -1960,6 +2013,9 @@ def apply_real_lens_fga(
         raise ValueError(
             "momentum_sampling must be 'uniform' or 'adaptive', got "
             f"{momentum_sampling!r}.")
+    on_power_gain = _power_gain_policy(on_power_gain, "apply_real_lens_fga")
+    on_uncalibrated_scale = _guard_policy('on_uncalibrated_scale', on_uncalibrated_scale,
+                                          "apply_real_lens_fga")
     if mem_budget_mb is None:                       # H4a: engage the chunk loop
         mem_budget_mb = _default_mem_budget_mb()
     dyg = float(dx) if dy is None else float(dy)
@@ -1967,6 +2023,9 @@ def apply_real_lens_fga(
     _samp = {}
     p_max, n_p = _resolve_sampling(E_in, float(dx), dyg, float(wavelength), w0,
                                    prescription, p_max, n_p, info=_samp)
+    _fga_uncalibrated_scale_guard(
+        normalize_output, bool(_samp.get('content_override', False)), momentum_sampling,
+        on_uncalibrated_scale, float(wavelength), w0, float(p_max), "apply_real_lens_fga")
     nodes = (None if momentum_sampling == "uniform" else
              _adaptive_momentum_nodes(E_in, float(dx), dyg, float(wavelength),
                                       w0, float(p_max), int(n_p)))
@@ -1979,21 +2038,182 @@ def apply_real_lens_fga(
         mem_budget_mb=mem_budget_mb, coarse_stride=int(coarse_stride),
         exact_jacobian=exact_jacobian, cache_trace=bool(cache_trace),
         momentum_nodes=nodes)
-    # H5: the content-sized swarm is intentionally under-complete, so restore the
-    # absolute scale by power normalization even under the 'none' default.  The
-    # ADAPTIVE swarm likewise does not preserve the calibrated uniform absolute
-    # scale (its non-uniform quadrature carries the correct RELATIVE weights for
-    # the shape, but the overall FGA power scale is convention-set for the uniform
-    # rectangle rule), so it too auto-normalizes -- the reconstruction SHAPE is
-    # what the adaptive nodes improve.
-    do_norm = (normalize_output == "power" or _samp.get('content_override', False)
-               or momentum_sampling == "adaptive")
-    if do_norm:
-        pin = float(np.sum(np.abs(E_in) ** 2))
-        pout = float(np.sum(np.abs(out) ** 2))
-        if pout > 0.0:
-            out = out * math.sqrt(pin / pout)
+    # Conventions audit item 9 (user decision 2026-12-05: no rescaling by default
+    # for every method): 'none' means none.  Before, the H5 content-sized swarm
+    # (near-collimated input, under-complete) and momentum_sampling='adaptive'
+    # (uncalibrated absolute scale) rescaled to the input power EVEN under an
+    # explicit 'none', and the record said 'none'.  Both now return the unscaled
+    # field (its SHAPE is what those paths get right; the absolute power is
+    # recorded so it can be judged) and rescale only on 'power'.
+    out, _ = _fga_apply_normalisation(
+        out, float(np.sum(np.abs(E_in) ** 2)), normalize_output,
+        content_override=bool(_samp.get('content_override', False)),
+        momentum_sampling=momentum_sampling, on_power_gain=on_power_gain,
+        fn='apply_real_lens_fga')
     return out
+
+
+#: Fraction of the beamlet completeness floor below which a momentum swarm is
+#: judged under-complete (review round 3, B1).  MEASURED, unscaled power vs an
+#: explicit p_max / floor, uniform sampling (w0 = 5 dx):
+#:   p_max/floor        0.25   0.50   0.60   0.70   0.75   0.80   0.90   1.00
+#:   f 6 mm,  N 256     0.226  0.867  0.960  0.988  0.9916 0.9927 0.9922 0.9915
+#:   f 6 mm,  N 384     0.328  0.933  0.981  0.9916 0.9928 0.9932 0.9933 0.9935
+#:   f 30 mm, N 256     0.353  0.948  0.990  0.9985 0.9994 0.9997 0.9998 0.9998
+#: (traced element 0.9926 / 0.9962 / 1.0000).  From 0.75 up the power sits on
+#: its plateau to <= 1.1e-3; at 0.70 it is 4e-3 low.  So 0.75.  The bound is
+#: INCLUSIVE (review round 4, B5): a swarm at or below 0.75 of the floor is
+#: refused, 0.75 itself included to ``_PMAX_RATIO_RTOL`` relative, so that
+#: 0.75 x floor computed with different floating-point round-off is refused
+#: the same way every time (it used to be refused or not by one ulp).
+PMAX_COMPLETE_FRACTION = 0.75
+
+#: Relative round-off band on ``PMAX_COMPLETE_FRACTION`` counted as "at" the
+#: bound (and so refused).  A tightening: it refuses ratios up to 0.75 (1 +
+#: 1e-12), never accepts anything below 0.75.
+_PMAX_RATIO_RTOL = 1e-12
+
+
+def _pmax_refused(p_max, floor):
+    """True when ``p_max`` is at or below ``PMAX_COMPLETE_FRACTION`` of the
+    beamlet completeness ``floor`` -- the one comparison the guard and the
+    printed remedy share."""
+    ratio = float(p_max) / floor if floor > 0 else float('inf')
+    return ratio <= PMAX_COMPLETE_FRACTION * (1.0 + _PMAX_RATIO_RTOL)
+
+
+def _pmax_remedy(floor):
+    """The smallest 3-significant-figure p_max, as printed, that the guard
+    ACCEPTS (review round 4, B5: the message used to print 0.75 x floor
+    rounded to nearest -- 0.75 x 0.013344 = 0.010008 printed "0.01", which is
+    itself refused, ratio 0.7494).  Rounded UP, then checked by re-parsing the
+    printed text through the guard's own comparison."""
+    import math
+    thr = PMAX_COMPLETE_FRACTION * floor
+    step = 10.0 ** (math.floor(math.log10(thr)) - 2)
+    p = math.ceil(thr / step) * step
+    for _ in range(1000):
+        s = f'{p:.3g}'
+        if not _pmax_refused(float(s), floor):
+            return s
+        p += step
+    raise AssertionError(f'no 3-significant-figure p_max above {thr!r} passes')  # pragma: no cover
+
+
+def _fga_uncalibrated_scale_guard(normalize_output, content_override, momentum_sampling,
+                                  policy, wavelength, w0, p_max, fn):
+    """Refuse (policy 'error', the default), warn or record when
+    ``normalize_output='none'`` meets a momentum swarm whose UNSCALED power is
+    not a physical quantity.
+
+    The criterion judges the SWARM, whoever chose it (review round 3, B1): an
+    under-complete swarm, ``p_max`` at or below ``PMAX_COMPLETE_FRACTION`` (0.75) of
+    the beamlet completeness floor ``_PMAX_BEAMLET_C / (k w0)`` -- the auto
+    sampler's content-sized swarm (always far below: p_max = 3x the field's
+    content where the floor exceeds 10x it), an explicit small ``p_max``, or
+    an NA-capped auto swarm -- or the adaptive swarm (absolute scale
+    uncalibrated by design, 1.42-1.68 on smooth beams).
+
+    Why the swarm's completeness and not the sampler's choice: the deficit is
+    the frame's momentum truncation, whoever truncates it.  MEASURED on the
+    content-sized path (collimated w = 0.6 mm beam, f ~ 6 mm N-BK7 singlet,
+    2 mm aperture, 2.4 mm grid, traced element 0.993-0.996): unscaled power
+    0.293 / 0.194 / 0.134 / 0.093 / 0.065 at N = 256 / 320 / 384 / 448 / 512
+    (falling as dx^2.15); at fixed content-sized p_max it CONVERGES in n_p
+    (0.293 / 0.230 / 0.206 at n_p 7 / 15 / 31, N 256) to a wrong value, so it
+    is not a missing quadrature measure; neither the truncated frame's
+    analytic coverage factor nor the swarm's own t = 0 reconstruction power
+    corrects it at every pitch.  An explicit p_max 0.00366 / 0.005 (below the
+    floor 0.0133) returned 0.2925 / 0.593 silently before this criterion.
+    See the convergence table at ``PMAX_COMPLETE_FRACTION``."""
+    floor = _PMAX_BEAMLET_C / ((2.0 * np.pi / wavelength) * w0)
+    ratio = float(p_max) / floor if floor > 0 else float('inf')
+    under = _pmax_refused(p_max, floor)
+    path = ('content-sized' if content_override else
+            'adaptive' if momentum_sampling == 'adaptive' else
+            'under-complete' if under else None)
+    fired = normalize_output == 'none' and path is not None
+    msg = None
+    if fired:
+        how = {
+            'content-sized': ("the auto sampler sized the momentum swarm to the field's "
+                              f"angular content (p_max {p_max:.3g}; a near-collimated input "
+                              "into a strongly focusing system)"),
+            'under-complete': (f"the momentum swarm is under-complete (p_max {p_max:.3g} is "
+                               f"{ratio:.4f} of the beamlet completeness floor {floor:.5g}, "
+                               f"at or below {PMAX_COMPLETE_FRACTION}, where it is refused; "
+                               f"below {PMAX_COMPLETE_FRACTION} the unscaled power falls "
+                               "short: 0.87 at 0.5, 0.23 at 0.25 on an f ~ 6 mm singlet)"),
+            'adaptive': ("momentum_sampling='adaptive' places the momentum nodes by the "
+                         "field's spectrum"),
+        }[path]
+        fix = (f"or an explicit p_max >= {_pmax_remedy(floor)} "
+               f"(above {PMAX_COMPLETE_FRACTION} of the beamlet completeness floor, rounded "
+               "up: a complete swarm whose unscaled power is physical, at the risk of the "
+               "focused-halo artifact the content sizing avoids)"
+               if path != 'adaptive' else "or momentum_sampling='uniform'")
+        msg = (f"{fn}: normalize_output='none' was asked for, but {how}, and that "
+               "swarm's absolute power scale is not calibrated (measured 0.065-0.29 of "
+               "the transmitted power on an f ~ 6 mm singlet, falling as dx^2, for the "
+               "content-sized swarm; 1.4-1.7x for the adaptive one).  Pass "
+               "normalize_output='power' (the field's shape at the input power; it "
+               f"hides any loss in the lens), {fix}.  "
+               "on_uncalibrated_scale='warn' returns the unscaled field anyway.")
+    _fpr.note_guard('fga:uncalibrated_scale', fired=bool(fired), disposition=policy,
+                    value=path, threshold=PMAX_COMPLETE_FRACTION, message=msg,
+                    p_max_over_floor=ratio)
+    if fired:
+        if policy == 'error':
+            _fpr.note_resolved(normalize_output_applied='refused',
+                               refused_by='fga:uncalibrated_scale',
+                               fga_content_override=bool(content_override),
+                               fga_momentum_sampling=momentum_sampling)
+            raise _UncalibratedScaleError(msg)
+        if policy == 'warn':
+            warnings.warn(msg, RuntimeWarning, stacklevel=3)
+
+
+def _fga_apply_normalisation(out, pin, normalize_output, *, content_override,
+                             momentum_sampling, extra=(), on_power_gain='error',
+                             fn='apply_real_lens_fga'):
+    """Apply ``normalize_output`` to the transverse field ``out`` (one array, or
+    a tuple of arrays whose powers add) and record what was applied: the
+    applied mode, the unscaled ``P_out / P_in`` and the scale factor (1.0 when
+    none).  ``extra`` arrays (E_z) are scaled with ``out`` but not counted.
+
+    Passivity guard first (``on_power_gain``, :mod:`lumenairy._passivity`): the
+    UNSCALED power is judged whatever ``normalize_output`` asks for -- except
+    on the adaptive swarm with ``'power'``, whose unscaled scale is
+    uncalibrated by design (measured 1.42-1.68x on smooth beams); that case is
+    recorded as not judged rather than refused."""
+    parts = out if isinstance(out, tuple) else (out,)
+    with np.errstate(over='ignore', invalid='ignore'):
+        pout = float(sum(np.sum(np.abs(a) ** 2) for a in parts))
+    ratio = pout / pin if pin > 0.0 else float('nan')
+    if momentum_sampling == "adaptive" and normalize_output == "power":
+        _fpr.note_guard('fga:power_gain', fired=None, disposition=on_power_gain,
+                        value=ratio, threshold=1.0 + _PASSIVITY_MARGIN,
+                        message="not judged: momentum_sampling='adaptive' has no "
+                                "calibrated absolute scale and 'power' was asked for")
+    else:
+        _check_passive(
+            pin, pout, policy=on_power_gain, fn=fn, guard='fga:power_gain',
+            causes=("phase-space sampling too coarse for the field: an exit-plane "
+                    "phase near the grid's Nyquist limit (residual tilt or a "
+                    "coarse pitch -- refine dx), or a momentum swarm that does "
+                    "not match the field (momentum_sampling='adaptive' under "
+                    "'none' has no calibrated absolute scale)"))
+    scale = 1.0
+    if normalize_output == "power" and pout > 0.0 and pin > 0.0:
+        scale = math.sqrt(pin / pout)
+        parts = tuple(a * scale for a in parts)
+        extra = tuple(a * scale for a in extra)
+    _fpr.note_resolved(normalize_output_applied=normalize_output,
+                       power_ratio_unscaled=ratio, normalize_scale=scale,
+                       fga_content_override=bool(content_override),
+                       fga_momentum_sampling=momentum_sampling)
+    res = parts if isinstance(out, tuple) else parts[0]
+    return res, extra
 
 
 def fga_memory_estimate(
@@ -2370,6 +2590,7 @@ def _fga_vector_through_lens(Ex, Ey, dx, dyg, prescription, wavelength, w0,
     return exr + 1j * exi, eyr + 1j * eyi, ezr + 1j * ezi
 
 
+@_fpr.records_numerics
 def apply_real_lens_fga_vector(
     E_vec: np.ndarray,
     *,
@@ -2391,6 +2612,8 @@ def apply_real_lens_fga_vector(
     return_longitudinal: bool = False,
     normalize_output: str = "none",
     momentum_sampling: str = "uniform",
+    on_power_gain: str = "error",
+    on_uncalibrated_scale: str = "error",
 ) -> np.ndarray:
     """Vector (Jones) FGA lens propagator -- the polarization-carrying,
     caustic-accurate peer of :func:`apply_real_lens_fga`.
@@ -2419,6 +2642,9 @@ def apply_real_lens_fga_vector(
         raise ValueError(
             "momentum_sampling must be 'uniform' or 'adaptive', got "
             f"{momentum_sampling!r}.")
+    on_power_gain = _power_gain_policy(on_power_gain, "apply_real_lens_fga_vector")
+    on_uncalibrated_scale = _guard_policy('on_uncalibrated_scale', on_uncalibrated_scale,
+                                          "apply_real_lens_fga_vector")
     if mem_budget_mb is None:                       # H4a: engage the chunk loop
         mem_budget_mb = _default_mem_budget_mb()
     dyg = float(dx) if dy is None else float(dy)
@@ -2430,6 +2656,10 @@ def apply_real_lens_fga_vector(
     _samp = {}
     p_max, n_p = _resolve_sampling(_rep, float(dx), dyg, float(wavelength), w0,
                                    prescription, p_max, n_p, info=_samp)
+    _fga_uncalibrated_scale_guard(
+        normalize_output, bool(_samp.get('content_override', False)), momentum_sampling,
+        on_uncalibrated_scale, float(wavelength), w0, float(p_max),
+        "apply_real_lens_fga_vector")
     nodes = (None if momentum_sampling == "uniform" else
              _adaptive_momentum_nodes(_rep, float(dx), dyg, float(wavelength),
                                       w0, float(p_max), int(n_p)))
@@ -2441,22 +2671,16 @@ def apply_real_lens_fga_vector(
         float(nsig), chunk=chunk_eff, prune_frac=float(prune_frac),
         coeff_frac=float(coeff_frac), separable=separable,
         mem_budget_mb=mem_budget_mb, momentum_nodes=nodes)
-    # H5: the content-sized swarm (near-collimated auto path) is under-complete,
-    # so restore the absolute scale by power normalization even under 'none'.  The
-    # adaptive swarm's non-uniform quadrature likewise does not preserve the
-    # calibrated uniform absolute scale (correct RELATIVE weights = shape), so it
-    # too auto-normalizes.
-    do_norm = (normalize_output == "power" or _samp.get('content_override', False)
-               or momentum_sampling == "adaptive")
-    if do_norm:
-        # rescale the transverse (Ex, Ey) to the input power (lossless
-        # assumption; the raw FGA scale is shape-correct but w0/sampling-
-        # dependent -- see the module docstring on the FGA convergence knob).
-        pin = float(np.sum(np.abs(E_vec[0]) ** 2 + np.abs(E_vec[1]) ** 2))
-        pout = float(np.sum(np.abs(ex) ** 2 + np.abs(ey) ** 2))
-        if pout > 0.0:
-            s = math.sqrt(pin / pout)
-            ex, ey, ez = ex * s, ey * s, ez * s
+    # 'none' means none (as in apply_real_lens_fga): the H5 content-sized swarm and
+    # the adaptive swarm no longer rescale unless normalize_output='power'.  The
+    # 'power' rescale is of the transverse (Ex, Ey) pair to the RAW input pair
+    # (lossless assumption; E_z scaled with it), applied once, and recorded.
+    pin = float(np.sum(np.abs(E_vec[0]) ** 2 + np.abs(E_vec[1]) ** 2))
+    (ex, ey), (ez,) = _fga_apply_normalisation(
+        (ex, ey), pin, normalize_output,
+        content_override=bool(_samp.get('content_override', False)),
+        momentum_sampling=momentum_sampling, extra=(ez,),
+        on_power_gain=on_power_gain, fn='apply_real_lens_fga_vector')
     if return_longitudinal:
         return np.stack([ex, ey, ez], axis=0)
     return np.stack([ex, ey], axis=0)
@@ -2521,8 +2745,10 @@ def _remove_global_tilt(E_in, dx, dy, wavelength):
     E = np.asarray(E_in)
     ny, nx = E.shape[-2], E.shape[-1]
     k0 = 2.0 * np.pi / float(wavelength)
-    xs = (np.arange(nx) - nx // 2) * float(dx)
-    ys = (np.arange(ny) - ny // 2) * float(dy)
+    # library pixel-centre convention (i - N/2) d (conventions audit #11:
+    # N // 2 put odd grids half a pixel off the rest of the library)
+    xs = (np.arange(nx) - nx / 2) * float(dx)
+    ys = (np.arange(ny) - ny / 2) * float(dy)
     ramp = np.exp(-1j * k0 * (tx * xs[None, :] + ty * ys[:, None]))
     return E * ramp
 
@@ -2625,6 +2851,7 @@ def _caustic_zone(E_in, dx, prescription, wavelength, n_rays=25):
     return float(np.percentile(zf, 5)), float(np.percentile(zf, 95))
 
 
+@_fpr.records_numerics
 def apply_real_lens_auto(
     E_in: np.ndarray,
     *,
@@ -2887,8 +3114,9 @@ def _sag_screen_aberration_rad(E_in, dx, dyg, prescription, wavelength):
         if not np.isfinite(tot) or tot <= 0.0:
             return 0.0
         ny, nx = E.shape
-        xs = (np.arange(nx) - nx // 2) * float(dx)
-        ys = (np.arange(ny) - ny // 2) * float(dyg)
+        # library pixel-centre convention (i - N/2) d (conventions audit #11)
+        xs = (np.arange(nx) - nx / 2) * float(dx)
+        ys = (np.arange(ny) - ny / 2) * float(dyg)
         X, Y = np.meshgrid(xs, ys)
         r_rms2 = float(np.sum(a2 * (X ** 2 + Y ** 2)) / tot)
         r_beam = math.sqrt(max(2.0 * r_rms2, 0.0))      # 1/e^2 radius (Gaussian)
@@ -2998,8 +3226,9 @@ def _seidel_sa_wfe_rad(E_in, dx, dyg, prescription, wavelength):
         if not np.isfinite(tot) or tot <= 0.0:
             return 0.0, False
         ny, nx = E.shape
-        xs = (np.arange(nx) - nx // 2) * float(dx)
-        ys = (np.arange(ny) - ny // 2) * float(dyg)
+        # library pixel-centre convention (i - N/2) d (conventions audit #11)
+        xs = (np.arange(nx) - nx / 2) * float(dx)
+        ys = (np.arange(ny) - ny / 2) * float(dyg)
         X, Y = np.meshgrid(xs, ys)
         r_rms2 = float(np.sum(a2 * (X ** 2 + Y ** 2)) / tot)
         r_beam = math.sqrt(max(2.0 * r_rms2, 0.0))
@@ -3230,6 +3459,7 @@ def _universal_route(E_in, prescription, wavelength, dx, dyg, opd, na_threshold,
     return "traced"
 
 
+@_fpr.records_numerics
 def apply_real_lens_universal(
     E_in: np.ndarray,
     *,

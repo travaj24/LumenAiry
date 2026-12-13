@@ -2,7 +2,7 @@
 for the traced-carrier-chain exact-final-leg pre-readout re-trace.
 
 Addendum to the R9 final-leg tests (``test_niche_r9_highna_final_leg.py``).
-That audit found, on the production design-121 chain at chain grid N >
+That audit found, on the production design-willow chain at chain grid N >
 16384:
 
 * F-A (P0) -- ``_fourier_upsample_crop`` silently returned the wrong-sized,
@@ -23,7 +23,7 @@ That audit found, on the production design-121 chain at chain grid N >
   sphere's Nyquist pitch even in cases that "work" (no crash, no energy
   bug), silently discarding outer-NA content with no diagnostic.
 
-These tests are self-contained (no Zemax, no external design-121 assets) and
+These tests are self-contained (no Zemax, no external design-willow assets) and
 reproduce each failure mode at a small, fast scale by forcing the same
 trigger conditions the production chain hits at N=28672: F-A/F-D via an
 artificially small ``n_fine_cap``, F-C via a fine grid genuinely finer than
@@ -33,6 +33,13 @@ leg engages at all).
 from __future__ import annotations
 
 import warnings
+
+# refactor 1b: n_fine_cap=32 puts these retraces BELOW the exit sphere's
+# bare Nyquist, which now REFUSES by default (on_tilt_exact_grid, the
+# on-axis twin of the tilted refusal).  These tests study the cap / clamp
+# arithmetic on that deliberately under-sampled grid, so they accept it
+# explicitly with on_tilt_exact_grid='warn'.
+
 
 import numpy as np
 import pytest
@@ -173,7 +180,7 @@ def test_fine_trace_group_exit_n_fine_cap_trigger_does_not_inflate_energy(
         # Forced-tiny cap: must trigger n_crop > n_fine_cap (F-A's condition).
         E_cap, dx_cap = _fine_trace_group_exit(
             env, np.inf, cur_dx, presc, _WL, 4, 1, call_kw, R_out, na_exit,
-            window_factor=7.0, n_fine_cap=32)
+            window_factor=7.0, n_fine_cap=32, on_tilt_exact_grid='warn')
 
     assert np.isfinite(np.asarray(E_ref)).all()
     assert np.isfinite(np.asarray(E_cap)).all()
@@ -204,7 +211,7 @@ def test_fine_trace_group_exit_warns_on_nyquist_undersampling(
         warnings.simplefilter('always')
         _fine_trace_group_exit(
             env, np.inf, cur_dx, presc, _WL, 4, 1, call_kw, R_out, na_exit,
-            window_factor=7.0, n_fine_cap=32)
+            window_factor=7.0, n_fine_cap=32, on_tilt_exact_grid='warn')
     msgs = [str(w.message) for w in rec
             if issubclass(w.category, RuntimeWarning)]
     assert any('Nyquist' in m or 'n_fine_cap' in m for m in msgs), msgs

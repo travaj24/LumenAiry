@@ -62,7 +62,7 @@ docstring-free AST and comment-free token stream before and after.
   `docs/TESTING_STANDARDS.md` S5 requires — the `_GLASS_VALUE_CACHE_SIZE`
   65536 sizing argument, the wrapper-merit grid cache's 7.6 GB-at-N=2048
   retention figure, the Zemax EVENASPH power derivation with its +2.8 mm
-  poc1-19/20 defocus, the Seidel sign conventions with their exact-trace
+  proto-19/20 defocus, the Seidel sign conventions with their exact-trace
   oracles, the grating `1 / n2` ratio 1.503583 = n(N-BK7), `deep_nbytes`'s
   64× over-budget and 8000 B double-count, and the HDF5 compression
   measurements.

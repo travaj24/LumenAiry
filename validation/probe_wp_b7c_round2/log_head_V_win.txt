@@ -1,4 +1,4 @@
-lumenairy C:\tmp\lum_mb2\lumenairy\__init__.py  V: VERIFY-B7b's N-BAF10 biconvex R=+/-2.6 mm, t=0.70 mm, 0.90 mm aperture, 1.064 um
+lumenairy <scratch>\lum_mb2\lumenairy\__init__.py  V: VERIFY-B7b's N-BAF10 biconvex R=+/-2.6 mm, t=0.70 mm, 0.90 mm aperture, 1.064 um
 z=  1700.000 br=0.895864252 Cmb=0.9819560 Cret=0.9924914 nbr=    2 deg=     8 zx=0.7780523 fold_ring
 z=  1720.000 br=0.933520392 Cmb=1.0154921 Cret=1.0074268 nbr=    2 deg=    20 zx=0.5763755 fold_ring
 z=  1740.000 br=0.850209396 Cmb=0.9869481 Cret=1.0086255 nbr=    2 deg=    16 zx=0.4382412 fold_ring

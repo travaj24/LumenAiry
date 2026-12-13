@@ -2,42 +2,42 @@
  "arms": {
   "base": {
    "bind_stdout": [
-    "[bind] lumenairy.__file__ = /mnt/c/tmp/c3b_base/lumenairy/__init__.py",
+    "[bind] lumenairy.__file__ = <scratch>/c3b_base/lumenairy/__init__.py",
     "[bind] lumenairy.__version__ = 5.48.1",
-    "[bind] tree = /mnt/c/tmp/c3b_base",
+    "[bind] tree = <scratch>/c3b_base",
     "[probe_wayback] spelling=default keys=103 build=WSL-py3.12"
    ],
    "build": "WSL-py3.12",
    "n_keys": 103,
    "seconds": 52.3,
    "spelling": "default",
-   "tree": "/mnt/c/tmp/c3b_base"
+   "tree": "<scratch>/c3b_base"
   },
   "dflt": {
    "bind_stdout": [
-    "[bind] lumenairy.__file__ = /mnt/c/tmp/lum_c3b/lumenairy/__init__.py",
+    "[bind] lumenairy.__file__ = <scratch>/lum_c3b/lumenairy/__init__.py",
     "[bind] lumenairy.__version__ = 5.48.1",
-    "[bind] tree = /mnt/c/tmp/lum_c3b",
+    "[bind] tree = <scratch>/lum_c3b",
     "[probe_wayback] spelling=default keys=103 build=WSL-py3.12"
    ],
    "build": "WSL-py3.12",
    "n_keys": 103,
    "seconds": 48.0,
    "spelling": "default",
-   "tree": "/mnt/c/tmp/lum_c3b"
+   "tree": "<scratch>/lum_c3b"
   },
   "fix": {
    "bind_stdout": [
-    "[bind] lumenairy.__file__ = /mnt/c/tmp/lum_c3b/lumenairy/__init__.py",
+    "[bind] lumenairy.__file__ = <scratch>/lum_c3b/lumenairy/__init__.py",
     "[bind] lumenairy.__version__ = 5.48.1",
-    "[bind] tree = /mnt/c/tmp/lum_c3b",
+    "[bind] tree = <scratch>/lum_c3b",
     "[probe_wayback] spelling=sziklas keys=103 build=WSL-py3.12"
    ],
    "build": "WSL-py3.12",
    "n_keys": 103,
    "seconds": 50.1,
    "spelling": "sziklas",
-   "tree": "/mnt/c/tmp/lum_c3b"
+   "tree": "<scratch>/lum_c3b"
   }
  },
  "comparisons": {
@@ -2924,6 +2924,6 @@
    "verdict": "IDENTICAL"
   }
  },
- "python": "/home/travaj/lumvenv/bin/python",
+ "python": "<home>/lumvenv/bin/python",
  "tag": "r2_wsl"
 }

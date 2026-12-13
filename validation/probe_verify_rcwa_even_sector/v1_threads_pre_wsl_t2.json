@@ -2,8 +2,8 @@
  "_stamp": {
   "arm": "pre",
   "cut_band_rel": null,
-  "lumenairy_file": "/mnt/c/tmp/lum_vrcwa_pre/lumenairy/__init__.py",
-  "node": "TeslaRyzen",
+  "lumenairy_file": "<scratch>/lum_vrcwa_pre/lumenairy/__init__.py",
+  "node": "Box-A",
   "numpy": "2.4.6",
   "platform": "Linux",
   "python": "3.12.3",

@@ -2,11 +2,11 @@
 
 Verifier: Claude Opus 5.5 (family Claude Opus, version 5.5, model ID
 `claude-opus-5-5`).  Date: 2026-10-03.
-Mount: worktree `C:/tmp/lum_vcurved_c`, branch `verify/pmm2d-curved-c`
+Mount: worktree `<scratch>/lum_vcurved_c`, branch `verify/pmm2d-curved-c`
 on the build tip `607d43b0` (`feat/pmm2d-curved-c`, 15 commits `bcd8a1fd ..
 607d43b0` on Phase B `91d00288`, Phase A verifier merged).  PRE tree for
-every before/after: my own `git archive 91d00288` in `C:/tmp/vcc_pre`.
-Builds: Windows 11 (tesla-ryzen), CPython 3.14.6, numpy 2.4.4, scipy 1.17.1;
+every before/after: my own `git archive 91d00288` in `<scratch>/vcc_pre`.
+Builds: Windows 11 (box-a), CPython 3.14.6, numpy 2.4.4, scipy 1.17.1;
 WSL Ubuntu, CPython 3.12.3, numpy 2.4.6, scipy 1.17.1 (`~/lumvenv`).  BLAS
 pinned to one thread on every command line; every probe asserts
 `lumenairy.__file__` under the tree it measures (`verify_c/_vc.py`).  The box
@@ -16,7 +16,7 @@ is an upper bound.  Probes and JSON (both builds):
 `tests/unit/test_verify_pmm2d_curved_c.py`.
 
 Nothing in `lumenairy/` was edited.  Two candidate fixes were applied to a
-SCRATCH copy (`C:/tmp/vcc_fix`, `git archive HEAD` + the edits of section 9)
+SCRATCH copy (`<scratch>/vcc_fix`, `git archive HEAD` + the edits of section 9)
 only to measure them.
 
 ---
@@ -522,13 +522,13 @@ test_v4_16_0_walker_all_symmetry.py`: "# v5.50 (curved-cell Phase C,
   548.10s` -- the one failure is the walker below.
 * The one red, `test_v4_16_0_walker_all_symmetry.py::
   test_all_submodule_entries_reexported_or_exempt` on `material_key`:
-  identical failure on `91d00288` (run in `C:/tmp/vcc_pre`) -- pre-existing,
+  identical failure on `91d00288` (run in `<scratch>/vcc_pre`) -- pre-existing,
   not touched.
-* Scratch fix tree (`C:/tmp/vcc_fix`, V-D1 + V-D2): Phase B + C ids + the
+* Scratch fix tree (`<scratch>/vcc_fix`, V-D1 + V-D2): Phase B + C ids + the
   verifier file `2 failed, 44 passed` (18 B + 21 C + 5 verifier) -- the two
   failures are the strict XPASS of `test_vc4` / `test_vc5`, as designed.
 * WSL (CPython 3.12.3, numpy 2.4.6, scipy 1.17.1, `lumenairy` from
-  `/mnt/c/tmp/lum_vcurved_c`): Phases A / B / C + both verifier files + the
+  `<scratch>/lum_vcurved_c`): Phases A / B / C + both verifier files + the
   walker, except-budget, doc-identifier and public-API gates, `-n 4`:
   `2 failed, 85 passed, 2 xfailed in 244.17s` -- the walker (pre-existing, as
   above) and `test_public_api.py::test_installed_metadata_version_matches_

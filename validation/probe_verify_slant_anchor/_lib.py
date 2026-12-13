@@ -5,9 +5,9 @@ answered from ``lumenairy.__file__`` alone and refuses any tree that is not one
 of the three this verification is allowed to read:
 
 ===========  =====================================================
-``post``     ``C:/tmp/lum_vslant``      -- wave2 tip 2ec4359, HOLDS the fix
-``pre``      ``C:/tmp/lum_vslant_pre``  -- 4a987e3, the fix's branch point
-``rev``      ``C:/tmp/lum_vslant_rev``  -- HEAD with ONLY c8cb563 / 006c031 /
+``post``     ``<scratch>/lum_vslant``      -- wave2 tip 2ec4359, HOLDS the fix
+``pre``      ``<scratch>/lum_vslant_pre``  -- 4a987e3, the fix's branch point
+``rev``      ``<scratch>/lum_vslant_rev``  -- HEAD with ONLY c8cb563 / 006c031 /
                                           b678747 reverted (the surgical
                                           isolation: everything else that
                                           landed on wave2 after 4a987e3 is

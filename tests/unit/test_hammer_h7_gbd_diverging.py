@@ -7,7 +7,7 @@ at the COLLIMATED plane ``f`` and the beamlet frame shed energy: power
 conservation collapsed to ~0.2-0.7 on the dual-oracle singlet and the
 true finite-conjugate image at ``z_img`` smeared (the documented
 paraxial-frame limitation -- power ~1e-4 + NaN warnings at the production
-121's NA~0.23 diverging beam).
+willow's NA~0.23 diverging beam).
 
 Fix (H7): ``direction_sampling='auto'`` (new default) launches each
 beamlet along the input's local wavevector (Husimi / carrier normals)
@@ -165,7 +165,7 @@ def test_h7_diverging_default_conserves_power_and_focuses(R_in):
         f"R_in={R_in*1e3:.0f}mm: exit power ratio {pc:.4f} <= 0.99 -- the "
         f"axial (pre-H7) frame shed the diverging beam's energy")
 
-    # (b) finiteness -- the NaN warnings the production 121 saw must be gone
+    # (b) finiteness -- the NaN warnings the production willow saw must be gone
     assert np.all(np.isfinite(E_exit)), "non-finite entries in the exit field"
     assert not nan_warn, "a NaN / non-finite warning fired on the auto path"
 
@@ -242,7 +242,7 @@ def test_h7_angular_spread_detector_separates_collimated_from_diverging():
 
 
 # ===========================================================================
-# G1 (2026-07-19): generality of the H7 fix on the NO-121 design matrix.
+# G1 (2026-07-19): generality of the H7 fix on the NO-willow design matrix.
 # Task-2 cases: M1 cemented doublet (diverging input R_in=+150mm) and M5
 # negative biconcave (converging input).  Independent oracle: general
 # multi-surface ABCD Gaussian q-trace.
@@ -376,9 +376,14 @@ def test_h7_converging_strong_reconvergence_frame_limit():
             E0, prescription=p, wavelength=_WL, dx=_DX,
             beamlets_per_aperture=256, normalize_output='power'))
     pc = float(np.sum(np.abs(E_raw) ** 2)) / p_in
-    # frame-completeness loss (documented edge): lossy but bounded, NOT collapse.
-    # Saturates at the max frame density (~0.94 at bpa=256; ~0.88 at bpa=128).
-    assert 0.90 < pc < 0.97, f"power {pc:.4f} outside documented lossy band"
+    # RE-BASELINED 2026-12-04 (fix/fastpath-field-curvature).  This used to pin
+    # a "frame-completeness edge" of 0.90-0.97.  That loss was NOT a property of
+    # flat-waist beamlets: the Husimi launch read the local tilt as
+    # Im(grad E / E) = sin(k L dx)/dx, which under-reads a 2.7 rad per-pixel
+    # phase step (this input's rim) by 84 %, so the beamlets were launched at
+    # the wrong angles.  With the wrapping-safe estimator the plain frame is
+    # complete; the focus / EE checks below are unchanged and still pass.
+    assert pc > 0.99, f"power {pc:.4f}: the corrected Husimi frame should be complete"
     # normalize_output restores absolute power exactly
     pcn = float(np.sum(np.abs(E_norm) ** 2)) / p_in
     assert abs(pcn - 1.0) < 1e-3, pcn

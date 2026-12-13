@@ -2,7 +2,7 @@
 under compile_shapes' map of Ellipse(0.6, 0.6, 0.40, 0.28, angle=20 deg)
 (a case BOTH layouts lay out) vs Airy, M = 4..7, and the device's R00 / T00.
 Run on HEAD (parametric corners) and on the scratch fix tree (LUM_TREE =
-C:/tmp/vcc_fix, normal-45 corners, verify doc V-D2).
+<scratch>/vcc_fix, normal-45 corners, verify doc V-D2).
 """
 import sys
 import warnings

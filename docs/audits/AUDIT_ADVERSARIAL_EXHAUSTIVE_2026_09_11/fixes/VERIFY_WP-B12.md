@@ -1,8 +1,8 @@
 # VERIFY-WP-B12 -- independent adversarial re-verification of WP-B12 (the FGA reference plane)
 
-Branch `verify/wp-b12`, worktree `C:\tmp\lum_vb12`, on `fix/wp-b12-fga-reference-plane`
+Branch `verify/wp-b12`, worktree `<scratch>\lum_vb12`, on `fix/wp-b12-fga-reference-plane`
 (`d017f3ed` the fix, `1218b24f` the report); parent `96cb2096` checked out
-read-only at `C:\tmp\lum_vb12_pre`.  I did not write WP-B12.
+read-only at `<scratch>\lum_vb12_pre`.  I did not write WP-B12.
 
 Every number below is mine.  My oracle is a **fully 3-D** tracer plus a
 **band-limited angular spectrum**; WP-B12's is a **meridional, rotationally
@@ -260,7 +260,7 @@ whatever the optic's last surface is.
 ## 6. Claim 3b -- tree-to-tree byte identity, in child processes
 
 `validation/probe_verify_b12/probe_v5_archive.py`, run once with `cwd` and
-`PYTHONPATH` pinned to `C:\tmp\lum_vb12_pre` (a clean worktree of `96cb2096`;
+`PYTHONPATH` pinned to `<scratch>\lum_vb12_pre` (a clean worktree of `96cb2096`;
 `git status --porcelain lumenairy/` empty) and once pinned to this worktree
 (`git status --porcelain lumenairy/` also empty -- I made no library edit), with
 `lumenairy.__file__` asserted under the tree in each run.  Never through
@@ -776,8 +776,8 @@ tree with and without the override; the two sweeps above are the
 
 Every invocation carried
 `OMP_NUM_THREADS=OPENBLAS_NUM_THREADS=MKL_NUM_THREADS=1` on the command line and
-`--capture=sys -p no:randomly`, from `C:\tmp\lum_vb12` (Windows) or
-`/mnt/c/tmp/lum_vb12` (WSL), on 2026-09-15.  The box was running the other jobs
+`--capture=sys -p no:randomly`, from `<scratch>\lum_vb12` (Windows) or
+`<scratch>/lum_vb12` (WSL), on 2026-09-15.  The box was running the other jobs
 of this verification throughout, so every wall clock carries contention; they
 are reported, never asserted.
 

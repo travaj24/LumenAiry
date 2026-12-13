@@ -25,8 +25,8 @@
   "python": "3.12.3",
   "numpy": "2.4.6",
   "scipy": "1.17.1",
-  "tree": "/mnt/c/tmp/lum_curved_e2",
-  "lumenairy": "/mnt/c/tmp/lum_curved_e2/lumenairy",
+  "tree": "<scratch>/lum_curved_e2",
+  "lumenairy": "<scratch>/lum_curved_e2/lumenairy",
   "platform": "Linux-4.4.0-26100-Microsoft-x86_64-with-glibc2.39"
  }
 }

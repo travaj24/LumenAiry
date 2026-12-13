@@ -6,7 +6,7 @@ Two changes are pinned here, both in ``lumenairy/elements/_lens_traced.py``:
 1.  ``_ResidualEikonal._poly`` issues ONE ``np.power`` per distinct exponent
     instead of one per term per accumulator, and ``value()`` asks for a
     Hessian-free evaluation (it never reads the Hessian).  MEASURED at 57.8 %
-    of one design-121 fan order's wall before the change; 3.8x on the audit's
+    of one design-willow fan order's wall before the change; 3.8x on the audit's
     own probe after it.  The claim is BIT-IDENTITY, so the pre-change
     implementation is kept VERBATIM below as ``_RefEikonal`` and every output
     is compared with ``np.array_equal`` -- not ``allclose``.
@@ -19,7 +19,7 @@ Two changes are pinned here, both in ``lumenairy/elements/_lens_traced.py``:
     change a value -- but they CAN raise ``NameError`` on a path nobody
     exercised, and a read-only 0-strided view CAN take a different code path
     inside a consumer.  Both are covered by running the whole element on a
-    design-121-like fixture and BYTE-comparing the exit field against a run in
+    design-willow-like fixture and BYTE-comparing the exit field against a run in
     which ``np.broadcast_to`` is shimmed to materialise, i.e. against the
     memory behaviour the meshgrid form had.
 
@@ -118,7 +118,7 @@ class _RefEikonal(_ResidualEikonal):
 
 
 # ---------------------------------------------------------------------------
-# the REAL design-121 model: the term list ``_fit_residual_eikonal`` builds at
+# the REAL design-willow model: the term list ``_fit_residual_eikonal`` builds at
 # the shipped degree cap, and the geometry of the fine retrace leg
 # ---------------------------------------------------------------------------
 _DEG = int(LT._REMAP_RESID_DEGREE_CAP)          # 6 on the shipped tree
@@ -312,7 +312,7 @@ class _MaterialisingNumpy:
         return np.ascontiguousarray(np.broadcast_to(*args, **kwargs))
 
 
-# --- a design-121-like fixture: N = 1024, carrier sphere, ray-density, remap
+# --- a design-willow-like fixture: N = 1024, carrier sphere, ray-density, remap
 _WL = 1.31e-6
 _N = 1024
 _DX = 6.0e-6
@@ -362,7 +362,7 @@ def _run_traced(E, diag=None):
 
 @pytest.mark.slow
 def test_group_exit_field_byte_identical_to_materialised_grids():
-    """THE pin for item 2.  One design-121-like element call, N = 1024, with
+    """THE pin for item 2.  One design-willow-like element call, N = 1024, with
     every freed local and the broadcast coordinate pair exercised: the exit
     field must be BYTE-identical to the same call made with the coordinate
     grids materialised.

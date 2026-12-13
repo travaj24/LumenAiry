@@ -61,7 +61,7 @@
   "hemisphere": false
  },
  "meta": {
-  "file": "C:\\tmp/lum_vc2\\lumenairy\\__init__.py",
+  "file": "<scratch>/lum_vc2\\lumenairy\\__init__.py",
   "jax": "0.11.0",
   "lumenairy": "5.48.1",
   "numpy": "2.4.4",

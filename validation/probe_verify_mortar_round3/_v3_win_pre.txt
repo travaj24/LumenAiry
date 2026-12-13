@@ -1,17 +1,17 @@
   n=  324 bare=0.0086s(1.000x)  guarded=0.0096s(1.115x)
 Traceback (most recent call last):
-  File "C:\tmp\lum_vmortar3\validation\probe_verify_mortar_round3\v3_cost.py", line 132, in <module>
+  File "<scratch>\lum_vmortar3\validation\probe_verify_mortar_round3\v3_cost.py", line 132, in <module>
     bench(sys.argv[2], sys.argv[3])
     ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "C:\tmp\lum_vmortar3\validation\probe_verify_mortar_round3\v3_cost.py", line 110, in bench
+  File "<scratch>\lum_vmortar3\validation\probe_verify_mortar_round3\v3_cost.py", line 110, in bench
     fn()
     ~~^^
-  File "C:\tmp\lum_vmortar3\validation\probe_verify_mortar_round3\v3_cost.py", line 94, in <lambda>
+  File "<scratch>\lum_vmortar3\validation\probe_verify_mortar_round3\v3_cost.py", line 94, in <lambda>
     "guarded": lambda A=A, B=B: _pc._guarded_mortar_solve(
                                 ~~~~~~~~~~~~~~~~~~~~~~~~~^
         A, B, site)}
         ^^^^^^^^^^^
-  File "C:\tmp\lum_vmortar3_pre\lumenairy\elements\pmm\_core.py", line 5189, in _guarded_mortar_solve
+  File "<scratch>\lum_vmortar3_pre\lumenairy\elements\pmm\_core.py", line 5189, in _guarded_mortar_solve
     raise _ConditioningError(
     ...<14 lines>...
                     "or lower n_slices on a closing taper."))

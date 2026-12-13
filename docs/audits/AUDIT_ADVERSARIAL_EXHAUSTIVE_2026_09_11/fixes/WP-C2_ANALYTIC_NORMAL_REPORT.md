@@ -10,7 +10,7 @@ the rim, so dropping it is a separate vignetting decision nobody has taken.
 Base: `49ddf4bd` (`origin/main`; the local `main` ref in this checkout was
 stale at `e995f00e`, one commit behind, and the branch was reset onto
 `49ddf4bd` before any work).  Branch `feat/c2-analytic-normal-default`,
-worktree `C:/tmp/lum_c2`.  Not pushed.
+worktree `<scratch>/lum_c2`.  Not pushed.
 
 Builds: Windows py3.14.6 / numpy 2.4.4 and WSL py3.12.3 / numpy 2.4.6, every
 probe on both, every probe in a child process with `LUMENAIRY_ROOT` on
@@ -758,7 +758,7 @@ verification.  Both builds every time, with
 line and `lumenairy.__file__` printed by every probe: **Windows py3.14.6 /
 numpy 2.4.4 / jax 0.11.0** and **WSL py3.12.3 / numpy 2.4.6 / jax 0.10.2**.
 The PRE tree is this round's own `git archive 49ddf4bd` extracted to
-`C:/tmp/lum_c2b_pre`, and every archive comparison runs each side in its own
+`<scratch>/lum_c2b_pre`, and every archive comparison runs each side in its own
 process with its own `sys.path`.  New evidence:
 `validation/probe_c2_round2/` (six probes, JSON per build).
 
@@ -1049,7 +1049,7 @@ Builds: **Windows py3.14.6 / numpy 2.4.4 / jax 0.11.0** and **WSL py3.12.3 /
 numpy 2.4.6 / jax 0.10.2**, every probe on both, all with
 `OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1` on the command
 line.  The PRE tree is this round's own `git archive 49ddf4bd`, unpacked at
-`C:/tmp/lum_c2c_pre49` and read in its own process with `lumenairy.__file__`
+`<scratch>/lum_c2c_pre49` and read in its own process with `lumenairy.__file__`
 asserted inside it.  Evidence: `validation/probe_c2_round3/`.
 
 Every number below is re-measured on this round's own fixtures.  Where a

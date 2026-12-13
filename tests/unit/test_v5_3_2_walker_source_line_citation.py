@@ -594,7 +594,8 @@ def _base_changelog_or_fail(module):
     finding.  On a CI clone and on Windows, both resolve.
     """
     probe = subprocess.run(['git', 'rev-parse', '--git-dir'], cwd=_REPO_ROOT,
-                           stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8')
+                           stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8',
+                           timeout=60)
     if probe.returncode != 0 or 'not a git repository' in (probe.stderr or ''):
         pytest.fail(
             f"ENVIRONMENT, not a citation finding: git cannot resolve this "
@@ -605,7 +606,8 @@ def _base_changelog_or_fail(module):
             f"without the base commit, and it does not skip.")
     before = subprocess.run(
         ['git', 'show', f'{_V547_BASE}:CHANGELOG.md'],
-        cwd=_REPO_ROOT, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8')
+        cwd=_REPO_ROOT, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8',
+        timeout=60)
     if before.returncode != 0 or not before.stdout:
         pytest.fail(
             f"git show {_V547_BASE}:CHANGELOG.md failed (rc="
@@ -749,3 +751,37 @@ def test_v18_5_the_content_check_sees_a_drift_v18_passes():
     # ``rcwa/_core.py:1578`` / ``:1667`` pair that used to read "ambiguous").
     twin = base_src + base_src
     assert module.locate(base_src[0], ctx, twin, prefer=1) == (1, 'unchanged')
+
+
+def test_v18_5_a_moved_blank_line_is_not_read_as_unchanged():
+    """A cited BLANK line whose old number is blank again, in other context.
+
+    The identity rule ("the base text is still at the cited number, so the
+    citation is right") is sound for a line that occurs once.  A blank line
+    occurs hundreds of times: the 5.47.0 block cites the gap before a
+    docstring paragraph, a refactor moved that paragraph down, and the old
+    number then held an unrelated blank line.  The locator reported
+    ``unchanged`` and the gate asked for the old number back.  Here the
+    paragraph moves down by three lines and the old number is blank again;
+    the locator must follow the +-2 context to the moved line.
+    """
+    if not _REANCHOR.is_file():
+        pytest.fail('scripts/reanchor_citations.py is missing')
+    module = _load_reanchor_module('_reanchor_v18_5d')
+    base_src = ['def f():', '    """Doc.', '', '    PARA ONE.', '    more.',
+                '', '    WHERE PARA.', '    text.', '    """']
+    # A paragraph inserted above PARA ONE moves the cited gap (base line 6,
+    # between ``more.`` and ``WHERE PARA.``) to line 9, and leaves a blank at
+    # line 6 between two lines the base gap never touched.
+    now_src = (base_src[:3] + ['    NEW PARA.', '    new more.', '']
+               + base_src[3:])
+    assert now_src[5] == '' and now_src[8] == '', 'fixture premise'
+    ctx = base_src[3:8]
+    got = module.locate('', ctx, now_src, prefer=6)
+    assert got == (9, 'context (4/4)'), (
+        f'a blank cited line whose paragraph moved was located at {got!r}; '
+        f'expected (9, "context (4/4)").  (6, "unchanged") is the coincidence '
+        f'this test exists for: the old number is blank again, but its '
+        f'neighbours are not the base neighbours.')
+    # Its own neighbours unchanged, a blank keeps the identity rule.
+    assert module.locate('', ctx, base_src + [''], prefer=6) == (6, 'unchanged')

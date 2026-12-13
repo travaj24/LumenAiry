@@ -5,7 +5,7 @@
 # resumable, which means a stage that runs today has to be able to prove that
 # the artifact it is about to reuse was produced by the SAME configuration.
 # That is only possible if the configuration is a VALUE: serialisable,
-# hashable, and complete.  ``_d121_common._chain_a_key`` is the same argument
+# hashable, and complete.  ``_d_willow_common._chain_a_key`` is the same argument
 # made one artifact at a time; this module makes it for the whole run.
 #
 # NO MAGIC, and that is enforced rather than promised:
@@ -200,7 +200,7 @@ class AggregateSpec:
     frame i receives from order j.  The shipped per-order path cannot express
     that at all -- its off-diagonal is zero by construction, not by physics.
 
-    ``batch_size`` bounds peak memory: a design-121 aperture envelope is
+    ``batch_size`` bounds peak memory: a design-willow aperture envelope is
     1.07 GB, so 32 of them resident is 34 GB before any working set.  Fields
     are loaded, re-referenced, accumulated and released in batches of this
     size.  ``batch_size >= len(include)`` is ONE ``aggregate`` call and is
@@ -220,9 +220,19 @@ class AggregateSpec:
     on_nyquist: str = 'error'
     on_window: str = 'warn'
     bandlimit: bool = False
+    # refactor 1b (census H11): a common window wider than a beam's retrace
+    # grid is refused (it would sum periodic replicas of that beam);
+    # pad_source=True zero-pads each source envelope instead (exact).
+    on_source_window: str = 'error'
+    pad_source: bool = False
 
     def __post_init__(self):
         _check_positive('dx_common', self.dx_common, 'aggregate')
+        _check_enum('on_source_window', self.on_source_window, _GUARD_ACTIONS,
+                    'aggregate')
+        if not isinstance(self.pad_source, bool):
+            raise SpecError(f"aggregate.pad_source must be a bool, got "
+                            f"{self.pad_source!r}.")
         if not isinstance(self.n_common, int) or self.n_common < 2:
             raise SpecError(f"aggregate.n_common must be an integer >= 2, got "
                             f"{self.n_common!r}.")
@@ -293,8 +303,12 @@ class LegSpec:
     n_fine_cap: int = 8192
     window_factor: float = 4.0
     ram_budget: str = 'inf'
-    on_replica: str = 'warn'
-    on_readout_window: str = 'warn'
+    # refactor 1b (census H12): the library refuses both by default (a
+    # replica-filled or window-clipped readout is a wrong answer); the
+    # pipeline used to weaken them to 'warn'.  A run that must accept them
+    # says so in its spec.
+    on_replica: str = 'error'
+    on_readout_window: str = 'error'
     on_ram_cap: str = 'error'
     on_n_fine_cap: str = 'error'
 
@@ -320,7 +334,11 @@ class ReadoutSpec:
 
     ``frames`` defaults to ``'all'`` -- every beam the decomposer produced,
     whether or not it entered the sum.  That is what makes a crosstalk census
-    a single run rather than a special mode."""
+    a single run rather than a special mode.
+
+    ``ee_radii`` are enclosed-energy disc RADII in METRES; each one yields the
+    four ``ee_frac_of_{tile|launched}_about_{peak|chief}_r<um>um`` columns
+    (``metrics.spot``), the radius written in micrometres."""
 
     dx_out: float
     n_out: int

@@ -1,12 +1,12 @@
-/home/travaj/lumvenv/lib/python3.12/site-packages/pytest_benchmark/logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
+<home>/lumvenv/lib/python3.12/site-packages/pytest_benchmark/logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
   warner(PytestBenchmarkWarning(text))
-/home/travaj/lumvenv/lib/python3.12/site-packages/pytest_benchmark/logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
+<home>/lumvenv/lib/python3.12/site-packages/pytest_benchmark/logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
   warner(PytestBenchmarkWarning(text))
-/home/travaj/lumvenv/lib/python3.12/site-packages/pytest_benchmark/logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
+<home>/lumvenv/lib/python3.12/site-packages/pytest_benchmark/logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
   warner(PytestBenchmarkWarning(text))
-/home/travaj/lumvenv/lib/python3.12/site-packages/pytest_benchmark/logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
+<home>/lumvenv/lib/python3.12/site-packages/pytest_benchmark/logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
   warner(PytestBenchmarkWarning(text))
-/home/travaj/lumvenv/lib/python3.12/site-packages/pytest_benchmark/logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
+<home>/lumvenv/lib/python3.12/site-packages/pytest_benchmark/logger.py:44: PytestBenchmarkWarning: Benchmarks are automatically disabled because xdist plugin is active.Benchmarks cannot be performed reliably in a parallelized environment.
   warner(PytestBenchmarkWarning(text))
 bringing up nodes...
 bringing up nodes...
@@ -15,7 +15,7 @@ bringing up nodes...
 ......F..........                                                        [100%]
 =================================== FAILURES ===================================
 _______________ test_all_submodule_entries_reexported_or_exempt ________________
-[gw2] linux -- Python 3.12.3 /home/travaj/lumvenv/bin/python
+[gw2] linux -- Python 3.12.3 <home>/lumvenv/bin/python
 
     def test_all_submodule_entries_reexported_or_exempt():
         """Every name in a submodule's ``__all__`` MUST either appear at
@@ -55,7 +55,7 @@ E               (This is the v4.14.0 audit P1-NEW-4 sibling-gap pattern generali
 
 tests/unit/test_v4_16_0_walker_all_symmetry.py:412: AssertionError
 ____________ test_installed_metadata_version_matches_source_version ____________
-[gw2] linux -- Python 3.12.3 /home/travaj/lumvenv/bin/python
+[gw2] linux -- Python 3.12.3 <home>/lumvenv/bin/python
 
     def test_installed_metadata_version_matches_source_version():
         """The installed distribution's version must equal ``__version__``.

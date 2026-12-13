@@ -1,12 +1,12 @@
-# BUILD -- the design-121 analytic run at N = 32768, and what was actually in the way
+# BUILD -- the design-willow analytic run at N = 32768, and what was actually in the way
 
 **2026-08-22.  Branch `feat/lens-32k-memory`, cut from `origin/main`
-@ `a2652283` (the 5.39.1 release), in the worktree `C:/tmp/lum_mm`.  Commit on
+@ `a2652283` (the 5.39.1 release), in the worktree `<scratch>/lum_mm`.  Commit on
 the branch only -- no merge, no push, no `gh`.**
 
 Binding law: `docs/TESTING_STANDARDS.md`.
 
-Companion to `PROBE_D121_ANALYTIC_32K_FOOTPRINT_2026_08_17.md`, which asked
+Companion to `PROBE_D_WILLOW_ANALYTIC_32K_FOOTPRINT_2026_08_17.md`, which asked
 whether the refusal was reducible.  It is.  It is also reducible for a
 different reason than the probe supposed, and that is the substance of this
 note.
@@ -26,12 +26,12 @@ note.
 > depends on the input field, and the honest statement is per-lever rather
 > than joint: at the 25 % bright-support the preflight assumes, LEVER 3
 > (-2.0 grids) is what flips the verdict and LEVER 1's credit is hidden
-> underneath the `carrier='auto'` fit; at the 5 % a real design-121 beam may
+> underneath the `carrier='auto'` fit; at the 5 % a real design-willow beam may
 > well have, LEVER 1 is worth its full -3.5 and is the one that matters.  The
 > preflight models that as a MAX of the route's two candidate peaks, not a
 > sum, which is why it can say so.
 >
-> **1. THE PROBE'S 11.23 GRIDS WERE NOT THE ACCUMULATORS.**  PROBE_D121 S5
+> **1. THE PROBE'S 11.23 GRIDS WERE NOT THE ACCUMULATORS.**  PROBE_D_WILLOW S5
 > attributed the residual to "the momentum accumulator, the sag gradients
 > feeding it, and the ASM work arrays".  Measured again with a time-resolved
 > sampler instead of a warmed peak -- a 1 kHz thread that records the main
@@ -41,12 +41,12 @@ note.
 > +4.13 grids; the set-up was +9.2 on top of them.  A warmed peak cannot tell
 > you where it stood, and that is how the attribution went wrong.
 >
-> **2. AND THE ANCHOR WAS WRONG FOR A THIRD REASON AGAIN.**  PROBE_D121 S6
+> **2. AND THE ANCHOR WAS WRONG FOR A THIRD REASON AGAIN.**  PROBE_D_WILLOW S6
 > read 11.23 against the preflight's 7.7 and recommended re-anchoring on a
 > multi-surface group.  Re-anchored: the surface count is worth **+0.00**
 > (confirming the probe's own S4), and the real driver is that the `'auto'`
 > term **scales with the BRIGHT-SUPPORT FRACTION OF THE INPUT FIELD**.  On the
-> shipped tree the design-121 route reads **+10.44 grids at 5 % bright,
+> shipped tree the design-willow route reads **+10.44 grids at 5 % bright,
 > +13.30 at 21 %, +20.08 at 59 %** against a priced 7.7.  The 7.7 anchor was
 > measured on a fixture whose bright support happened to be small.  **No
 > prescription-only anchor can be correct about this term**, so it is now
@@ -108,7 +108,7 @@ note.
 > **6. THE FIRST GREEN WAS VACUOUS AND IS RECORDED AS SUCH.**  The two-tree
 > sweep's first run read "8960 arms, 0 differ" with **3776 of them
 > refusal-vs-refusal**: the fixtures named `N-SK2` and `N-LAK9`, which are
-> design-121 glasses not in the shipped registry, so both trees raised
+> design-willow glasses not in the shipped registry, so both trees raised
 > `Glass not in registry` and the comparison compared two identical failures.
 > Found by printing the refusal census rather than the pass count.  Fixed and
 > re-run; the surviving 320 refusals are the legitimate
@@ -128,14 +128,14 @@ note.
 
 ## 1. THE MEASUREMENT THAT CHANGED THE ANSWER
 
-PROBE_D121's protocol is warmed `tracemalloc`: call once to warm,
+PROBE_D_WILLOW's protocol is warmed `tracemalloc`: call once to warm,
 `reset_peak`, call again, read `get_traced_memory()[1]`.  That gives a peak
 and no location.  Its S5 then reasons about the location from the code.
 
 The instrument here adds a sampler: a daemon thread reads
 `tracemalloc.get_traced_memory()[0]` (LIVE bytes) at ~1 kHz and, at every new
 high-water mark, records `sys._current_frames()` for the main thread.  On the
-production arm -- design-121 group 1 (three surfaces, N-SK2 / N-SF6),
+production arm -- design-willow group 1 (three surfaces, N-SK2 / N-SF6),
 `surface_model='tangent_facet'`, `carrier='auto'`, `screen_obliquity=False`,
 complex64, the production 29.58 mm extent, N = 4096 -- the high-water trace
 ends:
@@ -150,7 +150,7 @@ ends:
 
 and the FIRST `progress` callback -- which fires before surface 0's screen --
 already reports `peak-so-far 23.479`.  **The whole peak is set before any
-surface is touched.**  The band loop that PROBE_D121 S5 analysed never
+surface is touched.**  The band loop that PROBE_D_WILLOW S5 analysed never
 reaches it.
 
 `carrier='auto'` does not state a ray angle; it FITS one.  The fit is a
@@ -378,8 +378,8 @@ combination takes the plain path and still returns `H`.
 
 ## 3. THE RE-ANCHOR
 
-Design-121 group 1 out of `20260707 dll Tx02-MSOP16.zmx` (three surfaces,
-N-SK2 / N-SF6 -- one of the eight groups PROBE_D121 measured), at the
+Design-willow group 1 out of `willow.zmx` (three surfaces,
+N-SK2 / N-SF6 -- one of the eight groups PROBE_D_WILLOW measured), at the
 production 29.58 mm extent, complex64 field, warmed, one arm per process.
 
 **Three instruments, because they answer three different questions.**
@@ -408,7 +408,7 @@ the 7.7-grid anchor is supposed to cover:
 ```
 
 Under-priced by 2.7 to 12.4 grids depending on the FIELD, on a term whose
-anchor names only the prescription.  PROBE_D121 was right that the refusal
+anchor names only the prescription.  PROBE_D_WILLOW was right that the refusal
 survived only because of the 20 GB floor.
 
 ### 3.1 N = 4096, EXTRAS over the paraxial no-carrier call at the same N
@@ -527,7 +527,7 @@ warning set -- or, where the call refuses, the exception type and message.
 
 **The first run of this sweep was a vacuous green and is recorded as one.**
 It read `8960 arms, 0 differ` with **3776 refusal-vs-refusal**, because the
-fixtures named `N-SK2` and `N-LAK9` -- design-121 glasses that are NOT in the
+fixtures named `N-SK2` and `N-LAK9` -- design-willow glasses that are NOT in the
 shipped registry -- and both trees raised `Glass not in registry`.  A
 comparison of two identical failures is not evidence.  It was caught by
 printing the refusal CENSUS next to the pass count, not by reading the pass
@@ -567,7 +567,7 @@ lever arms between four IDENTICAL ones:
 the majority null value.**  The odd arm is a null one, sandwiched between the
 two lever arms that matched.  No A/B across a call that varies run to run can
 attribute anything to what was varied -- including the 16384 smoke, and
-including any comparison against exp31's stored numbers.
+including any comparison against study44's stored numbers.
 
 **The mechanism, and what it is NOT.**  `auto_promote` is off (the 5.30.1
 default), the planner is `FFTW_ESTIMATE`, `_PYFFTW_BAD_SHAPES` is empty and the
@@ -727,7 +727,7 @@ a shared box reads the load.  Memory and wall clock in separate passes
 The arm is `tangent_facet` + a finite-conjugate carrier -- the same
 accumulator traffic and the same ASM legs as `carrier='auto'` without paying
 the fit's whole-grid least squares on every rep, which would swamp the effect
-under its own variance.  Design-121 three-surface group, production extent,
+under its own variance.  Design-willow three-surface group, production extent,
 complex64, ratios against `ram + plain H`:
 
 ```
@@ -773,7 +773,7 @@ per-band work that grows with the grid.
 ## 6. THE 32k ADMISSION, ARITHMETIC PRINTED
 
 Both readings come from the same unchanged `_preflight_memory_check` call
-against box B as `PROBE_D121` recorded it (136.6 GB total, **121.1 GB free**,
+against box B as `PROBE_D_WILLOW` recorded it (136.6 GB total, **121.1 GB free**,
 `FREE_RAM_FLOOR_BYTES = 20.0e9`), `N = 32768`, complex64,
 `surface_model='tangent_facet'`, `carrier='auto'`, 8x8 emitters.  Only the
 library under it differs.
@@ -786,7 +786,7 @@ library under it differs.
   VERDICT: REFUSED
 ```
 
-That reproduces PROBE_D121's table to the printed digit (`need` 115.6 GB,
+That reproduces PROBE_D_WILLOW's table to the printed digit (`need` 115.6 GB,
 shortfall against the floor), which is what makes the comparison below an
 apples-to-apples one rather than a claim about it.
 
@@ -836,17 +836,17 @@ worth its full 3.5 grids and the preflight would show it.
 
 | # | attack / candidate | outcome |
 |---|---|---|
-| 1 | PROBE_D121 S5: the residual is the momentum accumulators + sag halos + ASM work arrays | **WRONG, and by a lot.**  Time-resolved sampling puts the peak inside the `carrier='auto'` FIT at set-up.  The accumulators are +4.13; the set-up was +9.2 on top.  A warmed peak reports a number and not a place, which is how the attribution went wrong. |
-| 2 | PROBE_D121 S6: the anchor under-prices because it was taken on a singlet and design-121 groups have more surfaces | **THE GAP IS REAL, THE CAUSE IS NOT.**  The probe's own S4 measured +0.00 grids per extra surface and this build reproduces it.  The driver is the BRIGHT-SUPPORT FRACTION of the field, which no prescription-only anchor can capture. |
+| 1 | PROBE_D_WILLOW S5: the residual is the momentum accumulators + sag halos + ASM work arrays | **WRONG, and by a lot.**  Time-resolved sampling puts the peak inside the `carrier='auto'` FIT at set-up.  The accumulators are +4.13; the set-up was +9.2 on top.  A warmed peak reports a number and not a place, which is how the attribution went wrong. |
+| 2 | PROBE_D_WILLOW S6: the anchor under-prices because it was taken on a singlet and design-willow groups have more surfaces | **THE GAP IS REAL, THE CAUSE IS NOT.**  The probe's own S4 measured +0.00 grids per extra surface and this build reproduces it.  The driver is the BRIGHT-SUPPORT FRACTION of the field, which no prescription-only anchor can capture. |
 | 3 | "memmap the accumulators and the peak falls" | **NOT ON ITS OWN.**  With the whole-grid seed in place, `'memmap'` moved the measured peak by 0.00 grids -- it spills state that is not standing at the peak.  It became worth 3.48 grids only after the seed was banded.  Building Lever 1 first and measuring second would have shipped a lever that did nothing. |
 | 4 | measure the spill with warmed `tracemalloc`, as the probe did | **CANNOT SEE IT, AND WOULD HAVE OVERSTATED IT.**  A mapped page is not a Python allocation.  tracemalloc reports -3.49 grids as if they had vanished; commit reports -3.48 as actually released; RSS reports +6.0 as still resident.  All three are in S3.1 and none is quoted alone. |
 | 5 | stream `H` with the plain builder's chunk size | **MADE IT WORSE, +1.69 grids at N = 4096.**  The chunk is 10 % of the RAM budget, which resolves to the whole grid below N ~ 16384; that workspace is harmless when it is the only thing live and not when the spectrum is live beside it.  Capped at 4 Mi elements. |
 | 6 | quote the measured -4.94 grid streaming credit at N = 32768 | **WOULD OVER-CREDIT BY 3 GRIDS.**  3 of the 4.94 are the plain builder's whole-grid chunk at N = 4096; at 32768 it self-limits to 17.5 %.  Priced at the derived -2.0. |
-| 7 | the first two-tree run's "8960 arms, 0 differ" | **VACUOUS.**  3776 arms were refusal-vs-refusal because the fixtures named registry-absent design-121 glasses.  Caught by printing the refusal census; re-run with registered glasses, 8640 arms now return a field. |
+| 7 | the first two-tree run's "8960 arms, 0 differ" | **VACUOUS.**  3776 arms were refusal-vs-refusal because the fixtures named registry-absent design-willow glasses.  Caught by printing the refusal census; re-run with registered glasses, 8640 arms now return a field. |
 | 8 | add the accumulator term and the `'auto'` fit term in the preflight | **WRONG SHAPE.**  They are alternatives, not addends -- the fit is live only during set-up and the accumulators only from surface 2.  Summing over-prices RAM; keeping only the accumulator term under-prices memmap by 0.83 grids, which the measured table shows.  The preflight takes a max. |
 | 9 | gate the new preflight anchors on `_lumenairy_version_at_least(5, 40, 0)` alone | **WRONG ON A PRE-RELEASE WORKTREE**, where the code exists and no released version names it.  Gated on version OR signature, with the CREDITS additionally keyed to the same predicate the runner uses to decide whether to pass the keyword -- so a credit can never be claimed for something the call did not ask for.  That is the `screen_obliquity` phantom's failure mode. |
 | 10 | the N = 16384 smoke's three different SHA-256s are a byte-identity failure of the levers | **NO -- THE PATH DOES NOT REPRODUCE ITSELF.**  The null comparison (same call, four times, lever arms interleaved) gives two distinct results at N = 4096, with both lever arms on the majority value and a NULL arm as the odd one out.  Caught by running the null at all; a smoke that only varies the thing under test cannot tell a difference from a drift.  Mechanism: the `'auto'` fit's `G = A.T @ A` over 1.8-28 M rows -- `OMP_NUM_THREADS=1` makes it reproducible, at the threaded majority's value.  Not the FFT (`auto_promote` off, `FFTW_ESTIMATE`, no bad shapes, 2 plans).  **Not this build: the matched control on `origin/main` @ 5.39.1 reads 2 distinct over 8 on the same fixture, and across sixteen calls of the two trees the hash they settle on is the same one.**  Not claimed: that this build is reproducible and the shipped one is not -- this build's own earlier null read 2 over 4, so the effect is intermittent in both and neither sample bounds its rate. (S4.2) |
-| 11 | "`PYTHONPATH` pins the runner at the worktree" | **IT DOES NOT, AND THE FAILURE IS SILENT.**  `tx_design_study_sim.py` inserts the sibling `../Lumenairy` at `sys.path[0]` before importing, which beats `PYTHONPATH`.  Caught only because the preflight's signature probe read `accumulator_store=False` against a worktree that had the keyword; on the production run the symptom would have been 4.5 hours of numbers from the wrong build.  Fixed with a `LUMENAIRY_ROOT` override, an assert, and a `[lib]` line in the log naming the resolved directory -- a version string would not have caught it, since an untagged worktree reports the last release's version. |
+| 11 | "`PYTHONPATH` pins the runner at the worktree" | **IT DOES NOT, AND THE FAILURE IS SILENT.**  `lens_design_study_sim.py` inserts the sibling `../Lumenairy` at `sys.path[0]` before importing, which beats `PYTHONPATH`.  Caught only because the preflight's signature probe read `accumulator_store=False` against a worktree that had the keyword; on the production run the symptom would have been 4.5 hours of numbers from the wrong build.  Fixed with a `LUMENAIRY_ROOT` override, an assert, and a `[lib]` line in the log naming the resolved directory -- a version string would not have caught it, since an untagged worktree reports the last release's version. |
 | 12 | `close()` the store and unlink | **INSUFFICIENT ON WINDOWS.**  The unlink completes but leaves the directory in a pending-delete state, and the immediate `rmdir` fails on a directory `listdir` reports as empty.  Retried with backoff and warned on exhaustion.  Recorded rather than quietly fixed because "the files are gone but the directory is not" is the precise shape of it. |
 
 ---
@@ -861,16 +861,16 @@ worth its full 3.5 grids and the preflight would show it.
 | `tests/unit/test_lens_memory_levers.py` | NEW.  144 tests |
 | `tests/unit/test_tf_banded_halo.py`, `tests/unit/test_obl_banded_halo.py` | source-introspection tests RETARGETED to `_apply_real_lens_impl` (assertions unchanged; each gained a forwarding check so it cannot pass vacuously) |
 | `CHANGELOG.md` | `[Unreleased]` |
-| `docs/audits/PROBE_D121_ANALYTIC_32K_FOOTPRINT_2026_08_17.md` | committed (it was untracked; it is the measured basis this note argues with) |
+| `docs/audits/PROBE_D_WILLOW_ANALYTIC_32K_FOOTPRINT_2026_08_17.md` | committed (it was untracked; it is the measured basis this note argues with) |
 | `docs/audits/BUILD_LENS_32K_MEMORY_2026_08_22.md` | this note |
 
-**Outside the repo, not git** -- `Reverse_Symmetric_ASM/tx_design_study_sim.py`:
+**Outside the repo, not git** -- `<designs>/lens_design_study_sim.py`:
 the re-anchored `tangent_facet` term (max-of-two-peaks), the `'auto'` fit
 scaling law + `LENS_AUTO_CARRIER_BRIGHT_FRAC`, the two lever credits,
 `_lumenairy_has_5_40_levers` / `_lumenairy_supports`, `LENS_ACCUM_STORE` /
 `LENS_SCRATCH_DIR` / `LENS_STREAM_H` and their resolution helpers.
 
-Not in git, in the scratchpad: `_d121_fix.py` (the shared design-121 fixture),
+Not in git, in the scratchpad: `_d_willow_fix.py` (the shared design-willow fixture),
 `_prof_mm.py` (S1), `_arms_mm.py` (S3), `_twotree_mm.py` (S4.1),
 `_twotree_fit.py` (S4.2), `_time_mm.py` (S5), `_smoke16k_mm.py` (S9),
 `_admit_mm.py` (S6), `_mat_mm.sh` (the S3 sweep driver).
@@ -882,17 +882,17 @@ Not in git, in the scratchpad: `_d121_fix.py` (the shared design-121 fixture),
 The 4.5-hour N = 32768 run is deliberately NOT started here.  To start it:
 
 ```bash
-cd <workspace>/Python_Test_Scripts/Free_Space_Optics/Reverse_Symmetric_ASM
+cd <designs>
 # PYTHONPATH IS NOT ENOUGH -- see the note below.
-export LUMENAIRY_ROOT=C:/tmp/lum_mm
+export LUMENAIRY_ROOT=<scratch>/lum_mm
 export OMP_NUM_THREADS=8 MKL_NUM_THREADS=8 OPENBLAS_NUM_THREADS=8
 export POC_N_GRID=32768 POC_DX_UM=0.675
 export POC_SURFACE_MODEL=tangent_facet POC_ANALYTIC_CARRIER=auto
-python run_poc_119_120_v518.py
+python run_poc_maple_alder_v518.py
 ```
 
 **`PYTHONPATH` COULD NOT HAVE POINTED THIS RUN AT THE WORKTREE, AND THAT WAS
-SILENT.**  `tx_design_study_sim.py` inserts the sibling `../Lumenairy` at
+SILENT.**  `lens_design_study_sim.py` inserts the sibling `../Lumenairy` at
 `sys.path[0]` before importing, which beats `PYTHONPATH` outright -- so a run
 launched with `PYTHONPATH` set would have imported the SHIPPED library while
 looking correctly pinned.  Found while wiring the preflight credits: the
@@ -902,25 +902,25 @@ PRINTS the resolved library directory and asserts it matches, so the run log
 records which build produced the numbers:
 
 ```
-  [lib] lumenairy 5.39.1 from C:/tmp/lum_mm/lumenairy
+  [lib] lumenairy 5.39.1 from <scratch>/lum_mm/lumenairy
 ```
 
 A version string alone would not have caught it -- a worktree carries the last
 release's version until it is tagged, so both trees say 5.39.1.
 
-Before it goes, set the two levers in `tx_design_study_sim.py` (they default
-OFF, so the run is byte-identical to exp31's model without them):
+Before it goes, set the two levers in `lens_design_study_sim.py` (they default
+OFF, so the run is byte-identical to study44's model without them):
 
 ```python
 LENS_ACCUM_STORE = 'memmap'
-LENS_SCRATCH_DIR = r'C:\scratch\lumenairy'   # a FAST LOCAL disk, not a share
+LENS_SCRATCH_DIR = r'<scratch>\lumenairy'   # a FAST LOCAL disk, not a share
 LENS_STREAM_H = None                          # AUTO -> True at N >= 32768
 ```
 
 `LENS_SCRATCH_DIR` carries one sequential write and one sequential read per
 accumulator per surface: at N = 32768 that is 4 x 8.59 GB per surface.  On a
 network share this lever turns a memory bound into an I/O bound, which is
-exactly the trade PROBE_D121 S5 declined for an out-of-core FFT.
+exactly the trade PROBE_D_WILLOW S5 declined for an out-of-core FFT.
 
 **A KILLED PROCESS LEAVES ITS SCRATCH FILES.**  Cleanup runs from a ``with``
 block, and a ``with`` block does not run when the process is killed -- which
@@ -934,7 +934,7 @@ killed run can leave ~34 GB there.
 starts rather than after.**  `POC_ANALYTIC_CARRIER=auto` fits the carrier by
 least squares over the bright support, and that reduction does not fix its
 partitioning across calls (S4.2): a repeat of this run will not hash the same,
-and neither will a comparison against exp31's stored field.  Read such
+and neither will a comparison against study44's stored field.  Read such
 comparisons at a physical tolerance, not at the bytes.  If bit-reproducibility
 is wanted, pin `OMP_NUM_THREADS=1` for the fit (it costs the whole run's
 threading, so it is a diagnostic setting, not a production one) or supply a
@@ -962,7 +962,7 @@ first-lens field is what settles it.
 
 ```
 Windows 11 Pro 10.0.26200        AMD Ryzen 9 5950X   137.4 GB
-python 3.14.6   numpy 2.4.4      lumenairy 5.39.1+ (worktree C:/tmp/lum_mm,
+python 3.14.6   numpy 2.4.4      lumenairy 5.39.1+ (worktree <scratch>/lum_mm,
 scipy 1.17.1    pyfftw 0.15.1    branch feat/lens-32k-memory off
 numexpr 2.14.1                   origin/main a2652283)
 ```

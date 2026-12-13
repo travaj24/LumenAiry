@@ -19,7 +19,7 @@ Arms (all per order, both polarizations, against Fourier oracles):
 each with its IN-PLANE control (out-of-plane entries zeroed) on the same walls.
 
 Run:
-  cd /c/tmp/lum_aniso_oopint && PYTHONPATH=/c/tmp/lum_aniso_oopint \
+  cd <scratch>/lum_aniso_oopint && PYTHONPATH=<scratch>/lum_aniso_oopint \
     OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
     python validation/probe_pmm2d_staggered_oop/g0b_per_order_2d.py
 """

@@ -136,7 +136,7 @@
     }
   },
   "arm": "default",
-  "lumenairy_file": "C:\\tmp\\lum_c1\\lumenairy\\__init__.py",
+  "lumenairy_file": "<scratch>\\lum_c1\\lumenairy\\__init__.py",
   "numpy": "2.4.4",
   "plain": {
     "apodized_pupil": {

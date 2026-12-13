@@ -17,9 +17,9 @@ import numpy as np
 
 import lumenairy
 
-assert lumenairy.__file__.startswith("C:\\tmp\\lum_vmag"), lumenairy.__file__
+assert lumenairy.__file__.startswith("<scratch>\\lum_vmag"), lumenairy.__file__
 
-_ROOT = pathlib.Path("C:/tmp/lum_vmag")
+_ROOT = pathlib.Path("<scratch>/lum_vmag")
 _SPEC = importlib.util.spec_from_file_location(
     "magtests", _ROOT / "tests/unit/test_pmm2d_staggered_magnetic.py")
 T = importlib.util.module_from_spec(_SPEC)

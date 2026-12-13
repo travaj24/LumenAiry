@@ -692,7 +692,7 @@
   "H.bl.48x24.a0.37.direct": "value",
   "H.bl.48x24.a0.37.separable": "value"
  },
- "lumenairy_file": "/mnt/c/tmp/vh3arch/pre112/lumenairy/__init__.py",
+ "lumenairy_file": "<scratch>/vh3arch/pre112/lumenairy/__init__.py",
  "lumenairy_version": "5.47.0",
  "mem_budget_mb": "4096",
  "n_keys": 342,

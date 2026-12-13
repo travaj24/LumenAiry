@@ -530,7 +530,7 @@
   "python": "3.12.3",
   "numpy": "2.4.6",
   "jax": "0.10.2",
-  "lumenairy": "/mnt/c/Users/Tesla/AppData/Local/Temp/claude/C--Users-Tesla/372a2d1f-acbe-4b57-a148-eeae3fe1d729/scratchpad/pre_tree/lumenairy/__init__.py",
+  "lumenairy": "<home>/AppData/Local/Temp/claude/C--Users-<user>/372a2d1f-acbe-4b57-a148-eeae3fe1d729/scratchpad/pre_tree/lumenairy/__init__.py",
   "platform": "linux",
   "build": "wsl"
  }

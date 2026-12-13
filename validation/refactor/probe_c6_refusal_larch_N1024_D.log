@@ -1,0 +1,11 @@
+  [lib] lumenairy 5.51.2 from <repo>\lumenairy
+lumenairy from <repo>\lumenairy\__init__.py
+policy 'error': REFUSED in 0.9 s: RuntimeError: propagate_traced_carrier_chain: the input is OUTSIDE the single-congruence envelope this chain is validated for -- 2 spatially separated bright components whose
+   measured {'resid_rad': 0.0031178511734129485, 'mv_score': 0.0008218605196390749, 'raw_rad': 0.0007704771041943936, 'canon_rad': 0.00012327907794586123, 'spectral_impurity': 0.0775987793828391, 'separated_spread_rad': 0.005436595254800648}  threshold {'resid_rad': 0.02, 'mv_score': 0.06, 'spectral_impurity': 0.2}
+policy 'warn': ran in 145 s; C6 disengaged per element [True, True, True, True, True, True]
+   Lens S15-S16: power 1.000000 of P_doe
+   Lens S18-S20: power 0.999536 of P_doe
+   Lens S22-S23: power 0.999153 of P_doe
+   Lens S24-S25: power 0.998348 of P_doe
+   Lens S26-S28: power 0.993518 of P_doe
+   Lens S29-S30: power 0.993518 of P_doe

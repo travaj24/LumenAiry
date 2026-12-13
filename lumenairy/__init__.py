@@ -42,6 +42,15 @@ from ._numpy_floor import check_numpy_floor as _check_numpy_floor
 
 _check_numpy_floor()
 
+# numba's on-disk compile cache goes to a machine-local directory, never the
+# package ``__pycache__`` that a file-sync tool would share between machines
+# with different CPUs (``_numba_cache`` says why).  BEFORE any submodule
+# import, so no kernel can pick its cache location first; numba itself is not
+# imported here.  Opt out with ``LUMENAIRY_NUMBA_CACHE=package``.
+from ._numba_cache import configure as _configure_numba_cache
+
+_configure_numba_cache()
+
 # â”€â”€ Propagation â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 from .analysis import (
     M2,
@@ -354,6 +363,10 @@ from .sources import (
     hermite_physicist,
     laguerre_generalized,
 )
+# refactor D8b: launch an emitter with its carrier correctly framed
+from .sources import (LAUNCH_EDGE_AMPLITUDE_MAX, LabField, LaunchedBeam,
+                      TrackingFrameEnvelope, launch_gaussian_beam,
+                      register_launched_beams)
 
 # Short top-level alias for symmetry with ``lumenairy.coherence_at``
 # / ``lumenairy.propagate_ensemble``.  The canonical class name
@@ -389,6 +402,17 @@ from ._context import (
 # registration line beside each ``set_*`` -- so a knob added later needs no
 # change here.  ``with la.override(fft_threads=1): ...``
 from ._knobs import override
+
+# The numerics fingerprint (census H1/H6/H7/H8): one schema, recorded by every
+# lens element, the traced chain, re_reference / aggregate and the readouts.
+from ._fingerprint import (
+    last_numerics_fingerprint,
+    numerics_cache_key,
+    numerics_environment,
+    numerics_fingerprint,
+    numerics_unrecorded,
+    recording_numerics,
+)
 
 # v5.4 Phase 5: 2-D Chebyshev fit primitive promoted out of the UI
 # dock so notebook scripts and external callers can reuse the same
@@ -1217,6 +1241,12 @@ __all__ = [
     'prepare_real_lens_traced',
     'PreparedTracedLens',
     'TiltedCarrier',
+    'LabField',
+    'LaunchedBeam',
+    'TrackingFrameEnvelope',
+    'launch_gaussian_beam',
+    'register_launched_beams',
+    'LAUNCH_EDGE_AMPLITUDE_MAX',
     'prepare_real_lens',
     'PreparedAnalyticLens',
     # Configuration objects for the apply_real_lens family
@@ -2079,6 +2109,14 @@ __all__ = [
     # The generic scoped form for
     # every registered process-global knob -- ``with la.override(...)``.
     'override',
+    # Numerics fingerprint: what a result was actually computed with
+    # (resolved keywords, module switches, knobs, FFT backend, guards).
+    'numerics_fingerprint',
+    'last_numerics_fingerprint',
+    'recording_numerics',
+    'numerics_environment',
+    'numerics_cache_key',
+    'numerics_unrecorded',
 
     # Progress callback infrastructure
     'ProgressCallback',

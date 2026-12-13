@@ -320,6 +320,62 @@ SELLMEIER_COEFFICIENTS = {
     # V_d = 45.39, range 0.365-2.325 um
     'H-ZLAF52A':   ((1.85313688, 0.317938591, 1.16396318),
                     (0.00985534639, 0.0392611678, 93.1032763)),
+
+    # ============================================================
+    # Catalogue glasses of the lens design files (s1-layout).  Each row
+    # is the glass's CD record as printed in the manufacturer's
+    # Zemax catalogue installed with OpticStudio 2023 R1; dispersion
+    # formula 2 (Sellmeier 1) of that catalogue:
+    #     n^2 - 1 = K1 lam^2/(lam^2 - L1) + K2 lam^2/(lam^2 - L2)
+    #               + K3 lam^2/(lam^2 - L3),   lam in um, L in um^2
+    # i.e. B = (K1, K2, K3), C = (L1, L2, L3).  Checked against
+    # OpticStudio's own index at 1290 / 1310 / 1330 nm in
+    # tests/unit/test_glass_catalogue_lens_designs.py.
+    # ============================================================
+    # H-BAK7 -- CDGM Zemax catalogue CDGM.AGF (updated June 2022), formula 2 (Sellmeier 1);
+    # catalogue n_d = 1.568830, V_d = 56.04, range 0.365-2.325 um
+    'H-BAK7':      ((6.594697410e-01, 7.621967000e-01, 1.199358350e+00),
+                    (7.660096350e-04, 1.774034020e-02, 1.299751030e+02)),
+    # H-FK61B -- CDGM Zemax catalogue CDGM.AGF (updated June 2022), formula 2 (Sellmeier 1);
+    # catalogue n_d = 1.497000, V_d = 81.61, range 0.302-2.325 um
+    'H-FK61B':     ((7.148121610e-01, 5.029849980e-01, 8.361198460e-01),
+                    (1.083706890e-02, 1.321558590e-03, 1.533606740e+02)),
+    # H-LAK53B -- CDGM Zemax catalogue CDGM.AGF (updated June 2022), formula 2 (Sellmeier 1);
+    # catalogue n_d = 1.755000, V_d = 52.32, range 0.302-2.325 um
+    'H-LAK53B':    ((1.031412200e+00, 9.852821930e-01, 1.170660170e+00),
+                    (3.954216480e-03, 1.868631180e-02, 8.113267530e+01)),
+    # H-ZF3 -- CDGM Zemax catalogue CDGM.AGF (updated June 2022), formula 2 (Sellmeier 1);
+    # catalogue n_d = 1.717360, V_d = 29.50, range 0.365-2.325 um
+    'H-ZF3':       ((2.036247480e-01, 1.642025760e+00, 1.387680850e+00),
+                    (6.207127320e-02, 1.271399920e-02, 1.282544670e+02)),
+    # H-ZF7LA -- CDGM Zemax catalogue CDGM.AGF (updated June 2022), formula 2 (Sellmeier 1);
+    # catalogue n_d = 1.805180, V_d = 25.46, range 0.365-2.325 um
+    'H-ZF7LA':     ((1.658460920e+00, 2.987964450e-01, 1.818483400e+00),
+                    (1.448746990e+02, 6.354245990e-02, 1.419083460e-02)),
+    # H-ZLAF55D -- CDGM Zemax catalogue CDGM.AGF (updated June 2022), formula 2 (Sellmeier 1);
+    # catalogue n_d = 1.834810, V_d = 42.73, range 0.365-2.325 um
+    'H-ZLAF55D':   ((2.277652750e-01, 2.046869060e+00, 1.208889280e+00),
+                    (4.122217980e-02, 1.074894900e-02, 8.785189980e+01)),
+    # N-LAK8 -- SCHOTT Zemax catalogue SCHOTT.AGF (status 27 October 2022), formula 2 (Sellmeier 1);
+    # catalogue n_d = 1.713, V_d = 53.83, range 0.31-2.5 um
+    'N-LAK8':      ((1.331831670e+00, 5.466232060e-01, 1.190840150e+00),
+                    (6.200238710e-03, 2.164654390e-02, 8.258277360e+01)),
+    # N-LAK9 -- SCHOTT Zemax catalogue SCHOTT.AGF (status 27 October 2022), formula 2 (Sellmeier 1);
+    # catalogue n_d = 1.691, V_d = 54.71, range 0.30-2.5 um
+    'N-LAK9':      ((1.462319050e+00, 3.443995890e-01, 1.155083720e+00),
+                    (7.242701560e-03, 2.433531310e-02, 8.546868680e+01)),
+    # N-PK52A -- SCHOTT Zemax catalogue SCHOTT.AGF (status 27 October 2022), formula 2 (Sellmeier 1);
+    # catalogue n_d = 1.497, V_d = 81.61, range 0.29-2.5 um
+    'N-PK52A':     ((1.029607000e+00, 1.880506000e-01, 7.364881650e-01),
+                    (5.168001550e-03, 1.666587980e-02, 1.389641290e+02)),
+    # N-SF1 -- SCHOTT Zemax catalogue SCHOTT.AGF (status 27 October 2022), formula 2 (Sellmeier 1);
+    # catalogue n_d = 1.71736, V_d = 29.62, range 0.37-2.5 um
+    'N-SF1':       ((1.608651580e+00, 2.377259160e-01, 1.515306530e+00),
+                    (1.196548790e-02, 5.905897220e-02, 1.355216760e+02)),
+    # N-SK2 -- SCHOTT Zemax catalogue SCHOTT.AGF (status 27 October 2022), formula 2 (Sellmeier 1);
+    # catalogue n_d = 1.60738, V_d = 56.65, range 0.31-2.5 um
+    'N-SK2':       ((1.281890120e+00, 2.577382580e-01, 9.681860400e-01),
+                    (7.271916400e-03, 2.428235270e-02, 1.103777730e+02)),
 }
 
 
@@ -486,6 +542,15 @@ POLYNOMIAL_COEFFICIENTS = {
                      (0.00047088707, -4), (-2.7150134e-05, -6),
                      (1.8172045e-06, -8)]),
 }
+# Freeze each row's pair list into a tuple of tuples (same numbers, same
+# iteration, same JSON -- the material digest does not move).  A numerics
+# record keeps references to the table VALUES taken at call time and
+# serialises them only when read; an in-place edit of a shared list would
+# make that late read differ from the call (refactor 1c; the fingerprint
+# tests enumerate every table value and require it to be immutable).
+for _pname, (_c0, _pairs) in list(POLYNOMIAL_COEFFICIENTS.items()):
+    POLYNOMIAL_COEFFICIENTS[_pname] = (_c0, tuple(tuple(_p) for _p in _pairs))
+del _pname, _c0, _pairs
 
 
 # Manifest of formula-3 polynomial glass names that are present in
@@ -789,6 +854,20 @@ GLASS_REGISTRY = {
     # CDGM polynomial-formula entries (refractiveindex required):
     'H-ZK7':        ('specs', 'CDGM-optical', 'H-ZK7'),
     'H-ZF52A':      ('specs', 'CDGM-optical', 'H-ZF52A'),
+
+    # ----- s1-layout: catalogue glasses of the lens design files, from
+    #       the bundled Sellmeier rows (CDGM.AGF / SCHOTT.AGF) -------
+    'H-BAK7':       '__sellmeier__',
+    'H-FK61B':      '__sellmeier__',
+    'H-LAK53B':     '__sellmeier__',
+    'H-ZF3':        '__sellmeier__',
+    'H-ZF7LA':      '__sellmeier__',
+    'H-ZLAF55D':    '__sellmeier__',
+    'N-LAK8':       '__sellmeier__',
+    'N-LAK9':       '__sellmeier__',
+    'N-PK52A':      '__sellmeier__',
+    'N-SF1':        '__sellmeier__',
+    'N-SK2':        '__sellmeier__',
     'F1-CDGM':      ('specs', 'CDGM-optical', 'F1'),
     'F2-CDGM':      ('specs', 'CDGM-optical', 'F2'),
 
@@ -927,6 +1006,18 @@ GLASS_VALIDITY = {
     'H-ZF52A':    (0.4047e-6, 1.014e-6),
     'F1-CDGM':    (0.365e-6, 0.7065e-6),
     'F2-CDGM':    (0.365e-6, 1.014e-6),
+    # ----- s1-layout catalogue glasses (LD range of their catalogue) --
+    'H-BAK7':     (0.365e-6, 2.325e-6),
+    'H-FK61B':    (0.302e-6, 2.325e-6),
+    'H-LAK53B':   (0.302e-6, 2.325e-6),
+    'H-ZF3':      (0.365e-6, 2.325e-6),
+    'H-ZF7LA':    (0.365e-6, 2.325e-6),
+    'H-ZLAF55D':  (0.365e-6, 2.325e-6),
+    'N-LAK8':     (0.31e-6, 2.5e-6),
+    'N-LAK9':     (0.30e-6, 2.5e-6),
+    'N-PK52A':    (0.29e-6, 2.5e-6),
+    'N-SF1':      (0.37e-6, 2.5e-6),
+    'N-SK2':      (0.31e-6, 2.5e-6),
     # ----- Hikari (v4.16.0, range from refractiveindex.info YAML) -----
     # Hikari E-* / J-* glasses use formula 3 in their YAML with a
     # wavelength_range typically 0.4-0.7 um for the polynomial fit;
@@ -1624,6 +1715,77 @@ def glass_registry_generation() -> int:
     return _GLASS_GENERATION
 
 
+#: The material tables a run can mutate (callers register glasses at run
+#: time).  ONE list, read by both consumers of "the materials in force":
+#: the multi-chain worker hand-off (``carrier._multi_capture_worker_state``)
+#: and the numerics fingerprint / cache key (``_fingerprint``).
+MATERIAL_TABLE_NAMES = ('GLASS_REGISTRY', 'SELLMEIER_COEFFICIENTS',
+                        'POLYNOMIAL_COEFFICIENTS', 'GLASS_VALIDITY')
+
+
+def material_tables() -> dict:
+    """Shallow copies of the run-mutable material tables, plus the
+    user-fixed indices.
+
+    ``{'GLASS_REGISTRY': {...}, 'SELLMEIER_COEFFICIENTS': {...},
+    'POLYNOMIAL_COEFFICIENTS': {...}, 'GLASS_VALIDITY': {...},
+    'FIXED_INDEX': {name: n}}``.  ``FIXED_INDEX`` holds the value of every
+    ``register_fixed_glass`` / user-fixed name: for those names
+    ``_glass_cache`` is the authoritative store (``GLASS_REGISTRY`` carries
+    only a sentinel), so a table copy without it could not tell n = 1.50 from
+    n = 1.52."""
+    out = {}
+    mod = globals()
+    for name in MATERIAL_TABLE_NAMES:
+        tab = mod.get(name)
+        if isinstance(tab, dict):
+            out[name] = dict(tab)
+    fixed = {}
+    with _GLASS_CACHE_LOCK:
+        for name, entry in list(_glass_cache.items()):
+            if GLASS_REGISTRY.get(name) == _USER_FIXED_SENTINEL:
+                fixed[str(name)] = getattr(entry, '_n', repr(type(entry)))
+    out['FIXED_INDEX'] = fixed
+    return out
+
+
+class _IdentifiedGlass:
+    """A callable glass that cannot carry an attribute itself, wrapped so it
+    can (see :func:`identified_glass`)."""
+    __slots__ = ('_fn', '__lumenairy_glass_identity__')
+
+    def __init__(self, fn, identity):
+        self._fn = fn
+        self.__lumenairy_glass_identity__ = identity
+
+    def __call__(self, *a, **k):
+        return self._fn(*a, **k)
+
+    def __repr__(self):
+        return f'identified_glass({self._fn!r}, identity={self.__lumenairy_glass_identity__!r})'
+
+
+def identified_glass(fn, *, name: str, version: str):
+    """Give a CALLABLE glass an identity, so a numerics cache key can tell it
+    apart from another callable.
+
+    ``GLASS_REGISTRY[g] = identified_glass(lambda wl: 1.52, name='const',
+    version='n1.52')``.  A callable is otherwise recorded by its qualified
+    name only, so two different callables built by the same factory (n =
+    1.50 and n = 1.52) would share a key; ``lumenairy.numerics_cache_key()``
+    therefore REFUSES an anonymous callable glass, and a record says which
+    callable glasses were anonymous (refactor 1c, review F5).  ``name`` and
+    ``version`` enter the key: change ``version`` whenever the callable's
+    numbers change.  Returns ``fn`` itself (with the identity attached) or,
+    for a callable that cannot carry an attribute, a thin wrapper."""
+    identity = (str(name), str(version))
+    try:
+        fn.__lumenairy_glass_identity__ = identity
+        return fn
+    except (AttributeError, TypeError):
+        return _IdentifiedGlass(fn, identity)
+
+
 def _invalidate_glass_name(glass_name):
     """Drop every cached resolution for ``glass_name``: the
     ``_glass_cache`` object (stale ``_FixedIndex`` or a
@@ -1751,6 +1913,10 @@ def get_glass_index(glass_name: str, wavelength: float) -> float:
     >>> GLASS_REGISTRY['CONSTANT_1p5'] = lambda wl: 1.5
     >>> get_glass_index('CONSTANT_1p5', 1.31e-6)
     1.5
+
+    A run that a numerics cache key covers (the staged pipeline) needs the
+    callable to carry an identity -- ``identified_glass(lambda wl: 1.5,
+    name='const', version='1.5')`` -- or the key refuses it.
     """
     if glass_name.lower() == 'air':
         # n = 1.0 is the shipped model for air, but the short-circuit must

@@ -57,7 +57,7 @@
 >    (`h_l(kr₂)/h_l(kr₁)`), **not** `exp(ikz√(1-s²))`. M1's exactness therefore
 >    rests entirely on the sphere↔plane-wave projection, which is a
 >    stationary-phase/Debye step. Its error is governed by the **Fresnel number
->    N = w²/(λ|R|), O(1/N)** — *not* O(1/kR). On 121's worst gap 1/N = 2.5e-3
+>    N = w²/(λ|R|), O(1/N)** — *not* O(1/kR). On willow's worst gap 1/N = 2.5e-3
 >    vs 1/(kR) = 8.5e-6, ~300× larger. Critically **N = NA·(w/λ) shrinks for
 >    small intermediate beams**, so M1 may be *worse* than Sziklas-Siegman in
 >    precisely the short-conjugate/fast-intermediate regime §7.1(b) names as its
@@ -107,7 +107,7 @@ the carrier chain, and because its validation is **single-design**.
 
 Companion to `APPROXIMATION_AUDIT_TRACED_2026_07_30.md` (which priced the
 approximation), `AUDIT_TRACED_PRODUCTION_READINESS_2026_07_24.md`, and
-`ROADMAP_DESIGN121_FULL_CONFIGURATION_2026_07_27.md`.
+`ROADMAP_DESIGN_WILLOW_FULL_CONFIGURATION_2026_07_27.md`.
 
 ---
 
@@ -134,7 +134,7 @@ Two distinct approximations are stacked here, and they are usually conflated:
 |---|---|---|
 | A | the **kernel** is Fresnel, not `exp(ikz sqrt(1-(lambda f)^2))` | MEASURED NULL — see §3 |
 | B | the **frame** (Sziklas-Siegman scaling) is derived from the PARAXIAL WAVE EQUATION | **structural, unpriced in general** |
-| C | the anisotropic tilt stretch `z(1-M^2)/N^3` is **unimplemented** (transport uses `z`) | priced on 121 only |
+| C | the anisotropic tilt stretch `z(1-M^2)/N^3` is **unimplemented** (transport uses `z`) | priced on willow only |
 
 **The important point: fixing A does not fix B.** Substituting the exact
 kernel gives an exact propagator riding an approximate frame. Any spec that
@@ -152,7 +152,7 @@ hand-off.
 
 ## 3. Why "just use the exact kernel" is not the answer
 
-Already measured (`approx_leg_budget_121.py`, S2): substituting
+Already measured (`approx_leg_budget_willow.py`, S2): substituting
 `exp(ikz sqrt(1-(lambda f)^2))` for the Fresnel kernel on the same reduced leg
 gives **relL2 3.56e-07 end to end, +0.0000 EE3 points**, and the closed-form
 dropped term is **9.4e-07 waves rms** at the worst coarse leg (5.8e-05 summed
@@ -172,20 +172,20 @@ it does not.
 
 ## 4. The generality problem (the reason this spec exists)
 
-Every number in §3 is design 121, one wavelength, six coarse legs. The chain's
+Every number in §3 is design willow, one wavelength, six coarse legs. The chain's
 validation base is narrow in ways that matter here:
 
 * **Single design, single wavelength.** The C10 residual-eikonal degree and the
   C9 taper removal are both recorded as measured on ONE design at ONE
   wavelength, with no second design run. The gap budget inherits that.
-* **121's coarse legs are benign.** Mid-chain the carrier is near-collimated
+* **willow's coarse legs are benign.** Mid-chain the carrier is near-collimated
   (`R ~ 7e5 mm`), so the envelope's own angular content on those legs is tiny.
   A relay with SHORT conjugates, a fast intermediate image, or a large
   intermediate NA puts real angular content on the envelope, which is exactly
   the regime where the paraxial FRAME (B) — not the kernel (A) — degrades.
 * **The existing guard is sag-based, not frame-based.** `on_gap_paraxial`
   (niche C3, `gap_sag_tol` default 0.30 rad, gap-NA 0.60) trips on the DROPPED
-  QUARTIC. Design 121 is silent on every shipping leg with 4.08x margin. But
+  QUARTIC. Design willow is silent on every shipping leg with 4.08x margin. But
   the quartic is the *hand-off* term, and under `'sphere'` it cancels — so the
   guard is watching the axis that C9 already fixed, not the Sziklas-Siegman
   frame error. **A design can be well inside `gap_sag_tol` and still have a
@@ -194,9 +194,9 @@ validation base is narrow in ways that matter here:
   guard**" and "an exact sphere-referenced gap transport is the principled
   generalisation and is not implemented."
 
-**Consumer position:** the chain is currently trustworthy on 121-like designs
+**Consumer position:** the chain is currently trustworthy on willow-like designs
 (long, near-collimated intermediate legs) and *unquantified* elsewhere. That is
-a generality gap, not a correctness claim against 121.
+a generality gap, not a correctness claim against willow.
 
 ---
 
@@ -246,7 +246,7 @@ it is the fixed-grid method, not a chain transport.
 Add a diagnostic that reports, per coarse leg, the ENVELOPE's angular spread
 after carrier removal and the implied frame error. This is the missing
 observable: today nothing measures B. Ship it warn-only. *Deliverable:* the
-frame error on 121's six legs, plus at least two contrasting designs.
+frame error on willow's six legs, plus at least two contrasting designs.
 
 **Stage 1 — a frame-validity guard (`on_gap_frame`).**
 Refuse/warn when the envelope's residual angular spread exceeds the
@@ -272,13 +272,13 @@ real rather than asserted.**
 
 ---
 
-## 7. Acceptance criteria — explicitly NOT 121-only
+## 7. Acceptance criteria — explicitly NOT willow-only
 
 This is the part that must not be relaxed. The current chain's weakness is
 that its evidence base is one design; repeating that here would reproduce the
 problem this spec exists to fix.
 
-1. **>= 3 designs**, spanning: (a) 121-like long near-collimated legs;
+1. **>= 3 designs**, spanning: (a) willow-like long near-collimated legs;
    (b) a short-conjugate relay with a fast intermediate image; (c) a
    high-intermediate-NA gap. At least one must be a design where
    Sziklas-Siegman is expected to FAIL — a spec that cannot name such a design

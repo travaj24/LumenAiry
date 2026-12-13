@@ -164,7 +164,7 @@ def test_the_doubled_dtype_code_is_gone_from_the_source():
 # caller in ``apply_real_lens_traced``, so the field it returns stayed
 # reachable to the end of the CHAIN: MEASURED alive at the element's return,
 # at the fine leg's return and at chain end, on the ray_density + remap +
-# lattice route design 121 ships.  4.295 GB at n_fine = 16384.
+# lattice route design willow ships.  4.295 GB at n_fine = 16384.
 
 
 def _singlet_prescription():
@@ -381,7 +381,7 @@ def test_the_chirp_store_tests_size_before_it_copies():
 
 
 def test_the_paraxial_leg_is_not_charged_the_exact_legs_floor():
-    """``_FINE_GRID_BASE_BYTES``'s own note says it is a design-121-CLASS
+    """``_FINE_GRID_BASE_BYTES``'s own note says it is a design-willow-CLASS
     EXACT-leg figure.  Charging it to a worker that builds no fine grid took a
     16 GB-free box from 21 approved workers to ONE, against a MEASURED
     0.44-1.17 GB paraxial worker."""
@@ -565,7 +565,7 @@ def test_both_sibling_caches_carry_the_libraries_own_cap_values():
 # SIBLING SWEEP -- harness scripts (VERIFY sec 5, class A).
 # ===========================================================================
 def test_capstone_stage_b_is_import_safe_and_blanket_free():
-    """``capstone_stageB.py`` runs ``focus_scan_121.py`` under
+    """``capstone_stageB.py`` runs ``focus_scan_willow.py`` under
     ``run_name='__main__'``, i.e. it BECOMES the runner's ``__main__``, and
     that runner asks for ``n_workers=8``.  Unguarded,
     ``_script_has_main_guard`` inspected THIS file, found no guard and forced
@@ -577,7 +577,7 @@ def test_capstone_stage_b_is_import_safe_and_blanket_free():
     from lumenairy.elements._lens_traced import _script_has_main_guard
     here = os.path.abspath(os.path.join(
         os.path.dirname(__file__), '..', '..', 'validation',
-        'repro_traced_carrier_121'))
+        'repro_traced_carrier_willow'))
     path = os.path.join(here, 'capstone_stageB.py')
     if not os.path.exists(path):        # pragma: no cover - trimmed checkout
         pytest.skip('validation/ is not present in this checkout')

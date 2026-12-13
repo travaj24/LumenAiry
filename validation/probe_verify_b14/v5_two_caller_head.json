@@ -1,10 +1,10 @@
 {
- "lumenairy_file": "C:\\Users\\Tesla\\AppData\\Local\\Temp\\claude\\C--Users-Tesla\\372a2d1f-acbe-4b57-a148-eeae3fe1d729\\scratchpad\\vb14\\tree_e61c6467\\lumenairy\\__init__.py",
+ "lumenairy_file": "<home>\\AppData\\Local\\Temp\\claude\\C--Users-<user>\\372a2d1f-acbe-4b57-a148-eeae3fe1d729\\scratchpad\\vb14\\tree_e61c6467\\lumenairy\\__init__.py",
  "version": "5.47.0",
  "python": "3.14.6",
  "numpy": "2.4.4",
- "probe_file": "C:\\tmp\\lum_vreds\\validation\\probe_verify_b14\\probe_v5_two_caller.py",
- "package_root": "C:\\Users\\Tesla\\AppData\\Local\\Temp\\claude\\C--Users-Tesla\\372a2d1f-acbe-4b57-a148-eeae3fe1d729\\scratchpad\\vb14\\tree_e61c6467\\lumenairy",
+ "probe_file": "<scratch>\\lum_vreds\\validation\\probe_verify_b14\\probe_v5_two_caller.py",
+ "package_root": "<home>\\AppData\\Local\\Temp\\claude\\C--Users-<user>\\372a2d1f-acbe-4b57-a148-eeae3fe1d729\\scratchpad\\vb14\\tree_e61c6467\\lumenairy",
  "cases": {
   "carrier.tilt_inert_direct_entry": {
    "arms": {

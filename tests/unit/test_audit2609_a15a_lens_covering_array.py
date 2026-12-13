@@ -138,8 +138,15 @@ def traced_base_kwargs(dx: float, prescription: dict) -> dict:
     # samples across the aperture and the undersample guard REFUSES the call
     # (correctly -- measured message quoted in the WP-A15a report).  1 gives
     # ~53, comfortably over the guard's threshold of 32.
+    # ``on_input_sampling='ignore'`` (refactor 1b): the diverging 120 mm sphere
+    # is ALIASED on this 112.5 um grid -- it is sampled only out to r = 0.34 mm,
+    # its phase advances ~17 rad per pixel at the amplitude's 1/e radius, and
+    # 50 % of its power reads at advances >= 0.5 pi rad/px (the guard's
+    # reading).  This array tests that every factor combination runs, stays
+    # finite and loses no energy, not the physics of that input, so the
+    # refusal is stated off here rather than the pinned fixture changed.
     return dict(prescription=prescription, wavelength=WAVELENGTH, dx=dx,
-                ray_subsample=1)
+                ray_subsample=1, on_input_sampling='ignore')
 
 
 # ---------------------------------------------------------------------------

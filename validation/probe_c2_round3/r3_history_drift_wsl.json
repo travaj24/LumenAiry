@@ -567,7 +567,7 @@
       ]
     }
   },
-  "lumenairy_file": "/mnt/c/tmp/lum_c2c/lumenairy/__init__.py",
+  "lumenairy_file": "<scratch>/lum_c2c/lumenairy/__init__.py",
   "max_final_bundle_drift": 2.220446049250313e-16,
   "n_combinations": 90,
   "n_exceeding_2n_eps": 0,

@@ -25,7 +25,7 @@ import numpy as np
 
 import lumenairy
 
-assert lumenairy.__file__.replace("\\", "/").startswith("C:/tmp/lum_mag"), \
+assert lumenairy.__file__.replace("\\", "/").startswith("<scratch>/lum_mag"), \
     lumenairy.__file__
 
 sys.path.insert(0, "validation/probe_pmm2d_staggered_magnetic")

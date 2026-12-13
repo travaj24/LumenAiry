@@ -356,7 +356,7 @@ def test_the_hit_point_fixed_point_and_the_crossing_normal_are_both_load_bearing
 
     Sampling the facet at the vertex plane, or taking its normal at the pixel
     instead of at the crossing, each costs orders of magnitude.  Measured
-    2026-08-16 on design 121 group 5 at a 3 mm pupil (bundle arm, waves rms):
+    2026-08-16 on design willow group 5 at a 3 mm pupil (bundle arm, waves rms):
     hit-at-vertex 1.14e-01, linear fixed point only 5.67e-04, normal at the
     pixel 1.66e-04, and the shipped pair 2.56e-08.  Here the same statement is
     made locally against the sphere oracle, as an ORDERING with a 10x margin."""

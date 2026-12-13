@@ -1,7 +1,7 @@
 # BUILD -- R1, the angle-aware momentum kick, and the traced wiring
 
 **2026-08-12.  Branch `feat/screen-r1-wiring`, cut from `fix/verify-arch`
-@ `0f46efb`, worked in `C:/tmp/lum_r1`.  No commit, no push, no `gh`, no
+@ `0f46efb`, worked in `<scratch>/lum_r1`.  No commit, no push, no `gh`, no
 `CHANGELOG`, no `xfail`, no `skip`.**
 
 Two sequenced items on the analytic-lens path:
@@ -9,7 +9,7 @@ Two sequenced items on the analytic-lens path:
 * **ITEM 1 (R1)** -- close the defect
   `BUILD_SCREEN_OBLIQUITY_2026_08_11` S5 named and left standing: the screen's
   momentum kick `-(n2-n1) grad sag` is ANGLE-BLIND, worth 0.090692 waves rms on
-  design 121 group 5 against a tangent-facet arm's 0.000372.
+  design willow group 5 against a tangent-facet arm's 0.000372.
 * **ITEM 2 (wiring)** -- `VERIFY_ARCHITECTURE` F5/P2-9: ZERO `apply_real_lens`
   calls forwarded `carrier=`, so the whole angular correction was inert for
   every shipped consumer.
@@ -18,7 +18,7 @@ Two sequenced items on the analytic-lens path:
 
 ## 0. VERDICT
 
-> **BOTH SHIPPED.  R1 TAKES DESIGN 121 GROUP 5 FROM 0.090692 TO 0.012398 WAVES
+> **BOTH SHIPPED.  R1 TAKES DESIGN WILLOW GROUP 5 FROM 0.090692 TO 0.012398 WAVES
 > RMS (7.3x, 20.8x AGAINST THE BLIND SCREEN), AND THE CORRECTION IS NOW
 > REACHABLE FROM THE DELEGATE BRANCH, THE SYSTEM CHAIN AND THE JONES WRAPPER.**
 >
@@ -41,7 +41,7 @@ Two sequenced items on the analytic-lens path:
 >
 > **3. THE FIX IS ONE MORE SCREEN TERM, `-U . grad E`, WITH NO FITTED
 > CONSTANT.**  `U` is the carrier-induced drift, accumulated on the grid beside
-> the existing `p0`.  On design 121's own fixture, in the proto's own idiom
+> the existing `p0`.  On design willow's own fixture, in the proto's own idiom
 > (the arm that produced the 0.090692):
 >
 > ```
@@ -91,7 +91,7 @@ Two sequenced items on the analytic-lens path:
 > (0.1065 vs a raw 0.0619) and is REFUSED, byte-identically to the carrier-free
 > answer, with the refusal named in the warning.
 >
-> **8. THE DESIGN-121 BANNER CANNOT HAVE MOVED, AND THAT IS MEASURED.**  The
+> **8. THE DESIGN-WILLOW BANNER CANNOT HAVE MOVED, AND THAT IS MEASURED.**  The
 > traced call the acceptance chain makes is **byte-identical** to the branch
 > base on groups 2 and 5 (sha256 of the complex exit field).
 
@@ -136,7 +136,7 @@ To first order in the per-surface screen perturbation that is
 an **OPD channel** (`dLam`, the screen's value errors along the ray) plus a
 **DEFLECTION channel** (`p . dx`, the landing error the kick errors cause).
 Both are measurable independently by building a ray arm that takes its OPD
-from one model and its kick from another.  Design 121 group 5, 3 mm pupil,
+from one model and its kick from another.  Design willow group 5, 3 mm pupil,
 54.87 mrad, `validation/.../screen_obliquity_derive.py`-class arms:
 
 | arm (OPD / kick) | exit-plane angular error |
@@ -233,12 +233,12 @@ and tilt removed.  Reproduce with
 ```
 python screen_obliquity_derive.py plate    # the plate zero, WITH R1 on
 python screen_obliquity_derive.py sphere   # single facets: R1 is exactly zero
-python screen_obliquity_derive.py d121     # all six groups, blind / eq4 / +R1
+python screen_obliquity_derive.py d_willow     # all six groups, blind / eq4 / +R1
 python screen_obliquity_derive.py ablate   # per-surface, + the tangent facet
-python screen_obliquity_derive.py guard    # the estimator on d121
+python screen_obliquity_derive.py guard    # the estimator on d_willow
 ```
 
-### 2.1 Design 121, all six post-DOE groups (waves rms)
+### 2.1 Design willow, all six post-DOE groups (waves rms)
 
 | group | prescription | tilt | pupil | SHIPPED | eq (4) | **+ R1** | gain |
 |---|---|---|---|---|---|---|---|
@@ -326,7 +326,7 @@ guard exists to say so:
 | 120 mrad | 0.399269 | 0.533027 | **0.394817** |
 
 **R1 improves on equation (4) in every row measured in this campaign except
-design 121 group 2 at the 1 mm and 2 mm pupils** (S2.1: 0.000020 -> 0.000048
+design willow group 2 at the 1 mm and 2 mm pupils** (S2.1: 0.000020 -> 0.000048
 and 0.000159 -> 0.000204 waves, i.e. 1/500 of the tolerance on both arms) --
 including, here, the rows where equation (4) is itself a regression.
 
@@ -337,7 +337,7 @@ including, here, the rows where equation (4) is itself a regression.
 `_SCREEN_OBLIQUITY_RESIDUAL_FRAC` **0.40 -> 0.10**.
 
 * The ESTIMATOR is unchanged and still scores equation (4) alone: 0.23910
-  waves on d121 g5 against the exact-ray truth 0.25848 (7.5 % low), silent on
+  waves on d_willow g5 against the exact-ray truth 0.25848 (7.5 % low), silent on
   the other five groups.  Scoring `eq (4) + R1` instead was measured and
   REJECTED: it reads 0.39530 w against a 0.25848 truth, because R1 is a second
   correction to the SAME defect and partially cancels the first, so summing
@@ -519,16 +519,16 @@ without a carrier.
 
 | item | status | evidence |
 |---|---|---|
-| carrier-free byte-null CROSS-TREE vs the branch base (`fix/verify-arch` @ `0f46efb`, worktree `C:/tmp/lum_varch`) | **HELD on 10/10 option combinations** | a conic+asphere singlet (both faces powered, both aspheric), sha256 of the complex exit field: `default`, `slant_correction`, `fresnel`, both, `sag_chunk_rows=32`, `seidel_correction`, `surface_model='displaced'`, `displaced`+`conjugate=0.5`, `sag_dtype=float32`, complex64 input -- all identical |
+| carrier-free byte-null CROSS-TREE vs the branch base (`fix/verify-arch` @ `0f46efb`, worktree `<scratch>/lum_varch`) | **HELD on 10/10 option combinations** | a conic+asphere singlet (both faces powered, both aspheric), sha256 of the complex exit field: `default`, `slant_correction`, `fresnel`, both, `sag_chunk_rows=32`, `seidel_correction`, `surface_model='displaced'`, `displaced`+`conjugate=0.5`, `sag_dtype=float32`, complex64 input -- all identical |
 | carrier-free byte-null | **HELD** | `test_carrier_free_call_is_byte_identical`; R1 is skipped structurally (`_obl_drift_live` is never set) |
 | zero-angle-carrier byte-null | **HELD** | `test_zero_angle_carrier_is_byte_identical`; `_obl_q_zero` blocks the drift, and `_screen_drift_step` returns EXACT zeros anyway (`test_r1_is_exactly_zero_where_there_is_no_drift`) |
 | plane-plate byte-null WITH a carrier | **HELD at 5 tilts to 100 mrad** | `test_plane_plate_correction_is_exactly_zero`; `test_r1_is_zero_on_a_plate_at_every_tilt` on the shipped expression |
 | the plate's analytic walk-off | **EXACT** | `test_the_drift_is_the_carriers_own_transverse_walk` pins `t q / sqrt(n^2-q^2)` to 1e-18 |
 | single-facet ladder (the 155-891x table) | **UNCHANGED, structurally** | `test_r1_does_not_move_a_single_facet_element`; `sphere` mode reprints the same 20 rows |
-| **design-121 acceptance banner** | **BYTE-IDENTICAL to the base** | sha256 of the traced exit field on groups 2 and 5, `apply_real_lens_traced` with the chain's own kwargs: `9f5614bb...` / `8067eb98...` on both trees (S0.8) |
+| **design-willow acceptance banner** | **BYTE-IDENTICAL to the base** | sha256 of the traced exit field on groups 2 and 5, `apply_real_lens_traced` with the chain's own kwargs: `9f5614bb...` / `8067eb98...` on both trees (S0.8) |
 | `test_guard_fires_on_the_steep_large_angle_case` | **MOVED, adjudicated** | oracle says 0.001381 w, 36x inside tolerance -> silence is correct; replaced by two tests, one asserting the measurement (S3) |
 | `test_guard_policies` fixture | **MOVED with it** | same reason; now on a fixture whose corrected truth is 0.395 w |
-| the guard's behaviour ON DESIGN 121 | **estimate unchanged (0.23910 w), group 5's ON-branch now SILENT** | `_screen_obl_guard.json` moves by exactly one field, `fires_on: true -> false` on g5.  Correct: the corrected residual there is 0.012398 w, 4x inside the lambda/20 tolerance.  `fires_off` still true on g5 and the other five groups are still silent on both arms |
+| the guard's behaviour ON DESIGN WILLOW | **estimate unchanged (0.23910 w), group 5's ON-branch now SILENT** | `_screen_obl_guard.json` moves by exactly one field, `fires_on: true -> false` on g5.  Correct: the corrected residual there is 0.012398 w, 4x inside the lambda/20 tolerance.  `fires_off` still true on g5 and the other five groups are still silent on both arms |
 | `E-M2` / `E-L22` delegate contracts | **PASS unchanged** | `carrier=None` in both, so the new branch is not taken; the file goes 36 -> 39 passed, all three new |
 | relaxed / retargeted assertions elsewhere | **ZERO** | -- |
 | `xfail` / `skip` added | **ZERO** | -- |
@@ -547,8 +547,8 @@ without a carrier.
 | `lumenairy/elements/polarization.py` | `JonesField.apply_real_lens` gains the three keywords |
 | `tests/unit/test_screen_obliquity.py` | R1-aware exact-ray arm; 8 R1 pins, 2 guard adjudications, 3 consumer-reachability pins (34 -> 47) |
 | `tests/unit/test_niche_audit_e_prepared_and_enums.py` | 3 wiring pins (36 -> 39) |
-| `validation/repro_traced_carrier_121/screen_obliquity_derive.py` | `coeff_error` / `carrier_drift` / `r1_opd`, an `r1=` arm through `screen_trace` / `model_error` / `angular_error`, and the R1 column in `plate` / `sphere` / `d121` / `ablate` |
-| `validation/repro_traced_carrier_121/_screen_obl_{d121,ablate,sphere,guard}.json` | results of record, regenerated, and the diffs are ADDITIVE: `_screen_obl_plate.json` is unchanged on disk; `sphere` gains only `r1_rms` (== `snell_rms` on 20/20 rows); `d121` gains only `r1_rms` / `r1_max`; `ablate` gains 8 R1 rows; `guard` moves exactly one field (`fires_on` on g5).  **ZERO pre-existing values moved in any of them**, checked by row identity rather than by position |
+| `validation/repro_traced_carrier_willow/screen_obliquity_derive.py` | `coeff_error` / `carrier_drift` / `r1_opd`, an `r1=` arm through `screen_trace` / `model_error` / `angular_error`, and the R1 column in `plate` / `sphere` / `d_willow` / `ablate` |
+| `validation/repro_traced_carrier_willow/_screen_obl_{d_willow,ablate,sphere,guard}.json` | results of record, regenerated, and the diffs are ADDITIVE: `_screen_obl_plate.json` is unchanged on disk; `sphere` gains only `r1_rms` (== `snell_rms` on 20/20 rows); `d_willow` gains only `r1_rms` / `r1_max`; `ablate` gains 8 R1 rows; `guard` moves exactly one field (`fires_on` on g5).  **ZERO pre-existing values moved in any of them**, checked by row identity rather than by position |
 | `docs/audits/BUILD_R1_WIRING_2026_08_12.md` | this note |
 
 ---
@@ -581,7 +581,7 @@ without a carrier.
 
 ```
 Windows 11 Pro 10.0.26200        AMD Ryzen 9 5950X, 24 logical CPUs
-python 3.14.6   numpy 2.4.4      lumenairy 5.34.0 (worktree C:/tmp/lum_r1,
+python 3.14.6   numpy 2.4.4      lumenairy 5.34.0 (worktree <scratch>/lum_r1,
                                  branch feat/screen-r1-wiring off
                                  fix/verify-arch 0f46efb)
 WSL / OpenBLAS proxy             ~/lumvenv, numpy 2.4.6, BLAS pinned to 1 thread
@@ -603,10 +603,10 @@ WSL / OpenBLAS proxy             ~/lumvenv, numpy 2.4.6, BLAS pinned to 1 thread
 Reproducing the study:
 
 ```
-cd validation/repro_traced_carrier_121
+cd validation/repro_traced_carrier_willow
 python screen_obliquity_derive.py plate    # the plate zero, unchanged by R1
 python screen_obliquity_derive.py sphere   # single facets, unchanged by R1
-python screen_obliquity_derive.py d121     # S2.1, blind / eq (4) / +R1
+python screen_obliquity_derive.py d_willow     # S2.1, blind / eq (4) / +R1
 python screen_obliquity_derive.py ablate   # S2.3, per-surface + tangent facet
-python screen_obliquity_derive.py guard    # S3, the estimator on d121
+python screen_obliquity_derive.py guard    # S3, the estimator on d_willow
 ```

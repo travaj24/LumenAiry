@@ -1,9 +1,9 @@
 #!/bin/bash
 # The four commits of Wave 5 item D, explicit-path `git add` only.
-# Run from /c/tmp/lum_reds.  Each commit is checked for a non-empty staged set
+# Run from <scratch>/lum_reds.  Each commit is checked for a non-empty staged set
 # before it is made; `.test_durations` is json-validated before it is staged.
 set -e
-cd /c/tmp/lum_reds
+cd <scratch>/lum_reds
 
 CO="Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>"
 

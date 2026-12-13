@@ -3,7 +3,7 @@
  "analytic_worst_ulp_le_0p95": 3.8594764134048107,
  "build": {
   "lumenairy": "5.48.1",
-  "lumenairy_file": "C:\\tmp/lum_vc2\\lumenairy\\__init__.py",
+  "lumenairy_file": "<scratch>/lum_vc2\\lumenairy\\__init__.py",
   "numpy": "2.4.4",
   "python": "3.14.6"
  },

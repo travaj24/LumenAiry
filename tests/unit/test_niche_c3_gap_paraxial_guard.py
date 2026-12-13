@@ -1,11 +1,11 @@
 """The high-NA-gap guard -- niche C3 (roadmap
-ROADMAP_DESIGN121_FULL_CONFIGURATION_2026_07_27 P7).
+ROADMAP_DESIGN_WILLOW_FULL_CONFIGURATION_2026_07_27 P7).
 
 WHAT P7 ASKED FOR.  "Inter-group transport is still paraxial
 (Sziklas-Siegman) ... there is no high-NA-gap guard, so the next design finds
 the edge the hard way", with the QUARTIC SAG PHASE
 ``phi_sag = k w^4/(8|R|^3)`` proposed as the metric (~7 rad entering design
-121's final gap).
+willow's final gap).
 
 WHAT THE CALIBRATION FOUND, and why this module pins what it pins.  Scoring
 the shipped :func:`propagate_carrier_referenced` against an INDEPENDENT
@@ -42,12 +42,12 @@ fail-before for that choice: at fixed NA the measured disagreement FALLS as
 safe configurations and stay silent on the risky ones -- strictly worse than
 no guard, which is the failure mode this whole module exists to avoid.
 
-THE 121 MARGIN is pinned leg by leg from the design's own paraxial q-trace
-(``test_the_shipped_121_leg_table_stays_silent``): on the shipping defaults
+THE willow MARGIN is pinned leg by leg from the design's own paraxial q-trace
+(``test_the_shipped_willow_leg_table_stays_silent``): on the shipping defaults
 the worst leg sits 4.1x below the gap-NA trip and the dropped-quartic trip
 does not apply at all.  Under the LEGACY ``'parabola'`` the guard DOES fire on
 two of its legs -- correctly: the library's own audit measured that legacy
-triple costing design 121 best-focus EE6 79.7 % against 99.3 %.
+triple costing design willow best-focus EE6 79.7 % against 99.3 %.
 
 Everything here is SELF-CONTAINED: synthetic N-BK7 singlets built inline, no
 prescription asset, no ``.zmx``, and the exact oracle is ~15 lines of plain
@@ -186,9 +186,9 @@ def _fire(w, R, z, *, action='warn', tol=_GAP_SAG_TOL_DEFAULT, sphere=True,
                    if issubclass(r.category, RuntimeWarning)]
 
 
-# design 121's own legs, from the paraxial q-trace off the real prescription:
+# design willow's own legs, from the paraxial q-trace off the real prescription:
 # (name, w entering the leg, R entering the leg, leg length), all metres.
-_D121_LEGS = (
+_D_WILLOW_LEGS = (
     ('source -> S3-S4', 0.2085e-3, 2.0007e-3, 45.906284e-3),
     ('S3-S4 -> S5-S7', 5.6256e-3, 143.3724e-3, 10.0e-3),
     ('S18-S20 -> S21-S22', 5.9805e-3, -263.1942e-3, 32.47866e-3),
@@ -283,13 +283,13 @@ def test_phi_sag_alone_does_not_predict_the_cost():
 
 
 # ===========================================================================
-# design 121 -- nothing accepted becomes refused
+# design willow -- nothing accepted becomes refused
 # ===========================================================================
-def test_the_shipped_121_leg_table_stays_silent():
-    """Every leg of design 121, on the SHIPPING defaults, with margin."""
+def test_the_shipped_willow_leg_table_stays_silent():
+    """Every leg of design willow, on the SHIPPING defaults, with margin."""
     worst_na = 0.0
     worst_phi = 0.0
-    for name, w, R, z in _D121_LEGS:
+    for name, w, R, z in _D_WILLOW_LEGS:
         st, msgs = _fire(w, R, z, where=name)
         assert msgs == [], (name, msgs)
         worst_na = max(worst_na, st['gap_na'])
@@ -305,7 +305,7 @@ def test_the_shipped_121_leg_table_stays_silent():
 def test_the_p7_seven_radian_leg_is_the_final_gap():
     """Pin P7's own number to the leg it came from, so the record and the
     guard cannot drift apart."""
-    _n, w, R, z = _D121_LEGS[-1]
+    _n, w, R, z = _D_WILLOW_LEGS[-1]
     st, msgs = _fire(w, R, z)
     assert st['gap_phi_sag_in'] == pytest.approx(6.882, rel=2e-3)
     assert st['gap_phi_sag_out'] == pytest.approx(5.947, rel=2e-3)
@@ -313,12 +313,12 @@ def test_the_p7_seven_radian_leg_is_the_final_gap():
     assert msgs == []
 
 
-def test_the_legacy_parabola_convention_does_fire_on_121():
-    """Not a regression: the legacy triple really does cost design 121
+def test_the_legacy_parabola_convention_does_fire_on_willow():
+    """Not a regression: the legacy triple really does cost design willow
     best-focus EE6 79.7 % against the shipping 99.3 %, and two of its legs
     carry more dropped quartic than the whole tolerance."""
     fired = []
-    for name, w, R, z in _D121_LEGS:
+    for name, w, R, z in _D_WILLOW_LEGS:
         _st, msgs = _fire(w, R, z, sphere=False, where=name)
         if msgs:
             fired.append((name, msgs[0]))
@@ -365,7 +365,7 @@ def test_a_genuinely_high_na_gap_fires_even_on_the_shipping_default():
     assert 'gap NA 0.7500' in msgs[0]
     assert f'above the calibrated envelope {_GAP_NA_TOL}' in msgs[0]
     assert 'phi_sag = k w^4/(8|R|^3) runs' in msgs[0]
-    assert 'Design 121' in msgs[0]
+    assert 'Design willow' in msgs[0]
 
 
 def test_the_message_names_the_geometry_and_the_remedies():
@@ -538,7 +538,22 @@ def test_byte_identity_against_the_pre_guard_code_path(_field, monkeypatch):
                         lambda *a, **k: {})
     other, msgs = _chain(_field)
     assert _gap_msgs(msgs) == []
-    assert not any(k.startswith('gap_') for s in other.stages for k in s)
+    # s1-gap-guard: the per-leg gap record (real code, not neutralised) adds
+    # EXACTLY these stage keys on every gap leg; anything else 'gap_*' would
+    # be the paraxial guard's and must be gone.  An added key fails here.
+    record_keys = {'gap_z', 'gap_dx', 'gap_q_eff', 'gap_n_walk'}
+    gap_keys = {k for s in other.stages for k in s if k.startswith('gap_')}
+    assert gap_keys == record_keys, sorted(gap_keys ^ record_keys)
+    base_keys = {k for s in base.stages for k in s}
+    other_keys = {k for s in other.stages for k in s}
+    assert record_keys <= base_keys, sorted(record_keys - base_keys)
+    assert not (other_keys - base_keys), sorted(other_keys - base_keys)
+    for sb, so in zip(base.stages, other.stages):
+        if 'gap_z' in so:
+            # the leg geometry the record carries does not depend on the guard
+            assert so['gap_z'] == sb['gap_z']
+            assert so['gap_dx'] == sb['gap_dx']
+            assert so['gap_n_walk'] == sb['gap_n_walk']
     assert np.array_equal(np.asarray(base.field), np.asarray(other.field))
     assert base.dx == other.dx and base.R == other.R
 

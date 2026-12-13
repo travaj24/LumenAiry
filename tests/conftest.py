@@ -16,11 +16,77 @@ Design goals
 from __future__ import annotations
 
 import contextlib
+import importlib.util as _importlib_util
+import os as _os
 
-import numpy as np
-import pytest
+# ---------------------------------------------------------------------------
+# NUMBA COMPILE CACHE -- machine-local, set BEFORE anything imports numba
+# ---------------------------------------------------------------------------
+# numba's default puts the compiled kernels (.nbi / .nbc) in the source tree's
+# __pycache__, which a synced tree shares between machines with different
+# CPUs; loading the other machine's kernels killed test children with an
+# illegal instruction (exit 132).  ``lumenairy/_numba_cache.py`` explains.
+# The default here is the one ``import lumenairy`` applies, keyed by THIS
+# tree's package path (two worktrees never share), set before the imports
+# below so this process and every child it spawns (children inherit the
+# environment) use it.  A caller's NUMBA_CACHE_DIR is never overridden, and
+# LUMENAIRY_NUMBA_CACHE=package keeps numba's default.  The module is loaded
+# by path: importing it as ``lumenairy._numba_cache`` would import the
+# package first.
 
-import lumenairy as la
+
+def _configure_numba_cache():
+    tree = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+    pkg = _os.path.join(tree, 'lumenairy')
+    spec = _importlib_util.spec_from_file_location(
+        '_lumenairy_numba_cache_for_conftest',
+        _os.path.join(pkg, '_numba_cache.py'))
+    mod = _importlib_util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    d, source = mod.configure(_os.environ, package_dir=pkg)
+    return d, source, mod.cache_state()['reason']
+
+
+_NUMBA_CACHE_RESOLVED = _configure_numba_cache()
+
+import numpy as np  # noqa: E402 -- after the numba cache default, on purpose
+import pytest  # noqa: E402
+
+import lumenairy as la  # noqa: E402
+
+# ---------------------------------------------------------------------------
+# FOREIGN-LIBRARY GUARD -- no other lumenairy may be reachable by a child
+# ---------------------------------------------------------------------------
+# Two modules once put another checkout's design runner on sys.path, and that
+# runner put its own library root in front.  This process kept the tree's
+# lumenairy (already imported), but every spawn child started afterwards
+# inherited the path and imported the OTHER library: a pool worker failed on a
+# name the other library lacks, or hung.  The guard (tests/support/
+# syspath_guard.py, which documents it) FAILS the module that leaves a foreign
+# lumenairy reachable, records any child started while one is, fails the TEST
+# in which this process's own lumenairy (package or a sub-module) leaves the
+# tree, and at session end has one spawned child report the lumenairy it
+# imported.  It lives HERE,
+# not in tests/unit/conftest.py, because this conftest is imported before any
+# test module of any directory under tests/, so the collection-time check sees
+# every module's import, and the guard covers tests/integration as well.
+from tests.support.syspath_guard import (  # noqa: E402,F401 -- registered by name
+    _module_foreign_library_guard, _session_foreign_library_guard,
+    install as _install_foreign_library_guard, pytest_collectreport,
+    pytest_runtest_teardown, pytest_sessionfinish, pytest_terminal_summary,
+    pytest_testnodedown, report_header_lines as _foreign_library_header)
+
+_install_foreign_library_guard()
+
+
+def pytest_report_header(config):
+    """Header lines: where numba's compile cache points, and why; which
+    lumenairy this process imported and the tree under test."""
+    d, source, reason = _NUMBA_CACHE_RESOLVED
+    shown = d or ('no on-disk cache for lumenairy kernels' if source == 'disabled'
+                  else 'numba default (__pycache__ beside each source)')
+    return ([f'numba cache: {shown} [{source}]' + (f' -- {reason}' if reason else '')]
+            + _foreign_library_header())
 
 # ---------------------------------------------------------------------------
 # BLAS THREADING -- read this before "fixing" the per-file guards

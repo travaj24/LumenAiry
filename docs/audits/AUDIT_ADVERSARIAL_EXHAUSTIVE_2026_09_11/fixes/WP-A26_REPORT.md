@@ -244,7 +244,7 @@ against 2.8x and 1.9x at 14.  The cost is 1.56x of the order-10 wall clock on th
 
 ## 4. What the raise does NOT touch, measured
 
-**Conditioning.**  D7's own note records that on design 121's last group "order 14 starts to LOSE
+**Conditioning.**  D7's own note records that on design willow's last group "order 14 starts to LOSE
 to conditioning (the normal-equations Gram matrix runs 1.0e10 -> 1.9e13 across the sweep)".  That
 table predates niche C13's `LSTSQ_CONDITIONING_STEPDOWN` (2026-08-03, shipped `True`).  Re-measured
 here with the census the C13 tests use -- Gram rcond and `||b - Ax||` against an independent QR
@@ -260,8 +260,8 @@ solve of the same system:
 Identical at every order, on both fixtures -- and identical again with the step-down forced OFF
 (2.114055 at every order on the Fermat singlet, 1.012192 on the ghost).  The worst solve of the
 call is the inverse-characteristic model's own total-degree-14 exit fit (120 columns), not the
-decentred forward fit, so the extra terms cost the solve nothing here.  Design 121's own fixture is
-local-only (`validation/repro_traced_carrier_121/decentred_fit_defect.py` needs the .zmx and the
+decentred forward fit, so the extra terms cost the solve nothing here.  Design willow's own fixture is
+local-only (`validation/repro_traced_carrier_willow/decentred_fit_defect.py` needs the .zmx and the
 design-study runner) and is NOT re-measured; that is stated in the constant's note.
 
 **The concentric path.**  Byte-identical: `apply_real_lens_traced(..., beam_centre=(0, 0))` and the
@@ -318,9 +318,9 @@ green.
 
 That file's OPEN ITEM 1 at `:424` -- "the `_DECENTRED_FIT_POLY_ORDER` order-10 anomaly ... orders 6,
 8 and 12 all close the `(-1,0)` chain residual and the shipped 10 does not" -- is an independent
-measurement, taken before this work package, saying 10 was an unlucky value on design 121's chain;
+measurement, taken before this work package, saying 10 was an unlucky value on design willow's chain;
 it points the same way as the ladder in section 3.4 and it is NOT closed by anything measured here,
-because design 121's fixture is local-only.  The orchestrator's `_traced_flags.py:194-197` note now
+because design willow's fixture is local-only.  The orchestrator's `_traced_flags.py:194-197` note now
 says exactly that: order 10 does not close the chain, and the shipped 16 is not yet measured on it.
 
 ### 5.2 `tests/unit/test_niche_c11_decentred_fit_arbiter.py:314-318`  *(TAKEN)*
@@ -392,7 +392,7 @@ place.
 
 ### 5.5 Two local-only repro scripts state the old value in prose
 
-`validation/repro_traced_carrier_121/imap_cost_121.py:265` and `imap_probe_121.py:459` say
+`validation/repro_traced_carrier_willow/imap_cost_willow.py:265` and `imap_probe_willow.py:459` say
 "`_DECENTRED_FIT_POLY_ORDER` ... to 10".  Cosmetic; both scripts read the live constant.
 
 ---
@@ -467,7 +467,7 @@ A regime-independent restriction would normalise on the fit's own residuals rath
 counts -- one extra scalar per fit, computed from a first pass, radially uniform so the fold cure is
 untouched, and a no-op wherever the skirt residual already matches the disc's (which is D1's own
 calibration fixture, so the shipped behaviour there would not move).  It is a design change with
-its own calibration surface across `c11` / `c12` / `c13` / `d1` / `d5` and design 121, and it is not
+its own calibration surface across `c11` / `c12` / `c13` / `d1` / `d5` and design willow, and it is not
 a regression fix; recorded here rather than attempted.
 
 **A26-7 -- the launch lattice is a SQUARE inside a DISC-shaped domain.**  `bound` and

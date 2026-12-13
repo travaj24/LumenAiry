@@ -15,14 +15,14 @@ verification's fixtures rather than against a re-derivation.
 ## Run
 
 ```
-cd /c/tmp/lum_lensfix
-PYTHONPATH=/c/tmp/lum_lensfix OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+cd <scratch>/lum_lensfix
+PYTHONPATH=<scratch>/lum_lensfix OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
   MKL_NUM_THREADS=1 python validation/probe_fix_lens_5440/<script>.py \
   validation/probe_fix_lens_5440/results/<out>.json
 
 # second build
-wsl.exe -e bash -lc "cd /mnt/c/tmp/lum_lensfix && OMP_NUM_THREADS=1 \
-  OPENBLAS_NUM_THREADS=1 PYTHONPATH=/mnt/c/tmp/lum_lensfix \
+wsl.exe -e bash -lc "cd <scratch>/lum_lensfix && OMP_NUM_THREADS=1 \
+  OPENBLAS_NUM_THREADS=1 PYTHONPATH=<scratch>/lum_lensfix \
   ~/lumvenv/bin/python validation/probe_fix_lens_5440/<script>.py <out>.json"
 ```
 

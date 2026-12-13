@@ -6,7 +6,7 @@
  "exceptions": {},
  "final_inflight": 0,
  "hung_threads": [],
- "lumenairy": "/mnt/c/tmp/lum_vpool/lumenairy/__init__.py",
+ "lumenairy": "<scratch>/lum_vpool/lumenairy/__init__.py",
  "pool_workers": 8,
  "python": "3.12.3",
  "scenario": "twothread",

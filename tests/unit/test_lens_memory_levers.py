@@ -3,8 +3,8 @@ carrier seed, and the streamed ASM transfer function.
 
 WHY THERE ARE THREE OF THEM, AND WHY THE MIDDLE ONE IS THE ONE THAT PAYS.
 
-``PROBE_D121_ANALYTIC_32K_FOOTPRINT_2026_08_17`` measured 11.23 float64 grids
-of residual footprint on a design-121 group under ``surface_model=
+``PROBE_D_WILLOW_ANALYTIC_32K_FOOTPRINT_2026_08_17`` measured 11.23 float64 grids
+of residual footprint on a design-willow group under ``surface_model=
 'tangent_facet'`` + ``carrier='auto'`` and attributed it to "the persistent
 momentum accumulator, the sag gradients feeding it, and the ASM work arrays".
 Re-measured with a time-resolved sampler rather than a warmed peak, the peak of
@@ -71,7 +71,7 @@ def _biconvex(R=12.6e-3, glass='N-SSK2'):
 
 def _triplet():
     """Three refracting surfaces of two glasses -- the shape of the
-    design-121 groups the probe measured, where the accumulator survives two
+    design-willow groups the probe measured, where the accumulator survives two
     gap transports."""
     return {'surfaces': [_surf(19.6e-3, 'AIR', 'N-SSK2'),
                          _surf(-27.4e-3, 'N-SSK2', 'N-SF57'),

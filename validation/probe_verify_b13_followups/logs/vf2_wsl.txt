@@ -13,12 +13,12 @@ Traceback (most recent call last):
   File "/usr/lib/python3.12/threading.py", line 1010, in run
     self._target(*self._args, **self._kwargs)
     self._target(*self._args, **self._kwargs)
-  File "/mnt/c/tmp/lum_vpool2/validation/probe_verify_b13_followups/vf2_d2_census.py", line 138, in _run
-  File "/mnt/c/tmp/lum_vpool2/validation/probe_verify_b13_followups/vf2_d2_census.py", line 138, in _run
+  File "<scratch>/lum_vpool2/validation/probe_verify_b13_followups/vf2_d2_census.py", line 138, in _run
+  File "<scratch>/lum_vpool2/validation/probe_verify_b13_followups/vf2_d2_census.py", line 138, in _run
     ex.shutdown(wait=True)
-  File "/mnt/c/tmp/lum_vpool2/validation/probe_verify_b13_followups/vf2_d2_census.py", line 68, in shutdown
+  File "<scratch>/lum_vpool2/validation/probe_verify_b13_followups/vf2_d2_census.py", line 68, in shutdown
     ex.shutdown(wait=True)
-  File "/mnt/c/tmp/lum_vpool2/validation/probe_verify_b13_followups/vf2_d2_census.py", line 68, in shutdown
+  File "<scratch>/lum_vpool2/validation/probe_verify_b13_followups/vf2_d2_census.py", line 68, in shutdown
     raise self._raise('engineered: the helper did not catch this')
 _Uncatchabhelper_crash [{"raised_by_helper": "_Uncatchable", "census_while_outstanding": 3, "census_after": 0, "returns_to_empty": true}, {"raised_by_helper": "KeyboardInterrupt", "census_while_outstanding": 3, "census_after": 0, "returns_to_empty": true}, {"raised_by_helper": "MemoryError", "census_while_outstanding": 3, "census_after": 0, "returns_to_empty": true}]
 double_abandon {"reps": 4, "leaks": 0, "premature_removals_of_the_reapers_entry": 0, "note": "a premature removal means the bounded helper dropped an entry it never added -- the census then under-reports a teardown that is still outstanding"}
@@ -69,9 +69,9 @@ Traceback (most recent call last):
     self.run()
   File "/usr/lib/python3.12/threading.py", line 1010, in run
     self._target(*self._args, **self._kwargs)
-  File "/mnt/c/tmp/lum_vpool2/validation/probe_verify_b13_followups/vf2_d2_census.py", line 138, in _run
+  File "<scratch>/lum_vpool2/validation/probe_verify_b13_followups/vf2_d2_census.py", line 138, in _run
     ex.shutdown(wait=True)
-  File "/mnt/c/tmp/lum_vpool2/validation/probe_verify_b13_followups/vf2_d2_census.py", line 68, in shutdown
+  File "<scratch>/lum_vpool2/validation/probe_verify_b13_followups/vf2_d2_census.py", line 68, in shutdown
     raise self._raise('engineered: the helper did not catch this')
 KeyboardInterrupt: engineered: the helper did not catch this
 Exception in thread lumenairy-newton-pool-close:
@@ -90,17 +90,17 @@ Traceback (most recent call last):
     self.run()
   File "/usr/lib/python3.12/threading.py", line 1010, in run
     self._target(*self._args, **self._kwargs)
-  File "/mnt/c/tmp/lum_vpool2/validation/probe_verify_b13_followups/vf2_d2_census.py", line 138, in _run
+  File "<scratch>/lum_vpool2/validation/probe_verify_b13_followups/vf2_d2_census.py", line 138, in _run
     self._target(*self._args, **self._kwargs)
-  File "/mnt/c/tmp/lum_vpool2/validation/probe_verify_b13_followups/vf2_d2_census.py", line 138, in _run
+  File "<scratch>/lum_vpool2/validation/probe_verify_b13_followups/vf2_d2_census.py", line 138, in _run
     self._target(*self._args, **self._kwargs)
-  File "/mnt/c/tmp/lum_vpool2/validation/probe_verify_b13_followups/vf2_d2_census.py", line 138, in _run
+  File "<scratch>/lum_vpool2/validation/probe_verify_b13_followups/vf2_d2_census.py", line 138, in _run
     ex.shutdown(wait=True)
-  File "/mnt/c/tmp/lum_vpool2/validation/probe_verify_b13_followups/vf2_d2_census.py", line 68, in shutdown
+  File "<scratch>/lum_vpool2/validation/probe_verify_b13_followups/vf2_d2_census.py", line 68, in shutdown
     ex.shutdown(wait=True)
     ex.shutdown(wait=True)
-  File "/mnt/c/tmp/lum_vpool2/validation/probe_verify_b13_followups/vf2_d2_census.py", line 68, in shutdown
-  File "/mnt/c/tmp/lum_vpool2/validation/probe_verify_b13_followups/vf2_d2_census.py", line 68, in shutdown
+  File "<scratch>/lum_vpool2/validation/probe_verify_b13_followups/vf2_d2_census.py", line 68, in shutdown
+  File "<scratch>/lum_vpool2/validation/probe_verify_b13_followups/vf2_d2_census.py", line 68, in shutdown
     raise self._raise('engineered: the helper did not catch this')
 MemoryError: engineered: the helper did not catch this
     raise self._raise('engineered: the helper did not catch this')

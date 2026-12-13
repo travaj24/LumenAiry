@@ -12,8 +12,8 @@
 #   T31 -- the single T3-1 test, the one that classified by BLAS build
 #   C78 -- the c7 / c8 halo files, whose restored stimulus must hold on
 #          every kernel, plus the gbd budget pins
-cd /c/tmp/lum_reds || exit 1
-OUT=/c/tmp/lum_reds/validation/probe_known_reds/ladder_final
+cd <scratch>/lum_reds || exit 1
+OUT=<scratch>/lum_reds/validation/probe_known_reds/ladder_final
 mkdir -p "$OUT"
 
 T31="tests/unit/test_pmm_m2_window_contract.py::test_halfwidth_2_moves_the_answer_only_inside_the_mortar_band"
@@ -25,7 +25,7 @@ for CT in HASWELL NEHALEM KATMAI SANDYBRIDGE; do
     for name in T31 C78; do
       sel=$([ "$name" = T31 ] && echo "$T31" || echo "$C78")
       OPENBLAS_CORETYPE=$CT OMP_NUM_THREADS=$NT OPENBLAS_NUM_THREADS=$NT \
-        MKL_NUM_THREADS=$NT PYTHONPATH=/c/tmp/lum_reds \
+        MKL_NUM_THREADS=$NT PYTHONPATH=<scratch>/lum_reds \
         timeout 5400 python -u -m pytest $sel --capture=sys -p no:randomly -q -rs \
         > "$OUT/${name}_${tag}.log" 2>&1
       echo "${name} ${tag}: $(grep -oE '[0-9]+ (passed|failed|skipped)' "$OUT/${name}_${tag}.log" | tr '\n' ' ')"

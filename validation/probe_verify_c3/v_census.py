@@ -220,7 +220,7 @@ def main():
     for fn in ('def _fft2(x):', 'def _ifft2(x):'):
         head = disp.split(fn, 1)[1][:2000]
         heads[fn] = {'has_is_cupy_array': '_is_cupy_array(x)' in head,
-                     'first_120': head[:120].replace('\n', ' | ')}
+                     'first_alder': head[:120].replace('\n', ' | ')}
     rec['census3'] = {
         'fft2_is_fft_infra_fft2': f is fft_infra._fft2,
         'ifft2_is_fft_infra_ifft2': i is fft_infra._ifft2,

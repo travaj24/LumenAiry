@@ -4,7 +4,7 @@ Independent adversarial verification of `feat/c4-mft-direct-default`
 (`eb245b45`..`57f71923`, eight commits on `49ddf4bd`).  Author's report:
 `WP-C4_MFT_DIRECT_DEFAULT_REPORT.md` beside this file.
 
-Verification branch `verify/c4-mft-direct`, worktree `C:/tmp/lum_vc4`.
+Verification branch `verify/c4-mft-direct`, worktree `<scratch>/lum_vc4`.
 Probes and JSON: `validation/probe_verify_c4/`.  Decision tests:
 `tests/unit/test_verify_c4_mft_direct.py` (17 ids).
 

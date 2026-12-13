@@ -143,7 +143,7 @@ def test_the_fail_before_switch_disables_it_completely():
 
 def test_the_gap_has_the_predicted_coma_plus_astigmatism_size():
     """Fail-before, sized: the term the pre-C5 reference dropped is
-    ``-(n.du) rho^2/(2R^2) - (n.du)^2/(2R)``.  On design 121's last coarse leg
+    ``-(n.du) rho^2/(2R^2) - (n.du)^2/(2R)``.  On design willow's last coarse leg
     (R = -24.46 mm, |n| = 0.0549, w = 3.63 mm, lambda 1.31 um) that is -0.73
     waves one beam radius ALONG the tilt, +2.53 waves one radius AGAINST it
     (the coma is odd), and 15.8 waves at two radii.  If this ever reads ~0 the
@@ -209,7 +209,7 @@ def _leg_error(L, M, exact, R0=-24.4625e-3, z=3.3233e-3, w=3.6253e-3,
 
 
 def test_the_exact_reference_makes_the_tilted_leg_exact():
-    """THE acceptance.  At design 121's leg-5 geometry and its 54.9 mrad
+    """THE acceptance.  At design willow's leg-5 geometry and its 54.9 mrad
     carried tilt, the pre-C5 reference costs 0.13 waves rms of spurious
     wavefront and the C5 one costs the same 1e-5 as an UNTILTED leg."""
     L, M = 0.0490735, 0.0245367
@@ -307,7 +307,7 @@ _UNTILTED_CASES = [
                          ids=[str(i) for i in range(len(_UNTILTED_CASES))])
 def test_every_untilted_configuration_is_byte_identical(case):
     """NON-NEGOTIABLE.  ``np.array_equal``, not a tolerance: the shipped
-    single-beam design-121 acceptance (3.450 um / EE3 88.8 / EE6 99.6 / EE12
+    single-beam design-willow acceptance (3.450 um / EE3 88.8 / EE6 99.6 / EE12
     99.8) must not re-baseline, and neither may any other on-axis result.
 
     Twelve configurations x two toggle states, covering a collimated /
@@ -318,9 +318,16 @@ def test_every_untilted_configuration_is_byte_identical(case):
     groups, r_in, fd, n, dx, w, rs, extra = case
     E = _gauss(n, dx, w)
     old = LT.TILTED_CARRIER_EXACT_EIKONAL
+    # on_final_leg_focus='ignore' (refactor 1b final-leg guard): case 7's
+    # plain leg ends 1.48 of the way to (past) its carrier focus, measured
+    # 6.3e-2 off the exact angular spectrum and refused by default; the
+    # subject here is byte identity between the two toggle states.
+    # The gap guards run at their defaults and pass every leg of every case
+    # (spread fraction at most 0.063, Q_eff at most 0.0043).
     kw = dict(final_leg='paraxial', on_decentred_fit='ignore',
               on_gap_paraxial='ignore', on_na_proximity='ignore',
-              on_tilt_exact_grid='ignore', on_rs_fine_clamp='ignore')
+              on_tilt_exact_grid='ignore', on_rs_fine_clamp='ignore',
+              on_final_leg_focus='ignore')
     kw.update(extra)
     try:
         outs = []
@@ -350,6 +357,9 @@ def test_a_pure_input_decentre_is_NOT_in_the_untilted_set_and_why():
         r_in=TiltedCarrier(np.inf, 0.0, 0.0, 0.6e-3, -0.4e-3),
         ray_subsample=4, n_workers=1, final_distance=25e-3,
         final_leg='paraxial', on_decentred_fit='ignore',
+        # The gap guards run at their defaults and pass both legs (current
+        # head: the gap spread fraction 0.049 against F 0.589; the final leg
+        # Q_eff 7.6e-4 and spread fraction 0.056 against F 0.440).
         on_gap_paraxial='ignore')
     st = [s for s in res.stages if not s.get('target')][-1]
     assert abs(st['L_out']) > 1e-3, st['L_out']

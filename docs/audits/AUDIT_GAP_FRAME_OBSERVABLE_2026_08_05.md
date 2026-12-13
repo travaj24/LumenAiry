@@ -40,7 +40,7 @@ fires:
 | `gap_env_spectral` | which estimator ran (see below) |
 
 **Two estimators, better one preferred.** The adversarial review correctly noted
-that `validation/repro_traced_carrier_121/approx_leg_budget_121.py` *already*
+that `validation/repro_traced_carrier_willow/approx_leg_budget_willow.py` *already*
 measures this quantity offline by FFT power-percentile bandwidth, and that a
 wrapped nearest-neighbour difference is the weaker instrument (the library
 documents its blindness in three places). So:
@@ -50,7 +50,7 @@ documents its blindness in three places). So:
   script's definition;
 * larger grids fall back to the **amplitude-weighted wrapped-difference** rms,
   scanned in 128-row bands so no `(Ny,Nx)` temporary forms. This matters: at the
-  design-121 production N=28672 a complex FFT workspace is 12.25 GB, and the
+  design-willow production N=28672 a complex FFT workspace is 12.25 GB, and the
   sibling `_gap_amp_radius` was deliberately written to avoid exactly that.
 
 **Honest limit, applying to both routes.** Neither can see angular content above
@@ -128,7 +128,7 @@ Chain-level (self-contained relays, no `.zmx`):
 
 | case | carrier NA (arm B) | measured envelope θ | implied frame drop | arm B | arm C |
 |---|---|---|---|---|---|
-| benign long-gap relay (121-like) | 0.0067 | 9.0e-03 rad | **1.9e-04 rad** | silent | silent |
+| benign long-gap relay (willow-like) | 0.0067 | 9.0e-03 rad | **1.9e-04 rad** | silent | silent |
 | faster short-conjugate relay | 0.0724 | 1.2e-02 rad | **8.8e-04 rad** | silent | silent |
 | **carrier-mismatched envelope** | **0.0067** | **0.22 rad** | **73 rad** | **silent** | **FIRES** |
 
@@ -140,7 +140,7 @@ and is now guarded.
 
 Equally important, the first two rows: on healthy relays the frame term is
 **1.9e-04 – 8.8e-04 rad**, i.e. ~3 orders below the 0.30 threshold. Combined with
-§4's finding that the repo has *already* measured this axis null on 121's six
+§4's finding that the repo has *already* measured this axis null on willow's six
 legs (Fresnel rms 8.8e-09 → 9.4e-07 waves, envelope NA 0.00012 → 0.01198), the
 evidence says **approximation B is not a live problem in the validated regime** —
 which is the central reason M1 was declined.
@@ -166,8 +166,8 @@ Four independent reasons, in order of weight:
    `AUDIT_WAVEFRONT_AWARE_RAY_LAUNCH_2026_07_23.md` §4b.
 2. **The premise "B is unpriced" is substantially false.** Arm B is
    ASM-calibrated along the NA axis (0.000 EE points to NA 0.45), and
-   `approx_leg_budget_121.py` has already measured the envelope-spectrum axis on
-   121's six legs. `carrier.py` goes further and records a measurement that for
+   `approx_leg_budget_willow.py` has already measured the envelope-spectrum axis on
+   willow's six legs. `carrier.py` goes further and records a measurement that for
    a non-crossing leg the shipped step "reproduces a plain Fresnel transfer
    function on the FULL field to 3e-8 of peak, so SS-vs-ASM **IS**
    Fresnel-vs-exact and nothing else" — i.e. B largely *reduces to* A there, and
@@ -183,7 +183,7 @@ Four independent reasons, in order of weight:
 4. **The spec cannot yet name a design where Sziklas-Siegman fails.** §7.1
    requires one as *acceptance*, but §6 lets Stages 0-2 proceed without it. That
    inverts the risk. Given (2), the cheapest decisive next step is not M1
-   plumbing — it is running the **existing** `approx_leg_budget_121.py` against a
+   plumbing — it is running the **existing** `approx_leg_budget_willow.py` against a
    short-conjugate / high-intermediate-NA prescription and seeing whether the
    dropped term actually becomes large. Hours of work; it either justifies the
    whole spec or kills it.
@@ -284,7 +284,7 @@ new `test_niche_gap_frame_observable.py` now covers that input class directly.
 
 ## 7. Recommended next steps, in order
 
-1. **Run `approx_leg_budget_121.py` on a short-conjugate / high-intermediate-NA
+1. **Run `approx_leg_budget_willow.py` on a short-conjugate / high-intermediate-NA
    prescription** (spec §7.1(b)/(c)). Cheapest decisive experiment available; it
    either establishes that the frame error exists somewhere real or retires the
    spec. Do this **before** any M1 work.
@@ -295,6 +295,6 @@ new `test_niche_gap_frame_observable.py` now covers that input class directly.
    negative control as the acceptance gate.
 4. Fix the §6 `test_niche_d3_guards.py` fixture and re-measure the P3 row it
    supports.
-5. Consider promoting `approx_leg_budget_121.py`'s spectral estimator into a
+5. Consider promoting `approx_leg_budget_willow.py`'s spectral estimator into a
    supported diagnostic entry point, since it is now half-shipped (the spectral
    route in §1.1 uses its definition).

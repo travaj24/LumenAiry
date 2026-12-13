@@ -1,7 +1,7 @@
 """R2 -- the shipped defaults are byte-identical where no guard fires.
 
 Run in BOTH trees (PRE = my own ``git archive`` of the integration tip
-76019ede into ``C:\\tmp\\lum_gbd2_pre``, POST = this branch) and on BOTH
+76019ede into ``<scratch>\\lum_gbd2_pre``, POST = this branch) and on BOTH
 builds, with ``LUMENAIRY_MEM_BUDGET_MB`` PINNED on the command line
 (VERIFY-WP-B12b D-6: a GBD field's SHA-256 depends on the budget through the
 public entry, because ``_reconstruct_windowed`` chunks the coherent sum to

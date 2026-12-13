@@ -1,7 +1,7 @@
 import sys, warnings
-sys.path.insert(0,'C:/tmp/lum_vc3/validation/probe_verify_c3'); sys.path.insert(0,'C:/tmp/lum_vc3')
+sys.path.insert(0,'<scratch>/lum_vc3/validation/probe_verify_c3'); sys.path.insert(0,'<scratch>/lum_vc3')
 import numpy as np, vclib as V
-V.anchor('C:/tmp/lum_vc3')
+V.anchor('<scratch>/lum_vc3')
 import lumenairy.propagators.carrier as CA
 WL=1.31e-6
 def singlet(R1,R2,d,g,ap,nm):

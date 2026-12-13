@@ -61,6 +61,7 @@ from typing import Any, Dict, Optional, Tuple
 
 import numpy as np
 
+from .. import _fingerprint as _fpr  # numerics fingerprint (review F11)
 from ..backend import array_namespace, is_jax_array
 
 # v5.21: default amplitude-1/e-radius window for the windowed (bounded-support)
@@ -122,6 +123,32 @@ def _mean_input_tilt(E_in, dx, dy, wavelength) -> float:
 # imports; ``apply_real_lens_gbd`` and ``propagate_gbd_through_prescription``
 # both resolve their ``'auto'`` policy through it.
 _GBD_AUTO_HUSIMI_THRESH = 5e-4
+
+
+def _local_wavevector(E, dx, dy, xp):
+    """Local transverse wavevector ``(k_x, k_y)`` [rad/m] of a sampled field,
+    from the ANGLE of neighbour products, averaged over the two increments
+    either side of each pixel (one-sided at the array edges).
+
+    Why not ``Im(grad E / E)`` with a complex central difference: on a plane
+    wave ``exp(i k L x)`` that estimator returns ``sin(k L dx) / dx`` rather
+    than ``k L`` -- an UNDER-READ that is 27 % at a 1.3 rad per-pixel phase
+    step and 45 % at 1.77 rad (design-willow DOE order 4, 46 mrad, on an 8 um
+    grid).  The Husimi launch then fires every beamlet at the wrong angle,
+    the residual ramp is left in the beamlet amplitudes, and the coherent
+    re-sum sheds energy: measured 0.907 / 0.367 / 0.014 of the input power
+    through a FLAT 5 mm plate at 23 / 34.5 / 46 mrad
+    (``validation/probe_fastpath_field_curvature/gbd_tilt_power.py``).
+    The angle form is EXACT for a linear phase and second-order exact for a
+    quadratic one, for any per-pixel step below pi -- the same wrapping-safe
+    increment ``_input_angular_spread`` already uses for its gate."""
+    px = xp.angle(E[..., :, 1:] * xp.conj(E[..., :, :-1])) / dx
+    py = xp.angle(E[..., 1:, :] * xp.conj(E[..., :-1, :])) / dy
+    kx = xp.concatenate([px[..., :, :1], 0.5 * (px[..., :, 1:] + px[..., :, :-1]),
+                         px[..., :, -1:]], axis=-1)
+    ky = xp.concatenate([py[..., :1, :], 0.5 * (py[..., 1:, :] + py[..., :-1, :]),
+                         py[..., -1:, :]], axis=-2)
+    return kx, ky
 
 
 def _input_angular_spread(E_in: np.ndarray, dx: float, dy: float,
@@ -477,14 +504,16 @@ def decompose_field_to_beamlets(
         # the input tilt into the beamlet DIRECTION (so it walks off on
         # propagation) instead of only its amplitude.
         kmag = 2.0 * float(np.pi) / wavelength
-        gx = xp.gradient(E_in, dx, axis=-1)      # dE/dx
-        gy = xp.gradient(E_in, dy, axis=-2)      # dE/dy
+        # Wrapping-safe angle increments, NOT Im(grad E / E): the complex
+        # central difference under-reads a tilt as sin(k L dx)/dx (see
+        # ``_local_wavevector``), which mis-launched every beamlet of a
+        # tilted input and lost up to 99 % of its energy.
+        gkx, gky = _local_wavevector(E_in, dx, dy, xp)
         E_c = E_in[Iy, Ix]
         mag_c = xp.abs(E_c)
         thr = 1e-6 * xp.abs(E_in).max()
-        E_safe = xp.where(mag_c > thr, E_c, xp.full_like(E_c, thr))
-        kx = xp.imag(gx[Iy, Ix] / E_safe) / kmag
-        ky = xp.imag(gy[Iy, Ix] / E_safe) / kmag
+        kx = gkx[Iy, Ix] / kmag
+        ky = gky[Iy, Ix] / kmag
         # Fall back to axial where |E| is negligible or the local angle
         # leaves the light cone (aliased / evanescent) -- keeps N real.
         weak = (mag_c <= thr) | (kx * kx + ky * ky >= 1.0)
@@ -535,8 +564,12 @@ def recommend_gbd_sampling(
     *,
     target_overlap: float = 1.5,
     oversample: float = 4.0,
+    dy: Optional[float] = None,
 ) -> Dict[str, Any]:
     """Recommend ``sample_step`` and ``waist_factor`` for a source field.
+
+    ``dy`` (refactor 1b, conventions audit #16): the y pitch, default ``dx``.
+    The y gradient used to be divided by ``dx`` whatever the grid.
 
     Picks the beamlet grid automatically instead of leaving ``sample_step``
     and ``waist_factor`` as blind manual knobs.  The spacing must resolve BOTH
@@ -611,8 +644,9 @@ def recommend_gbd_sampling(
     _check_2d_scalar_field(E_in, 'recommend_gbd_sampling', input_kind='field')
     xp = array_namespace(E_in)
     Ny, Nx = E_in.shape[-2], E_in.shape[-1]
+    dy = dx if dy is None else float(dy)
     gx = xp.gradient(E_in, dx, axis=-1)
-    gy = xp.gradient(E_in, dx, axis=-2)
+    gy = xp.gradient(E_in, dy, axis=-2)
     amp = xp.abs(E_in)
     norm_E = float(xp.sqrt(xp.sum(amp ** 2)))
     grad_mag = xp.sqrt(xp.abs(gx) ** 2 + xp.abs(gy) ** 2)
@@ -627,10 +661,11 @@ def recommend_gbd_sampling(
     # small vs 1/max|k_local| (in cycles) so the launch direction is locally
     # constant.
     thr = 1e-6 * float(xp.max(amp)) if amp.size else 0.0
-    safe = xp.where(amp > thr, E_in, xp.full_like(E_in, thr + 1e-30))
-    kx = xp.imag(gx / safe)
-    ky = xp.imag(gy / safe)
-    kloc_max = float(xp.max(xp.sqrt(kx ** 2 + ky ** 2)))
+    # Same wrapping-safe estimator the Husimi launch uses (one kernel); the
+    # dark pixels are excluded rather than divided by a floor.
+    kx, ky = _local_wavevector(E_in, dx, dy, xp)
+    kloc = xp.where(amp > thr, xp.sqrt(kx ** 2 + ky ** 2), 0.0)
+    kloc_max = float(xp.max(kloc))
     feat_phase = (2.0 * float(np.pi) / kloc_max) if kloc_max > 0.0 else feat_amp
     feature = min(feat_amp, feat_phase)
     s_px = feature / (oversample * dx)
@@ -732,11 +767,13 @@ def converge_gbd_sampling(
         # recommender (it never read it) -- don't forward it, or every
         # default-``sample_step`` convergence run emits a spurious
         # DeprecationWarning from inside the library.
-        sample_step = int(recommend_gbd_sampling(E_in, dx)['sample_step'])
+        sample_step = int(recommend_gbd_sampling(E_in, dx,
+                                                 dy=dy)['sample_step'])
     used_asm = reference is None
     if used_asm:
+        # the oracle honours dy too (refactor 1b, conventions audit #16)
         reference = angular_spectrum_propagate(E_in, test_distance,
-                                               wavelength, dx)
+                                               wavelength, dx, dy=dy)
     ref = xp.asarray(reference)
     ref_norm = float(xp.sqrt(xp.sum(xp.abs(ref) ** 2))) + 1e-300
 
@@ -2151,6 +2188,7 @@ def _gpu_namespace():
 # End-to-end convenience
 # ============================================================================
 
+@_fpr.records_numerics
 def propagate_gbd(
     E_in: np.ndarray,
     z: float,
@@ -2172,6 +2210,7 @@ def propagate_gbd(
         E_in, dx, z=z, wavelength=wavelength, **kwargs)
 
 
+@_fpr.records_numerics
 def propagate_gbd_freespace(
     E_in: np.ndarray,
     dx: float,
@@ -2224,6 +2263,9 @@ def propagate_gbd_freespace(
         output_dx = dx
     if output_dy is None:
         output_dy = dy if dy is not None else output_dx
+    # Review F11: the output grid this call resolved from its defaults.
+    _fpr.note_resolved(output_shape=(Ny, Nx), output_dx=output_dx,
+                       output_dy=output_dy)
 
     _warn_if_tilted_no_dirsample(E_in, dx, dy, wavelength, direction_sampling)
     bundle = decompose_field_to_beamlets(
@@ -2274,8 +2316,8 @@ def match_global_phase(E: np.ndarray, reference: np.ndarray) -> np.ndarray:
        ASM that factor is 1 since audit S5).  It does NOT reconcile the
        higher-order (wavefront) difference between fields produced by
        *different-order approximations* of the same beam -- e.g. the phase-space
-       ``apply_real_lens_maslov`` (default ``normalize_output='power'`` gives a
-       physical-amplitude field) and the paraxial-per-surface GBD agree in the
+       ``apply_real_lens_maslov`` (default ``normalize_output='none'`` gives the
+       absolutely scaled field) and the paraxial-per-surface GBD agree in the
        intensity envelope and convention family but differ at the ~10-25% level
        in the complex field for the same lens (they are different approximations,
        not the same field).  For a chief-relative vs absolute *wavefront*
@@ -2289,6 +2331,7 @@ def match_global_phase(E: np.ndarray, reference: np.ndarray) -> np.ndarray:
     return E * (xp.conj(ip) / (xp.abs(ip) + 1e-300))
 
 
+@_fpr.records_numerics
 def propagate_gbd_freespace_spectral(
     E_in: np.ndarray,
     dx: float,
@@ -2362,6 +2405,7 @@ def propagate_gbd_freespace_spectral(
         f"'intensity', got {combine!r}")
 
 
+@_fpr.records_numerics
 def propagate_gbd_freespace_vector(
     E_vec: np.ndarray,
     dx: float,
@@ -2441,6 +2485,11 @@ def propagate_gbd_freespace_vector(
     sample_step = freespace_kwargs.get('sample_step', 1)
     direction_sampling = freespace_kwargs.get('direction_sampling', False)
     window = freespace_kwargs.get('window', 5.0)
+    # Review F11 / census H4: this branch reads its settings out of
+    # ``**freespace_kwargs`` with its OWN defaults (no signature shows them).
+    _fpr.note_resolved(dy=dy, waist_factor=waist_factor,
+                       sample_step=sample_step,
+                       direction_sampling=direction_sampling, window=window)
     _warn_if_tilted_no_dirsample(E_vec, dx, dy, wavelength, direction_sampling)
     bx = decompose_field_to_beamlets(
         E_vec[0], dx, wavelength=wavelength, dy=dy, waist_factor=waist_factor,
@@ -2625,6 +2674,7 @@ def _csp_field_windowed(positions, directions, waist0, wavelength, amplitude,
     return out
 
 
+@_fpr.records_numerics
 def propagate_gbd_freespace_csp(
     E_in: np.ndarray,
     dx: float,
@@ -2668,6 +2718,8 @@ def propagate_gbd_freespace_csp(
     if dy is None:
         dy = dx
     Ny, Nx = E_in.shape[-2], E_in.shape[-1]
+    _fpr.note_resolved(dy=dy, field_sum=('windowed' if window is not None
+                                         and xp is np else 'dense'))
     b = decompose_field_to_beamlets(
         E_in, dx, wavelength=wavelength, dy=dy, waist_factor=waist_factor,
         sample_step=sample_step, direction_sampling=direction_sampling)
@@ -3169,6 +3221,7 @@ def _vector_prescription_mixed_fields(
     return ExF, EyF, ds
 
 
+@_fpr.records_numerics
 def propagate_gbd_vector_through_prescription(
     E_vec: np.ndarray,
     dx: float,
@@ -3240,6 +3293,9 @@ def propagate_gbd_vector_through_prescription(
     ExF, EyF, ds = _vector_prescription_mixed_fields(
         E_vec, dx, prescription, wavelength=wavelength,
         sample_step=sample_step, direction_sampling=direction_sampling)
+    # Review F11: the launch policy resolved ONCE here ('auto' -> bool) and
+    # handed to both component calls.
+    _fpr.note_resolved(direction_sampling=ds, sample_step=sample_step)
     kw = dict(kwargs)
     kw['sample_step'] = sample_step
     out_x = propagate_gbd_through_prescription(
@@ -3251,6 +3307,7 @@ def propagate_gbd_vector_through_prescription(
     return np.stack([out_x, out_y], axis=0)
 
 
+@_fpr.records_numerics
 def propagate_gbd_thin_lens(
     E_in: np.ndarray,
     dx: float,
@@ -3297,6 +3354,7 @@ def propagate_gbd_thin_lens(
     )
     if output_dx is None:
         output_dx = dx
+    _fpr.note_resolved(output_shape=(Ny, Nx), output_dx=output_dx)
 
     _warn_if_tilted_no_dirsample(E_in, dx, None, wavelength, direction_sampling)
     bundle = decompose_field_to_beamlets(
@@ -3974,6 +4032,7 @@ def _reframe_beamlets_to_world_plane(beamlets, prescription, wavelength, Q, amp,
     return positions, directions, Q, amp, alive
 
 
+@_fpr.records_numerics
 def propagate_gbd_through_prescription(
     E_in: np.ndarray,
     dx: float,
@@ -4087,13 +4146,20 @@ def propagate_gbd_through_prescription(
     # otherwise; a flat-wavefront (collimated) field measures exactly 0 and takes
     # the byte-identical axial path (pin: the whole existing collimated GBD
     # matrix reproduces bit-for-bit).  ``True`` / ``False`` force Husimi / axial.
+    _ds_requested = direction_sampling
     if direction_sampling == 'auto':
         _spread = _input_angular_spread(E_in, dx, dx, wavelength)
         direction_sampling = _spread > _GBD_AUTO_HUSIMI_THRESH
+        # Review F11 / census H4: the 'auto' launch policy's measurement.
+        _fpr.note_resolved(angular_spread_rad=_spread,
+                           angular_spread_threshold_rad=_GBD_AUTO_HUSIMI_THRESH)
     elif direction_sampling not in (True, False):
         raise ValueError(
             "propagate_gbd_through_prescription: direction_sampling must be "
             f"'auto', True or False, got {direction_sampling!r}.")
+    _fpr.note_resolved(direction_sampling=direction_sampling,
+                       direction_sampling_requested=_ds_requested,
+                       output_shape=(Ny, Nx), output_dx=output_dx)
 
     _warn_if_tilted_no_dirsample(E_in, dx, None, wavelength, direction_sampling)
     bundle = decompose_field_to_beamlets(
@@ -4121,6 +4187,16 @@ def propagate_gbd_through_prescription(
             "BFL); with per_surface=False the field is reconstructed at the "
             "exit vertex and z_image is ignored.  Pass per_surface=True to "
             "land at z_image.", RuntimeWarning, stacklevel=2)
+
+    # Review F11 / census H4: ``per_surface`` is False here and True on the
+    # GBD lens element; a world output plane forces it.  Record the form that
+    # ran and the plane it reconstructs on.
+    _fpr.note_resolved(
+        per_surface=per_surface,
+        output_plane=('world plane' if world_output_plane is not None
+                      else ('exit vertex' if not per_surface else
+                            ('z_image' if z_image is not None
+                             else 'system BFL'))))
 
     if per_surface:
         # Per-element form: evolve each beamlet's tensor Q surface-by-surface
@@ -4207,6 +4283,7 @@ def propagate_gbd_through_prescription(
             f"reference and may not coherently superpose with other "
             f"propagator outputs.", RuntimeWarning, stacklevel=2)
         axial_opl = None
+    _fpr.note_resolved(axial_opl=axial_opl)
 
     # Apply ABCD to every beamlet.
     bundle = apply_abcd_to_beamlets(bundle, A, B, C, D,

@@ -9,11 +9,11 @@ twelve defect closures it claims, `tests/unit/test_c2_analytic_normal_default.py
 (41 ids), `tests/unit/test_verify_c2_analytic_normal.py` (17 ids) and
 `validation/probe_c2_round2/`.
 
-Verification worktree `C:/tmp/lum_vc2b`, branch
+Verification worktree `<scratch>/lum_vc2b`, branch
 `verify/c2-analytic-normal-round2`.  PRE trees are this verifier's own
-`git archive 49ddf4bd` (`C:/tmp/lum_vc2b_pre49`), `git archive 61ffe596`
-(`C:/tmp/lum_vc2b_pre61`) and `git archive eadc67ba`
-(`C:/tmp/lum_vc2b_preead`), each read in its OWN process with its own
+`git archive 49ddf4bd` (`<scratch>/lum_vc2b_pre49`), `git archive 61ffe596`
+(`<scratch>/lum_vc2b_pre61`) and `git archive eadc67ba`
+(`<scratch>/lum_vc2b_preead`), each read in its OWN process with its own
 `sys.path` and `lumenairy.__file__` asserted inside it.  Builds: **Windows
 py3.14.6 / numpy 2.4.4 / jax 0.11.0** and **WSL py3.12.3 / numpy 2.4.6 / jax
 0.10.2**, every probe on both, all with `OMP_NUM_THREADS=1

@@ -163,7 +163,7 @@
   "8": 0.00017405978861433183
  },
  "_env": {
-  "lumenairy": "C:\\tmp\\lum_vslant\\lumenairy\\__init__.py",
+  "lumenairy": "<scratch>\\lum_vslant\\lumenairy\\__init__.py",
   "version": "5.43.0",
   "python": "3.14.6",
   "numpy": "2.4.4",

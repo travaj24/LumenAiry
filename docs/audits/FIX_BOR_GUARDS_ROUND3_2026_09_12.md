@@ -7,7 +7,7 @@
 > and GAP 6 (P3, documentation) — plus the restatement of D4's ladder claim,
 > which the verification refuted.
 >
-> Tree: `C:\tmp\lum_bor3`, branch `fix/bor-guards-round3`, forked from
+> Tree: `<scratch>\lum_bor3`, branch `fix/bor-guards-round3`, forked from
 > `verify/bor-guards-round2` (`1ac6de7e`), which is the bit-identity baseline
 > throughout.  Probes and per-arm JSON: `validation/probe_fix_bor_round3/`.
 > Binding: `docs/TESTING_STANDARDS.md`.
@@ -89,7 +89,7 @@ between two `eps = 2` half-spaces, the loss on `layers[0]` ALONE):
 
 **4 of 13 -> 13 of 13**, 4 by the energy detector and 9 by the ceiling -
 measured on BOTH trees by the same probe (`LUM_PROBE_TAG=BASE` against
-`C:/tmp/lum_bor3_base`, detached at `1ac6de7e`): BASE reads
+`<scratch>/lum_bor3_base`, detached at `1ac6de7e`): BASE reads
 `{'refused': 4, 'by_detector': {'energy': 4, 'ceiling': 0}}` and round 3
 `{'refused': 13, 'by_detector': {'energy': 4, 'ceiling': 9}}`, with ladder H
 reading 52 rows / 0 refused / 0 warnings on BOTH. At
@@ -532,7 +532,7 @@ paragraphs and no version header.
 
 ### 10.3 ruff
 
-    wsl -e bash -lc 'cd /mnt/c/tmp/lum_bor3 && ~/lumvenv/bin/ruff check                      lumenairy/ tests/ validation/probe_fix_bor_round3/'
+    wsl -e bash -lc 'cd <scratch>/lum_bor3 && ~/lumvenv/bin/ruff check                      lumenairy/ tests/ validation/probe_fix_bor_round3/'
     -> All checks passed!
 
 ### 10.4 `.test_durations`

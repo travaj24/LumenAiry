@@ -69,17 +69,21 @@ def snapshot_globals() -> dict[str, Any]:
     and by the atexit hook installed at import time.
     """
     from .memory import get_max_ram
+    from .propagators import fft_infra as _fi
     from .propagators.propagation import (
         get_asm_cache_size,
         get_default_complex_dtype,
         get_fft_threads,
         get_pyfftw_planner,
     )
-
     return {
         'complex_dtype': get_default_complex_dtype(),
         'pyfftw_planner': get_pyfftw_planner(),
         'fft_threads': get_fft_threads(),
+        # set_fft_threads(n) pins BOTH pyFFTW and scipy.fft to n, so the
+        # pyFFTW count alone does not round-trip the shipped scipy.fft
+        # ``workers=-1`` (restoring it left scipy.fft at the pyFFTW count).
+        '_scipy_fft_workers': int(_fi.SCIPY_FFT_WORKERS),
         'max_ram': get_max_ram(),
         'asm_cache_size': get_asm_cache_size(),
     }
@@ -125,6 +129,9 @@ def apply_globals(state: dict[str, Any]) -> None:
     if 'fft_threads' in state:
         if get_fft_threads() != int(state['fft_threads']):
             set_fft_threads(state['fft_threads'])
+    if '_scipy_fft_workers' in state:
+        from .propagators import fft_infra as _fi
+        _fi.SCIPY_FFT_WORKERS = int(state['_scipy_fft_workers'])
     if 'max_ram' in state:
         if get_max_ram() != state['max_ram']:
             set_max_ram(state['max_ram'])

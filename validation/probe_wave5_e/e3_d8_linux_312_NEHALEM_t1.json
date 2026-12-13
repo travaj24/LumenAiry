@@ -1,6 +1,6 @@
 {
  "coretype": "NEHALEM",
- "lumenairy_file": "/mnt/c/tmp/lum_e2/lumenairy/__init__.py",
+ "lumenairy_file": "<scratch>/lum_e2/lumenairy/__init__.py",
  "numpy": "2.4.6",
  "platform": "linux",
  "python": "3.12.3",

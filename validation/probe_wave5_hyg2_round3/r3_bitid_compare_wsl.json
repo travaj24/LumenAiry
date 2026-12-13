@@ -1,6 +1,6 @@
 {
- "base": "/mnt/c/tmp/lum_r3_base/lumenairy/__init__.py",
- "branch": "/mnt/c/tmp/lum_hyg4/lumenairy/__init__.py",
+ "base": "<scratch>/lum_r3_base/lumenairy/__init__.py",
+ "branch": "<scratch>/lum_hyg4/lumenairy/__init__.py",
  "n_base": 417,
  "n_branch": 417,
  "n_common": 417,

@@ -26,7 +26,7 @@
  "J2": {
   "cache_primed_entries": 0,
   "exception": "TracerArrayConversionError",
-  "message": "The numpy.ndarray conversion method __array__() was called on traced array with shape complex128[128,128]\nThe error occurred while tracing the function traced at /mnt/c/tmp/lum_vhyg3/validation/probe_verify_hyg2_round2/vh3_jax.py:164 for jit. This concrete value was not available in Python because it depends on the value of the argument a.\nSee https://docs.jax.dev/en/latest/errors.html#jax.errors.TracerArrayConversionError",
+  "message": "The numpy.ndarray conversion method __array__() was called on traced array with shape complex128[128,128]\nThe error occurred while tracing the function traced at <scratch>/lum_vhyg3/validation/probe_verify_hyg2_round2/vh3_jax.py:164 for jit. This concrete value was not available in Python because it depends on the value of the argument a.\nSee https://docs.jax.dev/en/latest/errors.html#jax.errors.TracerArrayConversionError",
   "needles": {
    "Tracer": true,
    "_collins_transport": false,
@@ -196,7 +196,7 @@
   }
  },
  "jax": "0.10.2",
- "lumenairy_file": "/mnt/c/tmp/vh3arch/pre112/lumenairy/__init__.py",
+ "lumenairy_file": "<scratch>/vh3arch/pre112/lumenairy/__init__.py",
  "numpy": "2.4.6",
  "platform": "linux",
  "python": "3.12.3"

@@ -194,8 +194,51 @@ def _run_field(deterministic, width, reps=_REPS, save=None):
 # 1.  THE CLAIM D14 WITHDREW, NOW AVAILABLE.
 # ===========================================================================
 
+#: Environment keys a child inherits that can steer its arithmetic.  Reported
+#: with a split, never asserted.
+_ENV_PREFIXES = ('OMP_', 'OPENBLAS_', 'MKL_', 'NUMEXPR_', 'NUMBA_', 'JAX_',
+                 'XLA_', 'LUMENAIRY', 'PYTHONHASHSEED', 'KMP_', 'GOTO')
+
+
+def _split_evidence(runs):
+    """EVIDENCE for a deterministic-arm split, so the next one is diagnosable
+    rather than re-run.  ``runs`` maps a label to ``(hash, saved_npy)``; one
+    field per distinct hash is loaded and the size of the disagreement is
+    reported (max |diff|, relative to the peak, in ulps, pixel count), with
+    the parent's arithmetic-steering environment the children inherited.
+
+    MEASURED 2026-12-05 (Xeon w3-2535, OpenBLAS SkylakeX): 92 fresh
+    deterministic calls -- widths 1/2/4/8, idle and 8-way concurrent, trees
+    3d0b6e00 and e52f39c0 -- read ONE hash; the one split this id has shown
+    (a full-suite run, width 1 alone) left no field behind, so its size is
+    unknown.  The shipped arm's widths differ by 8.7e-13 .. 1.2e-12 of the
+    peak (2.3e4 .. 3.5e4 ulp) on that box."""
+    import os
+    by = {}
+    for label, (h, path) in runs.items():
+        by.setdefault(h, (label, path))
+    lines = []
+    ref_label, ref_path = next(iter(by.values()))
+    try:
+        ref = np.nan_to_num(np.load(ref_path))
+        for h, (label, path) in list(by.items())[1:]:
+            f = np.nan_to_num(np.load(path))
+            d = np.abs(f - ref)
+            sp = np.spacing(np.maximum(np.abs(f), np.abs(ref)))
+            ok = sp > 0
+            lines.append(
+                f'{label} vs {ref_label}: max|diff| {float(d.max()):.3e} '
+                f'({float(d.max()) / float(np.abs(ref).max()):.3e} of peak, '
+                f'{float((d[ok] / sp[ok]).max()) if ok.any() else 0.0:.0f} '
+                f'ulp), {int(np.count_nonzero(d))} px differ')
+    except OSError as exc:
+        lines.append(f'fields not readable: {exc!r}')
+    env = {k: v for k, v in os.environ.items() if k.startswith(_ENV_PREFIXES)}
+    return '\n  ' + '\n  '.join(lines + [f'parent env: {env}'])
+
+
 @pytest.mark.slow
-def test_the_traced_exit_field_hashes_the_same_at_every_thread_count():
+def test_the_traced_exit_field_hashes_the_same_at_every_thread_count(tmp_path):
     """THE ASSERTION S7.3 OF THE D14 AUDIT COULD NOT WRITE.
 
     Eight calls of ``apply_real_lens_traced(carrier='auto')`` -- four BLAS
@@ -209,17 +252,19 @@ def test_the_traced_exit_field_hashes_the_same_at_every_thread_count():
     for the C13 step-down), so a build that never splits and a build that
     always does must both land on one hash.
     """
-    seen = {}
+    seen, files = {}, {}
     for w in _WIDTHS:
-        seen[w] = _run_field(True, w)
+        files[w] = tmp_path / f'det_w{w}.npy'
+        seen[w] = _run_field(True, w, save=files[w])
     flat = sorted({h for hs in seen.values() for h in hs})
     assert len(flat) == 1, (
         'the deterministic traced field is not thread-invariant: '
-        + repr(seen))
+        + repr(seen) + _split_evidence(
+            {w: (hs[0], files[w]) for w, hs in seen.items()}))
 
 
 @pytest.mark.slow
-def test_the_shipped_route_is_the_fail_before_on_this_fixture():
+def test_the_shipped_route_is_the_fail_before_on_this_fixture(tmp_path):
     """THE MATCHED PAIR -- and it is allowed to be inconclusive, on purpose.
 
     A fail-before that depends on a library's threading threshold cannot be
@@ -236,8 +281,11 @@ def test_the_shipped_route_is_the_fail_before_on_this_fixture():
     {1, 2, 4, 8} on this fixture and the deterministic route reads one.
     """
     off = {w: _run_field(False, w, reps=1)[0] for w in _WIDTHS}
-    on = {w: _run_field(True, w, reps=1)[0] for w in _WIDTHS}
-    assert len(set(on.values())) == 1, ('deterministic arm split: ', on)
+    files = {w: tmp_path / f'det_w{w}.npy' for w in _WIDTHS}
+    on = {w: _run_field(True, w, reps=1, save=files[w])[0] for w in _WIDTHS}
+    assert len(set(on.values())) == 1, (
+        'deterministic arm split: ', on,
+        _split_evidence({w: (on[w], files[w]) for w in _WIDTHS}))
     if len(set(off.values())) == 1:
         pytest.xfail(
             'this build does not split any traced reduction at this fixture, '

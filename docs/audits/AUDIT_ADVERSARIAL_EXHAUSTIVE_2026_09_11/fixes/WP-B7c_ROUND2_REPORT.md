@@ -2,14 +2,14 @@
 
 Wave 5 item C, round 2, answering `fixes/VERIFY_WP-B7c.md`.  Branch
 `fix/wp-b7c-round2` off `verify/wp-b7c` (`250421ed`), so the verification's
-own gates are inherited.  Worktree `C:/tmp/lum_mb2`; the round-1 tree
-`C:/tmp/lum_mb2_ref` (a `git archive` of `verify/wp-b7c`) and the audit base
-`C:/tmp/lum_mb2_pre` (`96cb2096`).
+own gates are inherited.  Worktree `<scratch>/lum_mb2`; the round-1 tree
+`<scratch>/lum_mb2_ref` (a `git archive` of `verify/wp-b7c`) and the audit base
+`<scratch>/lum_mb2_pre` (`96cb2096`).
 
 | build | interpreter | numpy | tree |
 |---|---|---|---|
-| **win** | Windows py3.14.6 | 2.4.4 | `C:/tmp/lum_mb2` |
-| **wsl** | WSL py3.12.3 | 2.4.6 | `/mnt/c/tmp/lum_mb2` |
+| **win** | Windows py3.14.6 | 2.4.4 | `<scratch>/lum_mb2` |
+| **wsl** | WSL py3.12.3 | 2.4.6 | `<scratch>/lum_mb2` |
 
 Probes and their JSON: `validation/probe_wp_b7c_round2/`.  Decision tests:
 `tests/unit/test_audit2609_b7c2_pixel_halving_arbiter.py` (12 ids, 9.2 s).
@@ -563,7 +563,7 @@ unchanged in cost and in bits.
 
 ## 9. Runs
 
-All from `cd /c/tmp/lum_mb2`, with
+All from `cd <scratch>/lum_mb2`, with
 `OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1` on the command
 line, `--capture=sys`, and `PYTHONPATH` pinning the tree.
 
@@ -606,7 +606,7 @@ python -m pytest tests/ -q --capture=sys -k dispatcher_pin
 python -m pytest tests/unit/test_public_api.py \
   tests/unit/test_v4_16_2_dispatcher_pin_doc_consistency.py \
   tests/unit/test_audit_except_budget.py -q --capture=sys
-wsl -e bash -lc 'cd /mnt/c/tmp/lum_mb2 && ~/lumvenv/bin/ruff check lumenairy/ tests/ validation/probe_wp_b7c_round2/'
+wsl -e bash -lc 'cd <scratch>/lum_mb2 && ~/lumvenv/bin/ruff check lumenairy/ tests/ validation/probe_wp_b7c_round2/'
 ```
 
 ---

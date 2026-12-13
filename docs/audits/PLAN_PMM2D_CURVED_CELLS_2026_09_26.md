@@ -8,7 +8,7 @@ land; Phase D may follow as a PATCH.
 Evidence: every number below is read from a JSON file in
 `validation/probe_pmm2d_curved/` (the probe scripts, their raw outputs and
 `summary.json`, produced by `summarize.py`).  The probes ran on
-tesla-ryzen (py3.14.6 / numpy 2.4.4 / scipy 1.17.1, BLAS pinned to one
+box-a (py3.14.6 / numpy 2.4.4 / scipy 1.17.1, BLAS pinned to one
 thread on the command line) while an unrelated 96 GB finite-element job
 held most of the machine, so every WALL TIME below is an upper bound; no
 accuracy number depends on the load.

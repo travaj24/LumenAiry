@@ -44,6 +44,7 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 
 import numpy as np
 
+from .. import _fingerprint as _fpr  # numerics fingerprint (review F11)
 from ..backend import (
     RandomState,
     array_namespace,
@@ -884,6 +885,7 @@ def _complex_output_dtype(dtype):
 # End-to-end convenience
 # ============================================================================
 
+@_fpr.records_numerics
 def propagate_hfpi(
     E_in: np.ndarray,
     z: float,
@@ -967,6 +969,7 @@ def propagate_hfpi(
         n_paths=n_paths, **kwargs)
 
 
+@_fpr.records_numerics
 def propagate_hfpi_freespace_aperture(
     E_in: np.ndarray,
     dx: float,
@@ -1132,6 +1135,10 @@ def propagate_hfpi_freespace_aperture(
     )
     if output_dx is None:
         output_dx = dx
+    # Review F11: the output grid resolved from the defaults, and whether the
+    # Monte-Carlo draw is reproducible (rng=None draws fresh OS entropy).
+    _fpr.note_resolved(output_shape=(Ny, Nx), output_dx=output_dx,
+                       rng_seeded=rng is not None)
     return accumulate_to_grid(
         paths, Ny=Ny, Nx=Nx, dx=output_dx, centre=output_centre,
         # v5.17.x (P2-32): promote real input dtypes to complex so the
@@ -1550,6 +1557,7 @@ def init_paths_stratified(
 # Prescription-aware HFPI -- walks a sequential prescription
 # ============================================================================
 
+@_fpr.records_numerics
 def propagate_hfpi_through_prescription(
     E_in: np.ndarray,
     dx: float,
@@ -1823,6 +1831,14 @@ def propagate_hfpi_through_prescription(
             "reference, or pass normalisation='legacy' to say so "
             "explicitly.",
             RuntimeWarning, stacklevel=2)
+    # Review F11: what this call resolved -- the re-emitting surfaces (None
+    # -> every finite semi-diameter), the estimator ('auto' -> physical /
+    # legacy) and the output grid.
+    _fpr.note_resolved(diffracting_surfaces=diffracting_surfaces,
+                       normalisation=norm_used,
+                       walk_legs_free_space=_free_legs,
+                       output_shape=(Ny_out, Nx_out), output_dx=output_dx,
+                       rng_seeded=rng is not None)
 
     # 1.  Initialise paths at the source plane.  4.11.2: paths are
     # initialised AT z = -object_distance and travel forward through

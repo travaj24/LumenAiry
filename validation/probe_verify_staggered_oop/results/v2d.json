@@ -1,6 +1,6 @@
 {
- "root": "C:\\tmp\\lum_aniso",
- "lumenairy": "C:\\tmp\\lum_aniso\\lumenairy\\__init__.py",
+ "root": "<scratch>\\lum_aniso",
+ "lumenairy": "<scratch>\\lum_aniso\\lumenairy\\__init__.py",
  "cases": [
   {
    "fixture": "chiral_oop_stripe",

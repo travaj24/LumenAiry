@@ -1,0 +1,1241 @@
+"""Known propagation defects as STRICT expected failures (refactor stage 1, step 3).
+
+Each test states the CORRECT behaviour and is marked ``xfail(strict=True)`` with
+the defect id and its reproducer.  It fails today; the day the defect is fixed it
+XPASSes, which the strict mark turns into a hard failure, so the fix must also
+remove the mark (and the test becomes a permanent invariant).  Ids: D1-D10 =
+``reports/PROPAGATION_METHOD_AUDIT.md`` (method-matrix audit, campaign
+larch); "conv-N" = ``reports/PROPAGATION_CONVENTIONS_AUDIT.md``
+finding N; "debug-7.x" = ``reports/FASTPATH_DEBUG_REPORT.md`` section 7.x.
+Reproducers live on branch ``audit/propagation-method-matrix``,
+``validation/method_matrix/`` (written ``MM/`` below).
+
+Every accuracy assertion is a profile assertion against the exact-ray reference
+(``tests/support/propagation_invariants.py``); power never stands alone.  Tests
+whose fixture needs N >= 1024, a Monte-Carlo-like slow method or the design-larch
+prescription (local only, skipped when absent) carry the slow marker.
+"""
+from __future__ import annotations
+
+import functools
+import os
+import warnings
+
+import numpy as np
+import pytest
+
+import lumenairy as la
+from tests.support import propagation_invariants as PI
+from tests.support.syspath_guard import design_data_path, import_tree_module, tree_path
+
+LAM = PI.LAM
+TC = la.TiltedCarrier
+NW = 2   # Newton pool size: the test boxes are shared; results do not depend on it
+SLOW = pytest.mark.slow
+CASES = PI.make_cases()
+MM = 'branch audit/propagation-method-matrix, validation/method_matrix/'
+
+
+_DID_NOT_RAISE = pytest.fail.Exception      # what pytest.raises raises when nothing raised
+
+
+def known(defect, repro, why, raises=AssertionError):
+    """Strict expected failure that must fail FOR THE STATED REASON: an
+    assertion (or a missing refusal) -- any other exception (a broken call, a
+    renamed keyword) is a real failure, not an expected one."""
+    return pytest.mark.xfail(strict=True, raises=raises,
+                             reason=f'{defect}: {why} (reproducer: {MM}{repro})')
+
+
+@functools.lru_cache(maxsize=32)
+def _ref(case, N, L):
+    return PI.oracle(CASES[case], N, L)
+
+
+def _score(case, N, L, out, E):
+    O, rays = _ref(case, N, L)
+    return PI.score(np.asarray(out), E, CASES[case]['span'] / N, O, rays, CASES[case]['w'],
+                    plate='plate' in case)
+
+
+def _beam(case, N, L=0.0, **kw):
+    cs = CASES[case]
+    dx = cs['span'] / N
+    return cs, dx, PI.gauss(N, dx, cs['w'], L=L, **kw)
+
+
+def _assert_profile(s, I=1e-3, wing=3.0, ee1=1e-3, P=1e-3, label=''):
+    de = s['EE1'] - s['EE1_ref']
+    bad = []
+    if abs(s['P'] - 1) > P:
+        bad.append(f"power {s['P']:.6f}")
+    if s['I_err'] > I:
+        bad.append(f"focal intensity-profile relL2 {s['I_err']:.2e}")
+    wv = PI.wing_verdict(s, wing)               # the one wing convention
+    if wv:
+        bad.append(wv)
+    if abs(de) > ee1:
+        bad.append(f"EE(1 spot radius) {s['EE1']:.4f} vs {s['EE1_ref']:.4f}")
+    assert not bad, label + ': ' + '; '.join(bad)
+
+
+_CHAIN_KW = dict(preserve_input_phase='remap', amplitude_model='ray_density',
+                 remap_sampling='full')
+
+
+# ---------------------------------------------------------------------------
+# D1: traced element truncates its output at ~2 w with a carrier at rs > 1
+# ---------------------------------------------------------------------------
+def test_D1_traced_carrier_does_not_truncate_the_beam():
+    """FIXED (audit D1: output support = traced landing hull, ring filled by
+    the element's Newton; debug branch, merged into the integration branch).
+    Before: P 0.999909, focal intensity-profile relL2 8.85e-3, wing -64.1 dB
+    vs reference -76.8 dB, 21339 dark pixels.  After: P 0.999999, relL2
+    1.70e-4, wing within bound, 10 dark pixels.  Strict mark removed."""
+    cs, dx, E = _beam('fs', 320, 0.01)
+    out = la.apply_real_lens_traced(E, prescription=cs['presc'], wavelength=LAM, dx=dx, n_workers=NW,
+                                    carrier=TC(np.inf, 0.01, 0.0), ray_subsample=4,
+                                    fit_radius_beam_factor=2.0, **_CHAIN_KW)
+    O, _ = _ref('fs', 320, 0.01)
+    assert PI.dark_pixels(out, O) < 1000
+    _assert_profile(_score('fs', 320, 0.01, out, E), I=1e-3, wing=3.0, label='D1')
+
+
+def test_D1_absent_at_ray_subsample_1():
+    """The production chain's element setting (ray_subsample 1, fit_radius_beam_
+    factor 2, the beam's own carrier, remap): NO truncation -- a regression
+    guard for the configuration that is right today."""
+    cs, dx, E = _beam('fs', 320, 0.01)
+    out = la.apply_real_lens_traced(E, prescription=cs['presc'], wavelength=LAM, dx=dx, n_workers=NW,
+                                    carrier=TC(np.inf, 0.01, 0.0), ray_subsample=1,
+                                    fit_radius_beam_factor=2.0, **_CHAIN_KW)
+    O, _ = _ref('fs', 320, 0.01)
+    assert PI.dark_pixels(out, O) < 200
+    _assert_profile(_score('fs', 320, 0.01, out, E), I=5e-4, wing=1.0, ee1=3e-4, P=1e-5,
+                    label='rs=1')
+
+
+# ---------------------------------------------------------------------------
+# D2: Newton on the order-6 polynomial forward fit (inverse map off / rs 1)
+# ---------------------------------------------------------------------------
+@SLOW
+def test_D2_traced_ray_subsample_1_default_fit():
+    """FIXED by refactor 1b (on_poly_fit_residual='auto': at ray_subsample=1
+    the forward fit is consumed, it misses by 0.0279 waves rms where the beam
+    is, so the call rebuilds with the spline).  Before (the polynomial, now
+    on_poly_fit_residual='ignore'): exit-field error 0.133.  After: 9.1e-4.
+    Strict mark removed."""
+    cs, dx, E = _beam('s8', 1024)
+    out = la.apply_real_lens_traced(E, prescription=cs['presc'], wavelength=LAM, dx=dx, n_workers=NW,
+                                    ray_subsample=1)
+    O, _ = _ref('s8', 1024, 0.0)
+    assert PI.field_err(out, O)[0] < 1e-2
+
+
+@SLOW
+@known('D9 (inversion fit)', 'repro_defects.py fit_inv',
+       "inversion_method='fit' fits the inverse map over the same unrestricted domain: "
+       'exit-field error 0.10, focus -24..-30 um on an f/8 singlet')
+def test_D9_traced_inversion_fit():
+    cs, dx, E = _beam('s8', 1024)
+    out = la.apply_real_lens_traced(E, prescription=cs['presc'], wavelength=LAM, dx=dx, n_workers=NW,
+                                    ray_subsample=4, inversion_method='fit')
+    O, _ = _ref('s8', 1024, 0.0)
+    assert PI.field_err(out, O)[0] < 1e-2
+
+
+# ---------------------------------------------------------------------------
+# D3: the bug-3 class in remap 'lattice' and in the displaced remap
+# ---------------------------------------------------------------------------
+def test_D3_traced_remap_lattice_tilted_residual():
+    """FIXED for the traced paths (audit D3: lattice residual sampled at
+    wave-grid resolution with the shared fixed-order complex resampler).
+    Before: P 0.997613, relL2 0.877, EE1 0.1069 vs 0.8546, wing -27.1 dB vs
+    -82.8 dB.  After: P 0.999999, relL2 2.19e-4, EE1 0.8545 vs 0.8546, wing
+    within bound.  Strict mark removed; the displaced-remap half (next test)
+    stays a strict expected failure (stage 2)."""
+    cs, dx, E = _beam('fplate', 256, 0.015)
+    out = la.apply_real_lens_traced(E, prescription=cs['presc'], wavelength=LAM, dx=dx, n_workers=NW,
+                                    carrier=TC(np.inf, 0.0, 0.0), ray_subsample=4,
+                                    preserve_input_phase='remap', amplitude_model='ray_density',
+                                    remap_sampling='lattice')
+    _assert_profile(_score('fplate', 256, 0.015, out, E), I=5e-3, label='D3 lattice')
+
+
+@known('D3', 'mm_run.py (fsw, disp_remap)',
+       "surface_model='displaced', displaced_mode='remap' transports the residual by a "
+       'bilinear resample: P 0.80, EE1 0.68 vs 0.85 at 30 mrad, pitch dependent, no warning')
+def test_D3_displaced_remap_tilted_beam():
+    cs, dx, E = _beam('fsw', 320, 0.03)
+    out = la.apply_real_lens(E, prescription=cs['presc'], wavelength=LAM, dx=dx,
+                             surface_model='displaced', displaced_mode='remap')
+    _assert_profile(_score('fsw', 320, 0.03, out, E), I=5e-3, label='D3 displaced remap')
+
+
+# ---------------------------------------------------------------------------
+# D4: the remap transport on an on-axis carrier at large residual tilt
+# ---------------------------------------------------------------------------
+@known('D4', 'probe_answers_d1_d4.py ii',
+       'a beam 30 mrad off an on-axis carrier, residual sampled at 4.3 px per fringe: '
+       'with the fixed-order quintic transport P 0.99835, relL2 2.2e-3 (element) / 2.6e-3 '
+       '(chain), wings +4.5 dB over the reference (bound 3 dB); before it P 0.980, relL2 '
+       '2.1e-2, wings +19 dB; converges with pitch -- a samples-per-fringe refusal case')
+@pytest.mark.parametrize('entry', ['element', 'chain'])
+def test_D4_remap_residual_tilt_on_axis_carrier(entry):
+    cs, dx, E = _beam('ss', 256, 0.03)
+    if entry == 'element':
+        out = la.apply_real_lens_traced(E, prescription=cs['presc'], wavelength=LAM, dx=dx, n_workers=NW,
+                                        carrier=TC(np.inf, 0.0, 0.0), ray_subsample=4,
+                                        **_CHAIN_KW)
+    else:
+        # on_multi_congruence='warn' (refactor 1b chain-entry gate): the 30 mrad
+        # residual on the on-axis carrier reads 0.030 rad > the 0.02 rad envelope
+        # and is refused by default; the subject here is the D4 transport.
+        out = np.asarray(la.propagate_traced_carrier_chain(
+            E, [cs['presc']], LAM, dx, on_multi_congruence='warn').field)
+    _assert_profile(_score('ss', 256, 0.03, out, E), I=5e-3, P=2e-3, label='D4 ' + entry)
+
+
+# ---------------------------------------------------------------------------
+# D5, D6
+# ---------------------------------------------------------------------------
+def test_D5_tilt_aware_rays_at_30_mrad():
+    """FIXED by s1-opl-upsample (ordinary regression test from then on, name
+    kept).  It was the strict expected failure 'D5: tilt_aware_rays=True:
+    focal profile error 0.097 at 30 mrad (0.35 at 50 mrad), not a sampling
+    effect'.  It WAS a sampling effect: the per-pixel tilt-aware launch is
+    excluded from the carrier (R7) route, so its coarse ray-lattice OPL was
+    upsampled bilinearly -- the lattice-periodic phase ripple.  On this
+    fixture (ray_subsample 8) before / after the one cubic upsample
+    (reference-subtracted, nearest-residual NaN fill): focal intensity
+    relL2 6.28e-3 -> 3.50e-4, EE1 0.8466 -> 0.8518 (reference 0.8518), exit
+    field 0.0785 -> 0.0021; at 50 mrad 7.77e-3 -> 2.80e-3, EE1 0.7970 ->
+    0.8025 (0.8024), field 0.0807 -> 0.0122.  Strict mark removed."""
+    cs, dx, E = _beam('fsw', 320, 0.03)
+    out = la.apply_real_lens_traced(E, prescription=cs['presc'], wavelength=LAM, dx=dx, n_workers=NW,
+                                    tilt_aware_rays=True)
+    _assert_profile(_score('fsw', 320, 0.03, out, E), I=5e-3, label='D5')
+
+
+@known('D6', 'probe_tilt_ladder.py fs (tr_mb)',
+       'apply_real_lens_traced_multibranch with input_carrier=None ignores the input '
+       'direction: P 0.89, profile error 0.11 at 10 mrad; no warning')
+def test_D6_multibranch_tilted_input():
+    cs, dx, E = _beam('fs', 320, 0.01)
+    out = la.apply_real_lens_traced_multibranch(E, prescription=cs['presc'], wavelength=LAM,
+                                                dx=dx)
+    _assert_profile(_score('fs', 320, 0.01, out, E), I=5e-3, label='D6')
+
+
+# ---------------------------------------------------------------------------
+# D7: the system walker's 'real_lens' element drops keys
+# ---------------------------------------------------------------------------
+def test_D7_system_real_lens_forwards_or_refuses_surface_model():
+    """FIXED by refactor 1b (the system walker's 'real_lens' element forwards
+    every apply_real_lens keyword and refuses unknown keys).  Before:
+    surface_model dropped, the thin model ran (1.6e-3 from tangent_facet on
+    this fixture).  After: rel L2 0.0 against apply_real_lens(surface_model=
+    'tangent_facet').  Strict mark removed."""
+    cs, dx, E = _beam('ss', 256, 0.01)
+    try:
+        a, _ = la.propagate_through_system(
+            E, [dict(type='real_lens', prescription=cs['presc'],
+                     surface_model='tangent_facet')], LAM, dx)
+    except (TypeError, ValueError):
+        return                       # refusing the key is acceptable
+    b = la.apply_real_lens(E, prescription=cs['presc'], wavelength=LAM, dx=dx,
+                           surface_model='tangent_facet')
+    assert PI.rel_l2(a, b) < 1e-12
+
+
+@known('D7-tf', 'mm_run.py (sys_real_tf, case fpair, 10 mrad, N 320)',
+       "tangent_facet points a TILTED beam without a carrier worse than the thin "
+       "model: two f~30 mm singlets 5 mm apart, w 0.47 mm, 10 mrad, N 320, through "
+       "the system walker -- pointing error 1.5e-6 rad (tangent_facet) vs 5.1e-7 "
+       "(thin), focal intensity-profile relL2 2.9e-3 vs 1.2e-3, while the exit "
+       "field error is better (0.0097 vs 0.0128).  Before refactor 1b the walker "
+       "silently ran 'thin' when 'tangent_facet' was requested, so this showed up "
+       "as a change of result in the method matrix")
+def test_tangent_facet_points_a_tilted_beam_without_carrier_like_thin():
+    """The right answer is the exact-ray reference's pointing; the thin model
+    on the same input is the bar (it meets it to 5.1e-7 rad).  Premise: the
+    thin-model reading and the fact that tangent_facet's exit FIELD error is
+    the better one are checked first with pytest.fail, so the expected failure
+    can only be the pointing / focal-profile comparison."""
+    cs, dx, E = _beam('fpair', 320, 0.01)
+
+    def run(model):
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore')
+            out, _ = la.propagate_through_system(
+                E, [dict(type='real_lens', prescription=cs['presc'],
+                         surface_model=model)], LAM, dx)
+        return _score('fpair', 320, 0.01, out, E)
+    thin = run('thin')
+    tf = run('tangent_facet')
+    if not (abs(thin['dpoint'] - 5.077e-7) < 0.05e-7
+            and abs(thin['I_err'] - 1.167e-3) < 0.01e-3):
+        pytest.fail(f"premise: the thin-model reading moved "
+                    f"(dpoint {thin['dpoint']:.4e}, I_err {thin['I_err']:.4e})")
+    if not tf['err'] < thin['err']:
+        pytest.fail(f"premise: tangent_facet's exit field error "
+                    f"{tf['err']:.4g} is no longer the better one "
+                    f"(thin {thin['err']:.4g})")
+    assert tf['dpoint'] <= thin['dpoint'] and tf['I_err'] <= thin['I_err'], (
+        f"pointing {tf['dpoint']:.3e} vs {thin['dpoint']:.3e} rad, focal "
+        f"I relL2 {tf['I_err']:.3e} vs {thin['I_err']:.3e}")
+
+
+# ---------------------------------------------------------------------------
+# D8, D10: phase-space / beamlet family
+# ---------------------------------------------------------------------------
+@known('D8', 'probe_tilt_ladder.py; mm_run.py (maslov_sp)',
+       "apply_real_lens_maslov(integration_method='stationary_phase') with a tilted input "
+       'loses power: P 0.915, profile error 0.085 at 15 mrad (rescaling off)')
+def test_D8_maslov_stationary_phase_tilted():
+    cs, dx, E = _beam('ss', 256, 0.015)
+    out = la.apply_real_lens_maslov(E, prescription=cs['presc'], wavelength=LAM, dx=dx,
+                                    integration_method='stationary_phase',
+                                    normalize_output='none')
+    _assert_profile(_score('ss', 256, 0.015, out, E), I=5e-3, label='D8')
+
+
+@known('D10 (FGA)', 'probe_tilt_ladder.py fplate (fga)',
+       'apply_real_lens_fga with a tilted input on a coarse (but Nyquist-sampled) grid '
+       'returns MORE power than it was given (P 1.46 at 15 mrad); since the passivity '
+       'guard the default call REFUSES it (test_power_gain_guard.py) -- evaluated here '
+       "with on_power_gain='ignore' so the evaluator defect stays tracked")
+def test_D10_fga_energy_bound_tilted():
+    cs, dx, E = _beam('ss', 256, 0.015)
+    out = la.apply_real_lens_fga(E, prescription=cs['presc'], wavelength=LAM, dx=dx,
+                                 normalize_output='none', on_power_gain='ignore')
+    s = _score('ss', 256, 0.015, out, E)
+    assert s['P'] <= 1.0 + 1e-6, s['P']
+    _assert_profile(s, I=5e-3, label='D10 fga')
+
+
+@known('D10 (Maslov collimated)', 'probe_maslov.py',
+       'collimated_input=True: rank-deficient canonical fit, raw power 0.083, profile '
+       "error 0.996 -- what the default call now returns (normalize_output='none' since "
+       "s1-maslov-norm); an explicit normalize_output='power' reports P = 1 with profile "
+       'error 0.948, which is what the old default hid it behind')
+def test_D10_maslov_collimated_input():
+    cs, dx, E = _beam('ss', 256)
+    out = la.apply_real_lens_maslov(E, prescription=cs['presc'], wavelength=LAM, dx=dx,
+                                    collimated_input=True, normalize_output='none')
+    _assert_profile(_score('ss', 256, 0.0, out, E), I=5e-3, label='D10 maslov collimated')
+
+
+_REVIEW_S1MN = ('reproducer: larch reports/review_s1_maslov_norm/'
+                'probe_defects.py')
+
+
+def test_maslov_applies_the_clear_aperture():
+    """The power the element transmits is the power the stopped reference
+    transmits (the scalar Maslov element models no Fresnel loss).
+
+    FIXED (review of s1-maslov-norm round 3, B3): Maslov now masks its input
+    with the element's entrance clear aperture.  It was a strict expected
+    failure ("Maslov has no stop", review round 2 finding 1): BEFORE P 0.9987
+    against the traced element's 0.4636; AFTER P 0.4643 (|dP| 7e-4, inside
+    the 5e-3 reference spread).  The focal profile matches too: intensity
+    relative L2 1.97e-2 against a reference spread of 3.30e-2
+    (test_maslov_aperture_spill.py).
+
+    TARGET AND TOLERANCE, set on principle (review round 2, ruling C1): the
+    target of an expected failure is an independent REFERENCE, and its
+    tolerance is the spread between independent references -- this is not a
+    bound moved to make a test pass.  The reference is the traced element
+    (applies the clear aperture).  The independent references measured on this
+    fixture: traced element 0.4636, the in-aperture integral of the input
+    0.4668 (a pixelised hard edge), Maslov on the input masked by the aperture
+    0.4633: spread 3.5e-3, so the tolerance is 5e-3.  (The round-1 bound, 1e-3
+    against the in-aperture integral, would have kept failing after a correct
+    fix: the mutation check in the review measured 3.5e-3.)"""
+    cs, dx, E = _beam('ss', 256, x0=0.9e-3, y0=0.9e-3)
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        out = la.apply_real_lens_maslov(E, prescription=cs['presc'], wavelength=LAM, dx=dx,
+                                        integration_method='stationary_phase',
+                                        normalize_output='none')
+        ref = la.apply_real_lens_traced(E, prescription=cs['presc'], wavelength=LAM, dx=dx,
+                                        ray_subsample=4, n_workers=NW)
+    pin = float(np.sum(np.abs(E) ** 2))
+    T = float(np.sum(np.abs(np.asarray(ref)) ** 2)) / pin
+    P = float(np.sum(np.abs(np.asarray(out)) ** 2)) / pin
+    assert abs(P - T) < 5e-3, f'P {P:.4f} vs the stopped (traced) reference {T:.4f}'
+
+
+def _tiny_quadrature():
+    """The no-rescale test file's tiny fixture: f ~ 6 mm, 0.15 mm aperture
+    singlet, w = 40 um Gaussian on a 48 x 48, 4 um grid, uniform quadrature."""
+    N, dx = 48, 4.0e-6
+    x = (np.arange(N) - N / 2) * dx
+    E = np.exp(-(x[None, :] ** 2 + x[:, None] ** 2) / (40e-6) ** 2).astype(np.complex128)
+    rx = la.make_singlet(6e-3, -6e-3, 0.7e-3, 'N-BK7', aperture=1.5e-4)
+    kw = dict(prescription=rx, wavelength=1.0e-6, dx=dx, integration_method='quadrature',
+              n_v2=16, poly_order=3, ray_field_samples=8, ray_pupil_samples=8)
+    return E, kw
+
+
+@pytest.mark.xfail(
+    strict=True, raises=AssertionError,
+    reason='Maslov uniform quadrature gains power on a small chart (review of '
+           's1-maslov-norm, finding 2): unscaled P 2.639 at n_v2 = 16, 2.636 at 64 '
+           "(converged, so not under-resolution), no warning; 'auto' picks it; "
+           f'local_quadrature 1.38 ({_REVIEW_S1MN} gain).  REFUSED by default since '
+           'the passivity guard (on_power_gain); evaluated here with it off')
+def test_maslov_quadrature_is_passive_on_a_small_chart():
+    E, kw = _tiny_quadrature()
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        # on_power_gain='ignore': the default now REFUSES this result
+        # (test_power_gain_guard.py); the evaluator defect itself remains.
+        out = np.asarray(la.apply_real_lens_maslov(E, normalize_output='none',
+                                                   on_power_gain='ignore', **kw))
+    P = float(np.sum(np.abs(out) ** 2) / np.sum(np.abs(E) ** 2))
+    assert P <= 1.0 + 1e-3, f'unscaled P {P:.4f}: a passive element gained power'
+
+
+_REVIEW_S1MN_R2 = 'reproducer: larch reports/review_s1_maslov_norm/r2/'
+
+
+def _anamorphic_fixture():
+    """test_audit_lens_models_2026_07's anamorphic fixture: a circular
+    w = 1.5 mm beam on a dy = 2 dx grid (40 x 80 um, N = 160) through an
+    f ~ 140 mm, 6 mm-aperture N-BK7 singlet."""
+    N, dx, dy = 160, 40e-6, 80e-6
+    xa = (np.arange(N) - N // 2) * dx
+    ya = (np.arange(N) - N // 2) * dy
+    E = np.exp(-(xa[None, :] ** 2 + ya[:, None] ** 2) / (1.5e-3) ** 2).astype(np.complex128)
+    p = {'name': 'singlet', 'aperture_diameter': 6e-3,
+         'surfaces': [{'radius': 140e-3, 'conic': 0.0, 'glass_before': 'air',
+                       'glass_after': 'N-BK7', 'semi_diameter': 3e-3},
+                      {'radius': -140e-3, 'conic': 0.0, 'glass_before': 'N-BK7',
+                       'glass_after': 'air', 'semi_diameter': 3e-3}],
+         'thicknesses': [4e-3]}
+    return E, p, dx, dy
+
+
+@pytest.mark.xfail(
+    strict=True, raises=AssertionError,
+    reason='Maslov on an anamorphic grid (dy = 2 dx) gains power: unscaled P 1.0258, refused '
+           'by default by the passivity guard; the pixel ellipticity is right (review of '
+           's1-maslov-norm round 2, section 2; ledger s1-maslov-norm round 3, C3).  '
+           'Reproducer: this test with on_power_gain="ignore"')
+def test_maslov_anamorphic_grid_conserves_power():
+    """Target: the analytic element on the same anamorphic grid (independent,
+    applies the stop).  Tolerance 1e-2 = the passivity margin, the largest
+    evaluator over-shoot the library accepts on a validated fixture."""
+    E, p, dx, dy = _anamorphic_fixture()
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        mas = np.asarray(la.apply_real_lens_maslov(
+            E, prescription=p, wavelength=LAM, dx=dx, dy=dy, ray_field_samples=14,
+            ray_pupil_samples=14, poly_order=6, on_power_gain='ignore'))
+        ana = np.asarray(la.apply_real_lens(E, prescription=p, wavelength=LAM, dx=dx, dy=dy))
+    pin = float(np.sum(np.abs(E) ** 2))
+    P, T = float(np.sum(np.abs(mas) ** 2)) / pin, float(np.sum(np.abs(ana) ** 2)) / pin
+    assert abs(P - T) < 1e-2, f'Maslov P {P:.4f} vs the analytic element {T:.4f}'
+
+
+@pytest.mark.xfail(
+    strict=True, raises=AssertionError,
+    reason='FGA, uniform momentum sampling, wide cone (p_max 0.30, n_p 15) on a concentrated '
+           'spectrum through free space: unscaled P 1.0257, refused by default by the '
+           'passivity guard; the fidelity test accepts the shape (review of s1-maslov-norm '
+           'round 2, section 2; ledger s1-maslov-norm round 3, C3).  Reproducer: '
+           'test_niche_p5_sampling.py::test_adaptive_is_power_normalized_and_a_valid_neutral_'
+           'alternative (its uniform call)')
+def test_fga_wide_cone_uniform_conserves_power():
+    """Target: the exact angular-spectrum propagation of the same field over the
+    same 200 um (lossless; its power is the reference).  Tolerance 1e-2 = the
+    passivity margin."""
+    pytest.importorskip('numba')
+    N, dx, wl = 256, 0.7e-6, 0.633e-6
+    k = 2 * np.pi / wl
+    xs = (np.arange(N) - N / 2) * dx
+    r2 = xs[None, :] ** 2 + xs[:, None] ** 2
+    E = (np.exp(-r2 / (40e-6) ** 2) * np.exp(1j * k * r2 / (2 * 800e-6))).astype(np.complex128)
+    flat = {'name': 'flat', 'aperture_diameter': N * dx,
+            'surfaces': [{'radius': np.inf, 'conic': 0.0, 'glass_before': 'air',
+                          'glass_after': 'air', 'semi_diameter': N * dx / 2}],
+            'thicknesses': []}
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        out = np.asarray(la.apply_real_lens_fga(
+            E, prescription=flat, wavelength=wl, dx=dx, output_plane_distance=200e-6,
+            p_max=0.30, n_p=15, dq_step=2, momentum_sampling='uniform',
+            on_power_gain='ignore'))
+        ref = np.asarray(la.angular_spectrum_propagate(E, 200e-6, wl, dx))
+    pin = float(np.sum(np.abs(E) ** 2))
+    P, T = float(np.sum(np.abs(out) ** 2)) / pin, float(np.sum(np.abs(ref) ** 2)) / pin
+    assert abs(P - T) < 1e-2, f'FGA P {P:.4f} vs exact angular spectrum {T:.4f}'
+
+
+@pytest.mark.xfail(
+    strict=True, raises=AssertionError,
+    reason='apply_real_lens_fga does not apply the clear aperture: a w 0.47 mm beam at '
+           '(0.9, 0.9) mm keeps P 0.716 where the traced element transmits 0.464 (review of '
+           's1-maslov-norm round 2, finding F4; the fix is on the s1-apertures list).  A stop '
+           'alone will NOT turn this into a pass: on the aperture-masked input FGA returns '
+           '0.5753, 1.23x the power it is given (second defect, round 3 A2, its own entry '
+           'test_fga_hard_edged_input_is_passive).  '
+           f'{_REVIEW_S1MN_R2}r2_passivity.py <tree> false')
+def test_fga_applies_the_clear_aperture():
+    """Target: the traced element's transmitted power; tolerance 5e-3, the spread
+    of the independent stopped references on this fixture (see
+    test_maslov_applies_the_clear_aperture)."""
+    pytest.importorskip('numba')
+    cs, dx, E = _beam('ss', 256, x0=0.9e-3, y0=0.9e-3)
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        out = np.asarray(la.apply_real_lens_fga(E, prescription=cs['presc'], wavelength=LAM,
+                                                dx=dx, on_power_gain='ignore'))
+        ref = np.asarray(la.apply_real_lens_traced(E, prescription=cs['presc'], wavelength=LAM,
+                                                   dx=dx, ray_subsample=4, n_workers=NW))
+    pin = float(np.sum(np.abs(E) ** 2))
+    P, T = float(np.sum(np.abs(out) ** 2)) / pin, float(np.sum(np.abs(ref) ** 2)) / pin
+    assert abs(P - T) < 5e-3, f'FGA P {P:.4f} vs the stopped (traced) reference {T:.4f}'
+
+
+@pytest.mark.xfail(
+    strict=True, raises=AssertionError,
+    reason='apply_real_lens_fga on a HARD-EDGED input (the beam at (0.9, 0.9) mm masked by '
+           'the 2.5 mm aperture, 0.4668 of its power kept) returns 0.5753 of the original '
+           'power: 1.23x what it is given, refused by default by the passivity guard (review '
+           'of s1-maslov-norm round 3, finding A2).  Reproducer: larch '
+           'reports/review_s1_maslov_norm/r3/r3_mutate.py (FGA stop, masked input)')
+def test_fga_hard_edged_input_is_passive():
+    """Target: the traced element on the same masked input; tolerance 5e-3, the
+    stopped references' spread (see test_maslov_applies_the_clear_aperture)."""
+    pytest.importorskip('numba')
+    cs, dx, E = _beam('ss', 256, x0=0.9e-3, y0=0.9e-3)
+    x = PI.grid(256, dx)
+    a = 0.5 * float(cs['presc']['aperture_diameter'])
+    Em = np.where(x[None, :] ** 2 + x[:, None] ** 2 <= a * a, E, 0)
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        out = np.asarray(la.apply_real_lens_fga(Em, prescription=cs['presc'], wavelength=LAM,
+                                                dx=dx, on_power_gain='ignore'))
+        ref = np.asarray(la.apply_real_lens_traced(Em, prescription=cs['presc'],
+                                                   wavelength=LAM, dx=dx, ray_subsample=4,
+                                                   n_workers=NW))
+    pin = float(np.sum(np.abs(E) ** 2))
+    P, T = float(np.sum(np.abs(out) ** 2)) / pin, float(np.sum(np.abs(ref) ** 2)) / pin
+    assert abs(P - T) < 5e-3, f'FGA P {P:.4f} vs the traced element on the masked input {T:.4f}'
+
+
+def _decentred_stop_singlet(stop_index=None):
+    """The review's decentred-stop fixture (s1-maslov-norm round 4, B4): the
+    f/32 N-BK7 singlet, 2.5 mm aperture, both surfaces decentred by
+    (0.9, 0.9) mm; N 256 on a 2.6 mm grid; w = 0.47 mm beams."""
+    nb = float(la.get_glass_index('N-BK7', LAM))
+    R = 2 * (nb - 1) * 30e-3
+    s = [{'radius': R, 'conic': 0.0, 'glass_before': 'air', 'glass_after': 'N-BK7',
+          'decenter': (0.9e-3, 0.9e-3)},
+         {'radius': -R, 'conic': 0.0, 'glass_before': 'N-BK7', 'glass_after': 'air',
+          'decenter': (0.9e-3, 0.9e-3)}]
+    p = {'name': 'dec', 'aperture_diameter': 2.5e-3, 'surfaces': s, 'thicknesses': [2e-3]}
+    if stop_index is not None:
+        p['stop_index'] = stop_index
+    return p
+
+
+@pytest.mark.parametrize('stop_index', [None, 0])
+@pytest.mark.xfail(
+    strict=True, raises=AssertionError,
+    reason='apply_real_lens_traced does not apply a DECENTRED entrance stop: its aperture is '
+           'centred on the axis whatever the first surface decenter.  Beam on axis / beam at the '
+           'decentre (in-stop fractions 0.4241 / 1.0000): traced P 1.0000 / 0.4579 without '
+           'stop_index, 0.4241 / 0.4668 with stop_index=0 (the amplitude path then applies the '
+           'decentred stop, but the shared ray trace, raytrace/intersection.py, vignettes every '
+           "surface's semi_diameter about the AXIS and ignores field_decenter).  "
+           'apply_real_lens with stop_index=0 gives 0.4241 / 1.0000.  Review of s1-maslov-norm '
+           'round 4, B4; ledger line for s1-apertures.  Reproducer: this test')
+def test_traced_applies_a_decentred_entrance_stop(stop_index):
+    """Target: the in-stop fraction of the input about the decentre (the
+    analytic element with stop_index=0 returns the same 0.4241 / 1.0000 to 4
+    digits); tolerance 5e-3, the stopped references' spread on the centred
+    version of this fixture (see test_maslov_applies_the_clear_aperture)."""
+    N, dx = 256, 2.6e-3 / 256
+    x = PI.grid(N, dx)
+    a = 1.25e-3
+    rx = _decentred_stop_singlet(stop_index)
+    bad = []
+    for b in ((0.0, 0.0), (0.9e-3, 0.9e-3)):
+        E = np.exp(-((x[None, :] - b[0]) ** 2 + (x[:, None] - b[1]) ** 2)
+                   / (30e-3 / 64) ** 2).astype(np.complex128)
+        I = np.abs(E) ** 2
+        inside = (x[None, :] - 0.9e-3) ** 2 + (x[:, None] - 0.9e-3) ** 2 <= a * a
+        T = float(I[inside].sum() / I.sum())
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore')
+            out = np.asarray(la.apply_real_lens_traced(E, prescription=rx, wavelength=LAM,
+                                                       dx=dx, ray_subsample=4, n_workers=NW))
+        P = float(np.sum(np.abs(out) ** 2) / I.sum())
+        if abs(P - T) >= 5e-3:
+            bad.append(f'beam at {b}: traced P {P:.4f} vs in-stop fraction {T:.4f}')
+    assert not bad, '; '.join(bad)
+
+
+@SLOW
+@known('D10 (paraxial GBD)', 'probe_defect_cases.py gbdpres',
+       'propagate_gbd_through_prescription default (per_surface=False, whole-system ABCD): '
+       'on a singlet P 0.88 and profile error 0.995 -- not an aberration-free version of '
+       'the right answer (per_surface=True is fine)')
+def test_D10_gbd_through_prescription_paraxial_default():
+    cs, dx, E = _beam('ss', 256)
+    out = la.propagate_gbd_through_prescription(E, dx, cs['presc'], wavelength=LAM)
+    _assert_profile(_score('ss', 256, 0.0, out, E), I=1e-2, wing=6.0, label='D10 gbd paraxial')
+
+
+# ---------------------------------------------------------------------------
+# D9: smaller items
+# ---------------------------------------------------------------------------
+@known('D9 (dispatcher)', 'repro_defects.py dispatch_sas',
+       "propagate(method='auto') returns a tuple (SAS) instead of an array once the grid "
+       'is refined at fixed span')
+def test_D9_dispatcher_return_type_stable_under_refinement():
+    for N in (1024, 2048):
+        dx = 6.4e-3 / N
+        out = la.propagate(PI.gauss(N, dx, 0.4e-3), z=20e-3, wavelength=LAM, dx=dx,
+                           method='auto', return_result=False)
+        assert isinstance(out, np.ndarray), (N, type(out))
+
+
+@known('D9 (fit radius)', 'repro_defects.py fit_radius',
+       "carrier_referenced_fit_radius default estimator ('gradient') is biased ~ step^2: "
+       "R_fit/R = 1.047 at 1.22 rad per pixel ('increment' is exact)")
+def test_D9_fit_radius_default_estimator_unbiased():
+    from lumenairy.propagators.carrier import carrier_referenced_fit_radius
+    w, R, N = 0.5e-3, -20e-3, 512
+    dx = 2.6e-3 / N
+    x = PI.grid(N, dx)
+    r2 = x[None, :] ** 2 + x[:, None] ** 2
+    E = np.exp(-r2 / w ** 2 + 1j * PI.K0 * r2 / (2 * R))
+    assert abs(carrier_referenced_fit_radius(E, LAM, dx) / R - 1) < 1e-3
+
+
+def test_D9_fit_radius_increment_estimator_exact():
+    from lumenairy.propagators.carrier import carrier_referenced_fit_radius
+    w, R, N = 0.5e-3, -20e-3, 512
+    dx = 2.6e-3 / N
+    x = PI.grid(N, dx)
+    r2 = x[None, :] ** 2 + x[:, None] ** 2
+    E = np.exp(-r2 / w ** 2 + 1j * PI.K0 * r2 / (2 * R))
+    assert abs(carrier_referenced_fit_radius(E, LAM, dx, estimator='increment') / R - 1) < 1e-4
+
+
+@known('D9 (Fresnel MFT)', 'mm_freespace.py (fresnel_mft)',
+       'fresnel_propagate_mft with an output window outside the faithful zone warns and '
+       'returns 3 x 3 replicas (P = 9.0) instead of refusing', raises=_DID_NOT_RAISE)
+def test_D9_fresnel_mft_refuses_replicated_window():
+    N = 512
+    dx = 6.4e-3 / N
+    E = PI.gauss(N, dx, 0.4e-3)
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        with pytest.raises((ValueError, RuntimeError)):
+            la.fresnel_propagate_mft(E, 20e-3, LAM, dx, dx, N)
+
+
+@known('D9 (GBD free-space default)', 'mm_freespace.py (gbd)',
+       'propagate_gbd_freespace defaults to direction_sampling=False (warns): a beam at '
+       '10 mrad keeps 0.83-0.96 of its power, pitch dependent (apply_real_lens_gbd '
+       "defaults to 'auto')")
+def test_D9_gbd_freespace_default_tilted_power():
+    N = 512
+    dx = 6.4e-3 / N
+    E = PI.gauss(N, dx, 0.4e-3, L=0.01)
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        out = np.asarray(la.propagate_gbd_freespace(E, dx, z=20e-3, wavelength=LAM))
+    assert abs(PI.power(out, dx) / PI.power(E, dx) - 1) < 1e-3
+    ref = PI.analytic_gaussian(N, dx, 0.4e-3, 0.01, 20e-3)
+    assert PI.rel_l2(np.abs(out) ** 2, np.abs(ref) ** 2) < 1e-2
+
+
+@known('D9 (ray density linearity)', 'mm_run.py (tr_rd)',
+       "apply_real_lens_traced(amplitude_model='ray_density') with the default "
+       'preserve_input_phase=True transports amplitude and phase separately: '
+       'relL2 1.1e-2 for two beams at +-3 mrad')
+def test_D9_ray_density_linearity():
+    cs = CASES['fs']
+    N = 320
+    dx = cs['span'] / N
+    E1, E2 = PI.gauss(N, dx, cs['w'], L=3e-3), PI.gauss(N, dx, cs['w'], L=-3e-3)
+
+    def f(E):
+        return la.apply_real_lens_traced(E, prescription=cs['presc'], wavelength=LAM, dx=dx, n_workers=NW,
+                                         amplitude_model='ray_density')
+    assert PI.rel_l2(f(E1 + E2), f(E1) + f(E2)) < 1e-10
+
+
+# ---------------------------------------------------------------------------
+# (c) per-beam against summed: a one-direction model must refuse a two-beam field
+# ---------------------------------------------------------------------------
+@pytest.mark.parametrize('entry', [
+    pytest.param('tangent_facet', marks=known(
+        'one-direction (method audit A1; debug report 5)', 'mm_run.py linearity of *_own rows',
+        'a screen evaluated for ONE ray direction per pixel is handed a field holding two '
+        'beams 20 mrad apart with one beam\'s carrier: it neither refuses nor reproduces the '
+        'per-beam sum (no multi-direction detector on the element)')),
+    'traced',
+])
+def test_one_direction_model_refuses_or_matches_two_beams(entry):
+    """[traced] FIXED by the one-congruence check (C6_CONGRUENCE_CHECK, default
+    'error' on a direct element call), merged into the integration branch.
+    Before: the element ran, intensity relL2 against the per-beam sum 1.536e-3.
+    After: refused -- a second compact lobe 22.7 diffraction widths from the
+    main one holding 1.000 of its power (limit 0.02).  Strict mark removed for
+    [traced]; [tangent_facet] keeps it (the screen model has no detector).
+    Refactor 1b had fixed [traced] earlier with its own launch-site detector
+    (local spectral purity 0.501 > 0.2 here); on the merged tree the element
+    keeps ONE check at that site, this one, selected by on_multi_congruence."""
+    cs = CASES['ss']
+    N = 256
+    dx = cs['span'] / N
+    L1, L2 = 0.01, -0.01
+    E1, E2 = PI.gauss(N, dx, cs['w'], L=L1), PI.gauss(N, dx, cs['w'], L=L2)
+
+    def f(E, L):
+        if entry == 'tangent_facet':
+            return la.apply_real_lens(E, prescription=cs['presc'], wavelength=LAM, dx=dx,
+                                      surface_model='tangent_facet', carrier=TC(np.inf, L, 0.0),
+                                      on_screen_obliquity='silent')
+        return la.apply_real_lens_traced(E, prescription=cs['presc'], wavelength=LAM, dx=dx, n_workers=NW,
+                                         carrier=TC(np.inf, L, 0.0), ray_subsample=1,
+                                         fit_radius_beam_factor=2.0, **_CHAIN_KW)
+    ref = f(E1, L1) + f(E2, L2)
+    try:
+        out = f(E1 + E2, L1)
+    except (ValueError, RuntimeError):
+        return                       # refusal is the required behaviour
+    assert PI.rel_l2(np.abs(out) ** 2, np.abs(ref) ** 2) < 1e-4
+
+
+# ---------------------------------------------------------------------------
+# chain-level items
+# ---------------------------------------------------------------------------
+def test_multi_congruence_detector_at_10_mrad_spread():
+    """FIXED by refactor 1b (detectors C / D: local spectral purity and
+    separated components).  Before: two beams 10 mrad apart on one carrier
+    ran (the phase-gradient detectors A / B refuse from about 30 mrad).
+    After: refused at chain entry, local spectral impurity 0.356 > 0.2.
+    Strict mark removed."""
+    cs = CASES['ss']
+    N = 256
+    dx = cs['span'] / N
+    E = PI.gauss(N, dx, cs['w'], L=0.005) + PI.gauss(N, dx, cs['w'], L=-0.005)
+    with pytest.raises((ValueError, RuntimeError)):
+        la.propagate_traced_carrier_chain(E, [cs['presc']], LAM, dx, on_multi_congruence='error')
+
+
+def test_multi_congruence_detector_at_30_mrad_spread():
+    """What the detector does catch today (regression guard)."""
+    cs = CASES['ss']
+    N = 256
+    dx = cs['span'] / N
+    E = PI.gauss(N, dx, cs['w'], L=0.015) + PI.gauss(N, dx, cs['w'], L=-0.015)
+    with pytest.raises((ValueError, RuntimeError)):
+        la.propagate_traced_carrier_chain(E, [cs['presc']], LAM, dx, on_multi_congruence='error')
+
+
+def _c6_chain(sep, N=512):
+    """Smallest chain that shows it: an f = 8 mm N-BK7 singlet, then a 3.2 mm
+    N-BK7 plate 2 mm behind it (the shape of a window near focus), final leg
+    1 mm; two collimated beams +-sep/2 on the chain's one carrier."""
+    from lumenairy.elements import _lens_traced as T
+    nb = float(la.get_glass_index('N-BK7', LAM))
+    R = 2 * (nb - 1) * 8e-3
+    groups = [{'prescription': la.make_singlet(R, -R, 2e-3, 'N-BK7', aperture=4e-3),
+               'gap_before': 0.0},
+              {'prescription': la.make_singlet(np.inf, np.inf, 3.2e-3, 'N-BK7', aperture=4e-3),
+               'gap_before': 2.0e-3}]
+    dx = 4.0e-3 / N
+    E = PI.gauss(N, dx, 0.8e-3, L=sep / 2)
+    if sep:
+        E = E + PI.gauss(N, dx, 0.8e-3, L=-sep / 2)
+    return T, groups, dx, E
+
+
+def _c6_run(c6, sep=0.01):
+    """Run the C6 chain with the switch FORCED to ``c6`` (restored after) on
+    the two-beam field AND on each beam alone.  Returns the power ratio and
+    the field linearity error ``||T(E1 + E2) - T(E1) - T(E2)|| / ||T(E1 + E2)||``
+    -- the field-level statement of "two beams on one carrier": with the
+    launch fitted to the INPUT (C6) the chain stops being linear.  (A field
+    comparison against an exact composition is not usable on this f/5 case:
+    the chain's free leg near focus was itself 0.12 off when this was written --
+    test_chain_free_leg_after_a_fast_group below, fixed since by s1-opl-upsample;
+    the linearity statement does not need the exact composition.)
+
+    ONE OUTPUT LATTICE.  The chain's gap and final legs on the default Collins
+    transport resolve their output pitch from each field's measured
+    phase-space box, so the three runs could land on three lattices and the
+    subtraction would compare different points.  The lattice is therefore
+    PINNED -- ``transport='sziklas'``, whose co-moving pitch m*dx depends on
+    the carrier and the leg only -- and checked (``PI.assert_same_lattice``
+    refuses with a RuntimeError, which the strict mark below does not absorb).
+    Measured on dc9858b6: on this fixture the Collins legs fall back to the
+    same transfer-function step, so before (Collins, as written) and after
+    (Sziklas, pinned) agree to every digit -- dx 4.1336 um, 512^2 for all three
+    runs; C6 on: P 0.999910, linearity 0.4570; C6 off: P 0.999904, linearity
+    8.3e-16."""
+    T, groups, dx, E = _c6_chain(sep)
+    N = E.shape[0]
+    E1, E2 = PI.gauss(N, dx, 0.8e-3, L=sep / 2), PI.gauss(N, dx, 0.8e-3, L=-sep / 2)
+    old = T.REMAP_STATIONARY_PHASE_LAUNCH
+    try:
+        T.REMAP_STATIONARY_PHASE_LAUNCH = c6
+        # on_multi_congruence='warn' (refactor 1b): the two-beam field reads local
+        # spectral impurity 0.50 and is refused by default; 'warn' runs it, with
+        # the stationary-phase launch switched off for that residual.
+        # The gap guards run at their defaults and pass every leg here (plate
+        # gap Q_eff 0.019, spread 0.15 against F 0.484; final leg Q_eff 0.042,
+        # spread 0.23 against F 0.487).
+        r, r1, r2 = (la.propagate_traced_carrier_chain(X, groups, LAM, dx, final_distance=1.0e-3,
+                                                       n_workers=1, on_multi_congruence='warn',
+                                                       transport='sziklas')
+                     for X in (E, E1, E2))
+    finally:
+        T.REMAP_STATIONARY_PHASE_LAUNCH = old
+    PI.assert_same_lattice(r, r1, r2, label=f'C6={c6} two-beam chain')
+    F, F1, F2 = (np.asarray(x.field) for x in (r, r1, r2))
+    return PI.power(F, r.dx) / PI.power(E, dx), PI.rel_l2(F1 + F2, F)
+
+
+@known('C6 two-beam nonlinearity (debug agent; method audit 7)',
+       'probe_defect_cases2.py c6chain2',
+       'with REMAP_STATIONARY_PHASE_LAUNCH on (the launch is fitted to each INPUT), two beams '
+       '10 mrad apart on one carrier through a lens + near-focus plate chain are no longer '
+       'linear: field 0.457 off the sum of the single-beam runs, measured on ONE pinned output '
+       "lattice (transport 'sziklas', dx 4.134 um for all three runs; dc9858b6).  Power is "
+       'conserved there today (0.99991; an earlier measurement at N = 512 recorded a 1.6 % '
+       'gain); C6 off: power 0.99990, linear to 8e-16.  Refactor 1b refuses the two-beam '
+       "field by default (local spectral impurity 0.50); with on_multi_congruence='warn' the "
+       'launch is switched off for the pair: power 0.99990, linearity 0.490 (each single '
+       'beam still runs with C6) -- the strict mark stays')
+def test_C6_chain_two_beams_power_and_field():
+    P, lin = _c6_run(True)
+    assert abs(P - 1.0) < 1e-3, P               # TWO-sided: a loss fails too
+    assert lin < 1e-9, lin
+
+
+def test_C6_off_chain_two_beams_power_and_field():
+    """Control: the same chain with the stationary-phase launch off conserves
+    power and is linear in the field (two beams = the sum of each alone)."""
+    P, lin = _c6_run(False)
+    assert abs(P - 1.0) < 1e-3, P
+    assert lin < 1e-9, lin
+
+
+def test_chain_free_leg_after_a_fast_group():
+    """FIXED by s1-opl-upsample (an ordinary regression test from then on; the
+    name is kept so the history stays traceable).  It was the strict expected
+    failure 'chain-fast-free-leg (G6 review follow-up)': "after an f = 8 mm,
+    f/5 singlet a 2 mm final leg adds a defocus-like phase: field 0.12 and
+    intensity 1.8e-2 off the EXACT composition; does not shrink with pitch;
+    transport / gap_kernel / final_leg choices do not change it".  Root cause
+    (investigation N2): the element upsampled the coarse ray-lattice OPL
+    BILINEARLY for a collimated input (no engaged carrier), a phase ripple
+    with a period of ray_subsample pixels -- not the free leg.  Before: field
+    0.141 / 0.041 / 0.014 at ray_subsample 8 / 4 / 2 (0.041 at the chain's
+    default 4).  After (one cubic upsample for every input): 0.0033 / 0.0029 /
+    0.0028; the rs-1 floor is 0.0027.  Strict mark removed."""
+    T, groups, dx, E = _c6_chain(0.0)
+    # The gap guards run at their defaults: the leg reads Q_eff 0.0106 and
+    # spread 0.113 and passes both (pinned in the test below).
+    r = la.propagate_traced_carrier_chain(E, [groups[0]], LAM, dx, final_distance=2e-3,
+                                          n_workers=1)
+    F = np.asarray(r.field)
+    Nr = 2048
+    dr = 4.0e-3 / Nr
+    Eb = np.asarray(la.apply_real_lens(
+        PI.gauss(Nr, dr, 0.8e-3), prescription=groups[0]['prescription'], wavelength=LAM,
+        dx=dr, surface_model='tangent_facet', carrier=TC(np.inf, 0.0, 0.0),
+        on_screen_obliquity='silent'))
+    ref = np.asarray(la.angular_spectrum_propagate_mft(Eb, 2e-3, LAM, dr, r.dx, F.shape[0],
+                                                       bandlimit=False))
+    assert abs(PI.power(F, r.dx) / PI.power(E, dx) - 1) < 1e-3
+    assert PI.field_err(F, ref)[0] < 2e-2, PI.field_err(F, ref)[0]
+
+
+def test_chain_free_leg_after_a_fast_group_runs_by_default_and_matches_the_exact_composition():
+    """s1-gap-guard, the former known defect's geometry at EVERY default: the
+    gap guards pass its final leg (Q_eff 0.0106 against the 0.05 warning,
+    envelope-spread fraction 0.113 against F(N_w) 0.484; no gap warning), and
+    the leg is right -- measured 2.9e-3 in field and 8.6e-4 in intensity off
+    the exact composition (power 0.999996).  The earlier default refusal
+    (Q_eff 0.209, spread 0.500 against F 0.484) read the bilinear OPL
+    upsample's lattice ripple, which also made the leg 4.1 % off in field
+    (7.3 % in intensity) at this fixture's ray_subsample 4 (the defect's
+    0.12 was its ray_subsample-8 reading).  Measured on both sides of the
+    merge of s1-opl-upsample alone (main line, no gap guards yet): 4.11 % in
+    field before it, 0.29 % after.  On the gap-guard line, across the merge
+    of the integration head that brought it in: Q_eff 0.209 / spread 0.500
+    (refused; 4.11 % when forced) before, 0.0106 / 0.113 (passing; 0.29 %)
+    after.  Bars: field 1e-2, intensity 5e-3."""
+    T, groups, dx, E = _c6_chain(0.0)
+    with warnings.catch_warnings(record=True) as rec:
+        warnings.simplefilter('always')
+        r = la.propagate_traced_carrier_chain(E, [groups[0]], LAM, dx,
+                                              final_distance=2e-3, n_workers=1)
+    gap_msgs = [str(m.message) for m in rec if '(on_gap_' in str(m.message)]
+    assert gap_msgs == [], gap_msgs[:1]
+    fin = [g for g in la.numerics_fingerprint(r)['resolved']['gap_legs']
+           if g['leg'] == 'final'][-1]
+    assert fin['guards_applied'] is True and fin['refused_by'] is None, fin
+    assert fin['verdict_q_eff'] == 'pass' and fin['verdict_spread'] == 'pass', fin
+    F = np.asarray(r.field)
+    Nr = 2048
+    dr = 4.0e-3 / Nr
+    Eb = np.asarray(la.apply_real_lens(
+        PI.gauss(Nr, dr, 0.8e-3), prescription=groups[0]['prescription'], wavelength=LAM,
+        dx=dr, surface_model='tangent_facet', carrier=TC(np.inf, 0.0, 0.0),
+        on_screen_obliquity='silent'))
+    ref = np.asarray(la.angular_spectrum_propagate_mft(Eb, 2e-3, LAM, dr, r.dx, F.shape[0],
+                                                       bandlimit=False))
+    e_field = PI.field_err(F, ref)[0]
+    I, Ir = np.abs(F) ** 2, np.abs(ref) ** 2
+    e_int = PI.rel_l2(I / I.sum(), Ir / Ir.sum())
+    assert abs(PI.power(F, r.dx) / PI.power(E, dx) - 1) < 1e-3
+    assert e_field < 1e-2, e_field                     # measured 2.9e-3
+    assert e_int < 5e-3, e_int                         # measured 8.6e-4
+
+
+# ---------------------------------------------------------------------------
+# polynomial ray-map fit misses where the beam is (debug report 7.5-7.7)
+# ---------------------------------------------------------------------------
+def _polyfit_call(**kw):
+    env, dx, presc = PI.relay_singlet_fixture()
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        return np.asarray(la.apply_real_lens_traced(
+            env, prescription=presc, wavelength=LAM, dx=dx,
+            ray_subsample=16, n_workers=NW, on_undersample='silent',
+            on_noncollimated='silent', on_aperture_beam='silent', **kw))
+
+
+def test_traced_default_fit_returns_the_beam_restricted_answer():
+    """FIXED by refactor 1b (debug-7.6; on_poly_fit_residual='auto'): the
+    order-6 fit misses by 0.011 waves rms where the beam is; on this fixture
+    the inverse map refuses (G7), so the forward fit is consumed and the
+    call rebuilds with the spline.  Before (the polynomial, now
+    on_poly_fit_residual='ignore'): complex field 5.63e-2 from the spline
+    answer, intensity identical.  After: field 6.9e-17, intensity 0.0.
+    Strict mark removed."""
+    ref = _polyfit_call(newton_fit='spline')
+    out = _polyfit_call()
+    c = np.vdot(out, ref)
+    err = np.linalg.norm(out * c / abs(c) - ref) / np.linalg.norm(ref)
+    # the miss is a WAVEFRONT error (exit intensity agrees to 3e-16, field 5.6 %):
+    # the complex-field profile is the assertion; intensity is checked as well
+    ierr = PI.rel_l2(np.abs(out) ** 2, np.abs(ref) ** 2)
+    assert err < 1e-3 and ierr < 1e-3, (err, ierr)
+
+
+# ---------------------------------------------------------------------------
+# paraxial focus readout, default Collins transport, ELLIPTICAL beam
+# ---------------------------------------------------------------------------
+def test_paraxial_focus_readout_collins_elliptical_beam():
+    """FIXED (the focus readout and chain keep both axes of a per-axis Collins
+    leg; debug branch, merged into the integration branch).  Elliptical beam
+    0.30 x 0.20 mm, R = -20 mm, read at its focus against the exact ASM zoom.
+    Before: power ratio 1.023634, field relL2 2.37e-2, focal intensity relL2
+    3.96e-2.  After: power ratio 1.000000, field 3.71e-4, intensity 1.79e-4.
+    Strict mark removed."""
+    N, dx, R = 1024, 2e-6, -20e-3
+    g = PI.grid(N, dx)
+    X, Y = np.meshgrid(g, g)
+    env = np.exp(-(X ** 2 / 0.30e-3 ** 2 + Y ** 2 / 0.20e-3 ** 2)).astype(np.complex128)
+    E = env * np.exp(1j * PI.K0 * (X ** 2 + Y ** 2) / (2 * R))
+    out = np.asarray(la.carrier_referenced_focus_readout(env, R, abs(R), LAM, dx, dx_out=1e-6,
+                                                         N_out=256, bandlimit=False))
+    ref = np.asarray(la.angular_spectrum_propagate_mft(E, abs(R), LAM, dx, 1e-6, 256,
+                                                       bandlimit=False))
+    assert abs(PI.power(out, 1e-6) / PI.power(ref, 1e-6) - 1) < 1e-4
+    assert PI.field_err(out, ref)[0] < 2e-3
+
+
+# ---------------------------------------------------------------------------
+# analytic element on an under-sampled converging input (plate2 probe)
+# ---------------------------------------------------------------------------
+def _plate2_input(N=2048, span=6.0e-3):
+    """Decentred (x0 = 2 mm), steeply converging (exact sphere, R = -6.48 mm,
+    chief direction -0.154) Gaussian, w = 0.33 mm, and a 3.2 mm N-BK7 plate."""
+    Rb, x0, w = -6.48e-3, 2.0e-3, 0.33e-3
+    L0 = -x0 / abs(Rb) * 0.5
+    nz = np.sqrt(1 - L0 ** 2)
+    xs = x0 + abs(Rb) * L0 / nz
+    dx = span / N
+    g = PI.grid(N, dx)
+    X, Y = np.meshgrid(g, g)
+    r = np.sqrt((X - xs) ** 2 + Y ** 2 + Rb ** 2)
+    E = np.exp(-((X - x0) ** 2 + Y ** 2) / w ** 2) * np.exp(-1j * PI.K0 * (r - abs(Rb) / nz))
+    plate = la.make_singlet(np.inf, np.inf, 3.2e-3, 'N-BK7', aperture=25.4e-3)
+    return E, dx, plate
+
+
+@known('plate2 (method audit section 10b)', 'plate2_oracle.py 2048 / 4096 / 6144',
+       'apply_real_lens on an input whose local direction exceeds the grid Nyquist angle '
+       '(dx 2.93 um: 0.2 % of the power beyond 0.224) returns a field 6.4e-2 off the exact-ray '
+       'reference at the exit (the traced element, which removes the converging phase with its '
+       'carrier, is 1.6e-4 off; at dx 1.47 / 0.98 um the analytic element and an explicit slab '
+       'ASM agree with the reference to the diffraction level 6.1e-3) with NO warning: it must '
+       'refuse or warn')
+def test_analytic_lens_flags_an_undersampled_input():
+    E, dx, plate = _plate2_input()
+    with warnings.catch_warnings(record=True) as wl:
+        warnings.simplefilter('always')
+        try:
+            la.apply_real_lens(E, prescription=plate, wavelength=LAM, dx=dx)
+        except ValueError as exc:            # a refusal naming the sampling is correct too
+            assert any(s in str(exc).lower() for s in ('sampl', 'alias', 'nyquist')), exc
+            return
+    msgs = [str(w.message).lower() for w in wl]
+    assert any(('sampl' in m or 'alias' in m or 'nyquist' in m) and 'aperture' not in m
+               for m in msgs), msgs
+
+
+# ---------------------------------------------------------------------------
+# (e) misuse cases of the conventions audit (c02, c03): must be refused once the
+# guard package lands
+# ---------------------------------------------------------------------------
+_GUARD = ('refused once the guard package (refactor stage 1, package 1b / decision D8a) '
+          'lands; today it runs with no warning')
+_CONV = 'larch/conventions/'
+
+
+def _readout_fixture():
+    from lumenairy.propagators import carrier as Cm
+    lam, N, dx, w, R = 1.0e-6, 512, 2.0e-6, 200e-6, -20e-3
+    x = (np.arange(N) - N / 2) * dx
+    env = np.exp(-(x[None, :] ** 2 + x[:, None] ** 2) / w ** 2).astype(np.complex128)
+    full = Cm.carrier_referenced_reconstruct(env, R, lam, dx)
+    return Cm, env, full, lam, dx, R
+
+
+def test_conv4_paraxial_readout_refuses_full_field():
+    """FIXED by refactor 1b (on_field_kind).  Before: ran with no warning.
+    After: refused -- the full field's own curvature 1/R_fit = -49.9 1/m sits
+    at the carrier's -50 1/m (6.3 rad of carrier phase over the beam).
+    Strict mark removed."""
+    Cm, env, full, lam, dx, R = _readout_fixture()
+    with pytest.raises((ValueError, RuntimeError)):
+        Cm.carrier_referenced_focus_readout(full, R, abs(R), lam, dx, dx_out=0.5e-6, N_out=128)
+
+
+def test_conv4_exact_readout_refuses_envelope():
+    """FIXED by refactor 1b (on_field_kind).  Before: ran with no warning.
+    After: refused -- the envelope's own curvature 1/R_fit = 0 against the
+    carrier's -50 1/m (6.3 rad of carrier phase over the beam).  Strict mark
+    removed."""
+    Cm, env, full, lam, dx, R = _readout_fixture()
+    with pytest.raises((ValueError, RuntimeError)):
+        Cm.carrier_referenced_exact_focus_readout(env, R, abs(R), lam, dx, dx_out=0.5e-6,
+                                                  N_out=128)
+
+
+def _chain_frame_fixture():
+    lam, N, dx, w, R, x0 = 1.0e-6, 256, 4.0e-6, 60e-6, 5e-3, 100e-6
+    x = (np.arange(N) - N / 2) * dx
+    X, Y = x[None, :], x[:, None]
+    plate = la.make_singlet(float('inf'), float('inf'), 0.5e-3, 'N-BK7', aperture=0.9e-3)
+    groups = [{'prescription': plate, 'gap_before': 0.5e-3}]
+    env_c = np.exp(-(X ** 2 + Y ** 2) / w ** 2).astype(np.complex128)
+    env_lab = np.exp(-((X - x0) ** 2 + Y ** 2) / w ** 2).astype(np.complex128)
+    return lam, dx, R, x0, groups, env_c, env_lab
+
+
+def test_conv1_chain_refuses_double_offset_launch():
+    """conv-1 / D8a (c03, the double-offset launch) is REFUSED.  Before:
+    strict expected failure on option-c 58695ce3 (ran with no warning).
+    After: the decentred-carrier frame guard (0bff99ce, merged into option-c
+    at d8666b05) refuses it; the XPASS removed the mark (G6 review F3) and
+    this is a permanent invariant."""
+    lam, dx, R, x0, groups, env_c, env_lab = _chain_frame_fixture()
+    with pytest.raises((ValueError, RuntimeError)):
+        la.propagate_traced_carrier_chain(env_lab, groups, lam, dx,
+                                          r_in=TC(R, 0.0, 0.0, x0, 0.0), final_distance=2e-3,
+                                          n_workers=1)
+
+
+def test_conv1_chain_accepts_tracking_frame_launch():
+    """The correct launch (envelope centred, carrier decentred) is accepted,
+    LANDS where the chief ray goes (plate + air, untilted: x_c = x0, the beam
+    at the centre of the tracking frame), keeps its power and reproduces the
+    COMPOSITION of its own pieces -- exact gap, the production traced plate
+    element, exact final leg -- on its output grid (measured 1.9e-4 field,
+    2e-5 intensity; bound from the pieces: element 1.6e-4 against the ray
+    reference, legs 5e-5).  Against EXACT physics the traced plate is off by
+    its in-glass diffraction (1.38e-2 here): separate known red below."""
+    lam, dx, R, x0, groups, env_c, env_lab = _chain_frame_fixture()
+    res = la.propagate_traced_carrier_chain(env_c, groups, lam, dx,
+                                            r_in=TC(R, 0.0, 0.0, x0, 0.0), final_distance=2e-3,
+                                            n_workers=1)
+    F = np.asarray(res.field)
+    st = res.stages[-1]
+    I = np.abs(F) ** 2
+    g = PI.grid(F.shape[0], res.dx)
+    cx, cy = float((I.sum(0) * g).sum() / I.sum()), float((I.sum(1) * g).sum() / I.sum())
+    assert abs(st['x_c'] - x0) < 1e-8 and abs(st['y_c']) < 1e-8, (st['x_c'], st['y_c'])
+    assert abs(cx) < 0.2e-6 and abs(cy) < 0.2e-6, (cx, cy)
+    # composition in the tracking frame (plate and air are translation invariant)
+    N = env_c.shape[0]
+    X, Y = np.meshgrid(PI.grid(N, dx), PI.grid(N, dx))
+    W, _, _ = PI.tilted_eikonal(X, Y, R, 0.0, 0.0)
+    gap = groups[0]['gap_before']
+    E = la.angular_spectrum_propagate(env_c * np.exp(1j * 2 * np.pi / lam * W), gap, lam, dx,
+                                      bandlimit=False)
+    E = la.apply_real_lens_traced(np.asarray(E), prescription=groups[0]['prescription'],
+                                  wavelength=lam, dx=dx, carrier=R + gap, n_workers=1, **_PROD_KW)
+    ref = np.asarray(la.angular_spectrum_propagate_mft(np.asarray(E), 2e-3, lam, dx, res.dx,
+                                                       F.shape[0], bandlimit=False))
+    assert abs(PI.power(F, res.dx) / PI.power(env_c, dx) - 1) < 1e-3
+    err = PI.field_err(F, ref)[0]
+    assert err < CONV1_FIELD_BOUND, err
+
+
+CONV1_FIELD_BOUND = 1e-3
+_PROD_KW = dict(preserve_input_phase='remap', amplitude_model='ray_density',
+                remap_sampling='full', ray_subsample=1, fit_radius_beam_factor=2.0)
+
+
+@known('traced-in-glass-diffraction (G6 re-check R1)', 'repro_chain_free_leg.py conv1 (a)',
+       'the traced element transports geometrically INSIDE the element (like the ray '
+       'reference): a w = 60 um beam diverging from R = 5 mm through a 0.5 mm N-BK7 plate '
+       '(lam 1 um) is 1.38e-2 off the exact slab; the error follows t / (2 n z_R) (1.47e-2; '
+       '0.25 mm: 7.1e-3; w = 120 um: 3.4e-3) and equals the ray reference error (traced vs '
+       'ray reference 1.6e-4).  This, not the chain free leg (5e-5 there), is the 1.1e-2 the '
+       'conv1 chain showed against exact physics.  Inherent until the element models in-glass '
+       'diffraction')
+def test_traced_plate_matches_the_exact_slab_for_a_small_beam():
+    lam, dx, R, x0, groups, env_c, env_lab = _chain_frame_fixture()
+    N = env_c.shape[0]
+    X, Y = np.meshgrid(PI.grid(N, dx), PI.grid(N, dx))
+    W, _, _ = PI.tilted_eikonal(X, Y, R, 0.0, 0.0)
+    E = env_c * np.exp(1j * 2 * np.pi / lam * W)
+    plate = groups[0]['prescription']
+    out = np.asarray(la.apply_real_lens_traced(E, prescription=plate, wavelength=lam, dx=dx,
+                                               carrier=R, n_workers=1, **_PROD_KW))
+    ex = PI.slab_field(E, dx, plate, lam=lam, apertures=False)
+    assert PI.field_err(out, ex)[0] < 2e-3, PI.field_err(out, ex)[0]
+
+
+@pytest.mark.xfail(strict=True, raises=_DID_NOT_RAISE,
+                   reason=f'conv-4 (c03 case C, carrier applied twice): {_GUARD}')
+def test_conv4_chain_refuses_full_field_as_envelope():
+    from lumenairy.propagators import carrier as Cm
+    lam, dx, R, x0, groups, env_c, env_lab = _chain_frame_fixture()
+    full = Cm.carrier_referenced_reconstruct(env_c, R, lam, dx)
+    with pytest.raises((ValueError, RuntimeError)):
+        la.propagate_traced_carrier_chain(full, groups, lam, dx, r_in=R, final_distance=2e-3,
+                                          n_workers=1)
+
+
+# ---------------------------------------------------------------------------
+# design-larch items (local prescription; skipped where absent)
+# ---------------------------------------------------------------------------
+# DATA only (the design-data folder named by LUMENAIRY_PRIVATE_DESIGNS; see
+# tests/support/design_data.py).  The design runner is THIS tree's copy, imported
+# with sys.path / LUMENAIRY_ROOT restored afterwards (see the g4 test): a
+# runner from another checkout put that checkout's library on sys.path, and
+# every spawn child started later in the session imported it.
+_ZMX = design_data_path('designs', 'larch',
+                        'larch_doe.zmx')
+NEEDS_LARCH = pytest.mark.skipif(not os.path.exists(_ZMX),
+                               reason='design-larch prescription not present (local only)')
+
+
+@NEEDS_LARCH
+def test_conv3_dgrating_import_deflects_like_zemax():
+    """FIXED (conv-3: the loader gives a DGRATING the grating vector Zemax
+    uses).  Zemax (ZOS-API, STUDY83 sec. 1-2): config 2 (SURF 10 order -4, SURF
+    12 order -2) lands at x = -0.957635, y = -1.915270 mm with a positive relay
+    B, i.e. kicks (dL, dM) = (-2, -4) lambda / |period|.  Before: (dL, dM) =
+    (-4, +2) lambda / |period| (axes swapped).  After: (-2, -4) lambda /
+    |period| = (-0.02304, -0.04608).  The expected value now uses |period|:
+    the design file's lines/um are negative, and the signed period had flipped
+    the expected kick's sign.  Strict mark removed."""
+    from lumenairy.propagators.carrier import _normalise_doe_entry
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        rx = la.load_zemax_zmx(_ZMX)
+    difs = rx['diffractives']
+    tot = np.zeros(2)
+    period = None
+    for d, m in zip(difs[:2], (-4, -2)):
+        out = _normalise_doe_entry({'doe': dict(d), 'gap_before': 0.0, 'gap_after': 0.0,
+                                    'order': m}, 0, LAM, 'test')
+        tot += (out[3], out[4])
+        period = abs(1e-6 / float(d['lines_per_um']))
+    want = np.array([-2.0, -4.0]) * LAM / period
+    assert np.allclose(tot, want, atol=1e-9), (tot, want)
+
+
+@SLOW
+@NEEDS_LARCH
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason='debug report open item 4 / method audit 6b: '
+                   'tangent_facet with the order\'s chief-ray carrier on design larch\'s last '
+                   'powered group at the corner order points 1.5 mrad off (EE1 0.60 vs 0.85). '
+                   'Reproducer: ' + MM + 'mm_d_larch.py run g4 "-2,-4" 3072 2.6667 1.0 tf_own')
+def test_d_larch_g4_corner_order_tangent_facet_pointing():
+    try:
+        D = import_tree_module('_d_larch_common', tree_path(
+            'validation', 'repro_traced_carrier_larch'))
+        pre, post, _g, period = D.geometry()
+        groups, _trail = D.relay_split(post)
+    except Exception as exc:          # noqa: BLE001  (glass tables / runner absent)
+        pytest.skip(f'design-larch scaffolding unavailable: {exc}')
+    from tests.support.propagation_invariants import (oracle_field, oracle_rays,
+                                                      focus_compare, ray_bundle)
+    import dataclasses
+    from lumenairy.raytrace import Surface
+    from lumenairy.raytrace.trace import surfaces_from_prescription, trace
+
+    def flat(t):
+        return Surface(radius=np.inf, conic=0.0, semi_diameter=np.inf, glass_before='air',
+                       glass_after='air', is_mirror=False, thickness=float(t), label='f')
+    j, (mx, my), w, N, dx = 4, (-2, -4), 1.0e-3, 3072, 2.6667e-6
+    L, M = mx * LAM / period, my * LAM / period
+    to_ent = [flat(groups[0]['gap_before'])]
+    for i in range(j):
+        sf = surfaces_from_prescription(groups[i]['prescription'])
+        sf[-1] = dataclasses.replace(sf[-1], thickness=float(groups[i + 1]['gap_before']))
+        to_ent += sf
+    to_ent.append(flat(0.0))
+    thr = surfaces_from_prescription(groups[j]['prescription'])
+    thr[-1] = dataclasses.replace(thr[-1], thickness=0.0)
+    thr = thr + [flat(0.0)]
+    t = np.linspace(-3, 3, 241) * w
+    TX, TY = np.meshgrid(t, t)
+    ent = trace(ray_bundle(TX.ravel(), TY.ravel(), L, M), to_ent, LAM,
+                output_filter='last').image_rays
+    sh = TX.shape
+    I0 = np.exp(-2 * (TX ** 2 + TY ** 2) / w ** 2)
+    lat_in = dict(x=ent.x.reshape(sh), y=ent.y.reshape(sh), S=(ent.opd + L * TX.ravel()
+                  + M * TY.ravel()).reshape(sh), I0=I0, ok=np.asarray(ent.alive).reshape(sh),
+                  h=float(t[1] - t[0]), L=ent.L.reshape(sh), M=ent.M.reshape(sh))
+    E = oracle_field(lat_in, N, dx)
+    b = ray_bundle(ent.x, ent.y, 0.0, 0.0)
+    b.L, b.M, b.N = ent.L.copy(), ent.M.copy(), ent.N.copy()
+    b.opd = (ent.opd + L * TX.ravel() + M * TY.ravel()).copy()
+    b.alive = np.asarray(ent.alive, bool).copy()
+    ex = trace(b, thr, LAM, output_filter='last').image_rays
+    lat_out = dict(lat_in, x=ex.x.reshape(sh), y=ex.y.reshape(sh), L=ex.L.reshape(sh),
+                   M=ex.M.reshape(sh), S=ex.opd.reshape(sh),
+                   ok=(np.asarray(ex.alive) & np.asarray(ent.alive)).reshape(sh))
+    rays = oracle_rays(lat_out)
+    ch = trace(ray_bundle(np.zeros(1), np.zeros(1), L, M), to_ent, LAM,
+               output_filter='last').image_rays
+    hp = trace(ray_bundle(np.array([1e-5]), np.zeros(1), 0.0, 0.0), to_ent, LAM,
+               output_filter='last').image_rays
+    Rp = float(hp.x[0] / (hp.L[0] / hp.N[0]))
+    car = TC(Rp, float(ch.L[0]), float(ch.M[0]), float(ch.x[0]), float(ch.y[0]))
+    out = la.apply_real_lens(E, prescription=groups[j]['prescription'], wavelength=LAM, dx=dx,
+                             surface_model='tangent_facet', carrier=car,
+                             on_screen_obliquity='silent')
+    fc = focus_compare(np.asarray(out), dx, rays)
+    assert fc['dpoint'] < 0.1e-3, fc['dpoint']

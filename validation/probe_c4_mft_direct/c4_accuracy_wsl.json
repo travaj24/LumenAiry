@@ -434,7 +434,7 @@
  },
  "build": "WSL-py3.12",
  "eps": 2.220446049250313e-16,
- "lumenairy_file": "/mnt/c/tmp/lum_c4/lumenairy/__init__.py",
+ "lumenairy_file": "<scratch>/lum_c4/lumenairy/__init__.py",
  "python": "3.12.3",
  "ratio": 0.03125,
  "shape_ladder": [

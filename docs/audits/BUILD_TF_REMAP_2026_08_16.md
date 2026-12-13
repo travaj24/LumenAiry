@@ -1,7 +1,7 @@
 # BUILD -- the REMAP rung of the tangent-facet screens
 
 **2026-08-16.  Branch `feat/tangent-facet-remap`, cut from `origin/main`
-@ `97d431f` = v5.36.0, in the worktree `C:/tmp/lum_rm`.  Commit on the branch
+@ `97d431f` = v5.36.0, in the worktree `<scratch>/lum_rm`.  Commit on the branch
 only -- no merge, no push, no `gh`.**
 
 The axis `BUILD_TANGENT_FACET_2026_08_16` S4 named as the next one: route 3
@@ -13,7 +13,7 @@ but never represent it.  This represents it.
 ## 0. VERDICT
 
 > **SHIPPED AS `surface_model='tangent_facet_remap'`, OPT-IN AND DEFAULT-OFF.
-> DESIGN 121 GROUP 5 AT 3 mm GOES FROM 0.0032381 TO 2.56e-08 WAVES RMS --
+> DESIGN WILLOW GROUP 5 AT 3 mm GOES FROM 0.0032381 TO 2.56e-08 WAVES RMS --
 > 39000x UNDER THE 0.001 BAR, AND 14500x BELOW THE "PRIZE" THAT
 > BUILD_TANGENT_FACET PROVED NO SCREEN COULD REACH.  THE REASON IT IS THAT
 > LARGE IS THAT THE REMAP REMOVES A TRUNCATION RATHER THAN ADDING A TERM.**
@@ -69,7 +69,7 @@ but never represent it.  This represents it.
 > ray map, so it must be single-valued -- exactly `det(I + dW/dx) > 0`.  On an
 > ENGINEERED folding prescription the guard fires; with both bars removed the
 > same call returns a **NON-FINITE** field, and `x + W(x) = u` genuinely has
-> **4 roots** there.  Design 121's own interiors run at `det` in [0.927, 1.021].
+> **4 roots** there.  Design willow's own interiors run at `det` in [0.927, 1.021].
 >
 > **7. THE OFF PATHS DID NOT MOVE.**  `'thin'` and `'tangent_facet'` are
 > **byte-identical to the v5.36.0 tree across a 72-arm two-tree comparison**,
@@ -155,7 +155,7 @@ kick on top moves group 5 from 0.000372 to 0.009305.  A remap has an extra
 why S0.2's plane-facet check is machine-exact rather than approximately zero --
 route 3's corresponding step is a Taylor expansion and is not.
 
-Both pieces are load-bearing, measured by breaking each (design 121, 3 mm pupil,
+Both pieces are load-bearing, measured by breaking each (design willow, 3 mm pupil,
 waves rms; `tangent_facet_derive.py remap_ladder`):
 
 | group | route 3 | hit at vertex | (R4) linear only | (R5) dropped | **SHIPPED** | Newton |
@@ -226,7 +226,7 @@ each screen, and the momentum becomes `p_out`.
 reproduces `BUILD_TANGENT_FACET`'s published blind (0.258480), v5.35.5 and route
 3 (0.0032381) numbers to every printed digit.
 
-### 2.1 Design 121, the four powered groups x the three pupils
+### 2.1 Design willow, the four powered groups x the three pupils
 
 `tangent_facet_derive.py remap`, waves rms:
 
@@ -493,7 +493,7 @@ buys ~1.7x (9.2 s against 15.5 s at N = 1536) at the interpolation accuracy S3
 prices.  A threaded or blocked pull-back is the obvious follow-on and is not
 attempted here.
 
-`Reverse_Symmetric_ASM/tx_design_study_sim.py` (outside the repo, not git) gains
+`<designs>/lens_design_study_sim.py` (outside the repo, not git) gains
 the `'tangent_facet_remap'` selector and a version-gated
 `_preflight_memory_check` term, ANCHOR 2026-08-16b.  The gate follows the
 tangent-facet term's convention and for the same reason: an unparseable version
@@ -543,15 +543,15 @@ the term is zero.
 |---|---|
 | `lumenairy/elements/_lens_real.py` | the REMAP derivation block, `_tangent_facet_remap_screen` / `_tangent_facet_remap_apply` / `_tf_remap_quadratic_eikonal` / `_tf_remap_phi` / `_TF_REMAP_MIN_DET` / `_TF_REMAP_MAX_ITERS` / `_TF_REMAP_PULLBACK_TOL_PX` / `_VALID_REMAP_ORDERS`; `_VALID_SURFACE_MODELS` + `_TANGENT_FACET_MODELS`; the two validators; the `remap_order` kwarg; `_tf_remap` and the screen / accumulator / remap blocks in the surface loop; the `surface_model` and `remap_order` docstrings |
 | `tests/unit/test_tangent_facet_remap.py` | NEW |
-| `validation/repro_traced_carrier_121/tangent_facet_derive.py` | `remap_screen` / `trace_remap` / `remap_error` and the `remap` / `remap_ladder` / `remap_facet` modes |
-| `validation/repro_traced_carrier_121/_tangent_facet_remap*.json` | results of record |
+| `validation/repro_traced_carrier_willow/tangent_facet_derive.py` | `remap_screen` / `trace_remap` / `remap_error` and the `remap` / `remap_ladder` / `remap_facet` modes |
+| `validation/repro_traced_carrier_willow/_tangent_facet_remap*.json` | results of record |
 | `CHANGELOG.md` | `[Unreleased]` |
 | `docs/audits/BUILD_TF_REMAP_2026_08_16.md` | this note |
 
 Reproducing the study:
 
 ```
-cd validation/repro_traced_carrier_121
+cd validation/repro_traced_carrier_willow
 python tangent_facet_derive.py remap_facet   # S0.2, the closed form, no oracle
 python tangent_facet_derive.py remap         # S2.1, the acceptance table
 python tangent_facet_derive.py remap_ladder  # S1.4, the term ladder
@@ -563,7 +563,7 @@ python tangent_facet_derive.py remap_ladder  # S1.4, the term ladder
 
 ```
 Windows 11 Pro 10.0.26200        AMD Ryzen 9 5950X
-python 3.14.6   numpy 2.4.4      lumenairy 5.36.0 (worktree C:/tmp/lum_rm,
+python 3.14.6   numpy 2.4.4      lumenairy 5.36.0 (worktree <scratch>/lum_rm,
 scipy 1.17.1                     branch feat/tangent-facet-remap off
 numexpr 2.14.1                   origin/main 97d431f = v5.36.0)
 ```
@@ -600,7 +600,7 @@ silently widened any existing suite.  **Re-running the wide sweep on an idle box
 is the one open verification item on this branch.**
 
 **Path pinning.**  Every run in this note was made with `PYTHONPATH` pinned to
-the worktree and `assert lumenairy.__file__.startswith('C:/tmp/lum_rm')`
+the worktree and `assert lumenairy.__file__.startswith('<scratch>/lum_rm')`
 checked in-process before anything else, and the two-tree byte comparison ran
 the SAME script under both roots with that assert keyed to each root -- so a
 silently-imported installed wheel cannot have produced any of these numbers.

@@ -8,14 +8,14 @@ Each takes ONE argument, the lumenairy root the arm must come from, and
 asserts `lumenairy.__file__` against it.
 
 ```
-PYTHONPATH=/c/tmp/lum_wood OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+PYTHONPATH=<scratch>/lum_wood OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
   MKL_NUM_THREADS=1 python validation/probe_fffnv_1d_degeneracy/h1_ladder.py \
-  /c/tmp/lum_wood
+  <scratch>/lum_wood
 
-wsl.exe -e bash -lc "cd /mnt/c/tmp/lum_wood && PYTHONPATH=/mnt/c/tmp/lum_wood \
+wsl.exe -e bash -lc "cd <scratch>/lum_wood && PYTHONPATH=<scratch>/lum_wood \
   OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
   ~/lumvenv/bin/python validation/probe_fffnv_1d_degeneracy/h1_ladder.py \
-  /mnt/c/tmp/lum_wood"
+  <scratch>/lum_wood"
 ```
 
 | probe | what it measures |

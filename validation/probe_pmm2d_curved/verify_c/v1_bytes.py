@@ -7,8 +7,8 @@ output (efficiency TE/TM, Jones scalar/lossy/tensor/OOP/magnetic/slant,
 conical, stacks with tensor / magnetic / OOP / slant / lossy layers and
 absorption, the per-layer mortar, tapered pillars).
 
-  PRE : LUM_TREE=C:/tmp/vcc_pre PYTHONPATH=C:/tmp/vcc_pre python v1_bytes.py pre
-  POST: PYTHONPATH=C:/tmp/lum_vcurved_c python v1_bytes.py post [see]
+  PRE : LUM_TREE=<scratch>/vcc_pre PYTHONPATH=<scratch>/vcc_pre python v1_bytes.py pre
+  POST: PYTHONPATH=<scratch>/lum_vcurved_c python v1_bytes.py post [see]
   'see' adds one key with eps * (1 + 1e-15), which must differ from its
   partner (the hash sees a round-off change).
 """

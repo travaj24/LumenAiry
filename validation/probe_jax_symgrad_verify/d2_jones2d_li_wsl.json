@@ -219,7 +219,7 @@
   "python": "3.12.3",
   "numpy": "2.4.6",
   "jax": "0.10.2",
-  "lumenairy": "/mnt/c/tmp/lum_symgrad_verify/lumenairy/__init__.py",
+  "lumenairy": "<scratch>/lum_symgrad_verify/lumenairy/__init__.py",
   "build": "wsl",
   "tag": ""
  }

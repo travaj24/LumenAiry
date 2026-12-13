@@ -26,7 +26,10 @@ from typing import Any, Dict, Optional, Union
 
 import numpy as np
 
-from .. import raytrace as rt
+from .. import (
+    _fingerprint as _fpr,  # numerics fingerprint (census H1/H6)
+    raytrace as rt,
+)
 
 # The three Chebyshev Vandermonde helpers live in
 # ``lumenairy._math.chebyshev``.  The new public names are imported here
@@ -37,6 +40,7 @@ from .._math.chebyshev import (
     chebyshev_second_derivative_vandermonde as _chebyshev_second_derivative_vandermonde,
     chebyshev_vandermonde as _chebyshev_vandermonde,
 )
+from .._numba_cache import kernel_cache as _kernel_cache
 from ..progress import call_progress
 
 # Configuration objects (audit 2026-09-11 TESTS-ARCH section 14 item 13).
@@ -687,7 +691,7 @@ def _get_cheb4d_numba():
         _MZ_KERNELS["cheb4d"] = None
         return None
 
-    @_mz_njit(cache=True, parallel=True, fastmath=True)
+    @_mz_njit(cache=_kernel_cache(), parallel=True, fastmath=True)
     def _cheb4d_opd_derivs(coef, K1, K2, K3, K4, u1, u2, u3, u4, P):
         n = u1.shape[0]
         M = coef.shape[0]
@@ -872,7 +876,7 @@ def _get_cheb4d_vd3_numba():
         _MZ_KERNELS["cheb4d_vd3"] = None
         return None
 
-    @_mz_njit(cache=True, parallel=True, fastmath=True)
+    @_mz_njit(cache=_kernel_cache(), parallel=True, fastmath=True)
     def _cheb4d_vd3(cop, csx, csy, K1, K2, K3, K4, u1, u2, u3, u4, P):
         n = u1.shape[0]
         M = cop.shape[0]
@@ -1020,7 +1024,7 @@ def _get_cheb4d_vd9_numba():
         _MZ_KERNELS["cheb4d_vd9"] = None
         return None
 
-    @_mz_njit(cache=True, parallel=True, fastmath=True)
+    @_mz_njit(cache=_kernel_cache(), parallel=True, fastmath=True)
     def _cheb4d_vd9(cop, csx, csy, K1, K2, K3, K4, u1, u2, u3, u4, P):
         n = u1.shape[0]
         M = cop.shape[0]
@@ -1858,6 +1862,7 @@ def pearcey(x, y, *, mmax=60, pmax=60, tol=1e-16):
     return total
 
 
+@_fpr.records_numerics
 def apply_real_lens_maslov(
     E_in: np.ndarray,
     *,
@@ -1885,7 +1890,10 @@ def apply_real_lens_maslov(
     collimated_input: bool = False,
     input_na: Optional[float] = None,
     input_wavevector_saddle: Optional[bool] = None,
-    normalize_output: str = 'power',
+    normalize_output: str = 'none',
+    on_power_gain: str = 'error',
+    on_aperture_spill: str = 'error',
+    entrance_aperture: str = 'apply',
     verbose: bool = False,
     progress: Optional[Any] = None,
     use_gpu: bool = False,
@@ -2130,19 +2138,56 @@ def apply_real_lens_maslov(
     Not yet combined with ``fold_split`` (raises ``NotImplementedError`` rather
     than silently dropping the requested observation plane).
 
-    ``normalize_output`` (default ``'power'``) sets the returned field's
+    ``normalize_output`` (default ``'none'``) sets the returned field's
     absolute amplitude scale.  The raw integral is ALREADY absolutely
     normalised (audit S4) -- it carries the Van Vleck density
     ``|det(ds1/dv2)|^(1/2)`` and the d = 2 prefactor ``k/(2 pi i)``, and
     reproduces the exact free-space field to 0.3 % with
-    ``normalize_output='none'`` -- so ``'power'`` / ``'peak'`` are now
-    diagnostics (they also absorb aperture clipping and chart truncation)
-    rather than the only way to get a meaningful amplitude:
+    ``normalize_output='none'`` -- so ``'power'`` / ``'peak'`` are
+    diagnostics that a caller must ASK for (they absorb chart truncation and
+    any power the evaluator loses or gains, so the power of a rescaled field
+    says nothing about the method's accuracy).
 
+    The element's ENTRANCE clear aperture is applied: the input is masked by a
+    circle of radius min(``aperture_diameter`` / 2, the first surface's
+    semi-diameter), centred on the element axis in the lab frame, edge pixels
+    weighted by their covered area in power (``entrance_aperture='apply'``,
+    the default; the removed fraction is recorded, guard
+    ``maslov:entrance_aperture``, with a warning above 1 %).  Before the
+    Unreleased change the integral had no stop at all (``aperture_diameter``
+    only sized the ray chart), so a stopped element was evaluated as unstopped:
+    a w = 0.47 mm beam at (0.9, 0.9) mm on a 2.5 mm-aperture singlet kept 0.999
+    where the stopped reference keeps 0.464; masked, it keeps 0.4643 and its
+    focal profile matches the stopped reference within the spread between
+    independent references (``_maslov_entrance_aperture``).
+    ``entrance_aperture='ignore'`` restores the old unstopped behaviour for
+    comparison.  A DECENTRED entrance stop (first surface ``decenter`` with an
+    entrance aperture) is refused whatever ``entrance_aperture`` and
+    ``on_aperture_spill`` say (``ValueError``, guard
+    ``maslov:decentred_entrance_stop``): the shared ray trace clips every
+    surface's semi-diameter about the axis, so the element cannot apply it.  A
+    stop on a later surface that the entrance mask cannot represent is judged
+    by ``on_aperture_spill`` (default ``'error'``): refused when more than
+    5e-5 of the input power lies outside it, warned above 1e-6 (``'warn'``:
+    warn only, for sweeps; ``'ignore'``: record only; guard
+    ``maslov:aperture_spill``).
+
+    The modes:
+
+    * ``'none'``  -- return the raw integral (no rescale).  The DEFAULT since
+      the Unreleased change in the CHANGELOG; before it the default was
+      ``'power'``.
     * ``'power'`` -- rescale so ``sum |E_out|^2 == sum |E_in|^2``.
     * ``'peak'``  -- rescale so ``max |E_out| == max |E_in|``.
-    * ``'none'``  -- return the raw integral (no rescale).
     * a scalar (int/float/complex) -- multiply by exactly that factor.
+
+    Why the default is ``'none'`` (conventions audit item 9): with
+    ``'power'`` the output power is 1 by construction, so it cannot be
+    compared with GBD / FGA / traced results (which rescale only on request)
+    and it HIDES evaluator failures -- measured, ``collimated_input=True`` on
+    an f/8 singlet returns raw power 0.0097 of the input (a rank-deficient
+    canonical-map fit), which ``'power'`` turned into P = 1.00000 with a
+    plausible profile (focal intensity error 3.4e-2).
 
     With ``roi=`` the two *global* modes are unavailable: ``'power'`` and
     ``'peak'`` are reductions over the FULL output grid, which the ROI path
@@ -2151,6 +2196,27 @@ def apply_real_lens_maslov(
     corresponding slice of a ``normalize_output='none'`` full-grid run); pass
     ``'none'`` explicitly to silence the warning, or a scalar factor (which
     *is* window-independent and is applied).
+
+    ``on_power_gain`` (default ``'error'``) is the passivity guard: the
+    element is lossless and reflection-free, so an UNSCALED output power
+    above ``1 + 1e-2`` of the input power is wrong whatever its cause, and the
+    call refuses it (:class:`lumenairy._passivity.PowerGainError`, a
+    ``ValueError``) -- whichever ``normalize_output`` was asked for, since a
+    rescale would hide it.  ``'warn'`` returns the result with a
+    ``RuntimeWarning``; ``'ignore'`` records only.  The measured ratio is
+    recorded either way.  Measured causes: uniform quadrature on an
+    under-resolved chart (22.3x at n_v2 = 24 on an f ~ 100 mm singlet) or on
+    a small chart (2.64x, converged in n_v2), and an output plane too close
+    to the input for the chart (an identity / near-zero-length leg: 3.1x at
+    0.1 mm, 2e277 relative on the stationary-phase evaluator at 0 mm).  The
+    margin is justified in :mod:`lumenairy._passivity`.  The check is
+    NECESSARY, not sufficient: a result can pass it and still be wrong
+    (under-resolved quadrature at n_v2 = 80 keeps P 1.0083 with a 9.2 % field
+    error), and a failure that LOSES power -- a missing stop (now applied, see
+    ``entrance_aperture``), an identity leg -- is invisible to it.  The quadrature
+    under-resolution WARNING is advisory only, not a guard: on the f ~ 100 mm
+    singlet it still fires at n_v2 = 96, where the power is right (0.99984),
+    and it is silent on the small chart that returns 2.64x.
 
     ``use_gpu`` (opt-in) runs the per-pixel integrand on the GPU via
     CuPy -- the same ``use_gpu=True`` / cupy-array entry as
@@ -2195,6 +2261,19 @@ def apply_real_lens_maslov(
         return apply_real_lens_maslov(E_in, **_resolve_lens_config(
             apply_real_lens_maslov, locals(), geometry=geometry,
             numerics=numerics, resources=resources, config=config))
+    from .._passivity import (
+        check_passive as _check_passive,
+        guard_policy as _guard_policy,
+        power_gain_policy as _power_gain_policy,
+    )
+    on_power_gain = _power_gain_policy(on_power_gain, 'apply_real_lens_maslov')
+    on_aperture_spill = _guard_policy('on_aperture_spill', on_aperture_spill,
+                                      'apply_real_lens_maslov')
+    if entrance_aperture not in ('apply', 'ignore'):
+        raise ValueError(
+            "apply_real_lens_maslov: entrance_aperture must be 'apply' (mask the input "
+            "with the element's entrance clear aperture, the default) or 'ignore' (the "
+            f"old unstopped behaviour, for comparison); got {entrance_aperture!r}.")
 
     # Explicit mirror-in-surfaces guard, mirroring
     # ``apply_real_lens_traced``.  A hand-built prescription with
@@ -2261,7 +2340,9 @@ def apply_real_lens_maslov(
                 levin_tol=levin_tol,
                 collimated_input=collimated_input, input_na=input_na,
                 input_wavevector_saddle=input_wavevector_saddle,
-                normalize_output=normalize_output, verbose=verbose,
+                normalize_output=normalize_output, on_power_gain=on_power_gain,
+                on_aperture_spill=on_aperture_spill,
+                entrance_aperture=entrance_aperture, verbose=verbose,
                 use_gpu=use_gpu)
             from ..propagators.asm import angular_spectrum_propagate
             E = E_in
@@ -2292,6 +2373,20 @@ def apply_real_lens_maslov(
                     if abs(_dout) > 0.0:
                         E = angular_spectrum_propagate(E, _dout, wavelength,
                                                        dx, dy)
+            # Record gap (review round 2): a fold_split call had no top-level
+            # power ratio, only its legs (children) did.  Record the composite:
+            # the returned field's power over the input's, the per-leg mode, and
+            # the leg count.  With 'none' on every leg it is the unscaled ratio.
+            _pin_f = float(np.sum(np.abs(np.asarray(E_in)) ** 2))
+            _pout_f = float(np.sum(np.abs(np.asarray(E)) ** 2))
+            _fpr.note_resolved(
+                normalize_output_applied=(normalize_output
+                                          if isinstance(normalize_output, str)
+                                          else 'scalar') + ' (per leg)',
+                power_ratio_unscaled=(_pout_f / _pin_f if _pin_f > 0 else float('nan'))
+                if normalize_output == 'none' else None,
+                fold_split_power_ratio=_pout_f / _pin_f if _pin_f > 0 else float('nan'),
+                fold_split_legs=len(_legs))
             return E
 
     _surfaces_list = prescription.get('surfaces') or []
@@ -2448,23 +2543,28 @@ def apply_real_lens_maslov(
             "stop behaviour on a non-entrance stop, use apply_real_lens.",
             RuntimeWarning, _caller_stacklevel(),
         )
-    else:
-        _surfs_chk = lens_prescription.get('surfaces') or []
-        if _surfs_chk:
-            _stop_surf_idx = int(_stop_index) if _stop_index is not None else 0
-            if 0 <= _stop_surf_idx < len(_surfs_chk):
-                _dec = _surfs_chk[_stop_surf_idx].get('decenter') or (0.0, 0.0)
-                if _dec[0] != 0.0 or _dec[1] != 0.0:
-                    import warnings
-                    warnings.warn(
-                        f"apply_real_lens_maslov: stop surface "
-                        f"{_stop_surf_idx} has decenter={_dec}; the "
-                        "Maslov ray bundle is launched on a centred "
-                        "(h, p) grid and will not see the off-axis stop "
-                        "correctly.  Use apply_real_lens for "
-                        "decentered-stop systems.",
-                        RuntimeWarning, _caller_stacklevel(),
-                    )
+    # A decentred ENTRANCE stop (stop_index None or 0, first surface carrying a
+    # ``decenter``) used to get a warning here whose advice ("use
+    # apply_real_lens") was only true with stop_index set; review round 4, B4:
+    # it is now REFUSED with the full reason by _maslov_entrance_aperture.
+
+    # Review of s1-maslov-norm round 3, B3: the element HONOURS its entrance
+    # clear aperture (masks the input with it); a stop the mask cannot
+    # represent keeps the spill guard.  The unmasked input power is kept for
+    # the passivity guard and the 'power' / 'peak' modes (the caller's input).
+    _p_in_full = float((np.abs(E_in) ** 2).sum())
+    _a_in_full = float(np.abs(E_in).max()) if E_in.size else 0.0
+    _M_ent = _maslov_entrance_aperture(
+        E_in, float(dx), float(dy), lens_prescription.get('aperture_diameter', None),
+        [s.semi_diameter for s in surfaces],
+        [getattr(s, 'field_decenter', None) for s in surfaces],
+        entrance_aperture, on_aperture_spill, 'apply_real_lens_maslov')
+    # The mask is applied to the field the INTEGRAL samples, just before the
+    # integration (below), not here: the input-field diagnostics that size the
+    # chart and fit the input wavevector (measured input NA, k1 fit, S6 gate)
+    # keep reading the caller's unmasked field, whose spectrum a hard edge
+    # would otherwise broaden (measured: masking here re-sized the chart and
+    # flipped the S6 gate on centred, unclipped beams).
 
     aperture_m = lens_prescription.get('aperture_diameter', None)
     if aperture_m is None:
@@ -2834,7 +2934,7 @@ def apply_real_lens_maslov(
         out_axis_y = _ax + roi_cy
         # E-H5 (audit AUDIT_ADVERSARIAL_CODEBASE_2026_07_25): this used to be
         # an unconditional ``normalize_output = 'none'`` -- a SILENT overwrite
-        # of the caller's request.  With the default normalize_output='power'
+        # of the caller's request.  With the then-default normalize_output='power'
         # a roi= call returned a patch ~1e8 below the scale the very same call
         # returns on the full grid (measured median |roi|/|full patch| =
         # 0.000000), with no warning anywhere.  Split by whether the requested
@@ -2852,8 +2952,11 @@ def apply_real_lens_maslov(
         #    the ROI slice of the full-grid field" contract against a
         #    normalize_output='none' full run) but say so OUT LOUD, and
         #    document it on ``normalize_output`` in the docstring.  Raising
-        #    was considered and rejected: 'power' is the default, so raising
-        #    would make every existing roi= call fail.
+        #    was considered and rejected while 'power' was the default
+        #    (raising would have made every existing roi= call fail).  The
+        #    default is now 'none', so this branch is reached only on an
+        #    EXPLICIT 'power' / 'peak' request; it still warns and falls back
+        #    (behaviour unchanged in this package -- see the CHANGELOG).
         #
         # An unrecognised normalize_output now also reaches Step 6's
         # ValueError instead of being swallowed by the overwrite.
@@ -2871,6 +2974,9 @@ def apply_real_lens_maslov(
                 f"warning), or an explicit scalar factor, or drop roi= for a "
                 f"normalised full grid.",
                 UserWarning, _caller_stacklevel())
+            # C3 (review): the record must say what was APPLIED ('none'),
+            # not only what was asked -- the request is kept beside it.
+            _fpr.note_resolved(normalize_output_roi_fallback=normalize_output)
             normalize_output = 'none'
         _roi_active = True
     s2x_grid, s2y_grid = np.meshgrid(out_axis_x, out_axis_y, indexing='xy')
@@ -3186,6 +3292,11 @@ def apply_real_lens_maslov(
     _progress('integrate', 0.60,
               f'method={integration_method}')
 
+    # Entrance clear aperture (see _maslov_entrance_aperture): the integral
+    # samples the MASKED field; everything above read the unmasked one.
+    if _M_ent is not None:
+        E_in = (E_in * _M_ent).astype(E_in.dtype)
+
     K1_arr = np.array([k[0] for k in mi], dtype=np.int64)
     K2_arr = np.array([k[1] for k in mi], dtype=np.int64)
     K3_arr = np.array([k[2] for k in mi], dtype=np.int64)
@@ -3493,24 +3604,52 @@ def apply_real_lens_maslov(
     # -----------------------------------------------------------------
     # Step 6: Absolute-amplitude normalization.
     # -----------------------------------------------------------------
-    if normalize_output == 'power':
-        p_in = float((np.abs(E_in)**2).sum())
+    # C3 (review): the unscaled power ratio is measured on EVERY call (one
+    # O(N^2) reduction) and recorded with the applied mode and scale, so a
+    # rescaled result can be audited afterwards.  On an roi= call P_out is the
+    # window's power only.
+    # p_in is the caller's (UNMASKED) input power: the passivity guard and the
+    # 'power' mode compare against what the caller gave, so the entrance stop's
+    # removal shows as a loss and cannot hide a gain.
+    p_in = _p_in_full
+    with np.errstate(over='ignore', invalid='ignore'):
         p_out = float((np.abs(E_out)**2).sum())
+    _p_ratio = p_out / p_in if p_in > 0 else float('nan')
+    # Passivity guard (refactor package s1-maslov-norm, review condition C2):
+    # judged on the UNSCALED power whatever normalize_output asks for -- a
+    # rescale would hide exactly this failure.
+    _check_passive(
+        p_in, p_out, policy=on_power_gain, fn='apply_real_lens_maslov',
+        guard='maslov:power_gain',
+        causes=(f"integration_method resolved to {integration_method!r}.  Uniform "
+                "quadrature on an under-resolved chart (raise n_v2) or on a small "
+                "chart (converged and still wrong: use 'stationary_phase'), or an "
+                "output plane too close to the input for the chart (an identity "
+                "or near-zero-length leg, where the mixed-representation density "
+                "|det ds1/dv2| vanishes)"))
+    _scale = 1.0
+    if normalize_output == 'power':
         if p_out > 0 and p_in > 0:
             scale = np.sqrt(p_in / p_out)
             E_out = E_out * scale
+            _scale = float(scale)
     elif normalize_output == 'peak':
-        a_in = float(np.abs(E_in).max())
+        a_in = _a_in_full
         a_out = float(np.abs(E_out).max())
         if a_out > 0 and a_in > 0:
             E_out = E_out * (a_in / a_out)
+            _scale = a_in / a_out
     elif normalize_output == 'none':
         pass
     elif isinstance(normalize_output, (int, float, complex)):
         E_out = E_out * normalize_output
+        _scale = normalize_output
     else:
         raise ValueError(f"normalize_output={normalize_output!r}; "
                           f"expected 'power', 'peak', 'none', or scalar")
+    _fpr.note_resolved(normalize_output_applied=(
+        normalize_output if isinstance(normalize_output, str) else 'scalar'),
+        power_ratio_unscaled=_p_ratio, normalize_scale=_scale)
 
     # v4.14.0: final dtype cast back to E_in.dtype.  The normalization
     # multiplies above promote complex64 -> complex128 because the
@@ -3529,6 +3668,260 @@ def apply_real_lens_maslov(
     return E_out
 
 
+#: Spill levels for an aperture the ENTRANCE MASK cannot represent (a stop on a
+#: later surface that clips inside the entrance aperture): refuse / warn when that
+#: fraction of the input power lies outside it at the entrance plane.  MEASURED
+#: (review of s1-maslov-norm, round 3 B3) for an IGNORED stop on the f/32 N-BK7
+#: singlet (2.5 mm aperture), beam w 0.47 mm decentred by x0, N 256, focal
+#: intensity relative L2 at the traced element's focus:
+#:   spill     x0 (mm)  Maslov vs traced  analytic vs traced (spread)  ratio
+#:   2e-5      0.253    2.55e-3           3.42e-3                      0.75
+#:   5e-5      0.310    3.87e-3           4.41e-3                      0.88
+#:   1e-4      0.355    5.35e-3           5.27e-3                      1.01
+#:   2e-4      0.402    7.42e-3           6.25e-3                      1.19
+#:   1e-3      0.520    1.61e-2           9.02e-3                      1.78
+#:   3e-3      0.612    2.77e-2           1.14e-2                      2.44
+#:   9e-3      0.718    4.88e-2           1.41e-2                      3.46
+#: Crossing ~9e-5; REFUSE = 5e-5, the measured point below it.  WARN = 1e-6:
+#: the library's own fixture beams (w = D / 5.3 centred: 6.5e-7) stay below
+#: it; white noise of ~4e-4 of the peak amplitude (-68 dB) trips it.
+APERTURE_SPILL_WARN = 1e-6
+APERTURE_SPILL_REFUSE = 5e-5
+
+#: The ENTRANCE clear aperture IS applied (masked on the input): warn when it
+#: removes more than this fraction of the input power -- the level at which a
+#: caller who did not expect the stop to bite is likely to be surprised (1 %;
+#: below it the stop is the beam's tail).  Always recorded.
+APERTURE_REMOVED_WARN = 1e-2
+
+#: Sub-pixel samples per axis for the edge pixels of the entrance mask.
+_APERTURE_SUBSAMPLE = 16
+
+
+def _entrance_aperture_mask(Ny, Nx, dx, dy, r):
+    """Amplitude transmission of a circular aperture of radius ``r`` centred on
+    the grid's optical axis (lab frame; pixel centres at ``(i - N/2) d``).
+
+    Power-area-weighted edge: each pixel transmits ``sqrt(c)`` in amplitude,
+    ``c`` its covered area fraction (16 x 16 sub-samples on the edge pixels only),
+    so a pixel passes the power its covered area carries.  Chosen on evidence
+    (beam at (0.9, 0.9) mm on the f/32 singlet's 2.5 mm aperture; masked power
+    against the continuous in-aperture power of the same Gaussian; half- and
+    quarter-pixel shifts; focal intensity of Maslov on the masked input vs the
+    traced element):
+        N 256: hard 5.2e-4 / area-amplitude 3.1e-3 / sqrt-area 1.2e-5 power
+               error; focal 2.7e-2 / 2.9e-2 / 2.0e-2;
+        N 384: hard 2.1e-4 / area-amplitude 2.1e-3 / sqrt-area 5.3e-6;
+               focal 2.7e-2 / 2.7e-2 / 2.1e-2;
+    the same to 3 digits at shifts 0, 0.25, 0.5 px."""
+    x = (np.arange(Nx) - Nx / 2) * dx
+    y = (np.arange(Ny) - Ny / 2) * dy
+    R = np.sqrt(x[None, :] ** 2 + y[:, None] ** 2)
+    half = 0.5 * np.hypot(dx, dy)
+    M = (R <= r - half).astype(float)
+    edge = (R > r - half) & (R < r + half)
+    if np.any(edge):
+        sub = _APERTURE_SUBSAMPLE
+        o = (np.arange(sub) + 0.5) / sub - 0.5
+        iy, ix = np.nonzero(edge)
+        xs = x[ix][:, None, None] + o[None, None, :] * dx
+        ys = y[iy][:, None, None] + o[None, :, None] * dy
+        c = ((xs ** 2 + ys ** 2) <= r * r).mean(axis=(1, 2))
+        M[iy, ix] = np.sqrt(c)
+    return M
+
+
+def _maslov_entrance_aperture(A_in, dx, dy, aperture_diameter, semi_diameters,
+                              decenters, mode, policy, fn):
+    """Decide, apply-ready, what to do about the element's clear aperture.
+
+    Returns the amplitude mask to multiply the input by (``None`` = no mask).
+
+    The Maslov element's integral has no stop of its own (``aperture_diameter``
+    only sizes its ray chart), so a beam clipped by the stop used to come back
+    as if the lens were unstopped -- silently and by a large factor (beam at
+    (0.9, 0.9) mm on the f/32 singlet's 2.5 mm aperture: power 0.999 where the
+    stopped reference keeps 0.464, focal intensity 1.9x off).  Review of
+    s1-maslov-norm round 3, B3 (coordinator ruling): HONOUR the entrance stop.
+
+    ``semi_diameters`` and ``decenters`` are per surface, in order (a
+    ``decenter`` of ``None`` = on the axis).
+
+    * ``mode='apply'`` (default): the ENTRANCE clear aperture -- radius
+      min(``aperture_diameter`` / 2, the first surface's semi-diameter),
+      centred on the element axis in the lab frame -- masks the input
+      (``_entrance_aperture_mask``).  The fraction of input power removed is
+      recorded (guard ``maslov:entrance_aperture``), with a warning above
+      ``APERTURE_REMOVED_WARN`` (1 %); no refusal.
+    * a DECENTRED entrance stop (the first surface carries a ``decenter`` and
+      there is an entrance aperture) is REFUSED, whatever ``mode`` and
+      ``on_aperture_spill`` say (guard ``maslov:decentred_entrance_stop``).
+      Review round 4, B4: it used to be left unmasked with its spill measured
+      about the AXIS -- an on-axis beam 0.58 outside a stop decentred by
+      (0.9, 0.9) mm came back with P 0.9999, a beam inside it was refused.
+      Masking about the decentre is not enough: the shared ray trace
+      (``raytrace.intersection``) vignettes every surface's semi-diameter
+      about the AXIS, ignoring ``decenter``, so the element's own rays are
+      clipped in the wrong place (measured, beam inside the decentred stop,
+      N 512, 5.2 mm grid, input masked about the decentre: P 0.917 against
+      the stopped references' 1.000, focal intensity 0.28-0.30 off).
+    * a stop the entrance mask cannot represent -- a later surface's aperture
+      that clips inside the entrance one (smaller, or decentred) -- keeps the
+      spill guard (``on_aperture_spill``): the fraction of the (masked) input
+      outside it at the entrance plane is recorded (guard
+      ``maslov:aperture_spill``), refused above ``APERTURE_SPILL_REFUSE``
+      (5e-5), warned above ``APERTURE_SPILL_WARN`` (1e-6), with the reason.
+      A decentred later aperture is judged about its own centre AND about the
+      axis (where the ray trace clips it), i.e. outside either circle.
+    * ``mode='ignore'``: the pre-package behaviour, for comparison -- no mask,
+      no refusal; the fraction outside the entrance aperture is recorded.
+    * no aperture anywhere: recorded as "no aperture"."""
+    import warnings as _w
+
+    def _finite(v):
+        try:
+            v = float(v)
+        except (TypeError, ValueError):
+            return None
+        return v if np.isfinite(v) and v > 0.0 else None
+
+    r_ap = _finite(aperture_diameter)
+    r_ap = 0.5 * r_ap if r_ap is not None else None
+    sds = [_finite(v) for v in semi_diameters]
+    cand = [v for v in (r_ap, sds[0] if sds else None) if v is not None]
+    r_ent = min(cand) if cand else None
+
+    def _centre(i):
+        # Each surface's aperture is centred on that surface's own ``decenter``
+        # (lab frame, metres); (0, 0) when it has none.
+        d = decenters[i] if decenters is not None and i < len(decenters) else None
+        if d is None:
+            return 0.0, 0.0
+        return float(d[0]), float(d[1])
+
+    c_ent = _centre(0)
+    if r_ent is not None and c_ent != (0.0, 0.0):
+        # Review round 4, B4 (coordinator ruling): refuse outright.  See the
+        # docstring for the measurement; s1-apertures owns the fix.
+        msg = (f"{fn}: the entrance stop is decentred (first surface decenter "
+               f"({c_ent[0] * 1e3:.4g}, {c_ent[1] * 1e3:.4g}) mm, stop radius "
+               f"{r_ent * 1e3:.4g} mm); this element cannot apply it and refuses it.  "
+               "Masking the input about the decentre is not enough: the shared ray "
+               "trace vignettes every surface's semi_diameter about the optical AXIS "
+               "(the surface decenter is ignored there), so the element's own rays "
+               "are clipped in the wrong place.  apply_real_lens applies a decentred "
+               "stop (about the stop surface's decenter) only when the prescription "
+               "sets stop_index (stop_index=0 for this one); without stop_index its "
+               "entrance aperture is centred on the axis.  apply_real_lens_traced is "
+               "not a remedy: without stop_index it centres its aperture on the axis; "
+               "with stop_index its amplitude path applies the decentred stop but its "
+               "ray trace still clips about the axis (measured: a beam inside a stop "
+               "decentred by 1.27 mm lost 0.53 of its power).  For a lens decentred as a whole (every surface the same "
+               "decenter) the centred prescription on a shifted field is the same "
+               "system: shift the input by -decenter, run the centred prescription, "
+               "shift the output back.")
+        _fpr.note_guard('maslov:decentred_entrance_stop', fired=True, disposition='error',
+                        value=[c_ent[0], c_ent[1]], threshold=0.0, message=msg)
+        _fpr.note_resolved(normalize_output_applied='refused',
+                           refused_by='maslov:decentred_entrance_stop')
+        raise ValueError(msg)
+    # Later surfaces whose aperture is NOT contained in the (axis-centred)
+    # entrance aperture, so it can clip what the entrance mask passes.
+    later = []
+    for i, v in enumerate(sds[1:], start=1):
+        if v is None:
+            continue
+        c = _centre(i)
+        if r_ent is None or (np.hypot(c[0], c[1]) + r_ent > v):
+            later.append((v, c, i))
+
+    Ny, Nx = A_in.shape
+    I = np.abs(A_in) ** 2
+    tot = float(I.sum())
+    if not (tot > 0.0):
+        _fpr.note_guard('maslov:entrance_aperture', fired=None, disposition=mode,
+                        message='not measured: zero input power')
+        return None
+    if r_ent is None and not later:
+        _fpr.note_guard('maslov:entrance_aperture', fired=None, disposition=mode,
+                        message='no aperture in the prescription')
+        return None
+
+    x = (np.arange(Nx) - Nx / 2) * dx
+    y = (np.arange(Ny) - Ny / 2) * dy
+    R2 = x[None, :] ** 2 + y[:, None] ** 2
+
+    M = None
+    if r_ent is not None:
+        if mode == 'ignore':
+            removed = float(I[R2 > r_ent * r_ent].sum()) / tot
+            _fpr.note_guard('maslov:entrance_aperture', fired=False, disposition=mode,
+                            value=removed, message=(
+                                "not applied (entrance_aperture='ignore'): fraction "
+                                'outside recorded only'))
+            _fpr.note_resolved(entrance_aperture_removed=0.0,
+                               entrance_aperture_outside=removed)
+        else:
+            M = _entrance_aperture_mask(Ny, Nx, float(dx), float(dy), r_ent)
+            removed = 1.0 - float(np.sum(I * M * M)) / tot
+            fired = removed > APERTURE_REMOVED_WARN
+            msg = None
+            if fired:
+                msg = (f"{fn}: the element's entrance clear aperture (radius "
+                       f"{r_ent * 1e3:.4g} mm) removes {removed:.3g} of the input power; it "
+                       "is applied (the element used to ignore it).  Pass "
+                       "entrance_aperture='ignore' to compare with the unstopped result.")
+            _fpr.note_guard('maslov:entrance_aperture', fired=bool(fired),
+                            disposition=mode, value=removed,
+                            threshold=APERTURE_REMOVED_WARN, message=msg)
+            _fpr.note_resolved(entrance_aperture_removed=removed)
+            if fired:
+                _w.warn(msg, RuntimeWarning, _caller_stacklevel())
+
+    # a stop the entrance mask cannot represent: a later surface's aperture
+    # that clips inside the entrance one, judged at the entrance plane; a
+    # decentred one about its own centre AND about the axis (the ray trace
+    # clips it there); the worst such surface decides.
+    if mode == 'ignore' or not later:
+        return M
+    Im = I * (M * M if M is not None else 1.0)
+    frac, why = -1.0, None
+    for v, c, i in sorted(later, key=lambda t: t[0]):
+        out = R2 > v * v
+        if c != (0.0, 0.0):
+            out = out | (((x[None, :] - c[0]) ** 2 + (y[:, None] - c[1]) ** 2) > v * v)
+        f_i = float(Im[out].sum()) / tot
+        if f_i > frac:
+            at = (f' decentred to ({c[0] * 1e3:.4g}, {c[1] * 1e3:.4g}) mm, which the ray '
+                  'trace clips about the axis' if c != (0.0, 0.0) else '')
+            frac, why = f_i, ('a smaller stop on a later surface (semi-diameter '
+                              f'{v * 1e3:.4g} mm{at}), judged at the entrance plane')
+    refuse = policy == 'error' and frac > APERTURE_SPILL_REFUSE
+    warn = policy in ('error', 'warn') and frac > APERTURE_SPILL_WARN and not refuse
+    fired = frac > APERTURE_SPILL_WARN
+    msg = None
+    if fired:
+        msg = (f"{fn}: {frac:.3g} of the input power lies outside {why}, which this "
+               "element cannot apply (it masks only the entrance aperture), so it "
+               "treats that stop as absent: above 5e-5 the error of an ignored stop "
+               "exceeds the spread between independent references (measured).  "
+               "apply_real_lens_traced vignettes its rays at each surface's "
+               "semi_diameter (about the axis); or pass on_aperture_spill='warn' "
+               "(sweeps) / 'ignore' to accept it.")
+    _fpr.note_guard('maslov:aperture_spill', fired=bool(fired), disposition=policy,
+                    value=frac, threshold=[APERTURE_SPILL_WARN, APERTURE_SPILL_REFUSE],
+                    message=msg)
+    if refuse:
+        from .._passivity import ApertureSpillError
+        _fpr.note_resolved(normalize_output_applied='refused',
+                           refused_by='maslov:aperture_spill', aperture_spill=frac)
+        raise ApertureSpillError(msg)
+    if warn:
+        _w.warn(msg, RuntimeWarning, _caller_stacklevel())
+    return M
+
+
+@_fpr.records_numerics
 def apply_real_lens_maslov_vector(
     E_vec: np.ndarray,
     *,
@@ -3574,15 +3967,19 @@ def apply_real_lens_maslov_vector(
 
     **``normalize_output`` is applied ONCE, to the pair** (audit S10, third
     sub-item).  Before v5.46 the requested mode was forwarded to the two
-    scalar legs, which each normalised INDEPENDENTLY -- so ``'power'`` (the
-    scalar default, hence the default here) rescaled ``E_x`` and ``E_y`` by
+    scalar legs, which each normalised INDEPENDENTLY -- so ``'power'`` (then
+    the scalar default, hence the default here) rescaled ``E_x`` and ``E_y`` by
     different factors and forced the output polarization ratio back to the
     post-Fresnel INPUT ratio, deleting exactly the diattenuation this wrapper
     exists to compute.  Both legs now run at ``normalize_output='none'`` and a
     single scale is applied to the pair, as
-    :func:`~lumenairy.propagators.fga.apply_real_lens_fga_vector` already does:
+    :func:`~lumenairy.propagators.fga.apply_real_lens_fga_vector` already does.
+    The default is ``'none'`` (as on the scalar function; it was ``'power'``
+    before the Unreleased change in the CHANGELOG):
 
-    * ``'power'`` (default) -- one factor so ``sum(|E_x|^2 + |E_y|^2)`` equals
+    * ``'none'`` (default) -- no scale at all (the Van Vleck-normalised
+      absolute field);
+    * ``'power'`` -- one factor so ``sum(|E_x|^2 + |E_y|^2)`` equals
       the POST-FRESNEL input pair's total power, i.e. the scalar
       ``normalize_output='power'`` contract applied ONCE to the pair.  The
       surface Fresnel transmission therefore stays in the absolute scale
@@ -3590,10 +3987,18 @@ def apply_real_lens_maslov_vector(
       :func:`~lumenairy.propagators.fga.apply_real_lens_fga_vector`, which
       normalises to the RAW input pair under a lossless assumption;
     * ``'peak'`` -- one factor so ``max sqrt(|E_x|^2 + |E_y|^2)`` matches the
-      post-Fresnel input pair's;
-    * ``'none'`` -- no scale at all (the Van Vleck-normalised absolute field).
+      post-Fresnel input pair's.
 
     ``P_x / P_y`` is therefore identical under all three modes.
+
+    ``on_power_gain`` (in ``**maslov_kwargs``, default ``'error'``) is
+    judged on the PAIR: the unscaled ``sum(|E_x|^2 + |E_y|^2)`` against the
+    post-Fresnel input pair (guard ``maslov_vector:power_gain``); the scalar
+    legs run with their own guard recording only, since a leg carrying only
+    the Fresnel cross-coupling of the other polarisation has a negligible,
+    meaningless power ratio.  The entrance clear aperture (``entrance_aperture``,
+    ``on_aperture_spill``) is decided on the RAW input pair and applied once
+    here; the legs run with it off.
 
     **Longitudinal field and frame transport are still missing** (audit S10,
     remaining sub-item): the Jones vector is not parallel-transported /
@@ -3614,7 +4019,22 @@ def apply_real_lens_maslov_vector(
     Ny, Nx = E_vec.shape[-2], E_vec.shape[-1]
     if dy is None:
         dy = dx
-    _norm = maslov_kwargs.pop('normalize_output', 'power')
+    _norm = maslov_kwargs.pop('normalize_output', 'none')
+    from .._passivity import (
+        check_passive as _check_passive,
+        guard_policy as _guard_policy,
+        power_gain_policy as _power_gain_policy,
+    )
+    _gain_policy = _power_gain_policy(maslov_kwargs.pop('on_power_gain', 'error'),
+                                      'apply_real_lens_maslov_vector')
+    _spill_policy = _guard_policy('on_aperture_spill',
+                                  maslov_kwargs.pop('on_aperture_spill', 'error'),
+                                  'apply_real_lens_maslov_vector')
+    _ent_mode = maslov_kwargs.pop('entrance_aperture', 'apply')
+    if _ent_mode not in ('apply', 'ignore'):
+        raise ValueError(
+            "apply_real_lens_maslov_vector: entrance_aperture must be 'apply' or "
+            f"'ignore'; got {_ent_mode!r}.")
     if _norm not in ('power', 'peak', 'none'):
         raise ValueError(
             f"apply_real_lens_maslov_vector: normalize_output must be one of "
@@ -3642,14 +4062,48 @@ def apply_real_lens_maslov_vector(
     EyS = np.asarray(E_vec[1]).ravel()
     ExM = (P[:, 0, 0] * ExS + P[:, 0, 1] * EyS).reshape(Ny, Nx)
     EyM = (P[:, 1, 0] * ExS + P[:, 1, 1] * EyS).reshape(Ny, Nx)
-    out_x = apply_real_lens_maslov(
-        ExM, prescription=prescription, wavelength=wavelength, dx=dx, dy=dy,
-        normalize_output='none', **maslov_kwargs)
-    out_y = apply_real_lens_maslov(
-        EyM, prescription=prescription, wavelength=wavelength, dx=dx, dy=dy,
-        normalize_output='none', **maslov_kwargs)
+    # Entrance clear aperture (review round 3, B3): decided, recorded and
+    # warned on the RAW input pair here; each scalar leg then applies the SAME
+    # mask to its own field just before its integral (the mask is per pixel and
+    # real, so this equals masking the pair), keeping the legs' input-field
+    # diagnostics on the unmasked field; the legs' own warning is silenced and
+    # their spill guard records only.  The passivity reference stays the
+    # UNMASKED post-Fresnel pair.
+    _surfs = prescription.get('surfaces') or []
+    _M_ent = _maslov_entrance_aperture(
+        np.sqrt(np.abs(E_vec[0]) ** 2 + np.abs(E_vec[1]) ** 2), float(dx), float(dy),
+        prescription.get('aperture_diameter', None),
+        [sf.get('semi_diameter') if isinstance(sf, dict) else None for sf in _surfs],
+        [sf.get('decenter') if isinstance(sf, dict) else None for sf in _surfs],
+        _ent_mode, _spill_policy, 'apply_real_lens_maslov_vector')
+    _pin_pf_full = float(np.sum(np.abs(ExM) ** 2 + np.abs(EyM) ** 2))
+    _leg_ent = 'apply' if _M_ent is not None else 'ignore'
+    # Passivity is judged on the PAIR, not per leg: a leg whose input is only
+    # the Fresnel cross-coupling of the other polarisation carries a negligible
+    # power whose ratio means nothing (measured: an x-polarised input's
+    # cross-coupled E_y leg read 1.098 while the pair was passive).
+    import warnings as _wv
+    with _wv.catch_warnings():
+        _wv.filterwarnings('ignore', message=".*entrance clear aperture.*")
+        out_x = apply_real_lens_maslov(
+            ExM, prescription=prescription, wavelength=wavelength, dx=dx, dy=dy,
+            normalize_output='none', on_power_gain='ignore', on_aperture_spill='ignore',
+            entrance_aperture=_leg_ent, **maslov_kwargs)
+        out_y = apply_real_lens_maslov(
+            EyM, prescription=prescription, wavelength=wavelength, dx=dx, dy=dy,
+            normalize_output='none', on_power_gain='ignore', on_aperture_spill='ignore',
+            entrance_aperture=_leg_ent, **maslov_kwargs)
     from ..backend.array import array_namespace
     xp = array_namespace(out_x)
+    with np.errstate(over='ignore', invalid='ignore'):
+        _pair_out = float(xp.sum(xp.abs(out_x) ** 2 + xp.abs(out_y) ** 2))
+    _check_passive(
+        _pin_pf_full, _pair_out,
+        policy=_gain_policy, fn='apply_real_lens_maslov_vector',
+        guard='maslov_vector:power_gain',
+        causes=("as for apply_real_lens_maslov: under-resolved or small uniform-"
+                "quadrature charts, or an output plane too close to the input "
+                "for the chart"))
     # ONE joint scale for the pair -- see the Notes above.  The reference is
     # the POST-FRESNEL pair (ExM, EyM), i.e. the field the two scalar legs
     # were actually handed: that is the literal joint form of the scalar
@@ -3660,7 +4114,7 @@ def apply_real_lens_maslov_vector(
     # common to both conventions; this one keeps T1*T2 as well.
     scale = 1.0
     if _norm == 'power':
-        p_in = float(np.sum(np.abs(ExM) ** 2 + np.abs(EyM) ** 2))
+        p_in = _pin_pf_full
         p_out = float(xp.sum(xp.abs(out_x) ** 2 + xp.abs(out_y) ** 2))
         if p_out > 0.0 and np.isfinite(p_out) and p_in > 0.0:
             scale = float(np.sqrt(p_in / p_out))
@@ -3672,6 +4126,20 @@ def apply_real_lens_maslov_vector(
     if scale != 1.0:
         out_x = (out_x * scale).astype(out_x.dtype)
         out_y = (out_y * scale).astype(out_y.dtype)
+    # C3 (review): the vector record had NO normalize_output entry on a
+    # default call (the keyword lives in **maslov_kwargs and the legs always
+    # run at 'none'), so it could not say whether the pair was rescaled.
+    # Record the applied mode, the unscaled pair power against the RAW input
+    # pair and against the post-Fresnel pair the legs were given, and the
+    # scale.
+    _pin_raw = float(np.sum(np.abs(E_vec[0]) ** 2 + np.abs(E_vec[1]) ** 2))
+    _pin_pf = _pin_pf_full
+    _pout_u = float(xp.sum(xp.abs(out_x) ** 2 + xp.abs(out_y) ** 2)) / scale ** 2
+    _fpr.note_resolved(
+        normalize_output_applied=_norm, normalize_scale=float(scale),
+        power_ratio_unscaled=(_pout_u / _pin_raw if _pin_raw > 0 else float('nan')),
+        power_ratio_unscaled_post_fresnel=(_pout_u / _pin_pf if _pin_pf > 0
+                                           else float('nan')))
     return xp.stack([out_x, out_y], axis=0)
 
 

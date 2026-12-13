@@ -18,7 +18,7 @@ T2  Does ``_generator_block_eig``'s ANTI-COMMUTING INVOLUTION exist on the
     verify-then-use discipline ``_generator_block_eig`` applies.
 
 Run:
-  cd /c/tmp/lum_aniso_oop && PYTHONPATH=/c/tmp/lum_aniso_oop \
+  cd <scratch>/lum_aniso_oop && PYTHONPATH=<scratch>/lum_aniso_oop \
     OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
     python validation/probe_pmm2d_staggered_oop/m7_cost.py
 """

@@ -13,17 +13,17 @@ silently read the wrong tree.
 
 ```
 # post-fix arm (this worktree)
-PYTHONPATH=/c/tmp/lum_vwood OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+PYTHONPATH=<scratch>/lum_vwood OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
   MKL_NUM_THREADS=1 python validation/probe_verify_wood_fffnv/v1_bitid.py \
-  /c/tmp/lum_vwood out_post.json
+  <scratch>/lum_vwood out_post.json
 
 # pre-fix arm: the read-only main clone at fb3fd93
 PYTHONPATH=<main-clone> ... python <probe> <main-clone> out_pre.json
 
 # WSL arm
-wsl.exe -e bash -lc "cd /mnt/c/tmp/lum_vwood && PYTHONPATH=/mnt/c/tmp/lum_vwood \
+wsl.exe -e bash -lc "cd <scratch>/lum_vwood && PYTHONPATH=<scratch>/lum_vwood \
   OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
-  ~/lumvenv/bin/python <probe> /mnt/c/tmp/lum_vwood <tag>"
+  ~/lumvenv/bin/python <probe> <scratch>/lum_vwood <tag>"
 ```
 
 | probe | what it measures |

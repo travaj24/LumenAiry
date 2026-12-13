@@ -1,7 +1,7 @@
 """V8 -- the mutation matrix of the Phase-B tests.
 
 Each mutant is a FRESH ``git archive`` of the commit under test, extracted to
-``C:/tmp/vcurved_b_mut/<name>``, with ONE source edit applied (asserted to
+``<scratch>/vcurved_b_mut/<name>``, with ONE source edit applied (asserted to
 match exactly once); the Phase-B test file (and, with ``--verify``, this
 verifier's decision file) is then run against that tree with PYTHONPATH
 pinned to it.  A mutant is CAUGHT when at least one test id fails.
@@ -14,7 +14,7 @@ import os
 import subprocess
 import sys
 
-BASE = "C:/tmp/vcurved_b_mut"
+BASE = "<scratch>/vcurved_b_mut"
 TS = "lumenairy/elements/pmm/twod_staggered.py"
 CMF = "lumenairy/elements/pmm/_curvemap.py"
 
@@ -92,7 +92,7 @@ def make(sha):
         if os.path.isdir(d):
             subprocess.run(["rm", "-rf", d], check=True)
         os.makedirs(d)
-        arc = subprocess.run(["git", "-C", "C:/tmp/lum_vcurved_b", "archive",
+        arc = subprocess.run(["git", "-C", "<scratch>/lum_vcurved_b", "archive",
                               sha], check=True, capture_output=True).stdout
         subprocess.run(["tar", "-x", "-C", d], input=arc, check=True)
         f = os.path.join(d, path)

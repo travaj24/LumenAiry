@@ -12,7 +12,7 @@ staircase for the geometry, and a lab-referenced staircase for the phase.
 
 | script | what it measures |
 |---|---|
-| `_lib.py` | arm detection (`tip` = `C:/tmp/lum_vslant`, `base` = the 2efc7a2 main clone), JSON dump, hashing.  Every run stamps `lumenairy.__file__`; nothing is labelled by a flag |
+| `_lib.py` | arm detection (`tip` = `<scratch>/lum_vslant`, `base` = the 2efc7a2 main clone), JSON dump, hashing.  Every run stamps `lumenairy.__file__`; nothing is labelled by a flag |
 | `v1_without_identity.py` + `v1_compare.py` | 18 fixtures x 7 spellings of "no slant" x 2 checkouts, sha256 on R/T/Jones -- the WITHOUT arm |
 | `v2a_geometry_sign.py` | what the public `slant` DRAWS, by `np.roll` staircase, in both engines |
 | `v2b_oracle_sign.py` | the stripe against `pmm_efficiency_1d_slanted` per order, both signs, plus the LOSSLESS TRAP (both signs' energy closure) |
@@ -34,16 +34,16 @@ staircase for the geometry, and a lab-referenced staircase for the phase.
 ```
 # Windows arm
 cd validation/probe_verify_slant
-PYTHONPATH=C:/tmp/lum_vslant OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+PYTHONPATH=<scratch>/lum_vslant OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
   MKL_NUM_THREADS=1 python -W ignore -u v9_durability.py
 
 # WSL arm (writes results/<name>_tip_wsl.json)
-wsl.exe -e bash -lc "cd /mnt/c/tmp/lum_vslant/validation/probe_verify_slant && \
-  PYTHONPATH=/mnt/c/tmp/lum_vslant VSLANT_TAG=wsl OMP_NUM_THREADS=1 \
+wsl.exe -e bash -lc "cd <scratch>/lum_vslant/validation/probe_verify_slant && \
+  PYTHONPATH=<scratch>/lum_vslant VSLANT_TAG=wsl OMP_NUM_THREADS=1 \
   OPENBLAS_NUM_THREADS=1 ~/lumvenv/bin/python -W ignore -u v9_durability.py"
 
 # the WITHOUT arm, against the main clone at 2efc7a2 (READ-ONLY)
-PYTHONPATH="<workspace>/Python_Test_Scripts/Free_Space_Optics/Lumenairy" \
+PYTHONPATH="<repo>" \
   python v1_without_identity.py && python v1_compare.py
 ```
 

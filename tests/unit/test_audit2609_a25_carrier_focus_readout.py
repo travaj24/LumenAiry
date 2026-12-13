@@ -85,6 +85,21 @@ def _battery():
 
 _RUNS = {}
 
+#: The readout this file is ABOUT is the Sziklas one
+#: (``carrier_referenced_focus_readout``: its Bluestein period, its replicas,
+#: ``replica_fill``).  Since the single cubic OPL upsample (s1-opl-upsample)
+#: the doublet cell's readout is representable on the one-step Collins form
+#: (K1 0.0371, reason 'representable') and the chain takes that by default,
+#: so every chain call below names ``bandlimit=True`` -- a Sziklas-only
+#: ``focus_readout`` key at the Sziklas readout's OWN default value.  Naming it
+#: selects that readout (reason 'sziklas_only_key') and hands it the same
+#: arguments it received on the base tree 1d31cbc6, where the cell took it by
+#: K1 (spy records side by side: the base call plus the explicit default).
+#: On that base tree the key changes nothing: FWHM, EE and the period read
+#: identically with and without it.  The default route itself is pinned by
+#: ``test_the_doublet_cell_s_default_readout_is_the_representable_one_step_form``.
+_SZIKLAS = {'bandlimit': True}
+
 
 def _cell(fill='zero'):
     """``_through_focus(_d_doublet, 2.0e-3, 2.5)`` plus the readout's own
@@ -120,7 +135,8 @@ def _cell(fill='zero'):
         C.carrier_referenced_focus_readout = _spy
         with warnings.catch_warnings():
             warnings.simplefilter('ignore')
-            fwhm, fwhm_th, ee, dz = B._through_focus(B._d_doublet, 2.0e-3, 2.5)
+            fwhm, fwhm_th, ee, dz = B._through_focus(
+                B._d_doublet, 2.0e-3, 2.5, focus_readout_extra=_SZIKLAS)
     finally:
         C.carrier_referenced_focus_readout = orig
         B._CACHE.clear()
@@ -315,7 +331,8 @@ def test_the_core_s_replica_enters_the_window_at_exactly_two_periods():
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
         fwhm, fwhm_th, ee, dz = B._through_focus(B._d_doublet, 2.0e-3, 2.5,
-                                                 dx_out=dxo, n_out=n_ok)
+                                                 dx_out=dxo, n_out=n_ok,
+                                                 focus_readout_extra=_SZIKLAS)
     B._CACHE.clear()
     # under two periods the replicas are still in the wings only
     assert 0.94 <= fwhm / fwhm_th <= 1.10, (fwhm, fwhm_th, n_ok)
@@ -555,7 +572,8 @@ def test_replica_fill_reaches_the_readout_through_the_chain():
             res, _, _, _ = B._run_chain(
                 B._d_doublet, 2.0e-3, 2.5, 'default', final_distance=c['z'],
                 focus_readout=dict(dx_out=5e-7, N_out=512,
-                                   on_replica='ignore', replica_fill=fill))
+                                   on_replica='ignore', replica_fill=fill,
+                                   **_SZIKLAS))
         out[fill] = np.asarray(res.field)
         st = res.stages[-1]
     B._CACHE.clear()
@@ -582,11 +600,168 @@ def test_the_chain_publishes_the_faithful_window_size_per_stage():
         warnings.simplefilter('ignore')
         res, _, _, _ = B._run_chain(
             B._d_doublet, 2.0e-3, 2.5, 'default', final_distance=c['z'],
-            focus_readout=dict(dx_out=5e-7, N_out=512, on_replica='ignore'))
+            focus_readout=dict(dx_out=5e-7, N_out=512, on_replica='ignore',
+                               **_SZIKLAS))
     B._CACHE.clear()
     st = res.stages[-1]
     assert st['readout_faithful_samples'] == c['pd']['faithful_samples']
     assert st['readout_period'] == c['pd']['period']
+
+
+# ===========================================================================
+# 4. The DEFAULT route on this cell: the one-step readout, taken because it
+#    is representable, and the same focus as the Sziklas readout BY PROFILE.
+# ===========================================================================
+# Profile bounds, set ONCE by s1-readout-guards (2026-12-09) from the two
+# routes measured on this cell, slack stated; never moved after.  Measured
+# then (the cell taking the one-step readout at K1 1 + 2.2e-16):
+# |E| cut relL2 5.92e-4 (readout plane) / 8.78e-4 (best plane), |dEE| 5.4e-6
+# (2 FWHM) / 5.0e-6 (5 FWHM), EE 0.99870 / 0.99873.  On this tree (K1
+# 0.0371, one-step 'representable'; the Sziklas arm by 'sziklas_only_key';
+# 2026-12-10): |E| cut relL2 5.92e-4 / 8.78e-4 (x and y alike), the same best
+# plane (dz 1.3123e-4 m), the same FWHM bin (18.5 um; 17.42 um analytic),
+# EE 0.99996 / 0.99995 at 2 FWHM (|dEE| 5.4e-6) and 0.999994 / 0.999989 at
+# 5 FWHM (|dEE| 5.0e-6), one-step / Sziklas.  Every reading inside the bounds.
+_ROUTE_CUT_RELL2_MAX = 2.0e-3    # slack 2.3x on the 2026-12-09 reading
+_ROUTE_EE_DIFF_MAX = 5.0e-5      # slack ~10x on the 2026-12-09 reading
+_ROUTE_EE_MIN = 0.998            # the readout's own loss was 1.3e-3
+_ROUTE_RUNS = {}
+
+
+def _route_read(pinned):
+    """The battery's unclipped doublet cell, its focus readout exactly as
+    ``_through_focus`` sends it (with ``_SZIKLAS`` when ``pinned``), and the
+    battery's own through-focus scan (same transform, same grid, same nine
+    planes over +/- z_R) -> route record, readout-plane and best-plane fields."""
+    if pinned in _ROUTE_RUNS:
+        return _ROUTE_RUNS[pinned]
+    from lumenairy.propagators.mft import angular_spectrum_propagate_mft
+    B = _battery()
+    B._skip_if_low_ram()
+    dxo, n = 0.5e-6, 512
+    R = B._exit_carrier_radius(B._d_doublet(2.5 * 2.0 * 2.0e-3))
+    fr = dict(dx_out=dxo, N_out=n, on_replica='ignore', replica_fill='zero')
+    if pinned:
+        fr.update(_SZIKLAS)
+    B._CACHE.clear()
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        res, _, env0, dx = B._run_chain(B._d_doublet, 2.0e-3, 2.5, 'default',
+                                        final_distance=-R, focus_readout=fr)
+    B._CACHE.clear()
+    st = res.stages[-1]
+    E0 = np.asarray(res.field)
+    w_f = B._WL * abs(R) / (np.pi * float(st['w']))
+    zR = np.pi * w_f * w_f / B._WL
+    best = (None, -1.0, None)
+    for dz in np.linspace(-zR, zR, 9):
+        Ez = E0 if dz == 0 else np.asarray(angular_spectrum_propagate_mft(
+            E0, float(dz), B._WL, dxo, dxo, n))
+        pk = float((np.abs(Ez) ** 2).max())
+        if pk > best[1]:
+            best = (float(dz), pk, Ez)
+    out = dict(route=st.get('readout_route'), k1=st.get('readout_route_k1'),
+               reason=st.get('readout_route_reason'), E0=E0, Eb=best[2],
+               dz=best[0], P_in=float((np.abs(env0) ** 2).sum()) * dx * dx,
+               fwhm_th=w_f * np.sqrt(2.0 * np.log(2.0)), dxo=dxo, n=n)
+    _ROUTE_RUNS[pinned] = out
+    return out
+
+
+def _binned_fwhm(I, dxo):
+    """The battery's own FWHM reading (``_through_focus``): radial profile
+    binned at dx_out about the peak, FWHM = 2 x the centre of the first bin
+    whose mean falls below half the peak."""
+    n = I.shape[0]
+    iy, ix = np.unravel_index(int(np.argmax(I)), I.shape)
+    rr = np.hypot(((np.arange(n) - ix) * dxo)[None, :],
+                  ((np.arange(n) - iy) * dxo)[:, None])
+    nb = n // 2
+    ring = np.clip((rr / dxo).astype(int), 0, nb)
+    s = np.bincount(ring.ravel(), weights=I.ravel(), minlength=nb + 1)
+    cnt = np.bincount(ring.ravel(), minlength=nb + 1)
+    prof = (s[:nb] / np.maximum(cnt[:nb], 1)) / I[iy, ix]
+    idx = np.where(prof < 0.5)[0]
+    return float(2.0 * (idx[0] + 0.5) * dxo), rr
+
+
+def test_the_doublet_cell_s_default_readout_is_the_representable_one_step_form():
+    """MECHANISM PIN for why this file names ``_SZIKLAS``: with the battery's
+    own request (no Sziklas-only key) the doublet cell's readout is the
+    one-step Collins form, taken because it is REPRESENTABLE with margin.
+
+    The route is decided by K1 ``= space + angle`` (``_collins_readout_k1``).
+    At the geometric focus ``A = 1 + z/R`` is zero to rounding, so the space
+    term is ~2e-16 and K1 is the ANGLE term: twice the exit pitch times the
+    envelope's 1e-6-tail angular half-width over lambda.  Measured on this
+    cell (N 1024, exit pitch 21.484 um, lambda 1.31 um):
+
+        tree                         theta (rad)   angle term   K1          route
+        1d31cbc6 (bilinear upsample) 0.030487 =    1.0 exactly  1 + 2.2e-16 sziklas ('k1')
+                                     Nyquist bin
+        s1-opl-upsample              0.0011314     0.037109     0.037109    collins ('representable')
+
+    On the base tree the angular box was SATURATED at the grid's Nyquist bin
+    (the bilinear upsample's lattice ripple put spectral lines out to it), so
+    the angle term was clamped at exactly 1 and the decision ``K1 <= 1``
+    turned on the 2.2e-16 space term -- a clamp, not an edge.  With the ripple
+    gone the angular support is 27x narrower.  The bar below is a margin
+    (K1 < 0.5), not the routing threshold.  FAILS BEFORE on 1d31cbc6 (route
+    'sziklas', reason 'k1', K1 1.0000000000000002).
+
+    AND IT READS THE SAME FOCUS AS THE SZIKLAS READOUT, BY PROFILE.  The same
+    cell is read twice -- at defaults, and with ``_SZIKLAS`` (the one knob this
+    file uses to select the Sziklas readout) -- and compared on the readout
+    plane and on the battery's own best through-focus plane (bounds above,
+    set once, never moved):
+
+    * |E| cut through the peak, x and y, on both planes: relative L2 under
+      ``_ROUTE_CUT_RELL2_MAX``;
+    * the scan picks the SAME best plane on both routes;
+    * FWHM by the battery's own estimator: the same 1.0 um bin on both, and
+      that bin is ``_R_TRUE`` x the analytic figure;
+    * enclosed energy inside 2 and 5 FWHM, of the launched power: the two
+      routes within ``_ROUTE_EE_DIFF_MAX``, each above ``_ROUTE_EE_MIN``.
+
+    WHY BOTH READ ~6 % OVER THE ANALYTIC FWHM (``_R_TRUE``): mostly the
+    estimator.  It reports twice the centre of the first 0.5 um radial bin
+    whose mean falls below half the peak; on a PERFECT Gaussian of the
+    analytic FWHM (17.42 um) on the same grid it reads 18.5 um.  The
+    continuous FWHM of the delivered spot is 17.63 um on both routes
+    (+1.2 %: the doublet's residual exit wavefront, 0.0194 rad rms with
+    piston / tilt / defocus removed, and the readout grid, +0.45 % on an
+    aberration-free control); measured once, with the same readout code, on a
+    development tree that also carried the OPL-upsample change, and not
+    asserted here.  So the analytic figure is the right oracle and the
+    reading is quantised."""
+    B = _battery()
+    d, p = _route_read(pinned=False), _route_read(pinned=True)
+    assert d['route'] == 'collins', d['route']
+    assert d['reason'] == 'representable', d['reason']
+    assert d['k1'] < 0.5, d['k1']
+    assert p['route'] == 'sziklas' and p['reason'] == 'sziklas_only_key', (
+        p['route'], p['reason'])
+    dxo = d['dxo']
+    for plane in ('E0', 'Eb'):
+        A, S = np.abs(d[plane]), np.abs(p[plane])
+        iy, ix = np.unravel_index(int(np.argmax(S)), S.shape)
+        for a, s, ax in ((A[iy, :], S[iy, :], 'x'), (A[:, ix], S[:, ix], 'y')):
+            rel = float(np.linalg.norm(a - s) / np.linalg.norm(s))
+            assert rel <= _ROUTE_CUT_RELL2_MAX, (plane, ax, rel)
+    assert d['dz'] == p['dz'], (d['dz'], p['dz'])          # same scan plane
+    fw_d, rr_d = _binned_fwhm(np.abs(d['Eb']) ** 2, dxo)
+    fw_p, rr_p = _binned_fwhm(np.abs(p['Eb']) ** 2, dxo)
+    assert abs(fw_d - fw_p) < 0.5 * _BIN, (fw_d, fw_p)     # the same bin
+    assert abs(fw_d / d['fwhm_th'] - _R_TRUE) <= _BIN / d['fwhm_th'], (
+        fw_d, d['fwhm_th'])
+    for m in (2, 5):
+        ee_d = float((np.abs(d['Eb']) ** 2)[rr_d <= m * fw_d].sum()) \
+            * dxo ** 2 / d['P_in']
+        ee_p = float((np.abs(p['Eb']) ** 2)[rr_p <= m * fw_p].sum()) \
+            * dxo ** 2 / p['P_in']
+        assert abs(ee_d - ee_p) <= _ROUTE_EE_DIFF_MAX, (m, ee_d, ee_p)
+        assert ee_d >= _ROUTE_EE_MIN and ee_p >= _ROUTE_EE_MIN, (m, ee_d, ee_p)
+    B._CACHE.clear()
 
 
 if __name__ == '__main__':

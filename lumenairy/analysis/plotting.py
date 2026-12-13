@@ -1267,7 +1267,7 @@ def plot_opd_fan(
 
     Renders the canonical two-panel OPD-vs-pupil diagram used in
     classical Fourier-optics references and in the cross-check
-    figures at ``OPDPy_Lumenairy_Crosscheck/fig_variety_L*.png``.
+    figures at ``<crosscheck>/fig_variety_L*.png``.
     The left panel shows the tangential (y-fan, ``opd_y`` vs ``py``);
     the right panel shows the sagittal (x-fan, ``opd_x`` vs ``px``).
 
@@ -2074,6 +2074,191 @@ def plot_jones_pupil(
 # MAX against the aperture and the focal length that carries the bar.
 _LAYOUT_FOCUS_RUNAWAY_RATIO = 10.0
 
+# s1-layout: a surface with no ``semi_diameter`` of its own is drawn to its
+# loader aperture record (a circular clear / floating aperture radius, or a
+# rectangular / elliptical aperture's half-width in y, the meridional plane)
+# before the single fallback value is used.
+_LAYOUT_APERTURE_KEYS = (
+    'clear_aperture_radius_m', 'floating_aperture_radius_m',
+    'rectangular_aperture_half_width_y_m',
+    'elliptical_aperture_half_width_y_m',
+)
+
+
+# The failures ``plot_lens_layout`` turns into a warning (and draws the
+# elements without the ray overlay / image plane): what the paraxial solve
+# and the tracer raise for a prescription they cannot evaluate -- above all
+# a glass missing from the registry (ValueError).  Anything else is a bug and
+# propagates.
+_LAYOUT_OVERLAY_FAILURES = (ValueError, ZeroDivisionError,
+                            FloatingPointError, np.linalg.LinAlgError)
+
+
+def _layout_overlay_skip_message(what, exc):
+    """The warning ``plot_lens_layout`` emits when it cannot draw ``what``
+    -- naming a missing glass in plain words, else the exception."""
+    import re
+    m = re.search(r"Glass '([^']+)' not in registry", str(exc))
+    if m:
+        return (f"plot_lens_layout: glass {m.group(1)} is not in the glass "
+                f"registry: no {what} drawn (add it to "
+                f"lumenairy.glass.GLASS_REGISTRY to trace the system).")
+    return (f"plot_lens_layout: no {what} drawn -- "
+            f"{type(exc).__name__}: {exc}")
+
+
+def _layout_surface_labels(prescription, n):
+    """``(labels, after_mirror)`` for the ``n`` drawn (lens-only) surfaces:
+    ``'SURF k'`` (the Zemax surface number) when the prescription's
+    ``'elements'`` carry it for every drawn surface, else ``'drawn surface
+    i'`` -- never a bare index a reader could take for a Zemax number.
+    ``after_mirror[i]`` is True for a surface on the path after an undrawn
+    mirror (it is then drawn where the lens-only thicknesses put it)."""
+    elems = [e for e in (prescription.get('elements') or [])
+             if isinstance(e, dict)]
+    refr = [e for e in elems if e.get('element_type') == 'surface']
+    mirrors = [e.get('surf_num') for e in elems
+               if e.get('element_type') == 'mirror'
+               and e.get('surf_num') is not None]
+    if len(refr) == n and all(e.get('surf_num') is not None for e in refr):
+        nums = [int(e['surf_num']) for e in refr]
+        labels = [f'SURF {k}' for k in nums]
+        first_m = min(mirrors) if mirrors else None
+        after = [first_m is not None and k > first_m for k in nums]
+    else:
+        labels = [f'drawn surface {i}' for i in range(n)]
+        after = [False] * n
+    return labels, after
+
+
+def _layout_not_drawn_notes(prescription, overlay=False, stale=False):
+    """What ``plot_lens_layout`` cannot show for this prescription (review
+    C2): mirrors, decentred / tilted surfaces (drawn centred on one axis), an
+    off-axis source (drawn on the axis).  Empty for a centred, unfolded,
+    refracting system."""
+    notes = []
+    elems = prescription.get('elements') or []
+    mirrors = [e.get('surf_num') for e in elems
+               if isinstance(e, dict) and e.get('element_type') == 'mirror']
+    if mirrors:
+        notes.append(f"{len(mirrors)} mirror(s) (SURF "
+                     f"{', '.join(str(m) for m in mirrors)}) are not drawn; "
+                     f"the refracting surfaces are drawn unfolded on one "
+                     f"axis, the elements after a mirror where the unfolded "
+                     f"path puts them (a return pass runs back over the "
+                     f"forward one)")
+    cbs = [cb.get('surf_num') for cb in (prescription.get('coord_breaks')
+                                          or [])
+           if isinstance(cb, dict) and not cb.get('expressed_by')
+           and any(float(cb.get(k) or 0.0) for k in (
+               'decenter_x_m', 'decenter_y_m', 'tilt_x_deg', 'tilt_y_deg'))]
+    if cbs:
+        notes.append(f"coordinate breaks with a decenter or tilt (SURF "
+                     f"{', '.join(str(c) for c in cbs)}) are not drawn: the "
+                     f"surfaces after them are drawn centred")
+    lens_dt = [r.get('surf_num') for r in
+               (prescription.get('ignored_lens_decenter_tilt') or [])
+               if isinstance(r, dict)]
+    if lens_dt:
+        notes.append(f"decentred / tilted lens surface(s) (SURF "
+                     f"{', '.join(str(n) for n in lens_dt)}) are drawn "
+                     f"centred")
+    # a stale offset (surfaces changed after loading) is not this system's
+    if overlay:
+        dif = [d.get('surf_num') for d in (prescription.get('diffractives')
+                                            or []) if isinstance(d, dict)]
+        ign = sorted({str(sf.get('ignored_surface_type'))
+                      for sf in (prescription.get('surfaces') or [])
+                      if isinstance(sf, dict)
+                      and sf.get('ignored_surface_type')})
+        if dif or ign:
+            what = []
+            if dif:
+                what.append(f"the grating orders of DGRATING SURF "
+                            f"{', '.join(str(d) for d in dif)}")
+            if ign:
+                what.append(f"the diffractive / phase terms of the "
+                            f"{', '.join(ign)} surface(s) drawn as their "
+                            f"base conic")
+            notes.append(f"the rays and the image plane ignore "
+                         f"{' and '.join(what)}: they are the undiffracted "
+                         f"refractive path, not the real ray paths")
+    off = None if stale else prescription.get('object_offset_m')
+    try:
+        ox, oy = (float(off[0]), float(off[1])) if off is not None else (0, 0)
+    except (TypeError, ValueError, IndexError):
+        ox = oy = 0.0
+    if ox or oy:
+        notes.append(f"the off-axis source at (x, y) = ({ox * 1e3:+.3f}, "
+                     f"{oy * 1e3:+.3f}) mm is drawn on the axis")
+    return notes
+
+
+def _layout_surface_half_height(ps, surf, fallback):
+    """The half-height [m] ``plot_lens_layout`` draws one surface to: the
+    prescription surface's own ``semi_diameter``, else its aperture record
+    (``_LAYOUT_APERTURE_KEYS``), else the traced Surface's semi-diameter
+    when finite (an ``'elements'`` aperture), else ``fallback``."""
+    for key in ('semi_diameter',) + _LAYOUT_APERTURE_KEYS:
+        try:
+            v = float(ps.get(key))
+        except (TypeError, ValueError):
+            continue
+        if np.isfinite(v) and v > 0.0:
+            return v
+    v = getattr(surf, 'semi_diameter', None)
+    try:
+        v = float(v)
+    except (TypeError, ValueError):
+        v = np.inf
+    if np.isfinite(v) and v > 0.0:
+        return v
+    return float(fallback)
+
+
+def _layout_object_conjugate(prescription, stale=False):
+    """Object-to-first-vertex distance [m] for ``plot_lens_layout``; 0.0
+    means an object at infinity.
+
+    A loaded ``.zmx`` carries the TRUE conjugate in
+    ``object_to_first_vertex_m`` / ``object_at_infinity`` (its
+    ``object_distance`` is the legacy launch plane, which differs when the
+    stop lies in front of the first lens); it is read through the same
+    helper as ``field_of_view`` / ``eval_image_plane_wfe``, so an edited or
+    inconsistent key is refused, and a virtual object (negative) or an
+    object at the first vertex (0) from those keys is refused too.
+    Without them: the legacy ``object_distance``, where 0.0 / missing /
+    non-finite / negative all mean "object at infinity" (unchanged).
+    ``stale``: the loader's object keys no longer describe this surface list
+    (cut / reordered / reversed after loading) -- no object (0.0)."""
+    if stale:
+        return 0.0
+    if (prescription.get('object_to_first_vertex_m') is not None
+            or prescription.get('object_at_infinity') is not None):
+        from ..raytrace.paraxial import _object_conjugate
+        v = _object_conjugate(prescription, 'plot_lens_layout')
+        if v is None or not np.isfinite(float(v)):
+            return 0.0
+        v = float(v)
+        if v <= 0.0:
+            raise ValueError(
+                f"plot_lens_layout: the object conjugate "
+                f"(object_to_first_vertex_m) is {v!r} m -- "
+                + ("an object at the first vertex" if v == 0.0
+                   else "a virtual object")
+                + ", not supported by plot_lens_layout.  Give a real "
+                  "object distance (> 0), or set object_at_infinity True "
+                  "with inf.")
+        return v
+    obj_d = prescription.get('object_distance', 0.0)
+    try:
+        obj_d = float(obj_d) if obj_d is not None else 0.0
+    except (TypeError, ValueError):
+        obj_d = 0.0
+    if not np.isfinite(obj_d) or obj_d <= 0.0:
+        obj_d = 0.0
+    return obj_d
+
 
 def _layout_finite_conjugate_image_distance(surfaces, wavelength, obj_d):
     """Paraxial image distance from the last vertex for a FINITE object.
@@ -2190,9 +2375,28 @@ def plot_lens_layout(
         Ignored when ``n_field_angles == 1`` or ``show_rays`` is
         False.
     rays_per_fan : int, default 5
-        Rays per field-angle fan, including the chief ray.
+        Rays per field-angle fan, including the chief ray.  The fans are
+        traced with :func:`lumenairy.raytrace.trace` through the refracting
+        surfaces of :func:`lumenairy.raytrace.surfaces_from_prescription`
+        only: they apply no
+        grating orders (a DGRATING / ``prescription['diffractives']``) and
+        no diffractive-lens phase, so a design with a DOE or a hybrid
+        surface shows the undiffracted geometric path.
     semi_diameter : float, optional
-        Override for the per-surface clear-aperture half-height [m].
+        Override for the per-surface clear-aperture half-height [m]: when
+        given, every surface is drawn to it (and the fans fill it).  By
+        default each surface is drawn over ITS OWN clear aperture -- the
+        prescription surface's ``semi_diameter``, else its loader aperture
+        record (``clear_aperture_radius_m``, ``floating_aperture_radius_m``
+        or the y half-width of a rectangular / elliptical aperture), and
+        only failing those the single fallback (``aperture_diameter / 2``,
+        else the largest per-surface semi-diameter), which is also the
+        fans' semi-aperture.  The two surfaces of one glass element are
+        joined by a flat step from the smaller surface's rim out to the
+        larger semi-diameter, and an edge line between the two rims.  A
+        surface with air on both sides (a dummy plane, the stop plane, a
+        grating in air) bounds no glass and is drawn as a light dashed
+        line, so it does not read as a glass edge.
     show_optical_axis : bool, default True
     show_image_plane : bool, default True
     title : str, optional
@@ -2227,25 +2431,51 @@ def plot_lens_layout(
 
     Notes
     -----
-    Surface tilts / decenters are NOT rendered; folded designs draw
-    as if all surfaces lie on the same z axis.  Use the GUI's
-    Layout3DView for folded systems.
+    The drawing is the **y-z section** (the meridional plane, matching
+    :func:`lumenairy.raytrace.make_fan`): the vertical axis is ``y``
+    (labelled so), and a rectangular or elliptical aperture is drawn to
+    its y half-width.  It shows the refracting surfaces only, centred and
+    unfolded on one axis: mirrors are NOT drawn (a prescription of mirrors
+    only raises), a decentred or tilted surface is drawn centred, and an
+    off-axis source (``object_offset_m``) is drawn on the axis -- one
+    warning lists whichever of these applies to the prescription.  Use
+    the GUI's Layout3DView for folded systems.  Impossible geometry (glass
+    whose rim sags exceed its centre thickness, a semi-diameter beyond
+    the height where the sag is defined) is still drawn, with a warning
+    naming the surface and the two numbers -- except on the path after an
+    undrawn mirror, where a return pass is drawn back over the forward one
+    (the unfolded note says so) and no crossing is reported.  Every warning
+    names a surface by its Zemax number (``SURF k``) when the
+    prescription's ``'elements'`` carry it, else as ``drawn surface n``.
+    The ray fans trace refraction only: when the prescription carries
+    diffractive content (``'diffractives'``, or surfaces imported as their
+    base conic under ``ignore_surface_types``) the "not shown" warning says
+    the rays and the image plane ignore it, and when every off-axis ray of
+    a fan is vignetted a warning names the surface that stops them, so a
+    single drawn ray is not read as the beam.
 
-    The overlay's meridional plane is **y-z**, matching
-    :func:`lumenairy.raytrace.make_fan`.  ``h`` on the vertical axis is
-    the ray's ``y``.  This coupling is load-bearing and pinned by
+    The ray overlay's ``y`` on the vertical axis is the ray's ``y``.  This coupling is load-bearing and pinned by
     ``tests/unit/test_plot_lens_layout_ray_overlay.py``; see
     ``docs/audits/AUDIT_PLOT_LENS_LAYOUT_RAY_OVERLAY_2026_08_19.md``.
 
-    **Object conjugate.**  ``prescription['object_distance']`` is
-    honoured when it is finite and ``> 0``: the fans are launched
-    diverging from an object point at ``z = -object_distance`` (the
-    field angle then sets the object *height*), and the image plane is
-    the finite conjugate solved at the principal planes rather than the
-    BFL.  Missing, zero, ``None``, non-finite or negative
-    ``object_distance`` all keep the historical infinite-conjugate
-    behaviour (collimated fans launched at the first vertex, image plane
-    at :func:`lumenairy.raytrace.find_paraxial_focus`).
+    **Object conjugate.**  A loaded ``.zmx`` carries the true conjugate
+    in ``object_to_first_vertex_m`` / ``object_at_infinity``; when present
+    they are used (an edited ``object_distance``, inconsistent keys, a
+    virtual object or an object at the first vertex are refused, as in
+    :func:`field_of_view`).  When those keys are STALE -- the surfaces were
+    cut, reordered or reversed after loading (``as_loaded_surfaces`` no
+    longer matches) -- the elements are drawn with no object plane and an
+    object at infinity, and one warning says so.  Otherwise ``prescription['object_distance']``
+    is honoured when it is finite and ``> 0``.  For a finite object the
+    object plane is drawn at ``z = -distance`` (labelled ``object``), the
+    fans are launched diverging from an object point there (the field
+    angle then sets the object *height*), and the image plane is the
+    finite conjugate solved at the principal planes rather than the BFL.
+    An object at infinity -- or a missing, zero, ``None``, non-finite or
+    negative ``object_distance`` without the conjugate keys -- keeps the
+    historical infinite-conjugate behaviour (collimated fans launched at
+    the first vertex, image plane at
+    :func:`lumenairy.raytrace.find_paraxial_focus`, no object plane).
 
     **Units (P3).**  Both axes are in metres, per the library's SI
     convention.  Relabelling them to mm without rescaling the data puts
@@ -2292,54 +2522,162 @@ def plot_lens_layout(
     if wavelength is None:
         wavelength = prescription.get('wavelength', 1.31e-6)
 
+    if not prescription.get('surfaces') and any(
+            isinstance(e, dict) and e.get('element_type') == 'mirror'
+            for e in (prescription.get('elements') or [])):
+        raise ValueError(
+            "plot_lens_layout draws refracting surfaces only and does not "
+            "draw mirrors: this prescription has no refracting surface (its "
+            "elements are mirrors).")
     surfaces = surfaces_from_prescription(prescription)
     thicknesses = prescription.get('thicknesses', [])
+    # s1-layout R1: a copy cut / reordered / reversed after loading still
+    # carries the loaded system's object keys -- say so once, draw no object
+    from ..raytrace.paraxial import _stale_conjugate_message
+    _stale = _stale_conjugate_message(prescription, 'plot_lens_layout')
+    if _stale:
+        warnings.warn(
+            _stale + '  No object plane drawn; the fans and the image plane '
+            'are those of an object at infinity.', UserWarning, stacklevel=2)
+    _notes = _layout_not_drawn_notes(
+        prescription, overlay=bool(show_rays or show_image_plane), stale=bool(_stale))
+    if _notes:
+        warnings.warn(
+            'plot_lens_layout: drawn as a centred, unfolded y-z section -- '
+            + '; '.join(_notes) + '.', UserWarning, stacklevel=2)
+    p_surfs = prescription.get('surfaces') or []
+    # ONE value for the ray fans' semi-aperture (and the drawing fallback
+    # for a surface with no aperture of its own): the keyword, else
+    # aperture_diameter / 2, else the largest per-surface semi-diameter.
+    # Each SURFACE is drawn over its own clear aperture (s1-layout: one
+    # shared half-height drew small, strongly curved surfaces far past
+    # their rims and through the next element); the keyword, when given,
+    # still overrides every surface.
     if semi_diameter is None:
         ap = prescription.get('aperture_diameter')
         if ap is not None:
-            semi_diameter = float(ap) / 2.0
+            fan_semi = float(ap) / 2.0
         else:
             sds = [float(s.semi_diameter) for s in surfaces
                    if np.isfinite(s.semi_diameter)]
-            semi_diameter = max(sds) if sds else 5e-3
+            fan_semi = max(sds) if sds else 5e-3
+        draw_sd = [_layout_surface_half_height(
+            p_surfs[i] if i < len(p_surfs) else {}, s, fan_semi)
+            for i, s in enumerate(surfaces)]
+    else:
+        fan_semi = float(semi_diameter)
+        draw_sd = [fan_semi] * len(surfaces)
+    semi_diameter = fan_semi
 
     z_vertex = [0.0]
     for t in thicknesses:
         z_vertex.append(z_vertex[-1] + float(t))
     track_length = float(z_vertex[-1] - z_vertex[0])
 
-    # S5.3: the object conjugate.  ``object_distance`` is the geometric
-    # distance from the source plane to the FIRST vertex (the loader's
-    # convention, prescriptions_zemax ~745); 0.0 / missing / non-finite
-    # all mean "object at infinity", which is the historical behaviour.
-    obj_d = prescription.get('object_distance', 0.0)
-    try:
-        obj_d = float(obj_d) if obj_d is not None else 0.0
-    except (TypeError, ValueError):
-        obj_d = 0.0
-    if not np.isfinite(obj_d) or obj_d <= 0.0:
-        obj_d = 0.0
+    # S5.3 / s1-layout: the object conjugate -- the TRUE one
+    # (object_to_first_vertex_m / object_at_infinity) when the prescription
+    # carries it, else the legacy object_distance (0.0 / missing /
+    # non-finite / negative all mean "object at infinity").
+    obj_d = _layout_object_conjugate(prescription, stale=bool(_stale))
 
-    h = np.linspace(-semi_diameter, semi_diameter, 81)
+    _labels, _after_mirror = _layout_surface_labels(prescription,
+                                                    len(surfaces))
     surf_curves = []
     for i, s in enumerate(surfaces):
+        h = np.linspace(-draw_sd[i], draw_sd[i], 81)
         sag = surface_sag_general(
             h ** 2, s.radius, s.conic, s.aspheric_coeffs)
         z_curve = z_vertex[i] + sag
         surf_curves.append((z_curve, h))
-        ax.plot(z_curve, h, color='#1f3a73', lw=1.2)
+        if not np.all(np.isfinite(sag)):
+            # the conic base sag is defined for (1 + k) c^2 h^2 <= 1
+            r_i, k_i = float(s.radius), float(s.conic or 0.0)
+            if np.isfinite(r_i) and r_i != 0.0 and 1.0 + k_i > 0.0:
+                h_ok = abs(r_i) / np.sqrt(1.0 + k_i)
+            else:
+                ok = np.abs(h[np.isfinite(sag)])
+                h_ok = float(np.max(ok)) if ok.size else 0.0
+            warnings.warn(
+                f"plot_lens_layout: {_labels[i]} (R = "
+                f"{float(s.radius) * 1e3:.4g} mm): its semi-diameter "
+                f"{draw_sd[i] * 1e3:.4g} mm exceeds the height where the "
+                f"sag is defined ({h_ok * 1e3:.4g} mm) -- impossible "
+                f"geometry; the curve is drawn only up to there.",
+                UserWarning, stacklevel=2)
+        # a surface with air on BOTH sides (a dummy plane, the stop plane,
+        # a grating in air) bounds no glass: light and dashed, so it cannot
+        # read as a glass edge
+        air_air = all((g or 'air').lower() == 'air' for g in (
+            getattr(s, 'glass_before', None), getattr(s, 'glass_after', None)))
+        if air_air:
+            ax.plot(z_curve, h, color='#8fa3bf', lw=0.8, ls='--',
+                    gid=f'surface_{i}')
+        else:
+            ax.plot(z_curve, h, color='#1f3a73', lw=1.2,
+                    gid=f'surface_{i}')
 
-    # Glass shading between adjacent surfaces.
+    # Glass shading between adjacent surfaces.  The two surfaces of one
+    # element are joined at their rims: the smaller one is extended by a
+    # flat step (perpendicular to the axis, at its rim sag) out to the
+    # larger semi-diameter, and an edge line joins the two at that height.
     for i in range(len(surfaces) - 1):
         glass_in = (surfaces[i].glass_after or '').lower()
         if glass_in in ('', 'air', None):
             continue
         z_i, h_i = surf_curves[i]
         z_ip1, h_ip1 = surf_curves[i + 1]
-        z_poly = np.concatenate([z_i, z_ip1[::-1]])
-        h_poly = np.concatenate([h_i, h_ip1[::-1]])
-        ax.fill(z_poly, h_poly, color='#a8c8e5', alpha=0.4,
-                edgecolor='none')
+        a, b = draw_sd[i], draw_sd[i + 1]
+        e = max(a, b)
+        # impossible geometry: the back surface in front of the front one
+        # somewhere inside the common aperture (rim sags exceed the centre
+        # thickness)
+        hc = np.linspace(0.0, min(a, b), 81)
+        with np.errstate(invalid='ignore'):
+            tz = (z_vertex[i + 1] - z_vertex[i]
+                  + surface_sag_general(hc ** 2, surfaces[i + 1].radius,
+                                        surfaces[i + 1].conic,
+                                        surfaces[i + 1].aspheric_coeffs)
+                  - surface_sag_general(hc ** 2, surfaces[i].radius,
+                                        surfaces[i].conic,
+                                        surfaces[i].aspheric_coeffs))
+        # not after an undrawn mirror: a return pass is drawn backwards
+        # over the forward one (the unfolded note says so) -- not an
+        # impossible lens
+        if (not (_after_mirror[i] or _after_mirror[i + 1])
+                and np.any(tz[np.isfinite(tz)] < 0.0)):
+            k = int(np.nanargmin(tz))
+            warnings.warn(
+                f"plot_lens_layout: the glass between {_labels[i]} and "
+                f"{_labels[i + 1]} ({surfaces[i].glass_after}) is "
+                f"{tz[k] * 1e3:.4g} mm thick at h = {hc[k] * 1e3:.4g} mm "
+                f"(centre thickness {(z_vertex[i + 1] - z_vertex[i]) * 1e3:.4g}"
+                f" mm) -- impossible geometry; the drawn glass crosses "
+                f"itself.", UserWarning, stacklevel=2)
+        zi_rim, zj_rim = float(z_i[-1]), float(z_ip1[-1])
+        top = [(zi_rim, a)]
+        if a < e:
+            top.append((zi_rim, e))
+        if b < e:
+            top.append((zj_rim, e))
+        top.append((zj_rim, b))
+        bottom = [(z, -hh) for z, hh in reversed(top)]
+        z_poly = np.concatenate([z_i, [p[0] for p in top[1:-1]],
+                                 z_ip1[::-1], [p[0] for p in bottom[1:-1]]])
+        h_poly = np.concatenate([h_i, [p[1] for p in top[1:-1]],
+                                 h_ip1[::-1], [p[1] for p in bottom[1:-1]]])
+        for patch in ax.fill(z_poly, h_poly, color='#a8c8e5', alpha=0.4,
+                             edgecolor='none'):
+            patch.set_gid(f'glass_{i}')
+        for side in (top, bottom):
+            ax.plot([p[0] for p in side], [p[1] for p in side],
+                    color='#1f3a73', lw=1.2, gid=f'edge_{i}')
+
+    if obj_d > 0.0:
+        h_obj = max(draw_sd) if draw_sd else semi_diameter
+        ax.plot([-obj_d, -obj_d], [-h_obj, h_obj], color='#2e7d32',
+                lw=1.0, ls='-.', gid='object_plane')
+        ax.text(-obj_d, 1.05 * h_obj, 'object', ha='center', va='bottom',
+                fontsize=8, color='#2e7d32')
 
     if show_optical_axis:
         ax.axhline(0.0, color='gray', lw=0.5, ls='--', alpha=0.6)
@@ -2354,9 +2692,16 @@ def plot_lens_layout(
                 image_z = float(find_paraxial_focus(surfaces, wavelength))
             if not np.isfinite(image_z):
                 image_z = None
-        except (ValueError, RuntimeError, ZeroDivisionError, KeyError,
-                np.linalg.LinAlgError, IndexError, TypeError):
+                warnings.warn(
+                    'plot_lens_layout: the paraxial image plane is at '
+                    'infinity (the system is afocal at this conjugate): no '
+                    'rays or image plane drawn.', UserWarning, stacklevel=2)
+        except _LAYOUT_OVERLAY_FAILURES as exc:
+            # never silent: the elements are drawn, the overlay is not, and
+            # the caller is told why (e.g. a glass missing from the registry)
             image_z = None
+            warnings.warn(_layout_overlay_skip_message(
+                'rays or image plane', exc), UserWarning, stacklevel=2)
 
     # S5.3: warn instead of silently autoscaling to a runaway focus.
     #
@@ -2370,9 +2715,8 @@ def plot_lens_layout(
     if image_z is not None:
         try:
             _, _efl, _, _ = system_abcd(surfaces, wavelength)
-        except (ValueError, RuntimeError, ZeroDivisionError, KeyError,
-                np.linalg.LinAlgError, IndexError, TypeError):
-            _efl = 0.0
+        except _LAYOUT_OVERLAY_FAILURES:
+            _efl = 0.0     # scale falls back to track / aperture only
         _scale = max(abs(track_length), 2.0 * float(semi_diameter),
                      abs(_efl) if np.isfinite(_efl) else 0.0)
         if _scale > 0.0 and (abs(image_z) / _scale
@@ -2397,6 +2741,7 @@ def plot_lens_layout(
         ax.text(z_img_world, 1.05 * semi_diameter, 'image',
                 ha='center', va='bottom', fontsize=8, color='black')
 
+    _vignetted = {}
     if show_rays and image_z is not None:
         for fa_idx in range(int(n_field_angles)):
             if n_field_angles > 1:
@@ -2420,12 +2765,25 @@ def plot_lens_layout(
                 r = trace(fan, surfaces, wavelength,
                           **_way_back_kwargs(renormalize,
                                              sphere_normal))
-            except (ValueError, RuntimeError, ZeroDivisionError, KeyError,
-                    IndexError, AttributeError, TypeError):
-                # Layout-overlay ray trace failed for this field
-                # angle (vignetted at every surface or invalid
-                # input); skip the overlay and continue.
+            except _LAYOUT_OVERLAY_FAILURES as exc:
+                # The trace failed for this field angle (e.g. vignetted at
+                # every surface): skip this fan, SAY so, and continue.
+                warnings.warn(_layout_overlay_skip_message(
+                    f'rays for field angle {fa:g} deg', exc),
+                    UserWarning, stacklevel=2)
                 continue
+            _alive = np.asarray(r.image_rays.alive, dtype=bool)
+            if int(rays_per_fan) > 1 and int(_alive.sum()) <= 1:
+                # every off-axis ray of the fan is vignetted: name where
+                _stop = []
+                for k in np.flatnonzero(~_alive):
+                    for i_s, rb in enumerate(r.ray_history):
+                        if not bool(np.asarray(rb.alive)[k]):
+                            _stop.append(i_s)
+                            break
+                if _stop:
+                    i_s = max(set(_stop), key=_stop.count)
+                    _vignetted.setdefault(i_s, set()).add(fa)
             for k in range(int(rays_per_fan)):
                 if not r.image_rays.alive[k]:
                     continue
@@ -2472,10 +2830,19 @@ def plot_lens_layout(
                     h_image = hs[-1] + (Mf / max(abs(Nf), 1e-9)) * dz
                     z_world.append(z_img_world)
                     hs.append(h_image)
-                ax.plot(z_world, hs, color=color, lw=0.8, alpha=0.7)
+                ax.plot(z_world, hs, color=color, lw=0.8, alpha=0.7,
+                        gid='ray')
+
+    for i_s, fas in sorted(_vignetted.items()):
+        warnings.warn(
+            f"plot_lens_layout: at field angle(s) "
+            f"{', '.join('%g' % f for f in sorted(fas))} deg every off-axis "
+            f"ray of the fan is vignetted at {_labels[i_s]} (semi-diameter "
+            f"{draw_sd[i_s] * 1e3:.4g} mm): the ray drawn is not the beam.",
+            UserWarning, stacklevel=2)
 
     ax.set_xlabel('z [m]')
-    ax.set_ylabel('h [m]')
+    ax.set_ylabel('y [m]')
     if title is None:
         title = prescription.get('name', 'Lens layout')
     ax.set_title(title)

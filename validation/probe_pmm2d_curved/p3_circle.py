@@ -24,8 +24,8 @@ Modes (argv[1]):
                       pixel maps ('li') at increasing resolution
 Output: p3_circle_<mode>[...].json
 
-Run:  cd /c/tmp/lum_curved && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
-        MKL_NUM_THREADS=1 PYTHONPATH=C:/tmp/lum_curved \
+Run:  cd <scratch>/lum_curved && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+        MKL_NUM_THREADS=1 PYTHONPATH=<scratch>/lum_curved \
         python validation/probe_pmm2d_curved/p3_circle.py curved3 4 12
 """
 import json

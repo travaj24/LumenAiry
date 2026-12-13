@@ -8,5 +8,5 @@ E   AssertionError: the bar derivation cites [204] oracle-scored planes and its 
       Extra items in the right set:
       1304
       Use -v to get more diff)
-C:\tmp\lum_vmb3_mut\tests\unit\test_verify_b7c_round3.py:243: AssertionError: the bar derivation cites [204] oracle-scored planes and its consumer cites [1304]; a constant whose stated origin disagrees with itself documents nothing
+<scratch>\lum_vmb3_mut\tests\unit\test_verify_b7c_round3.py:243: AssertionError: the bar derivation cites [204] oracle-scored planes and its consumer cites [1304]; a constant whose stated origin disagrees with itself documents nothing
 1 failed, 46 passed in 51.83s

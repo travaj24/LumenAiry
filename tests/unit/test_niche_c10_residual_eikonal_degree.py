@@ -15,7 +15,7 @@ number, and they pin the fail-before.
 
 Every numeric bar here is a RATIO between two arms measured in the same process
 on the same fixture, or an exact-arithmetic identity -- see
-``docs/audits/D121_RESIDUAL_CLOSURE_2026_08_02.md`` S8.
+``docs/audits/D_WILLOW_RESIDUAL_CLOSURE_2026_08_02.md`` S8.
 """
 import numpy as np
 import pytest

@@ -90,13 +90,101 @@ import importlib.util as _importlib_util
 PYFFTW_AVAILABLE = _importlib_util.find_spec('pyfftw') is not None
 pyfftw = None  # populated lazily by _ensure_pyfftw_loaded()
 
+#: Which FFT backend actually ran, counted per dispatch (numerics fingerprint,
+#: census H6/H9).  Process-global counters; ``lumenairy._fingerprint`` reads
+#: them before and after an instrumented call and records the difference.
+#: ``'pyfftw_failed'`` counts pyFFTW attempts that fell back.  The increment is
+#: not locked: under concurrent threads a count may be LOST, never invented,
+#: and a backend that ran at least once in a call is always visible.
+_FFT_BACKEND_COUNTS = {'pyfftw': 0, 'scipy': 0, 'numpy': 0, 'cupy': 0,
+                       'pyfftw_failed': 0}
+
+
+def _note_fft(backend):
+    _FFT_BACKEND_COUNTS[backend] = _FFT_BACKEND_COUNTS.get(backend, 0) + 1
+
+
+#: The import probe's verdict, cached once per process: ``None`` until
+#: :func:`pyfftw_import_state` has attempted the import, then
+#: ``(importable, import_error)``.  A FAILED import is cached too, so a box
+#: whose pyFFTW DLL is blocked by Application Control does not retry the
+#: blocked load every time a record or a cache key is built (review F8).
+_PYFFTW_PROBE = None
+
+
+def pyfftw_import_state(attempt=False):
+    """``{'available', 'loaded', 'importable', 'import_error'}`` for pyFFTW.
+
+    ``available`` is the CURRENT availability (the import-time ``find_spec``
+    answer, turned False by a failed import); ``loaded`` whether the module
+    object has been imported in this process (process HISTORY -- never part
+    of a cache key).  ``importable`` is ``True`` / ``False`` once known,
+    ``None`` before any attempt.  ``attempt=True`` performs the lazy import
+    now if it has not happened yet, through the same path the dispatcher uses
+    -- so a DLL blocked by Application Control marks pyFFTW unavailable here
+    exactly as the first large FFT would (refactor 1b, census H9), and the
+    answer describes the backend that will really run.  The verdict is cached
+    (``_PYFFTW_PROBE``), so a blocked box does not retry the load on every
+    record or cache key (review F8)."""
+    global _PYFFTW_PROBE
+    if (attempt and PYFFTW_AVAILABLE and pyfftw is None
+            and _PYFFTW_PROBE is None):
+        _ensure_pyfftw_loaded()
+        _PYFFTW_PROBE = (pyfftw is not None, _PYFFTW_IMPORT_ERROR)
+    st = {'available': bool(PYFFTW_AVAILABLE), 'loaded': pyfftw is not None,
+          'importable': None, 'import_error': _PYFFTW_IMPORT_ERROR}
+    if pyfftw is not None:
+        st['importable'] = True
+    elif _PYFFTW_IMPORT_ERROR is not None or not PYFFTW_AVAILABLE:
+        st['importable'] = False
+    elif _PYFFTW_PROBE is not None:
+        st['importable'], st['import_error'] = _PYFFTW_PROBE
+    return st
+
+
+#: The first pyFFTW import failure of this process (``'<Type>: <message>'``),
+#: or ``None``.  Census H9: on two of the user's boxes the pyFFTW DLL is
+#: blocked by Application Control; ``find_spec`` still finds the package, so
+#: before refactor 1b every FFT of size >= FFTW_MIN_SIZE raised ImportError
+#: (the dispatchers' fallback did not catch it) and runners set module
+#: globals by hand to survive.
+_PYFFTW_IMPORT_ERROR = None
+
+
+class _PyfftwUnavailable(RuntimeError):
+    """pyFFTW cannot be imported in this process (already warned once)."""
+
 
 def _ensure_pyfftw_loaded():
-    global pyfftw
+    """Import pyFFTW on first use.  ``True`` when it is usable.
+
+    An import failure (ImportError / OSError -- a blocked or missing DLL)
+    marks pyFFTW UNAVAILABLE for the rest of the process
+    (``PYFFTW_AVAILABLE = USE_PYFFTW = False``), emits ONE warning naming the
+    error and the fallback, records it (``_PYFFTW_IMPORT_ERROR``, and the
+    numerics fingerprint's FFT environment) and returns ``False``; every
+    dispatcher then takes scipy.fft / numpy.fft."""
+    global pyfftw, PYFFTW_AVAILABLE, USE_PYFFTW, _PYFFTW_IMPORT_ERROR
     if not PYFFTW_AVAILABLE:
         return False
     if pyfftw is None:
-        import pyfftw as _p
+        try:
+            import pyfftw as _p
+        except (ImportError, OSError) as exc:
+            _PYFFTW_IMPORT_ERROR = f'{type(exc).__name__}: {exc}'
+            PYFFTW_AVAILABLE = False
+            USE_PYFFTW = False
+            import warnings
+            warnings.warn(
+                f"pyFFTW is installed but cannot be imported in this process "
+                f"({_PYFFTW_IMPORT_ERROR}).  It is marked unavailable for the "
+                f"rest of the process and every FFT falls back to "
+                f"{'scipy.fft' if (USE_SCIPY_FFT and SCIPY_FFT_AVAILABLE) else 'numpy.fft'}"
+                f"; results agree with the pyFFTW path to rounding.  (A DLL "
+                f"blocked by Application Control produces exactly this.)  The "
+                f"backend that ran is recorded in every numerics fingerprint.",
+                RuntimeWarning, stacklevel=2)
+            return False
         # S5-8 (perf, no-loss): deliberately DO NOT call
         # ``pyfftw.interfaces.cache.enable()``.  lumenairy drives every FFT
         # through raw ``pyfftw.FFTW`` plans held in ``_PYFFTW_PLAN_CACHE`` (see
@@ -933,6 +1021,9 @@ _register_knob(
 #     asm.py:1391     _fft2(ifftshift(E_demod)) * H                NAME
 #     carrier.py:1401 _fft2(E) * H                                 NAME
 #     carrier.py:7126 _fft2(_e) * ramp                             NAME
+#     carrier.py      W * exp(..)[:, None], W = _ifft2(O)          basic-slice VIEW
+#                     (the landing frame's parity sub-lattice sum, an
+#                     eleventh site added by s1-landing-frame)
 #     fresnel.py:216  _fft2(...) * H                               NAME
 #     rs.py:936/939/942   E_fft * H, where E_fft = _fft2(...)      NAME
 #
@@ -968,7 +1059,7 @@ _PYFFTW_DOUBLE_BUFFER = True
 
 # PER-KEY BYTE CAP on the ping-pong.  ``_PYFFTW_DOUBLE_BUFFER`` above is an
 # all-or-nothing process switch; this is the per-key bound.  MEASURED resident
-# after ONE design-121 order, before the cap existed:
+# after ONE design-willow order, before the cap existed:
 #
 #     fwd+inv @ 16384^2   17.18 GB
 #     fwd+inv @  9216^2    5.44 GB
@@ -1003,7 +1094,7 @@ _PYFFTW_DOUBLE_BUFFER = True
 # 8192 would therefore tax the most common large shape in this library 1.65x
 # to buy 1.07 GB.  A cap of 2 GB binds at **N >= 11181** (11180^2 x 16 =
 # 1.99988e9, 11181^2 x 16 = 2.00024e9), i.e. in practice the 16384^2 family,
-# where the design-121 order does ~3 transforms and pays ~1.6 s of a ~900 s
+# where the design-willow order does ~3 transforms and pays ~1.6 s of a ~900 s
 # order (0.2 %) -- 3 x the MEASURED +524.2 ms at 16384 -- to give back 8.59 GB
 # of a 98.85 GB peak (8.7 %).  Decimal 2e9 rather than 2 GiB deliberately:
 # 8192^2 complex128 is EXACTLY 1 GiB, so a power-of-two threshold would decide
@@ -1516,7 +1607,10 @@ def _get_or_make_plan(direction, shape, dtype, threads):
     # negligible; speedup vs scipy.fft comes from buffer reuse and
     # the threaded kernel.  pyfftw.FFTW.__call__ on the same buf is
     # not thread-safe -- the per-plan lock guards that.
-    _ensure_pyfftw_loaded()
+    if not _ensure_pyfftw_loaded():
+        # A RuntimeError subclass: the dispatchers' fallback catches it and
+        # takes scipy/numpy; the import failure has already warned once.
+        raise _PyfftwUnavailable(_PYFFTW_IMPORT_ERROR or 'pyFFTW unavailable')
     new_entry = _build_plan_entry(direction, shape_t, dt, threads,
                                     _PYFFTW_PLAN_FLAGS[0])
     new_entry['calls'] = 1
@@ -2036,9 +2130,27 @@ def get_fft_threads() -> int:
     return int(FFTW_THREADS)
 
 
+def _fft_threads_state() -> Optional[int]:
+    """The ``fft_threads`` knob's value as a ROUND-TRIPPABLE state.
+
+    ``None`` while BOTH counts are at their shipped defaults (pyFFTW at the
+    affinity-aware capped count, scipy.fft at ``workers=-1``), else the pinned
+    pyFFTW count.  ``set_fft_threads(_fft_threads_state())`` is then a true
+    no-op.  Registering :func:`get_fft_threads` instead broke the registry's
+    round-trip contract: it returns the default COUNT (e.g. 8), and
+    ``set_fft_threads(8)`` pins scipy.fft to 8 workers -- so every
+    ``override(fft_threads=...)`` block, every ``lumenairy_context`` and the
+    test suite's snapshot/restore left ``SCIPY_FFT_WORKERS`` at 8 instead of
+    the shipped -1 (found by the numerics-fingerprint cache-key test,
+    2026-12-05; throughput only, the transforms are bitwise identical)."""
+    if FFTW_THREADS == _default_fftw_threads() and SCIPY_FFT_WORKERS == -1:
+        return None
+    return int(FFTW_THREADS)
+
+
 _register_knob(
     'fft_threads',
-    getter=get_fft_threads, setter=set_fft_threads,
+    getter=_fft_threads_state, setter=set_fft_threads,
     doc="pyFFTW / scipy.fft thread count; 0 or None restores the "
         "affinity-aware default capped at the oversubscription knee.")
 
@@ -2167,13 +2279,17 @@ _register_knob(
 def _scipy_or_numpy_fft2(x):
     """Used by the fallback path (and by small-grid calls)."""
     if USE_SCIPY_FFT and SCIPY_FFT_AVAILABLE:
+        _note_fft('scipy')
         return _ensure_scipy_fft_loaded().fft2(x, workers=SCIPY_FFT_WORKERS)
+    _note_fft('numpy')
     return np.fft.fft2(x)
 
 
 def _scipy_or_numpy_ifft2(x):
     if USE_SCIPY_FFT and SCIPY_FFT_AVAILABLE:
+        _note_fft('scipy')
         return _ensure_scipy_fft_loaded().ifft2(x, workers=SCIPY_FFT_WORKERS)
+    _note_fft('numpy')
     return np.fft.ifft2(x)
 
 
@@ -2184,6 +2300,10 @@ def _handle_pyfftw_failure(x, op_name, exc):
     commonly ``MemoryError`` from an inability to allocate the
     aligned contiguous plan buffer on large grids with tight RAM).
     """
+    if isinstance(exc, _PyfftwUnavailable):
+        # The whole backend is gone (import failure, warned once); nothing to
+        # blacklist per shape and nothing more to say.
+        return
     shape = tuple(x.shape)
     # K7: blacklist the (shape, dtype, direction) that actually failed --
     # a complex128 allocation failure says nothing about complex64 at the
@@ -2266,6 +2386,7 @@ def _fft2(x):
       non-pyFFTW backends.
     """
     if _is_cupy_array(x):
+        _note_fft('cupy')
         return cp.fft.fft2(x)
     shape = tuple(x.shape)
     # Complex-only gate (audit W5 P2-26): the pyFFTW path is
@@ -2301,6 +2422,7 @@ def _fft2(x):
                 # A second thread has issued an FFT in this process, so the
                 # ping-pong slot can be recycled while this caller still holds
                 # its reference -- privatise (see _PYFFTW_SHARED_BUFFERS_UNSAFE).
+                _note_fft('pyfftw')
                 return (buf if (_nbufs > 1
                                 and not _PYFFTW_SHARED_BUFFERS_UNSAFE)
                         else buf.copy())
@@ -2315,6 +2437,7 @@ def _fft2(x):
             # real upstream bug we want to propagate.
             if not PYFFTW_FALLBACK_ON_ERROR:
                 raise
+            _note_fft('pyfftw_failed')
             _handle_pyfftw_failure(x, 'fft2', e)
             # fall through to scipy/numpy
     return _scipy_or_numpy_fft2(x)
@@ -2336,6 +2459,7 @@ def _ifft2(x):
     multiple subsequent FFT calls must ``.copy()``.
     """
     if _is_cupy_array(x):
+        _note_fft('cupy')
         return cp.fft.ifft2(x)
     shape = tuple(x.shape)
     # Complex-only gate; see _fft2.
@@ -2357,6 +2481,7 @@ def _ifft2(x):
                 # A second thread has issued an FFT in this process, so the
                 # ping-pong slot can be recycled while this caller still holds
                 # its reference -- privatise (see _PYFFTW_SHARED_BUFFERS_UNSAFE).
+                _note_fft('pyfftw')
                 return (buf if (_nbufs > 1
                                 and not _PYFFTW_SHARED_BUFFERS_UNSAFE)
                         else buf.copy())
@@ -2366,6 +2491,7 @@ def _ifft2(x):
             # there for the rationale.
             if not PYFFTW_FALLBACK_ON_ERROR:
                 raise
+            _note_fft('pyfftw_failed')
             _handle_pyfftw_failure(x, 'ifft2', e)
     return _scipy_or_numpy_ifft2(x)
 
@@ -2381,6 +2507,7 @@ def _fft2_nd(x):
     result across multiple subsequent FFT calls at this shape must
     ``.copy()`` defensively."""
     if _is_cupy_array(x):
+        _note_fft('cupy')
         return cp.fft.fft2(x, axes=(-2, -1))
     shape = tuple(x.shape)
     # Complex-only gate; see _fft2.
@@ -2403,6 +2530,7 @@ def _fft2_nd(x):
                 # A second thread has issued an FFT in this process, so the
                 # ping-pong slot can be recycled while this caller still holds
                 # its reference -- privatise (see _PYFFTW_SHARED_BUFFERS_UNSAFE).
+                _note_fft('pyfftw')
                 return (buf if (_nbufs > 1
                                 and not _PYFFTW_SHARED_BUFFERS_UNSAFE)
                         else buf.copy())
@@ -2410,10 +2538,13 @@ def _fft2_nd(x):
                 AttributeError) as e:
             if not PYFFTW_FALLBACK_ON_ERROR:
                 raise
+            _note_fft('pyfftw_failed')
             _handle_pyfftw_failure(x, 'fft2_nd', e)
     if USE_SCIPY_FFT and SCIPY_FFT_AVAILABLE:
+        _note_fft('scipy')
         return _ensure_scipy_fft_loaded().fft2(
             x, axes=(-2, -1), workers=SCIPY_FFT_WORKERS)
+    _note_fft('numpy')
     return np.fft.fft2(x, axes=(-2, -1))
 
 
@@ -2423,6 +2554,7 @@ def _ifft2_nd(x):
     reference into a ping-pong slot; callers caching across
     multiple subsequent calls must ``.copy()``."""
     if _is_cupy_array(x):
+        _note_fft('cupy')
         return cp.fft.ifft2(x, axes=(-2, -1))
     shape = tuple(x.shape)
     # Complex-only gate; see _fft2.
@@ -2445,6 +2577,7 @@ def _ifft2_nd(x):
                 # A second thread has issued an FFT in this process, so the
                 # ping-pong slot can be recycled while this caller still holds
                 # its reference -- privatise (see _PYFFTW_SHARED_BUFFERS_UNSAFE).
+                _note_fft('pyfftw')
                 return (buf if (_nbufs > 1
                                 and not _PYFFTW_SHARED_BUFFERS_UNSAFE)
                         else buf.copy())
@@ -2452,10 +2585,13 @@ def _ifft2_nd(x):
                 AttributeError) as e:
             if not PYFFTW_FALLBACK_ON_ERROR:
                 raise
+            _note_fft('pyfftw_failed')
             _handle_pyfftw_failure(x, 'ifft2_nd', e)
     if USE_SCIPY_FFT and SCIPY_FFT_AVAILABLE:
+        _note_fft('scipy')
         return _ensure_scipy_fft_loaded().ifft2(
             x, axes=(-2, -1), workers=SCIPY_FFT_WORKERS)
+    _note_fft('numpy')
     return np.fft.ifft2(x, axes=(-2, -1))
 
 

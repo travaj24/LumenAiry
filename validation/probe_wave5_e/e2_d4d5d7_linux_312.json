@@ -31,7 +31,7 @@
   "power_on": 615.6784115222482,
   "power_rel_move": -3.3422184768075514e-14
  },
- "lumenairy": "/mnt/c/tmp/lum_e2/lumenairy/__init__.py",
+ "lumenairy": "<scratch>/lum_e2/lumenairy/__init__.py",
  "numpy": "2.4.6",
  "pin_clear_10x_n256": 5,
  "pin_clear_10x_n512": 6,

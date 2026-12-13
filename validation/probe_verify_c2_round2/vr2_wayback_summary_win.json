@@ -250,8 +250,8 @@
   "trace_prescription[sph]": 23
  },
  "roots": {
-  "pre": "C:\\tmp\\lum_vc2b_pre49",
-  "post": "C:\\tmp\\lum_vc2b"
+  "pre": "<scratch>\\lum_vc2b_pre49",
+  "post": "<scratch>\\lum_vc2b"
  },
  "python": "3.14.6",
  "numpy": "2.4.4"

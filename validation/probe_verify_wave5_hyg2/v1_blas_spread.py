@@ -15,8 +15,8 @@ import sys
 import numpy as np
 
 DUMP = sys.argv[1] if len(sys.argv) > 1 else (
-    r'C:\Users\Tesla\AppData\Local\Temp\claude'
-    r'\C--Users-Tesla\372a2d1f-acbe-4b57-a148-eeae3fe1d729'
+    r'<home>\AppData\Local\Temp\claude'
+    r'\C--Users-<user>\372a2d1f-acbe-4b57-a148-eeae3fe1d729'
     r'\scratchpad\blasdump')
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, 'v1_blas_spread.json')

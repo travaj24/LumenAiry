@@ -4,15 +4,15 @@ Wave 5, round 3 of item C, answering the follow-ups
 `fixes/VERIFY_WP-B7c_ROUND2.md` left: defects **E1**, **E4**, **E5**, **E6**,
 **E7** and claims **1b / 1c / 5 / 6**.  Branch `fix/wp-b7c-round3` off
 `wave5/audit-leftovers` (`dcaa21f0`, which already carries round 2 `fcb9ed12`
-/ `e8ddec9d` and the verification `35db475c`).  Worktree `C:/tmp/lum_mb3`,
-with three more used read-only or as scratch: `C:/tmp/lum_mb3_pre` and
-`C:/tmp/lum_mb3_post` (`git archive` exports, for bit identity) and
-`C:/tmp/lum_mb3_mut` (the mutation matrix).
+/ `e8ddec9d` and the verification `35db475c`).  Worktree `<scratch>/lum_mb3`,
+with three more used read-only or as scratch: `<scratch>/lum_mb3_pre` and
+`<scratch>/lum_mb3_post` (`git archive` exports, for bit identity) and
+`<scratch>/lum_mb3_mut` (the mutation matrix).
 
 | build | interpreter | numpy | scipy | tree |
 |---|---|---|---|---|
-| **win** | Windows py3.14.6 | 2.4.4 | 1.17.1 | `C:/tmp/lum_mb3` |
-| **wsl** | WSL py3.12.3 | 2.4.6 | 1.17.1 | `/mnt/c/tmp/lum_mb3` |
+| **win** | Windows py3.14.6 | 2.4.4 | 1.17.1 | `<scratch>/lum_mb3` |
+| **wsl** | WSL py3.12.3 | 2.4.6 | 1.17.1 | `<scratch>/lum_mb3` |
 
 Probes and JSON: `validation/probe_wp_b7c_round3/`.  New decision tests:
 `tests/unit/test_wp_b7c_round3.py` (8 ids).
@@ -558,7 +558,7 @@ correction is recorded in section 11.
 
 Eighteen plausible regressions -- the round-2 verification's thirteen, and
 five of round 3's own -- each applied to a SEPARATE detached worktree
-(`C:/tmp/lum_mb3_mut`, detached at the round-3 library commit) and run against
+(`<scratch>/lum_mb3_mut`, detached at the round-3 library commit) and run against
 the WHOLE five-file gate: the three files round 2 shipped, the verification's
 file and this round's.  `lumenairy/` on the round-3 branch is never touched.
 `PYTHONPATH` pins the mutant tree; `-p no:randomly`, `--capture=sys`, `-rs`.
@@ -685,7 +685,7 @@ BOTH arms).  That is recorded in `VERIFY_WP-B7c_ROUND2.md` as well.
 
 ## 12. Runs
 
-All from `cd /c/tmp/lum_mb3`, with
+All from `cd <scratch>/lum_mb3`, with
 `OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1` on the command
 line, `--capture=sys` and `-p no:randomly`, `PYTHONPATH` pinning the tree.
 
@@ -710,7 +710,7 @@ line, `--capture=sys` and `-p no:randomly`, `PYTHONPATH` pinning the tree.
 editable install's distribution metadata reads 5.47.0 while
 `lumenairy.__version__` reads 5.47.1 -- the merge of main that this branch
 starts from bumped the source and the `.pth` shim was not re-installed.  Run
-against the PRE archive (`C:/tmp/lum_mb3_pre`, the parent commit with none of
+against the PRE archive (`<scratch>/lum_mb3_pre`, the parent commit with none of
 this round's changes) it fails identically, which is what the test is for; the
 fix is `pip install -e .` on the dev box and it is not a library change.
 
@@ -739,8 +739,8 @@ python -m pytest tests/ -q --capture=sys -k dispatcher_pin
 python -m pytest tests/unit/test_public_api.py \
   tests/unit/test_v4_16_2_dispatcher_pin_doc_consistency.py \
   tests/unit/test_audit_except_budget.py -q --capture=sys
-MUT_TREE=C:/tmp/lum_mb3_mut python validation/probe_wp_b7c_round3/r3mutate.py mutation_win.json
-wsl -e bash -lc 'cd /mnt/c/tmp/lum_mb3 && ~/lumvenv/bin/ruff check lumenairy/ tests/ \
+MUT_TREE=<scratch>/lum_mb3_mut python validation/probe_wp_b7c_round3/r3mutate.py mutation_win.json
+wsl -e bash -lc 'cd <scratch>/lum_mb3 && ~/lumvenv/bin/ruff check lumenairy/ tests/ \
   validation/probe_wp_b7c_round3/ validation/oracles/'
 python scripts/record_history_fingerprints.py --check
 ```

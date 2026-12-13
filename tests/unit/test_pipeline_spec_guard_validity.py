@@ -1,7 +1,7 @@
 """Every SHIPPED pipeline spec must still satisfy the guards it will meet.
 
-THE DEFECT THIS EXISTS FOR (design-121 campaign audit S9.1 #2, 2026-08-17).
-``validation/pipeline/specs/d121_32order.json`` shipped with
+THE DEFECT THIS EXISTS FOR (design-willow campaign audit S9.1 #2, 2026-08-17).
+``validation/pipeline/specs/d_willow_32order.json`` shipped with
 ``aggregate.dx_common = 1.2292 um`` against a band-aware Nyquist requirement
 of 1.108184 um -- a margin of 0.9015, i.e. REFUSED.  The guard was tightened
 in ``0f46efb`` (the envelope's own half-band was folded into the binding
@@ -30,7 +30,7 @@ it, so the test has to re-run the GUARD, not re-read a number:
 
 THE WITNESS.  ``specs/_measured_nyquist.json`` carries the guard's INPUTS --
 both carriers, each beam's support radius and its envelope half-band --
-measured on the exp29 run of record.  Everything but ``env_band`` is read
+measured on the study92 run of record.  Everything but ``env_band`` is read
 straight out of that run's own artifacts; ``env_band`` is recovered by
 inverting the guard at the pitch that run used, which is exact because it is
 the only free quantity in that arithmetic.  All 32 beams reproduce their
@@ -78,7 +78,7 @@ def witness():
 #: reason.  An entry here is a spec this file CANNOT certify -- that is a
 #: finding, not a waiver, and the tests below keep it visible.
 UNCERTIFIED = {
-    'd121_3order_probe.json': (
+    'd_willow_3order_probe.json': (
         "chain.kind='cached_aperture' at ray_subsample=4: it replays an "
         "ARCHIVED arm-A field (_sumap_ap_*.npy) rather than running the "
         "traced chain, so its beams' support radii and envelope bands are "
@@ -153,7 +153,7 @@ def test_every_shipped_spec_has_a_nyquist_witness_or_a_stated_exemption(
                 f'({wsig}) was NOT measured on, and it is not listed in '
                 f'UNCERTIFIED.  Either measure it or state why it cannot be '
                 f'-- a spec whose Nyquist requirement nobody has measured is '
-                f'exactly what stranded d121_32order.')
+                f'exactly what stranded d_willow_32order.')
 
 
 def test_the_uncertified_registry_does_not_rot():
@@ -261,7 +261,7 @@ def test_the_live_containment_arithmetic_admits_every_certified_spec(
 def test_no_shipped_spec_still_carries_the_stranded_pitch():
     """The instance, pinned so it cannot come back by copy-paste.  1.2292 um
     was the pre-0f46efb pitch and it is refused by the shipped guard on every
-    design-121 chain measured; it appeared in all four shipped specs."""
+    design-willow chain measured; it appeared in all four shipped specs."""
     for name in _spec_files():
         if name in UNCERTIFIED:
             continue

@@ -242,7 +242,12 @@ def _s3_capture_chart(prescription, monkeypatch_target=None):
                 E0, prescription=prescription, wavelength=_S3_LAM, dx=dx,
                 normalize_output='none', collimated_input=True,
                 integration_method='quadrature', n_v2=32, poly_order=4,
-                ray_field_samples=10, ray_pupil_samples=10)
+                ray_field_samples=10, ray_pupil_samples=10,
+                # passivity guard: the integral on this small quadrature
+                # chart carries 2.34x the input power and is refused by
+                # default; this test reads the FITTED CHART only, not the
+                # field, so the guard records only here.
+                on_power_gain='ignore')
     finally:
         LM._solve_fit = orig
     return cap['A'], cap['B']

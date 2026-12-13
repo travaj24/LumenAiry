@@ -7,7 +7,7 @@ Before the fix the ``'auto'`` least-squares gradient fit silently degraded to
 increment tilt reading ALIASES (wraps past +-pi) wherever the local carrier
 tilt exceeds the grid Nyquist tilt ``lambda/(2 dx)``, and those wrapped
 (near-zero-mean) samples -- the great majority of the bright support on a coarse
-grid -- pulled the fitted 1/R toward 0.  The full-scale 121 chain therefore ran
+grid -- pulled the fitted 1/R toward 0.  The full-scale willow chain therefore ran
 as if the carrier machinery (hammer H6) had never landed.
 
 The fix restricts the fit to the CONNECTED un-aliased core: the component,
@@ -18,7 +18,7 @@ alias rings are separate connected components and are excluded.
 These tests are SELF-CONTAINED / SYNTHETIC -- no .zmx, no Zemax.  A spherical-
 carrier input is built directly and validated against an INLINE exact meridional
 raytrace + eikonal oracle (a lumenairy-free mirror of
-``validation/repro_traced_carrier_121/traced_group_oracle.py``).  The full 121
+``validation/repro_traced_carrier_willow/traced_group_oracle.py``).  The full willow
 end-to-end acceptance runs LOCALLY against that repro; here we reproduce the F1
 signature on a synthetic single-group prescription so CI (which has no .zmx) can
 gate the fix.
@@ -173,7 +173,7 @@ def _grad_recovered_R(E, dx, w):
 # F1 core: auto recovers R on an ALIASED spherical input (fail-before/pass-after)
 # ---------------------------------------------------------------------------
 @pytest.mark.parametrize('R_in,w,N', [
-    (153.37e-3, 6.0e-3, 2048),   # 121 S5-S7 conditions (the audit's exact case)
+    (153.37e-3, 6.0e-3, 2048),   # willow S5-S7 conditions (the audit's exact case)
     (30.0e-3, 1.6e-3, 512),      # steep + coarse: aliased beyond r ~ 0.75 mm
     (100.0e-3, 3.0e-3, 512),
     (-51.5e-3, 4.1e-3, 1024),    # converging carrier
@@ -206,30 +206,37 @@ def test_auto_recovers_spherical_R_on_aliased_input(R_in, w, N):
 # validated against the inline meridional oracle on a synthetic singlet.
 # ---------------------------------------------------------------------------
 def test_auto_matches_explicit_endtoend_vs_oracle():
-    """2026-08-13 -- the r4 NON-VACUITY control is scoped to
-    ``inverse_map=False``; everything about ``auto`` itself runs at the
-    shipped default.
+    """``'auto'`` recovers the same correction as an explicit ``carrier=R``,
+    and both are much better than no carrier (the degraded state ``'auto'``
+    used to fall back to silently), measured against an inline meridional
+    oracle at ray_subsample 4.
 
-    The subject of this test -- ``'auto'`` recovers the same correction as an
-    explicit ``carrier=R`` -- is measured at every shipped default and is
-    untouched: both carrier arms read the SAME numbers with the
-    inverse-characteristic evaluator on and off, to six digits
-    (rms 0.012811 / 0.016434, r4 0.002305 / 0.002400), which the control
-    below asserts rather than assumes.
+    Numbers, rms / r4 (rad), with the inverse-characteristic evaluator on
+    (the shipped default) and off (``inverse_map=False``), on 1d31cbc6 (base)
+    and after the s1-opl-upsample change (package):
 
-    What moved is the DEGRADED arm this test uses to prove the ladder is not
-    flat.  ``carrier=None`` references the plane wave, so its forward OPL fit
-    carries the whole spherical term and its 4th-order residual is large --
-    r4 = 0.073648 with the evaluator off.  With it on, the model supplies the
-    OPL per exit pixel from the landings themselves and that residual is
-    repaired 15.1x, to 0.004875, so ``r4_n > 3 * r4_a`` reads 2.03x and is
-    no longer a measurement of the fallback's degradation.  The rms channel
-    is NOT repaired the same way (0.219320 -> 0.191150, still 11.6x above
-    ``auto``) and keeps its control at the shipped default.
+    =========  =====================  =====================  =====================  =====================
+    arm        base, on               base, off              package, on            package, off
+    =========  =====================  =====================  =====================  =====================
+    explicit   0.012811 / 0.0023050   0.012811 / 0.0023049   same                   same
+    auto       0.016434 / 0.0024002   0.016434 / 0.0024002   same                   same
+    none       0.19115 / 0.0048755    0.21932 / 0.073648     0.19115 / 0.0048755    0.19117 / 0.0048755
+    =========  =====================  =====================  =====================  =====================
 
-    The repair itself is asserted below, so this scoping cannot outlive its
-    reason.  Mechanism and measurements:
-    ``docs/audits/FIX_RELEASE_FIFTEEN_2026_08_13.md`` S2.5."""
+    The STRONG channel is rms: no carrier sits 11.6x above ``auto``, at the
+    default and with the evaluator off.  r4 is a 2.1x channel (0.0048755
+    against 0.0024002), asserted as a difference: no carrier is worse than
+    ``auto`` by more than 2e-3 (measured 2.48e-3).
+
+    The no-carrier r4 of 0.073648 with the evaluator off (base) was NOT the
+    plane-wave reference carrying the spherical term, as this test used to
+    say.  It was the bilinear (order-1) coarse-to-fine OPL upsample at
+    ray_subsample 4, a lattice ripple the evaluator does not use.  The cubic
+    route removes it, so the no-carrier r4 is now the SAME with the evaluator
+    on and off (2.9e-9 apart), which is asserted (bar 3e-8) in place of the
+    old "the evaluator repairs it 15x" control.  (The audit note
+    ``docs/audits/FIX_RELEASE_FIFTEEN_2026_08_13.md`` S2.5 states the old
+    mechanism; its erratum is a later package.)"""
     if available_memory_bytes() < 1 * (1 << 30):
         pytest.skip("insufficient free RAM")
     R_in, w, N = 30.0e-3, 1.6e-3, 512
@@ -245,8 +252,13 @@ def test_auto_matches_explicit_endtoend_vs_oracle():
     E_in, x = _spherical_input(N, dx, w, R_in)
 
     def _metrics(name, imap=None):
+        # The 'none' arm is the DEGRADED control on the aliased precondition
+        # above: refactor 1b's input-sampling guard refuses that input
+        # without its carrier (51 % of the power at advances >= 0.5 pi
+        # rad/px), so the control states it runs anyway.
         kw = {'explicit': {'carrier': R_in}, 'auto': {'carrier': 'auto'},
-              'none': {'carrier': None}}[name]
+              'none': {'carrier': None,
+                       'on_input_sampling': 'ignore'}}[name]
         if imap is not None:
             kw = dict(kw, inverse_map=imap)
         eo = apply_real_lens_traced(
@@ -261,30 +273,28 @@ def test_auto_matches_explicit_endtoend_vs_oracle():
     # explicit carrier is the reference truth: it matches the oracle tightly.
     assert r4_e < 0.03 and rms_e < 0.1, out
     # F1 fix: 'auto' recovers the SAME correction as explicit R ...
-    assert abs(r4_a - r4_e) < 0.01, f"auto r4 {r4_a:.4f} != explicit {r4_e:.4f}"
+    # (measured 9.5e-5 apart)
+    assert abs(r4_a - r4_e) < 5e-4, f"auto r4 {r4_a:.6f} != explicit {r4_e:.6f}"
     assert abs(rms_a - rms_e) < 0.05, f"auto rms {rms_a:.4f} != explicit {rms_e:.4f}"
     # ... and both are MUCH better than the no-carrier (plane-wave) reference,
-    # which is the degraded state 'auto' used to silently fall back to.
+    # which is the degraded state 'auto' used to silently fall back to.  rms
+    # is the strong channel (11.6x); r4 a 2.1x one, asserted as a difference.
     assert rms_n > 3 * rms_a, out
-    # The r4 channel of that same control is measured with the
-    # inverse-characteristic evaluator off, where it was calibrated: the
-    # evaluator repairs the plane-wave-referenced fit's 4th-order residual
-    # (see this test's docstring), so at the shipped default the contrast is
-    # 2.03x rather than 30.7x.
+    assert r4_n - r4_a > 2e-3, out
+    # The same controls with the inverse-characteristic evaluator off.
     rms_a0, r4_a0 = _metrics('auto', imap=False)
     rms_n0, r4_n0 = _metrics('none', imap=False)
-    assert r4_n0 > 3 * r4_a0, (out, rms_a0, r4_a0, rms_n0, r4_n0)
     assert rms_n0 > 3 * rms_a0, (out, rms_a0, r4_a0, rms_n0, r4_n0)
-    # THE CONTROL for that scoping: the arm the test is ABOUT does not move
-    # with the flag at all, so nothing but the degraded reference was scoped.
+    # The arm the test is ABOUT does not move with the flag at all.
     assert abs(r4_a0 - r4_a) < 1e-6 and abs(rms_a0 - rms_a) < 1e-6, (
         f"'auto' moved with the evaluator: r4 {r4_a:.6f} -> {r4_a0:.6f}, "
         f"rms {rms_a:.6f} -> {rms_a0:.6f}")
-    # ... and the repair itself, asserted so the scoping cannot outlive it.
-    assert r4_n < 0.2 * r4_n0, (
-        f"the evaluator no longer repairs the no-carrier r4 residual "
-        f"({r4_n:.6f} at the default vs {r4_n0:.6f} with it off) -- the "
-        f"reason the r4 control is scoped no longer holds")
+    # Nor does the no-carrier r4 (measured 2.9e-9 apart): with the cubic OPL
+    # upsample there is no lattice ripple left for the evaluator to bypass
+    # (see the docstring).  A return of the order-1 upsample fails here.
+    assert abs(r4_n0 - r4_n) < 3e-8, (
+        f"the no-carrier r4 moved with the evaluator: {r4_n:.9f} at the "
+        f"default vs {r4_n0:.9f} with it off")
 
 
 # ---------------------------------------------------------------------------

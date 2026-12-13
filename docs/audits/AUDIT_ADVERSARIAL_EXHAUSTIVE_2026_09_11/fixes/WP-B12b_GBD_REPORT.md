@@ -266,7 +266,7 @@ vertex and at each fixture's own traced best focus.
 
 The before/after is **archive-to-archive**, not a reconstruction: the `pre`
 arm is `git archive fix/wp-b12-fga-reference-plane lumenairy` extracted into
-`C:\tmp\lum_gbd_pre` and the same probe script run THERE, in its own process,
+`<scratch>\lum_gbd_pre` and the same probe script run THERE, in its own process,
 with `cwd` and `PYTHONPATH` set to that tree and `lumenairy.__file__` asserted
 to live under it.  The arm label is DETECTED from the library
 (`'_Rl = float(' in inspect.getsource(apply_prescription_persurface_to_beamlets)`)
@@ -533,7 +533,7 @@ dated line saying this package closed it.
 
 Every invocation carried
 `OMP_NUM_THREADS=OPENBLAS_NUM_THREADS=MKL_NUM_THREADS=1` and
-`--capture=sys -p no:randomly`, from `C:\tmp\lum_gbd`, on 2026-09-15.
+`--capture=sys -p no:randomly`, from `<scratch>\lum_gbd`, on 2026-09-15.
 
 **The box.**  Between 40 and 67 other heavy python processes (sibling Wave-5
 agents and the maintainer's own runs) were resident throughout, with the CPU
@@ -622,7 +622,7 @@ comparison is in section 4.3.
 
 The `pre_b12b` arm is not a claim about what the old code did, it is the old
 code: `git archive fix/wp-b12-fga-reference-plane lumenairy` extracted into
-`C:\tmp\lum_gbd_pre`, the probe run there in its own process with `cwd` and
+`<scratch>\lum_gbd_pre`, the probe run there in its own process with `cwd` and
 `PYTHONPATH` set to that tree, and the arm DETECTED from the library
 (`'_Rl = float(' in inspect.getsource(...)`) rather than passed in.  The
 detection and the resolved `lumenairy.__file__` are both written into each
@@ -682,7 +682,7 @@ closed by the verification's own nine ids.  This addendum closes the other
 seven: two LIBRARY defects (D-5, D-4), one test defect (D-2), one published
 number (D-3), one evidence-methodology note (D-6) and three wording items
 (D-7, D-8 and the nit inside claim 4).  Branch `fix/wp-b12b-gbd-round2`,
-worktree `C:\tmp\lum_gbd2`, off the integration tip `76019ede`.
+worktree `<scratch>\lum_gbd2`, off the integration tip `76019ede`.
 
 **The environment, stated once.**  Every invocation below carried
 `OMP_NUM_THREADS=OPENBLAS_NUM_THREADS=MKL_NUM_THREADS=1` **and**
@@ -691,7 +691,7 @@ depends on that variable through the public entry), and pytest ran with
 `--capture=sys -p no:randomly`.  Two builds throughout: **Windows** py3.14.6 /
 numpy 2.4.4 / scipy 1.17.1 and **WSL** py3.12.3 / numpy 2.4.6 / scipy 1.17.1.
 The PRE tree is my own `git archive 76019ede` extracted into
-`C:\tmp\lum_gbd2_pre`, run in its own process with `cwd` and `PYTHONPATH` set
+`<scratch>\lum_gbd2_pre`, run in its own process with `cwd` and `PYTHONPATH` set
 there, `lumenairy.__file__` printed and asserted to live under it, and the arm
 DETECTED from the library's own source (`'_require_forward_going_local_exit'
 in inspect.getsource(gbd)`) rather than passed on the command line.
@@ -1160,9 +1160,9 @@ one of that build's two reds.
 reads `rc=2` ("nothing to verify") where it wants `rc=1` ("fabrication
 flagged").  The cause is not the CHANGELOG: `git` cannot open this worktree
 from WSL at all.  A Windows-created worktree's `.git` file points at a
-Windows absolute path, so from `/mnt/c/tmp/lum_gbd2` even `git rev-parse
+Windows absolute path, so from `<scratch>/lum_gbd2` even `git rev-parse
 --git-dir` fails with *"not a git repository:
-/mnt/c/tmp/lum_gbd2/D:/.../.git/worktrees/lum_gbd2"*.  Every walker that
+<scratch>/lum_gbd2/D:/.../.git/worktrees/lum_gbd2"*.  Every walker that
 shells out to `git` therefore reports "nothing to verify" on the WSL build
 of a Windows worktree, whatever the branch.  The same id passes on Windows
 in 0.23 s.  This is why the sweep is recorded here as a Windows gate, and

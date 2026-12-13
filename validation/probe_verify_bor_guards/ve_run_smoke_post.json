@@ -12,10 +12,10 @@
   "loaded_kernel": "Haswell",
   "blas_threads": 1,
   "env_threads": "1",
-  "tree": "C:\\tmp\\lum_vbor"
+  "tree": "<scratch>\\lum_vbor"
  },
- "lumenairy_file": "C:\\tmp\\lum_vbor\\lumenairy\\__init__.py",
- "eme_2d_file": "C:\\tmp\\lum_vbor\\lumenairy\\elements\\eme\\eme_2d.py",
+ "lumenairy_file": "<scratch>\\lum_vbor\\lumenairy\\__init__.py",
+ "eme_2d_file": "<scratch>\\lum_vbor\\lumenairy\\elements\\eme\\eme_2d.py",
  "mode_match": [
   {
    "name": "mm_exactreal_d0.2",

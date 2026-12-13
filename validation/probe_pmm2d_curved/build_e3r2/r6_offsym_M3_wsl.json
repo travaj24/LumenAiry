@@ -156,7 +156,7 @@
   "python": "3.12.3",
   "numpy": "2.4.6",
   "jax": "0.10.2",
-  "lumenairy": "/mnt/c/tmp/lum_curved_e3b/lumenairy/__init__.py",
+  "lumenairy": "<scratch>/lum_curved_e3b/lumenairy/__init__.py",
   "platform": "linux",
   "build": "wsl"
  }

@@ -1,7 +1,7 @@
 """Per-congruence chain orchestrator -- niche D2 (roadmap
-ROADMAP_DESIGN121_FULL_CONFIGURATION_2026_07_27 P1b).
+ROADMAP_DESIGN_WILLOW_FULL_CONFIGURATION_2026_07_27 P1b).
 
-Why it exists.  The shipping design-121 device is a Dammann DOE fan (8x4
+Why it exists.  The shipping design-willow device is a Dammann DOE fan (8x4
 orders, 480 um frame pitch, +-46 mrad) from an emitter array -- K comparable-
 power beams at well-separated angles, which is precisely the case
 ``apply_real_lens_traced``'s entrance->exit map excludes.  Pushed through the
@@ -27,7 +27,7 @@ exact meridional ray trace, and the analytic two-beam fringe period).
 Pins, in order:
 
 * K=1 reduces to ``propagate_traced_carrier_chain`` to <= 1e-10 * scale (the
-  shipped design-121 acceptance cannot move through this entry point);
+  shipped design-willow acceptance cannot move through this entry point);
 * K=2 / K=4 well-separated congruences equal the hand-summed INDEPENDENT
   single-congruence runs -- both on the full common grid and through the
   lattice-snapped readout tiles (the orchestrator is only doing that
@@ -186,6 +186,22 @@ def _leg_for_window(groups, field, carrier, fd, window, margin=1.3):
     key = round(float(fd), 12)
     if key not in _LEG_CAL:
         s0 = float(window) * float(fd) / (_N * _DX)      # first guess
+        # The probe's 8-px window is centred on the congruence's chief-ray
+        # landing (by hand, _hand_chief_ray).  The chain takes centre_out as
+        # an ABSOLUTE position, and a window left at the optical axis sits
+        # 1.16 mm from a 30 mrad beam -- 10x the faithful half-period -- so it
+        # holds no measured sample and the readout refuses it (it used to
+        # return zeros there, which this probe never looked at).  The period
+        # it reads is a property of the stop plane, not of the window.
+        cen = (0.0, 0.0)
+        L, M = (float(getattr(carrier, 'L', 0.0)),
+                float(getattr(carrier, 'M', 0.0)))
+        if L or M:
+            assert not (getattr(carrier, 'x0', 0.0)
+                        or getattr(carrier, 'y0', 0.0)), carrier
+            gA, gB = groups[0]['prescription'], groups[1]['prescription']
+            cen = tuple(float(v) for v in _hand_chief_ray(
+                gA, gB, L, M, fd, d0=groups[0]['gap_before'])[:2])
         with warnings.catch_warnings():
             warnings.simplefilter('ignore')
             probe = la.propagate_traced_carrier_chain(
@@ -193,7 +209,7 @@ def _leg_for_window(groups, field, carrier, fd, window, margin=1.3):
                 n_workers=1, final_distance=fd, traced_kwargs=_TKW,
                 final_leg='paraxial', transport=_SZIKLAS_STANDOFF,
                 focus_readout=dict(dx_out=_DXO, N_out=8, standoff=s0,
-                                   on_replica='ignore'))
+                                   centre_out=cen, on_replica='ignore'))
         per = float(probe.stages[-1]['readout_period'][0])
         _LEG_CAL[key] = per / s0                # period per metre of leg
     return margin * float(window) / _LEG_CAL[key]
@@ -373,7 +389,7 @@ def _run_multi(groups, specs, fd, **kw):
 def test_k1_reduces_to_the_single_congruence_chain():
     """THE regression pin: with one unit-weight congruence the orchestrator
     must reproduce ``propagate_traced_carrier_chain`` -- so the shipped
-    design-121 acceptance (FWHM 3.450 / EE3 88.8 / EE6 99.6) cannot move by
+    design-willow acceptance (FWHM 3.450 / EE3 88.8 / EE6 99.6) cannot move by
     being routed through this entry point.
 
     Compared with a TOLERANCE (<= 1e-10 * scale) rather than array_equal:
@@ -649,7 +665,7 @@ def test_auto_window_is_independent_of_congruence_order(_fan):
     size the shared window from congruence 0 alone and then lock it, so every
     LATER congruence with a SHORTER period hit ``on_replica='error'`` -- i.e.
     whether the library's own DEFAULT ran at all depended on the order the
-    caller happened to list the congruences in.  On the real design-121 fan
+    caller happened to list the congruences in.  On the real design-willow fan
     (per-order periods spanning 1.8 %) that made the default RAISE on the
     roadmap's own acceptance configuration.
 

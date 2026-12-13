@@ -6,7 +6,7 @@
   "lumenairy/propagators/system.py:1645: _validate_edge_kwargs(**kw)"
  ],
  "have_jax": true,
- "lumenairy_file": "/mnt/c/tmp/lum_c1c/lumenairy/__init__.py",
+ "lumenairy_file": "<scratch>/lum_c1c/lumenairy/__init__.py",
  "numpy": "2.4.6",
  "python": "3.12.3",
  "rows": {

@@ -582,7 +582,7 @@
    "zR": 0.0007957499999999998
   },
   "lumenairy": "5.47.0",
-  "lumenairy_file": "/mnt/c/tmp/lum_hyg2/lumenairy/__init__.py",
+  "lumenairy_file": "<scratch>/lum_hyg2/lumenairy/__init__.py",
   "numpy": "2.4.6",
   "python": "3.12.3",
   "scipy": "1.17.1",
@@ -591,7 +591,7 @@
    "OMP_NUM_THREADS": "1",
    "OPENBLAS_NUM_THREADS": "1"
   },
-  "tree": "/mnt/c/tmp/lum_hyg2"
+  "tree": "<scratch>/lum_hyg2"
  },
  "kernel_resolution": [
   {

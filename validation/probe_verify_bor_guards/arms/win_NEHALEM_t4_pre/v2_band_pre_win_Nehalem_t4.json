@@ -8,7 +8,7 @@
   "loaded_kernel": "Nehalem",
   "blas_threads": 4,
   "env_threads": "4",
-  "tree": "C:\\tmp\\lum_vbor_pre"
+  "tree": "<scratch>\\lum_vbor_pre"
  },
  "build": "pre",
  "fast": true,

@@ -26,7 +26,7 @@ PARTS
 
 Usage::
 
-    VMORTAR4_TREE=C:/tmp/lum_vmortar4 python .../v1_axis_identity.py \
+    VMORTAR4_TREE=<scratch>/lum_vmortar4 python .../v1_axis_identity.py \
         --tag win_post --parts fgw
 """
 # ``_path`` MUST be imported before anything that touches lumenairy, so this

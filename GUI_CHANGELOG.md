@@ -750,7 +750,7 @@ Covers:
 * `resizeDocks([200], Vertical)` actually shrinks the
   layout dock below its default.
 * The layout dock's true minimum is < 80 px.
-* tx71 chief-ray world-position smoke test:
+* tx_cedar chief-ray world-position smoke test:
   `SpatialFilter S1` lands at its vertex within 0.1 mm.
 
 14 assertions; runs in ~4 seconds via `run_all`.
@@ -791,7 +791,7 @@ version if you depend on a particular GUI behaviour.
   Each surface in the trace list carries its absolute world
   position (`world_origin`) and orientation (`world_R`); rays
   propagate in world coords between surfaces.  Verified on
-  tx4designstudy71: chief-ray world positions after a 45° fold
+  cedar: chief-ray world positions after a 45° fold
   mirror land at each subsequent lens centre to floating-point
   precision (`SpatialFilter`, `Lens 10`, `Lens 11`, `Lens 12`,
   `Detector` all hit dead-centre), and the chief-ray world
@@ -940,7 +940,7 @@ version if you depend on a particular GUI behaviour.
   vanish on import; coord-breaks land on the right element.
 * Element labels prefer the per-surface `COMM` field
   ("Diffractive", "SpatialFilter", "Metasurface" in
-  tx4designstudy71.zmx) and fall back to running "Lens 1" /
+  cedar.zmx) and fall back to running "Lens 1" /
   "Mirror 1" tags instead of repeating the source filename
   on every row.
 * Dummy air-air infinite-radius surfaces with no comment are

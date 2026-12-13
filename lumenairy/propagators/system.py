@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Sequence,
 
 import numpy as np
 
+from .. import _fingerprint as _fpr  # numerics fingerprint (census H1/H6)
 from ..elements._lens_kernels import caller_stacklevel as _caller_stacklevel
 
 if TYPE_CHECKING:
@@ -266,6 +267,58 @@ def _traced_element_accepted_kwargs():
     )
 
 
+def _resolve_real_lens_element_kwargs(elem, index):
+    """Collect + validate the ``apply_real_lens`` kwargs for one ``'real_lens'``
+    element (refactor 1b, census H15).
+
+    Until now this element forwarded SEVEN keys (bandlimit, slant_correction,
+    fresnel, absorption, carrier, screen_obliquity, on_screen_obliquity) and
+    dropped every other key in silence -- ``surface_model``, ``remap_order``,
+    ``conjugate``, ``seidel_correction``, ... -- while its ``'real_lens_traced'``
+    sibling validated every key since v5.31.  Same contract as the sibling
+    now: any keyword-only parameter of :func:`apply_real_lens` is forwarded
+    (top-level, or in a ``'lens_kwargs'`` dict), anything else raises."""
+    import inspect
+    params = inspect.signature(apply_real_lens).parameters
+    accepted = frozenset(
+        n for n, p in params.items()
+        if p.kind is inspect.Parameter.KEYWORD_ONLY
+        and n not in _TRACED_ELEMENT_MANAGED_KWARGS)
+    out, unknown = {}, []
+    for key, value in elem.items():
+        if key in ('type', 'prescription', 'lens_kwargs'):
+            continue
+        if key in accepted:
+            out[key] = value
+        else:
+            unknown.append(key)
+    bag = elem.get('lens_kwargs') or {}
+    if not isinstance(bag, dict):
+        raise ValueError(
+            f"propagate_through_system: elements[{index}]['lens_kwargs'] must "
+            f"be a dict of apply_real_lens keyword arguments, got "
+            f"{type(bag).__name__}.")
+    for key, value in bag.items():
+        if key in accepted:
+            out[key] = value
+        else:
+            unknown.append(f"lens_kwargs[{key!r}]")
+    if unknown:
+        raise ValueError(
+            f"propagate_through_system: elements[{index}] (type='real_lens') "
+            f"has unrecognised key(s) {sorted(unknown)!r}.  Before refactor "
+            f"1b every key outside seven was dropped in SILENCE (e.g. "
+            f"'surface_model' ran the default 'thin' model).  Accepted: "
+            f"'prescription' (required), 'lens_kwargs' (a dict of the same "
+            f"options), and any keyword-only parameter of apply_real_lens: "
+            f"{sorted(accepted)}.  Managed by the walker and therefore "
+            f"refused: {sorted(_TRACED_ELEMENT_MANAGED_KWARGS)}.")
+    out.setdefault('bandlimit', True)
+    if out.get('carrier', 0) is None:
+        del out['carrier']
+    return out
+
+
 def _resolve_traced_element_kwargs(elem, index):
     """Collect + validate the ``apply_real_lens_traced`` kwargs for one
     ``'real_lens_traced'`` element (v5.31, audit W9-11).
@@ -493,6 +546,7 @@ def _warn_system_fresnel_window(E_before, E_after, dx_target, wavelength, z):
         RuntimeWarning, stacklevel=_caller_stacklevel())
 
 
+@_fpr.records_numerics
 def propagate_through_system(E_in: np.ndarray,
                              elements: Sequence[Dict[str, Any]],
                              wavelength: float,
@@ -1040,19 +1094,13 @@ def propagate_through_system(E_in: np.ndarray,
             # by the dict and DROPPED IN SILENCE -- the same class v5.31's
             # W9-11 closed for the traced element -- which made the analytic
             # angular correction unreachable through the chain API.
-            _rl_kw = {}
-            if elem.get('carrier') is not None:
-                _rl_kw['carrier'] = elem['carrier']
-            for _k in ('screen_obliquity', 'on_screen_obliquity'):
-                if _k in elem:
-                    _rl_kw[_k] = elem[_k]
+            # refactor 1b (census H15): every apply_real_lens keyword is
+            # forwarded and an unknown key raises -- see
+            # _resolve_real_lens_element_kwargs.
+            _rl_kw = _resolve_real_lens_element_kwargs(elem, i)
             E = apply_real_lens(
                 E, prescription=elem['prescription'], wavelength=wavelength,
                 dx=current_dx, dy=current_dy,
-                bandlimit=elem.get('bandlimit', True),
-                slant_correction=elem.get('slant_correction', False),
-                fresnel=elem.get('fresnel', False),
-                absorption=elem.get('absorption', False),
                 progress=(lambda stage, frac, msg='': sub_cb(frac, msg))
                         if progress is not None else None,
                 **_rl_kw,
@@ -1060,6 +1108,12 @@ def propagate_through_system(E_in: np.ndarray,
 
         elif elem['type'] == 'real_lens_traced':
             _tkw = _resolve_traced_element_kwargs(elem, i)
+            # census H1: the walker's own element defaults (ray_subsample=1)
+            # are substitutions of the element's, and are recorded as such.
+            _fpr.note_substitutions(
+                apply_real_lens_traced, _tkw,
+                f"propagate_through_system elements[{i}] "
+                f"('real_lens_traced')")
             E = apply_real_lens_traced(
                 E, prescription=elem['prescription'], wavelength=wavelength,
                 dx=current_dx, dy=current_dy,
@@ -1198,6 +1252,7 @@ def propagate_through_system(E_in: np.ndarray,
 # v4.15 (ROADMAP v4.15 #3): ergonomic prescription -> result entry
 # ----------------------------------------------------------------------
 
+@_fpr.records_numerics
 def evaluate(
     prescription: Dict[str, Any],
     source: 'Source',
@@ -1371,6 +1426,31 @@ def evaluate(
     elements_list = _prescription_to_elements(
         prescription, aperture_edge=aperture_edge,
         aperture_edge_samples=aperture_edge_samples)
+
+    # Review F11 / census H4: ``evaluate`` hands ``method='asm'`` (its own
+    # default) to a walker whose default ``None`` follows the process-wide
+    # ``default_wave_propagator`` knob, so the knob does NOT reach this
+    # call; and the STOP-surface rim, when unset, is ``apply_aperture``'s
+    # own default.  Record both as resolved, and the method as a
+    # substitution of the walker's default.
+    _n_ap = sum(1 for _e in elements_list if _e.get('type') == 'aperture')
+    _fpr.note_resolved(
+        method=method,
+        prescription_shape=('zemax' if 'elements' in prescription
+                            else 'factory'),
+        aperture_elements=_n_ap)
+    if _n_ap:
+        _ok, _ap_dft = _fpr._safely(_fpr.callee_defaults, apply_aperture)
+        if not _ok:
+            _ap_dft = {}
+        _fpr.note_resolved(
+            aperture_edge=(aperture_edge if aperture_edge is not None
+                           else _ap_dft.get('edge')),
+            aperture_edge_samples=(aperture_edge_samples
+                                   if aperture_edge_samples is not None
+                                   else _ap_dft.get('edge_samples')))
+    _fpr.note_substitutions(propagate_through_system, {'method': method},
+                            'evaluate (method)')
 
     # Route through propagate_through_system with return_result=True so
     # the caller gets a structured PropagationResult back.

@@ -15,8 +15,8 @@ polarizations.
               45-degree fillet points and the arc/line tangency points, so every
               cell edge is a pure arc or a pure line and the map is analytic
               inside every cell.
-Run:  cd /c/tmp/lum_curved && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
-        MKL_NUM_THREADS=1 PYTHONPATH=C:/tmp/lum_curved \
+Run:  cd <scratch>/lum_curved && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+        MKL_NUM_THREADS=1 PYTHONPATH=<scratch>/lum_curved \
         python validation/probe_pmm2d_curved/p4_fillet.py 0.1 4 8
 Output: p4_fillet_r<ratio>.json
 """

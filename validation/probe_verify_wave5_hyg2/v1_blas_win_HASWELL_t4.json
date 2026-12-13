@@ -15,7 +15,7 @@
   "threadpool": [
    {
     "architecture": "Haswell",
-    "filepath": "C:\\Users\\Tesla\\AppData\\Local\\Programs\\Python\\Python314\\Lib\\site-packages\\numpy.libs\\libscipy_openblas64_-63c857e738469261263c764a36be9436.dll",
+    "filepath": "<home>\\AppData\\Local\\Programs\\Python\\Python314\\Lib\\site-packages\\numpy.libs\\libscipy_openblas64_-63c857e738469261263c764a36be9436.dll",
     "internal_api": "openblas",
     "num_threads": 4,
     "prefix": "libscipy_openblas",
@@ -25,7 +25,7 @@
    },
    {
     "architecture": "Haswell",
-    "filepath": "C:\\Users\\Tesla\\AppData\\Local\\Programs\\Python\\Python314\\Lib\\site-packages\\scipy.libs\\libscipy_openblas-64eda39e79589aedb16f58e5547eb599.dll",
+    "filepath": "<home>\\AppData\\Local\\Programs\\Python\\Python314\\Lib\\site-packages\\scipy.libs\\libscipy_openblas-64eda39e79589aedb16f58e5547eb599.dll",
     "internal_api": "openblas",
     "num_threads": 4,
     "prefix": "libscipy_openblas",
@@ -204,5 +204,5 @@
    "sum_re": -180.02145262909028
   }
  },
- "tree": "C:/tmp/vhyg2_arch/branch"
+ "tree": "<scratch>/vhyg2_arch/branch"
 }

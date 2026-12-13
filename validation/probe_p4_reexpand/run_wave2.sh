@@ -5,7 +5,7 @@
 # the only thing that can reach shared module state concurrently.
 set -e
 cd "$(dirname "$0")"
-export LUMENAIRY_ROOT="C:/tmp/lum_p4"
+export LUMENAIRY_ROOT="<scratch>/lum_p4"
 N=${1:-60}
 NT=${2:-20}
 for w in 1 2 4 8 16; do

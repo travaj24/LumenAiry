@@ -2,7 +2,7 @@
 
 **Date:** 2026-09-11 - **Branch:** `fix/hybrid-slant-transmission-anchor`
 off `wave2/pmm2d` @ `9b36ded`.
-**Worktree:** `C:/tmp/lum_hyb`.
+**Worktree:** `<scratch>/lum_hyb`.
 **Defect:** **D1** of `docs/audits/VERIFY_PMM2D_STAGGERED_SLANT_2026_09_10.md`
 S3.4 / S10 -- silent-wrong, pre-existing since
 `docs/audits/BUILD_PMM2D_SLANT_METRIC_2026_08_16.md`.
@@ -49,7 +49,7 @@ the shape `PMM2DStackPure` refuses outright.
 
 | | WIN | WSL | BASE (the pre-fix reference) |
 |---|---|---|---|
-| tree | `C:/tmp/lum_hyb` | same, via `/mnt/c` | `D:/Metacept/.../Lumenairy`, READ-ONLY |
+| tree | `<scratch>/lum_hyb` | same, via `/mnt/c` | `<workspace>/.../Lumenairy`, READ-ONLY |
 | interpreter | CPython 3.14.6 | CPython 3.12.3 | CPython 3.14.6 / 3.12.3 |
 | numpy / scipy | 2.4.4 / 1.17.1 | 2.4.6 / 1.17.1 | as the build using it |
 | threads | `OMP` = `OPENBLAS` = `MKL` = 1 | `OMP` = `OPENBLAS` = 1 | as above |

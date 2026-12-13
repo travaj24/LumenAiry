@@ -1,6 +1,6 @@
 # FIX -- round 4 of the PURE staggered 2-D PMM per-layer grids (L2 mortar)
 
-**Date** 2026-09-11 · **Worktree** `C:/tmp/lum_mortar4`, branch
+**Date** 2026-09-11 · **Worktree** `<scratch>/lum_mortar4`, branch
 `fix/pmm2d-mortar-round4`, created from `15af675` (the wave2/pmm2d tip, which
 carries round 3 and its verification)
 
@@ -74,7 +74,7 @@ exactly, because `len({key}) > 1` is precisely `any(per-axis pair)`.
 | numpy | 2.4.4 | 2.4.6 |
 | scipy | 1.17.1 (scipy-openblas) | 1.17.1 (scipy-openblas) |
 | threads | `OMP/OPENBLAS/MKL_NUM_THREADS = 1`, set in the SHELL | same |
-| `lumenairy` | `C:\tmp\lum_mortar4\lumenairy\__init__.py` 5.44.0 | `/mnt/c/tmp/lum_mortar4/...` 5.44.0 |
+| `lumenairy` | `<scratch>\lum_mortar4\lumenairy\__init__.py` 5.44.0 | `<scratch>/lum_mortar4/...` 5.44.0 |
 
 Both link scipy-openblas, so every cross-build spread here is a LOWER bound --
 the same caveat rounds 2 and 3 and both verifications carry.  Every probe
@@ -450,21 +450,21 @@ verification's reading (1 of 367) unchanged, and now naming the x axis.
 # because a module's own os.environ.setdefault is a no-op in a multi-file run.
 
 # probes, both builds
-cd /c/tmp/lum_mortar4 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+cd <scratch>/lum_mortar4 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
   MKL_NUM_THREADS=1 python validation/probe_fix_mortar_round4/p1_axis_band.py \
   --tag win --parts abcd
-cd /c/tmp/lum_mortar4 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+cd <scratch>/lum_mortar4 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
   MKL_NUM_THREADS=1 python validation/probe_fix_mortar_round4/p2_durability.py \
   --tag win --parts p
-cd /c/tmp/lum_mortar4 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+cd <scratch>/lum_mortar4 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
   MKL_NUM_THREADS=1 python validation/probe_fix_mortar_round4/p2_durability.py \
   --tag win_ladder --parts l --ladder-M 5,6,7,8
-wsl -e bash -lc 'cd /mnt/c/tmp/lum_mortar4 && OMP_NUM_THREADS=1 \
+wsl -e bash -lc 'cd <scratch>/lum_mortar4 && OMP_NUM_THREADS=1 \
   OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 ~/lumvenv/bin/python \
   validation/probe_fix_mortar_round4/p1_axis_band.py --tag wsl --parts abcd'
 
 # the six suites plus the new file, BOTH builds
-cd /c/tmp/lum_mortar4 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+cd <scratch>/lum_mortar4 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
   MKL_NUM_THREADS=1 python -m pytest \
   tests/unit/test_fix_pmm2d_mortar_round4.py \
   tests/unit/test_fix_pmm2d_mortar_round3.py \
@@ -475,17 +475,17 @@ cd /c/tmp/lum_mortar4 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
   tests/unit/test_verify_pmm2d_perlayer_slant.py -q -p no:randomly
 
 # the whole pmm2d surface, Windows
-cd /c/tmp/lum_mortar4 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+cd <scratch>/lum_mortar4 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
   MKL_NUM_THREADS=1 python -m pytest tests/unit/test_pmm2d*.py \
   tests/unit/test_fix_pmm2d*.py tests/unit/test_verify_pmm2d*.py \
   -q -p no:randomly
 
 # census / walker / dispatcher sweep
-cd /c/tmp/lum_mortar4 && python -m pytest $(ls tests/unit | grep -iE \
+cd <scratch>/lum_mortar4 && python -m pytest $(ls tests/unit | grep -iE \
   'walker|census|dispatcher_pin|public_api|doc_consistency' | \
   sed 's#^#tests/unit/#') -q -x -p no:randomly
 
 # ruff
-wsl -e bash -lc 'cd /mnt/c/tmp/lum_mortar4 && ~/lumvenv/bin/ruff check \
+wsl -e bash -lc 'cd <scratch>/lum_mortar4 && ~/lumvenv/bin/ruff check \
   lumenairy/ tests/ validation/probe_fix_mortar_round4/'
 ```

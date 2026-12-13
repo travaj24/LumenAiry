@@ -1,8 +1,8 @@
 {
- "pre_tree": "C:/tmp/lum_vmb3_pre",
- "post_tree": "C:/tmp/lum_vmb3_post",
- "pre": "C:\\tmp\\lum_vmb3_pre\\lumenairy\\__init__.py",
- "post": "C:\\tmp\\lum_vmb3_post\\lumenairy\\__init__.py",
+ "pre_tree": "<scratch>/lum_vmb3_pre",
+ "post_tree": "<scratch>/lum_vmb3_post",
+ "pre": "<scratch>\\lum_vmb3_pre\\lumenairy\\__init__.py",
+ "post": "<scratch>\\lum_vmb3_post\\lumenairy\\__init__.py",
  "mem_budget_mb": "2048",
  "n_cases": 117,
  "tally": {

@@ -1,7 +1,7 @@
 # Pins for the ALLOW-WITH-WARNINGS override on the record-run grid intent --
 # docs/audits/FIX_CLAMP_RECAL_OVERRIDE_2026_08_10.md sec 3.
 #
-# WHAT CHANGED.  ``validation/repro_traced_carrier_121/_grid_intent.preflight``
+# WHAT CHANGED.  ``validation/repro_traced_carrier_willow/_grid_intent.preflight``
 # hard-refused (``SystemExit(2)``) whenever the modelled peak exceeded free
 # memory.  The model is a deliberate UPPER-BOUND ENVELOPE over measured peaks
 # (worst ratio ~1.3x), so "modelled > free" means "the envelope says it might
@@ -55,7 +55,7 @@ from lumenairy.propagators import carrier as C
 
 _HERE = os.path.abspath(os.path.join(
     os.path.dirname(__file__), '..', '..', 'validation',
-    'repro_traced_carrier_121'))
+    'repro_traced_carrier_willow'))
 _INTENT = os.path.join(_HERE, '_grid_intent.py')
 
 if not os.path.exists(_INTENT):        # pragma: no cover - trimmed checkout

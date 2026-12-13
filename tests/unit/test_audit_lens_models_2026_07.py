@@ -59,16 +59,52 @@ _MASLOV_KW = dict(output_subsample=1, ray_field_samples=14,
                          ['quadrature', 'stationary_phase', 'local_quadrature'])
 def test_n1_all_integrators_run_full_resolution(method):
     """All three integrators run at output_subsample=1 and conserve power.
-    Post-N1 the non-quadrature integrators no longer build G at all."""
+    Post-N1 the non-quadrature integrators no longer build G at all.
+
+    RE-RECORDED (no power rescaling by default, conventions audit item 9).
+    Before, the default ``normalize_output='power'`` made the ratio below 1
+    by construction, so the power check could not fail.  MEASURED on the raw
+    integral (P_out / P_in, this fixture): stationary_phase 0.999975,
+    local_quadrature 0.999827, quadrature 22.34 at the shared n_v2 = 24 --
+    uniform quadrature is UNDER-RESOLVED there (the library warns, N2) and
+    aliases 22x the input power, which the rescale had hidden; 6.69 at
+    n_v2 = 48, 0.999837 at 96, 0.999818 at 192.  So quadrature runs at
+    n_v2 = 96 (converged), the n_v2 = 24 call is a strict expected failure
+    (``test_n1_quadrature_at_the_shared_n_v2_conserves_power`` below; it was
+    a passing ``pytest.warns`` here, which pinned "warn and return 22x" as
+    accepted behaviour), and the bound is tightened from 0.9 < ratio < 1.1
+    to |ratio - 1| < 1e-3 now that it measures something."""
     N, dx = 192, 70e-6
     E = _gauss(N, dx)
+    kw = dict(_MASLOV_KW)
+    if method == 'quadrature':
+        kw['n_v2'] = 96
     out = la.apply_real_lens_maslov(
         E, prescription=_singlet(), wavelength=LAM, dx=dx,
-        integration_method=method, **_MASLOV_KW)
+        integration_method=method, **kw)
     assert out.shape == (N, N)
     assert np.isfinite(out).all()
     ratio = float(np.sum(np.abs(out) ** 2) / np.sum(np.abs(E) ** 2))
-    assert 0.9 < ratio < 1.1
+    assert abs(ratio - 1.0) < 1e-3, f'{method}: raw P_out/P_in = {ratio:.6f}'
+
+
+@pytest.mark.xfail(
+    strict=True, raises=AssertionError,
+    reason='uniform quadrature on an under-resolved chart aliases power: unscaled '
+           'P_out/P_in 22.3 at n_v2 = 24, 6.69 at 48, 0.9998 at 96 (review of '
+           "s1-maslov-norm, finding 5).  The default call is REFUSED since the passivity "
+           "guard (test_power_gain_guard.py); evaluated here with on_power_gain='ignore'")
+def test_n1_quadrature_at_the_shared_n_v2_conserves_power():
+    N, dx = 192, 70e-6
+    E = _gauss(N, dx)
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        out = la.apply_real_lens_maslov(
+            E, prescription=_singlet(), wavelength=LAM, dx=dx,
+            integration_method='quadrature', normalize_output='none',
+            on_power_gain='ignore', **_MASLOV_KW)
+    ratio = float(np.sum(np.abs(out) ** 2) / np.sum(np.abs(E) ** 2))
+    assert abs(ratio - 1.0) < 1e-2, f'quadrature n_v2=24: P_out/P_in = {ratio:.4f}'
 
 
 @pytest.mark.parametrize('method',
@@ -78,8 +114,12 @@ def test_n4_linear_phase_reapplied_offaxis(method):
     (tilted) input now that the fitted linear OPD term is re-applied."""
     N, dx = 256, 60e-6
     E = _gauss(N, dx, tilt=0.02)  # off-axis -> non-zero linear OPD term
+    # passivity guard off here (on_power_gain='ignore'): the quadrature arm at
+    # the shared n_v2 = 24 is under-resolved and returns 22.5x the input power
+    # (refused by default); this test compares extract_linear_phase True vs
+    # False, not the absolute power.
     kw = dict(prescription=_singlet(), wavelength=LAM, dx=dx,
-              integration_method=method, **_MASLOV_KW)
+              integration_method=method, on_power_gain='ignore', **_MASLOV_KW)
     a = la.apply_real_lens_maslov(E, extract_linear_phase=True, **kw)
     b = la.apply_real_lens_maslov(E, extract_linear_phase=False, **kw)
     denom = float(np.abs(a).max())
@@ -119,7 +159,11 @@ def test_n2_under_resolved_quadrature_warns():
         la.apply_real_lens_maslov(
             E, prescription=_singlet(), wavelength=LAM, dx=dx,
             integration_method='quadrature', output_subsample=2,
-            ray_field_samples=14, ray_pupil_samples=14, poly_order=4, n_v2=6)
+            ray_field_samples=14, ray_pupil_samples=14, poly_order=4, n_v2=6,
+            # passivity guard off: this under-resolved call returns 368.7x the
+            # input power and is REFUSED by default; this test pins the
+            # (advisory) under-resolution warning only.
+            on_power_gain='ignore')
 
 
 def test_a1_auto_n_v2_resolves_demanding_default_quadrature():
@@ -304,10 +348,14 @@ def test_anamorphic_isotropic_beam_pixel_ellipticity_matches_analytic():
         warnings.simplefilter('ignore')
         ana = la.apply_real_lens(Eiso, prescription=p, wavelength=LAM,
                                  dx=dx, dy=dy)
+        # passivity guard off: on this anamorphic grid the unscaled output
+        # carries 1.0258 of the input power (refused by default -- a finding
+        # recorded in the s1-maslov-norm ledger entry); this test judges the
+        # pixel ellipticity, not the absolute power.
         mas = la.apply_real_lens_maslov(
             Eiso, prescription=p, wavelength=LAM, dx=dx, dy=dy,
             output_subsample=1, ray_field_samples=14, ray_pupil_samples=14,
-            poly_order=6)
+            poly_order=6, on_power_gain='ignore')
     sxa, sya = _rms_px(ana)
     sxm, sym = _rms_px(mas)
     assert mas.shape == (N, N) and np.isfinite(mas).all()
@@ -338,8 +386,12 @@ def test_anamorphic_dy_actually_threaded_changes_output():
         ],
         'thicknesses': [4e-3],
     }
+    # passivity guard off: unscaled 1.0092 (dy) and 1.0286 (dy = dx, the wrong
+    # pitch on purpose) of the input power; the second is refused by default.
+    # This test checks that dy changes the output, not the absolute power.
     kw = dict(prescription=p, wavelength=LAM, dx=dx, output_subsample=1,
-              ray_field_samples=14, ray_pupil_samples=14, poly_order=6)
+              ray_field_samples=14, ray_pupil_samples=14, poly_order=6,
+              on_power_gain='ignore')
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
         m_ana = la.apply_real_lens_maslov(E, dy=dy, **kw)
@@ -453,8 +505,11 @@ def test_gpu_anamorphic_matches_cpu():
         ],
         'thicknesses': [4e-3],
     }
+    # passivity guard off: unscaled 1.0258 of the input on this anamorphic
+    # grid (refused by default); this test compares CPU and GPU.
     kw = dict(prescription=p, wavelength=LAM, dx=dx, dy=dy, output_subsample=1,
-              ray_field_samples=14, ray_pupil_samples=14, poly_order=6)
+              ray_field_samples=14, ray_pupil_samples=14, poly_order=6,
+              on_power_gain='ignore')
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
         cpu = la.apply_real_lens_maslov(E, **kw)
@@ -1069,7 +1124,7 @@ def test_c1_prepared_scalar_carrier_focuses_diverging_input():
     entrance eikonal, so it focuses a diverging Gaussian AT the ABCD image
     plane (EE(100um) > 0.9), NOT at the collimated f (~0.02) -- and is
     byte-close to the direct carrier-referenced traced call.  This is the
-    121-class per-group reuse (one KNOWN conjugate, many fields)."""
+    willow-class per-group reuse (one KNOWN conjugate, many fields)."""
     N, dx, w_L, R_in = 2048, 5e-6, 3e-3, 150e-3
     z_img = _c1_q_trace_image(R_in, w_L)
     x = (np.arange(N) - N / 2) * dx
@@ -1539,7 +1594,11 @@ def test_quadrature_factorization_matches_explicit_G(use_numexpr):
     kw = dict(prescription=_singlet(), wavelength=LAM, dx=dx,
               integration_method='quadrature', output_subsample=1,
               ray_field_samples=14, ray_pupil_samples=14, poly_order=6, n_v2=24,
-              use_numexpr=use_numexpr)
+              use_numexpr=use_numexpr,
+              # passivity guard off: 22.3x the input power at this n_v2
+              # (refused by default); this test compares two evaluations of
+              # the same sum, not the answer.
+              on_power_gain='ignore')
     old = _lm._QUAD_FACTORIZE
     try:
         with warnings.catch_warnings():
@@ -1567,7 +1626,10 @@ def test_quadrature_output_row_banding_matches_unbanded(use_numexpr):
     kw = dict(prescription=_singlet(), wavelength=LAM, dx=dx,
               integration_method='quadrature', output_subsample=1,
               ray_field_samples=14, ray_pupil_samples=14, poly_order=4, n_v2=20,
-              use_numexpr=use_numexpr)
+              use_numexpr=use_numexpr,
+              # passivity guard off: 31.4x the input power at this n_v2
+              # (refused by default); this test compares band sizes.
+              on_power_gain='ignore')
     old_band = _lm._QUAD_ROW_BAND
     old_fac = _lm._QUAD_FACTORIZE
     try:
@@ -1606,7 +1668,10 @@ def test_non_divisible_subsample_roundtrips():
     E = _gauss(N, dx, w=3e-3)
     kw = dict(prescription=_singlet(), wavelength=LAM, dx=dx,
               integration_method='quadrature', output_subsample=3,
-              ray_field_samples=14, ray_pupil_samples=14, poly_order=4, n_v2=20)
+              ray_field_samples=14, ray_pupil_samples=14, poly_order=4, n_v2=20,
+              # passivity guard off: 26.1x the input power at this n_v2
+              # (refused by default); this test checks the subsample round trip.
+              on_power_gain='ignore')
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
         a = la.apply_real_lens_maslov(E, extract_linear_phase=True, **kw)

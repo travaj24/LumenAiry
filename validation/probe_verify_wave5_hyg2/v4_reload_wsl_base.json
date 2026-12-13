@@ -80,15 +80,15 @@
  ],
  "reload_kernels": [
   "ok",
-  "<module 'lumenairy.elements._lens_kernels' from '/mnt/c/tmp/vhyg2_arch/base/lumenairy/elements/_lens_kernels.py'>"
+  "<module 'lumenairy.elements._lens_kernels' from '<scratch>/vhyg2_arch/base/lumenairy/elements/_lens_kernels.py'>"
  ],
  "reload_lenses": [
   "ok",
-  "<module 'lumenairy.elements.lenses' from '/mnt/c/tmp/vhyg2_arch/base/lumenairy/elements/lenses.py'>"
+  "<module 'lumenairy.elements.lenses' from '<scratch>/vhyg2_arch/base/lumenairy/elements/lenses.py'>"
  ],
  "reload_lenses_again_after_leaf_reload": [
   "ok",
-  "<module 'lumenairy.elements.lenses' from '/mnt/c/tmp/vhyg2_arch/base/lumenairy/elements/lenses.py'>"
+  "<module 'lumenairy.elements.lenses' from '<scratch>/vhyg2_arch/base/lumenairy/elements/lenses.py'>"
  ],
  "setattr_count_during_reload": 8,
  "setattr_names_during_reload": [
@@ -101,5 +101,5 @@
   "__cached__",
   "__class__"
  ],
- "tree": "/mnt/c/tmp/vhyg2_arch/base"
+ "tree": "<scratch>/vhyg2_arch/base"
 }

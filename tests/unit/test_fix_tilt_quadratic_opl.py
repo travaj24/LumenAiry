@@ -22,7 +22,7 @@ subtracted a pure TILT-QUADRATIC piston from its own chief ray.
 PISTON-BLIND -- per-frame ``|F|^2`` on separated DOE frames -- so a defect
 worth up to half a wave of inter-beam phase passed every gate.
 ``docs/audits/PROBE_CHAIN_LADDER_PISTON_2026_08_11.md`` S3.7 measured it on
-design 121: the chain reproduced a CONSTANT **95.2 %** of the tilt-quadratic
+design willow: the chain reproduced a CONSTANT **95.2 %** of the tilt-quadratic
 chief-ray optical path at the first post-DOE group, a 4.8 % deficit held to
 0.2 points across a 66x span in angle and INVARIANT to ``N``, ``dx``,
 ``ray_subsample``, ``fit_radius_beam_factor``, ``newton_poly_order`` and
@@ -102,7 +102,7 @@ _RS = 4                      # ray_subsample (the chain default)
 #: states for inter-beam phase, and the bar the probe scored against.
 _BAR_PISTON = 2.0 * np.pi / 100.0
 #: The tilt-quadratic optical path must be reproduced to this RELATIVE
-#: accuracy.  The defect read 0.952 on design 121 and 0.855 / 0.348 here.
+#: accuracy.  The defect read 0.952 on design willow and 0.855 / 0.348 here.
 _BAR_RATIO = 1e-3
 #: A residual that MOVES with the tilt is the defect class returning.  A
 #: ``theta^2`` term changes by 4x over the 2x tilt step below; the fixture's
@@ -137,7 +137,7 @@ def _groups_one():
 
 def _groups_two():
     """Two groups -- pins that the piston ACCUMULATES correctly, which is the
-    property design 121's six-group relay turns into 0.4 waves."""
+    property design willow's six-group relay turns into 0.4 waves."""
     return [{'prescription': _prescription(0.200), 'gap_before': 25.0e-3},
             {'prescription': _prescription(0.200), 'gap_before': 30.0e-3}]
 
@@ -245,7 +245,7 @@ def test_tilted_chief_ray_piston_matches_an_exact_skew_ray_trace(theta):
 @pytest.mark.parametrize('theta', [12.0e-3, 24.0e-3])
 def test_the_tilt_quadratic_optical_path_is_reproduced_in_full(theta):
     """The defect's signature was a CONSTANT FRACTION of the ``theta^2``
-    optical path -- 0.952 on design 121, 0.348 / 0.855 on this fixture.  A
+    optical path -- 0.952 on design willow, 0.348 / 0.855 on this fixture.  A
     fraction is what a missing TERM looks like, so the fraction is what is
     pinned."""
     oracle, resid = _residual('one', theta)

@@ -265,9 +265,14 @@ def test_fga_end_to_end_unchanged_numba_vs_dual():
     xg = (np.arange(N) - N / 2) * dx
     X, Y = np.meshgrid(xg, xg)
     E0 = np.exp(-(X ** 2 + Y ** 2) / (5e-3) ** 2).astype(np.complex128)
+    # on_uncalibrated_scale='ignore': this collimated beam into a lens takes FGA's
+    # content-sized momentum swarm, whose unscaled power is not calibrated, so
+    # normalize_output='none' is refused by default; this test compares the
+    # numba and dual kernels on the same swarm, so the unscaled field serves.
+
     kw = dict(prescription=_singlet(), wavelength=LAM, dx=dx,
               output_plane_distance=49.163e-3, coarse_stride=1,
-              exact_jacobian=True, mem_budget_mb=2000)
+              exact_jacobian=True, mem_budget_mb=2000, on_uncalibrated_scale='ignore')
 
     # ensure a clean kernel state, then run the numba path
     D._ADRT_NUMBA_STATE = None

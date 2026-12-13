@@ -27,6 +27,111 @@ from typing import Optional, Tuple
 import numpy as np
 
 
+def _stale_conjugate_message(prescription: dict,
+                             fn_name: str = 'this function'):
+    """``None``, or the message for a prescription whose surfaces were
+    changed after loading while it still carries the loader's object keys
+    (s1-layout R1).  The loader records which surface list its
+    ``object_to_first_vertex_m`` / ``object_at_infinity`` /
+    ``object_distance_as_loaded`` / ``object_offset_m`` describe
+    (``as_loaded_surfaces``); the keys describe the object side, so only the
+    FIRST surface is compared: a front cut, a reorder or reversal, or an
+    element added in front no longer matches, while a tail cut or a removed
+    middle group still does.  A prescription without the record (built by
+    hand, ``.txt``-loaded) is never stale.  Defeated only by a front cut
+    whose new first surface matches the old one (or a symmetric system
+    reversed)."""
+    if not any(k in prescription for k in (
+            'object_at_infinity', 'object_to_first_vertex_m',
+            'object_distance_as_loaded', 'object_offset_m')):
+        return None
+    from ..io.prescriptions_zemax import _as_loaded_surfaces_mismatch
+    why = _as_loaded_surfaces_mismatch(prescription)
+    if why is None:
+        return None
+    return (f"{fn_name}: the prescription's surfaces were changed after "
+            f"loading ({why}), so its object keys (object_to_first_vertex_m, "
+            f"object_at_infinity, object_distance_as_loaded, object_offset_m) "
+            f"describe the system as loaded, not this one -- remove them or "
+            f"recompute them for the changed surface list.")
+
+
+def _object_conjugate(prescription: dict, fn_name: str = 'this function'):
+    """The object conjugate of a prescription [m]: ``inf`` when the
+    ``.zmx`` loader says the object is at infinity, else its
+    ``object_to_first_vertex_m`` (object to first lens vertex), else -- for a
+    prescription built by hand, or one whose two conjugate keys were removed
+    -- ``object_distance`` (``None`` when absent).
+
+    A loaded ``.zmx`` carries both: ``object_distance`` is the LEGACY launch
+    plane of the source-field consumers (0 / the stop distance for an object
+    at infinity), not the conjugate (s1-apertures review round 2, C1).  No
+    silent ignore (coordinator ruling): when the conjugate keys are present
+    and ``object_distance`` no longer equals the value the loader returned
+    with them (``object_distance_as_loaded``, compared exactly), the caller
+    edited the wrong key, and this REFUSES.  Edit ``object_to_first_vertex_m``
+    / ``object_at_infinity`` to try another conjugate, or remove them to fall
+    back to ``object_distance``.  The two keys must AGREE (no hidden
+    precedence): ``object_at_infinity`` True with a finite distance, or False
+    with ``inf``, is refused -- to try a finite conjugate on an
+    infinite-object file set ``object_at_infinity`` False AND the
+    distance.  A ``nan`` or ``-inf`` ``object_to_first_vertex_m`` is not a
+    valid distance (a corrupted key) and is refused whatever the flag says;
+    a finite NEGATIVE distance is a virtual object and is returned as
+    given.  The conjugate keys describe the surface list AS LOADED
+    (``as_loaded_surfaces`` records it): a copy whose surfaces were cut,
+    reordered or reversed carries STALE keys, and this REFUSES (see
+    :func:`_stale_conjugate_message`)."""
+    has_conj = ('object_at_infinity' in prescription
+                or 'object_to_first_vertex_m' in prescription)
+    stale = _stale_conjugate_message(prescription, fn_name)
+    if stale:
+        raise ValueError(stale)
+    if has_conj and 'object_distance_as_loaded' in prescription:
+        loaded = prescription['object_distance_as_loaded']
+        now = prescription.get('object_distance')
+        if now != loaded:
+            raise ValueError(
+                f"{fn_name}: object_distance was changed after loading (as "
+                f"loaded {loaded!r} m, now {now!r} m).  {fn_name} reads the "
+                f"object conjugate from object_to_first_vertex_m and "
+                f"object_at_infinity, not from object_distance (the legacy "
+                f"launch plane): edit those to try another conjugate, or "
+                f"remove them to fall back to object_distance.")
+    at_inf = prescription.get('object_at_infinity')
+    v = prescription.get('object_to_first_vertex_m')
+    if v is not None and (np.isnan(float(v)) or float(v) == float('-inf')):
+        # nan or -inf is not a valid distance -- a corrupted key, whatever
+        # the flag says (neither is finite, so the agreement test below would
+        # read it as an object at infinity).  A finite NEGATIVE distance is a
+        # virtual object and stays legal.
+        raise ValueError(
+            f"{fn_name}: object_to_first_vertex_m is {float(v)!r} -- not a "
+            f"valid distance (a corrupted conjugate key).  Set it to the "
+            f"object-to-first-vertex distance in metres (negative for a "
+            f"virtual object; inf, with object_at_infinity True, for an "
+            f"object at infinity), or remove both conjugate keys to fall "
+            f"back to object_distance.")
+    if at_inf is not None and v is not None:
+        # no hidden precedence (review round 3, R3-B1): the two conjugate
+        # keys must agree -- an infinite flag with a finite distance (or the
+        # reverse) is an edit of one of them, and is refused
+        if bool(at_inf) != (not np.isfinite(float(v))):
+            raise ValueError(
+                f"{fn_name}: the conjugate keys disagree -- object_at_infinity "
+                f"is {at_inf!r} but object_to_first_vertex_m is {v!r}.  Set "
+                f"them consistently: object_at_infinity False with a finite "
+                f"object_to_first_vertex_m for a finite conjugate, True with "
+                f"inf for an object at infinity -- or remove both to fall "
+                f"back to object_distance.")
+    if at_inf:
+        return float('inf')
+    if v is not None:
+        return float(v)
+    return prescription.get('object_distance', 0.0)
+
+
+
 def field_of_view(prescription: dict, wavelength: float,
                   sensor_half_height_m: Optional[float] = None
                   ) -> Tuple[float, float]:
@@ -52,7 +157,15 @@ def field_of_view(prescription: dict, wavelength: float,
         Lumenairy lens prescription with ``surfaces``, ``thicknesses``,
         and ``aperture_diameter``.  ``object_distance`` is read if
         present (finite conjugate); otherwise the system is treated
-        as object-at-infinity.
+        as object-at-infinity.  A legacy ``object_distance`` of 0 (or
+        absent) means object-at-infinity.  A loaded ``.zmx``'s
+        ``object_to_first_vertex_m`` / ``object_at_infinity`` take
+        precedence.  An explicit 0 in those keys (an object at the first
+        vertex) and a negative finite conjugate from either source (a
+        virtual object) are REFUSED -- neither is supported here.  No
+        threshold is invented: a tiny positive distance is accepted and
+        returns its degenerate limit, a half field of view approaching
+        90 deg.
     wavelength : float
         Vacuum wavelength [m] -- needed for the EFL computation.
     sensor_half_height_m : float, optional
@@ -99,8 +212,30 @@ def field_of_view(prescription: dict, wavelength: float,
     surfs = surfaces_from_prescription(prescription)
     _, efl, _, _ = system_abcd(surfs, float(wavelength))
 
-    obj_d = prescription.get('object_distance', 0.0)
-    if obj_d is not None and obj_d > 0:
+    # the CONJUGATE (object_at_infinity / object_to_first_vertex_m of a loaded
+    # .zmx, else object_distance); an object at infinity is the
+    # infinite-conjugate branch below
+    obj_d = _object_conjugate(prescription, 'field_of_view')
+    if obj_d is not None and np.isfinite(obj_d) and obj_d < 0:
+        # a virtual object used to fall into the infinite-conjugate branch
+        # below with no message (a quiet wrong answer); not supported here
+        raise ValueError(
+            f"field_of_view: the object conjugate is {float(obj_d)!r} m, a "
+            f"virtual object (negative finite distance) -- not supported by "
+            f"field_of_view.  Give a real object distance (> 0) or an object "
+            f"at infinity.")
+    if (obj_d == 0 and not prescription.get('object_at_infinity')
+            and prescription.get('object_to_first_vertex_m') is not None):
+        # the loaded keys' explicit 0 is a real object AT the first vertex;
+        # it used to get the object-at-infinity answer below with no message
+        # (a legacy object_distance of 0 / absent stays object-at-infinity)
+        raise ValueError(
+            "field_of_view: object_to_first_vertex_m is 0 with "
+            "object_at_infinity False -- an object at the first vertex (0 m), "
+            "a degenerate finite conjugate, not supported by field_of_view.  "
+            "Give a real object distance (> 0), or set object_at_infinity "
+            "True with inf.")
+    if obj_d is not None and np.isfinite(obj_d) and obj_d > 0:
         obj_d = float(obj_d)
         if (sensor_half_height_m is not None
                 and np.isfinite(efl) and efl != 0

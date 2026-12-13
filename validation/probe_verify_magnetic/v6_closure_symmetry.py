@@ -33,7 +33,7 @@ from lumenairy.elements.pmm.twod_staggered import (
     pmm_jones_2d_staggered,
 )
 
-assert lumenairy.__file__.startswith("C:\\tmp\\lum_vmag"), lumenairy.__file__
+assert lumenairy.__file__.startswith("<scratch>\\lum_vmag"), lumenairy.__file__
 
 _PX = 0.90e-6
 _WL = 0.55e-6

@@ -4,7 +4,7 @@
 # BLAS threads, so the arms are independent and the wall time is set by the
 # box's free cores rather than by their number.  Usage:
 #   sh _run_ladder_par_win.sh NEHALEM:1 NEHALEM:2 SANDYBRIDGE:4 ...
-cd /c/tmp/lum_sliver4 || exit 1
+cd <scratch>/lum_sliver4 || exit 1
 for a in "$@"; do
   k=${a%%:*}; t=${a##*:}
   (

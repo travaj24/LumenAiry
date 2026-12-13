@@ -18,14 +18,14 @@ git command that writes was run; `CHANGELOG.md` was not touched.**
 
 > **Item #1 (speed).  `_ResidualEikonal._poly` now issues ONE `np.power` per
 > distinct exponent instead of one per term per accumulator, and `value()` --
-> the consumer the audit measured at 57.8 % of a design-121 fan order's wall --
+> the consumer the audit measured at 57.8 % of a design-willow fan order's wall --
 > takes a Hessian-free path.  MEASURED on the audit's own probe, the same box,
 > the same shapes: `.value()` 9.709 s -> 2.568 s per 4.19 Mpt band,
 > **3.78x** (the audit projected 3.81x).  Whole fine grid, 64 bands:
 > 621.4 s -> 164.4 s.  The cold `_poly` / `grad()` callers, whose contract is
 > unchanged, get **2.72x** for free.  BIT-IDENTICAL: `np.array_equal` True
 > against a verbatim copy of the pre-change implementation, on the real
-> design-121 term list at the shipped degree cap, in and out of the radial
+> design-willow term list at the shipped degree cap, in and out of the radial
 > freeze.**
 >
 > **Item #2 (memory).  The element builds its wave-grid coordinate pair with
@@ -302,7 +302,7 @@ are genuinely alive: `E_in` (the caller's field), `E_out` (the return value),
 happen before that instant can lower it; on this small fixture the peak lands
 before the ray-density tail, so the tail frees (which are the largest ones)
 show up in the p90 and the mean rather than in the peak.  On the real
-design-121 order the audit's census caught `X`, `Y`, `_coords`, `_a_rd`,
+design-willow order the audit's census caught `X`, `Y`, `_coords`, `_a_rd`,
 `_nan_rd`, `ard_map`, `_absE`, `_unit`, `_ard` and `E_analytic` ALL live
 simultaneously at the peak plateau (its sec 2.3), so there the peak reduction
 is bounded below by these 3-5 equivalents and above by the census's 16.25.
@@ -329,7 +329,7 @@ for the same reason and with the same conclusion.
 ### 3.6 BITWISE -- the group exit field
 
 `probe_ab.py` drives `propagate_traced_carrier_chain(..., final_leg='exact')`
-on a design-121-like configuration (N = 1024 coarse, `dx = 4 um`,
+on a design-willow-like configuration (N = 1024 coarse, `dx = 4 um`,
 `w = 0.9 mm`, a strong biconvex N-BK7 singlet giving a high-NA exit,
 `ray_subsample = 4`, `amplitude_model='ray_density'`,
 `preserve_input_phase='remap'`, `remap_sampling='full'`, `window_factor = 4`)
@@ -375,7 +375,7 @@ second is the only one that does arithmetic on `X`/`Y` inside
 
 The primary comparison is also pinned IN THE SUITE without needing two package
 snapshots: `test_group_exit_field_byte_identical_to_materialised_grids` runs
-the element on an N = 1024 design-121-like fixture twice -- once as shipped,
+the element on an N = 1024 design-willow-like fixture twice -- once as shipped,
 once with `_lens_traced.np.broadcast_to` shimmed to return
 `np.ascontiguousarray(...)`, i.e. the MATERIALISED memory behaviour the
 meshgrid form had -- and requires `tobytes()` equality.  It also asserts the
@@ -408,7 +408,7 @@ therefore do not depend on the rest of the tree at all.
 | `test_niche_perf_poly_locals.py` (new: 20 tests) | Windows, py 3.14.6 / numpy 2.4.4 | 20 passed, 17.7 s |
 | c6 (fit guard + stationary-phase launch), c11, c12, d2, d6, tight_focus_readout, carrier_referenced, + the new module | Windows | **204 passed**, 18:24 |
 | the TRACED NICHE SET -- every `tests/unit` module that touches `apply_real_lens_traced` / `propagate_traced_carrier_chain` / `prepare_real_lens_traced` / `_lens_traced` (97 files, list in `_traced_tests.txt`) | Windows | STILL RUNNING at the time this document was written; it passed the pool/`spawn` modules (`d8_congruence_workers`, `newton_pool_both_fits`) without failing.  Its nine heaviest traced modules are the named set above, already green twice. **This row must be filled in before the branch is proposed for merge.** |
-| the same named set | **WSL**, `/home/travaj/lumen_venv`, py 3.12.3 / **numpy 2.4.6** | **204 passed**, 24:51 -- the same 204, on a different Python AND a different numpy |
+| the same named set | **WSL**, `<home>/lumen_venv`, py 3.12.3 / **numpy 2.4.6** | **204 passed**, 24:51 -- the same 204, on a different Python AND a different numpy |
 | `test_niche_perf_poly_locals.py` under the DEFAULT (randomised) test order | Windows | 20 passed, 30.2 s |
 | `ruff check` on both changed files | Windows | All checks passed |
 
@@ -444,10 +444,10 @@ not skipped.
    not here.
 3. **`carrier.py`'s half of the memory item is untouched** -- `env_f`, `_ph`,
    `_cf`, `_rp`, `_xf` (21.48 GB) and the three `carrier.py` meshgrid sites.
-   Until those land, the whole-process peak of a design-121 order is set in the
+   Until those land, the whole-process peak of a design-willow order is set in the
    readout and will not move.
 4. **The 3-5 grid-equivalent peak reduction was measured at `n_fine` 2048 and
-   4096**, on a fixture whose peak instant is not the design-121 order's peak
+   4096**, on a fixture whose peak instant is not the design-willow order's peak
    instant.  The 16.25-equivalent census is the grid-independent number; the
    peak number is not.
 5. **One suspected latent `NameError` was CHASED AND CLEARED**, recorded here

@@ -786,8 +786,8 @@ Windows py3.14.6 / numpy 2.4.4 / jax 0.11.0 and WSL py3.12.3 / numpy 2.4.6 /
 jax 0.10.2, both scipy-openblas, `OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 MKL_NUM_THREADS=1` on the command line, `lumenairy.__file__` printed by every
 probe.  The PRE tree is this round's own `git archive 0a80e4a2` at
-`C:/tmp/lum_c1c_pre0a`, and for the pre-5.49 codegen arm `git archive
-49ddf4bd` at `C:/tmp/lum_c1c_pre49`, each run from inside itself.  Probes and
+`<scratch>/lum_c1c_pre0a`, and for the pre-5.49 codegen arm `git archive
+49ddf4bd` at `<scratch>/lum_c1c_pre49`, each run from inside itself.  Probes and
 JSON: [`validation/probe_wpc1_round3/`](../../../../validation/probe_wpc1_round3/).
 
 **The eight strict xfails of `tests/unit/test_verify_c1_round2.py` are gone

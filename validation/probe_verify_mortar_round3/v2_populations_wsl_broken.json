@@ -4,7 +4,7 @@
   "numpy": "2.4.6",
   "scipy": "1.17.1",
   "lumenairy": "5.44.0",
-  "lumenairy_file": "/mnt/c/tmp/lum_vmortar3/lumenairy/__init__.py",
+  "lumenairy_file": "<scratch>/lum_vmortar3/lumenairy/__init__.py",
   "platform": "Linux-4.4.0-26100-Microsoft-x86_64-with-glibc2.39"
  },
  "tag": "wsl_broken",

@@ -10,7 +10,7 @@ and on a map that has lost its radial symmetry that extrapolated inverse can
 send a far exit pixel BACK INSIDE THE BRIGHT BEAM, where
 ``_ray_density_amp_grid`` samples ``|E_in|`` and hands it real amplitude.  The
 light is not misplaced, it is manufactured: no ray of the call goes there.  On
-design 121's on-axis last group (not reproducible from unit-test assets -- see
+design willow's on-axis last group (not reproducible from unit-test assets -- see
 ``docs/audits/C8_INVERSE_SUPPORT_BOUND_2026_08_01.md``) that was +0.486 % of
 the input power, deposited at 4-8 mm at 83 % of peak.
 
@@ -83,7 +83,7 @@ def _field(n, dx, w, rc, alpha, cx=0.0, cy=0.0):
 _CLEAN = dict(n=384, dx=30e-6, w=0.9e-3, rc=-0.20, alpha=3.0,
               r1=200e-3, r2=-200e-3, th=4e-3, z=5e-3, ap=11e-3)
 
-# The DEFECTIVE fixture -- ``validation/repro_traced_carrier_121/
+# The DEFECTIVE fixture -- ``validation/repro_traced_carrier_willow/
 # probe_ghost_synthetic.py``'s 'medium, finer grid' cell, the same one niche C7
 # calibrated its halo check against.  With BOTH the C6 launch and the C6 fit
 # guard on, the library manufactures a lobe at ~4.6e-02 of peak beyond 3 w
@@ -118,11 +118,16 @@ _BASE_KW = dict(wavelength=_WL, amplitude_model='ray_density',
                 # it also makes every cell of this file one comparison at one
                 # fit order.  The library default is NOT what is under test
                 # here; the support bound and the halo self-check are.
-                decentred_fit_poly_order=10)
+                decentred_fit_poly_order=10,
+                # on_poly_fit_residual='ignore' (refactor 1b poly-fit guard):
+                # the stimulus IS that polynomial's extrapolation; it misses by
+                # 0.040 waves rms on _GHOST, so the default 'auto' would swap
+                # in the spline and remove the lobe this file needs.
+                on_poly_fit_residual='ignore')
 
 
 def _call(spec, bound=True, feather=None, launch=True, guard=False,
-          cx=0.0, cy=0.0, **over):
+          cx=0.0, cy=0.0, _ring=True, **over):
     """One element call with the C8 bound, its feather and both C6 flags
     controlled and restored.  Returns ``(field, [warning messages])``."""
     E = _field(spec['n'], spec['dx'], spec['w'], spec['rc'], spec['alpha'],
@@ -136,6 +141,8 @@ def _call(spec, bound=True, feather=None, launch=True, guard=False,
     LT.REMAP_STATIONARY_PHASE_LAUNCH = bool(launch)
     LT.REMAP_STATIONARY_PHASE_FIT_GUARD = bool(guard)
     LT.REMAP_INVERSE_SUPPORT_BOUND = bool(bound)
+    _old_ring = LT.REMAP_RING_FILL
+    LT.REMAP_RING_FILL = bool(_ring)
     if feather is not None:
         LT._SUPPORT_BOUND_FEATHER_CELLS = float(feather)
     try:
@@ -151,6 +158,7 @@ def _call(spec, bound=True, feather=None, launch=True, guard=False,
          LT.REMAP_STATIONARY_PHASE_FIT_GUARD,
          LT.REMAP_INVERSE_SUPPORT_BOUND,
          LT._SUPPORT_BOUND_FEATHER_CELLS) = old
+        LT.REMAP_RING_FILL = _old_ring
     return F, [str(w.message) for w in wl]
 
 
@@ -325,9 +333,13 @@ def test_it_leaves_the_beam_exactly_alone(_warm):
     pa = float((np.abs(a) ** 2).sum())
     pb = float((np.abs(b) ** 2).sum())
     assert abs(pb - pa) <= 1e-9 * pa, (pa, pb)
-    # (b) the shipped default: a removal, outside the beam, to exactly zero.
-    c, _ = _call(_CLEAN, bound=False)
-    d, _ = _call(_CLEAN, bound=True)
+    # (b) a removal, outside the beam, to exactly zero.  2026-12-05: measured
+    #     with the inverse-map ring fill OFF -- the state in which the model's
+    #     relax band carried extrapolated light for the bound to remove.  With
+    #     the fill on (the default, audit D1) that band is filled from the
+    #     traced map instead and the bound has nothing to remove: arm (c).
+    c, _ = _call(_CLEAN, bound=False, _ring=False)
+    d, _ = _call(_CLEAN, bound=True, _ring=False)
     moved = np.abs(c - d) > 0.0
     assert moved.any(), (
         'the bound has nothing to remove on this fixture with the model '
@@ -342,6 +354,14 @@ def test_it_leaves_the_beam_exactly_alone(_warm):
     pc = float((np.abs(c) ** 2).sum())
     pd = float((np.abs(d) ** 2).sum())
     assert 0.0 < (pc - pd) <= 1e-5 * pc, (pc, pd)
+    # (c) the shipped default: the band carries traced light, which the bound
+    #     leaves exactly alone.  NEW DEFAULT NUMBER (refactor rule): 0 of
+    #     147456 pixels move (with the fill off: 16 pixels at 2.32-2.36 w,
+    #     6.29e-03 of peak -> 0); the field is lit to 5.25 w instead of 2.36 w
+    #     because the traced rays go there (audit D1).
+    e, _ = _call(_CLEAN, bound=False)
+    f, _ = _call(_CLEAN, bound=True)
+    assert np.array_equal(e, f)
 
 
 def test_the_screen_amplitude_is_untouched(_warm):
@@ -453,7 +473,11 @@ def test_a_degenerate_support_declines_instead_of_raising(monkeypatch, _warm):
     def _raise(*a, **k):
         raise _Boom('forced degenerate support')
 
-    ref, _ = _call(_CLEAN, bound=False)
     monkeypatch.setattr(_sp, 'ConvexHull', _raise)
+    # 2026-12-05: the reference is taken under the SAME stub.  The traced
+    # landing hull now also bounds the inverse-map ring fill (audit D1), so
+    # without a hull the unbounded field itself differs; the claim -- the
+    # bound declines and returns the unbounded field -- is unchanged.
+    ref, _ = _call(_CLEAN, bound=False)
     got, _ = _call(_CLEAN, bound=True)
     assert np.array_equal(got, ref)

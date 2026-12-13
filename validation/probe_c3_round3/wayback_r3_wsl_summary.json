@@ -5,28 +5,28 @@
    "n_keys": 103,
    "seconds": 52.0,
    "spelling": "default",
-   "tree": "/mnt/c/tmp/lum_c3d"
+   "tree": "<scratch>/lum_c3d"
   },
   "pre": {
    "build": "WSL-py3.12",
    "n_keys": 103,
    "seconds": 52.2,
    "spelling": "default",
-   "tree": "/mnt/c/tmp/c3d_pre"
+   "tree": "<scratch>/c3d_pre"
   },
   "way": {
    "build": "WSL-py3.12",
    "n_keys": 103,
    "seconds": 50.1,
    "spelling": "sziklas",
-   "tree": "/mnt/c/tmp/lum_c3d"
+   "tree": "<scratch>/lum_c3d"
   },
   "waypre": {
    "build": "WSL-py3.12",
    "n_keys": 103,
    "seconds": 50.2,
    "spelling": "sziklas",
-   "tree": "/mnt/c/tmp/c3d_pre"
+   "tree": "<scratch>/c3d_pre"
   }
  },
  "comparisons": {

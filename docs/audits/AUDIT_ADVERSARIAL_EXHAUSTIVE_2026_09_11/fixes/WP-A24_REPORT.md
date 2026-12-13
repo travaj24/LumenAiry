@@ -378,7 +378,7 @@ jobs on the box.
    clearance.  Recorded, not chased.
 
 2. **A second independent oracle for this fixture** (`validation/oracles/debye_oracle_v3.py`,
-   the skew-ray + Debye path design 121 uses) would let the evaluator trade be
+   the skew-ray + Debye path design willow uses) would let the evaluator trade be
    scored on a second geometry.  Effort ~half a day: the Debye oracle needs the
    conic's exit-sphere apodisation supplied explicitly.  Not needed for this
    WP's verdict, which only required an oracle stable to 6.4e-04 -- measured,

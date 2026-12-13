@@ -1,44 +1,44 @@
-[bind] lumenairy.__file__ = C:\tmp\vc3b_base49\lumenairy\__init__.py
+[bind] lumenairy.__file__ = <scratch>\vc3b_base49\lumenairy\__init__.py
 [bind] lumenairy.__version__ = 5.48.1
-[bind] tree = C:\tmp\vc3b_base49
+[bind] tree = <scratch>\vc3b_base49
 [raised] S7-dxout-refused -> ValueError: propagate_carrier_referenced: dx_out / carrier_out are the FREELY CHOSEN output lattice and reference of the Collins transport and have no meaning on transport=
 [raised] S7-carrierout-refused -> ValueError: propagate_carrier_referenced: dx_out / carrier_out are the FREELY CHOSEN output lattice and reference of the Collins transport and have no meaning on transport=
 [raised] P1-focus-readout-standoff-1mm -> RuntimeError: carrier_referenced_focus_readout: the beam does not fit the co-moving grid at the stop plane.  The grid half-width there is 8.5333 um against a measured amplitu
 [raised] P1-focus-readout-standoff-3mm -> RuntimeError: carrier_referenced_focus_readout: the beam does not fit the co-moving grid at the stop plane.  The grid half-width there is 25.2770 um against a measured amplit
-[keys] 103 keys -> C:/tmp/lum_vc3b/validation/probe_verify_c3_round2\r2v_wayback_win_base.json
-[bind] lumenairy.__file__ = C:\tmp\lum_vc3b\lumenairy\__init__.py
+[keys] 103 keys -> <scratch>/lum_vc3b/validation/probe_verify_c3_round2\r2v_wayback_win_base.json
+[bind] lumenairy.__file__ = <scratch>\lum_vc3b\lumenairy\__init__.py
 [bind] lumenairy.__version__ = 5.48.1
-[bind] tree = C:\tmp\lum_vc3b
+[bind] tree = <scratch>\lum_vc3b
 [raised] P1-focus-readout-standoff-1mm -> RuntimeError: carrier_referenced_focus_readout: the beam does not fit the co-moving grid at the stop plane.  The grid half-width there is 8.5333 um against a measured amplitu
 [raised] P1-focus-readout-standoff-3mm -> RuntimeError: carrier_referenced_focus_readout: the beam does not fit the co-moving grid at the stop plane.  The grid half-width there is 25.2770 um against a measured amplit
-[keys] 103 keys -> C:/tmp/lum_vc3b/validation/probe_verify_c3_round2\r2v_wayback_win_fix.json
-[bind] lumenairy.__file__ = C:\tmp\lum_vc3b\lumenairy\__init__.py
+[keys] 103 keys -> <scratch>/lum_vc3b/validation/probe_verify_c3_round2\r2v_wayback_win_fix.json
+[bind] lumenairy.__file__ = <scratch>\lum_vc3b\lumenairy\__init__.py
 [bind] lumenairy.__version__ = 5.48.1
-[bind] tree = C:\tmp\lum_vc3b
+[bind] tree = <scratch>\lum_vc3b
 [raised] S7-dxout-refused -> ValueError: propagate_carrier_referenced: dx_out / carrier_out are the FREELY CHOSEN output lattice and reference of the Collins transport and have no meaning on transport=
 [raised] S7-carrierout-refused -> ValueError: propagate_carrier_referenced: dx_out / carrier_out are the FREELY CHOSEN output lattice and reference of the Collins transport and have no meaning on transport=
 [raised] P1-focus-readout-standoff-1mm -> RuntimeError: carrier_referenced_focus_readout: the beam does not fit the co-moving grid at the stop plane.  The grid half-width there is 8.5333 um against a measured amplitu
 [raised] P1-focus-readout-standoff-3mm -> RuntimeError: carrier_referenced_focus_readout: the beam does not fit the co-moving grid at the stop plane.  The grid half-width there is 25.2770 um against a measured amplit
-[keys] 103 keys -> C:/tmp/lum_vc3b/validation/probe_verify_c3_round2\r2v_wayback_win_fixsz.json
+[keys] 103 keys -> <scratch>/lum_vc3b/validation/probe_verify_c3_round2\r2v_wayback_win_fixsz.json
 {
  "tag": "r2v_wayback_win",
  "arms": {
   "base": {
-   "tree": "C:\\tmp\\vc3b_base49",
+   "tree": "<scratch>\\vc3b_base49",
    "spelling": "default",
    "build": "WIN-py3.14",
    "n_keys": 103,
    "seconds": 32.9
   },
   "fix": {
-   "tree": "C:\\tmp\\lum_vc3b",
+   "tree": "<scratch>\\lum_vc3b",
    "spelling": "default",
    "build": "WIN-py3.14",
    "n_keys": 103,
    "seconds": 33.3
   },
   "fixsz": {
-   "tree": "C:\\tmp\\lum_vc3b",
+   "tree": "<scratch>\\lum_vc3b",
    "spelling": "sziklas",
    "build": "WIN-py3.14",
    "n_keys": 103,

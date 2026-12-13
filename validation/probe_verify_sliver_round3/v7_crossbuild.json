@@ -88,8 +88,8 @@
   "decisions_differing": [
    [
     "v5.build.lumenairy",
-    "C:\\tmp\\lum_vsliver3\\lumenairy\\elements\\pmm\\stack.py",
-    "/mnt/c/tmp/lum_vsliver3/lumenairy/elements/pmm/stack.py"
+    "<scratch>\\lum_vsliver3\\lumenairy\\elements\\pmm\\stack.py",
+    "<scratch>/lum_vsliver3/lumenairy/elements/pmm/stack.py"
    ],
    [
     "v5.build.numpy",
@@ -119,8 +119,8 @@
   "decisions_differing": [
    [
     "v6.build.lumenairy",
-    "C:\\tmp\\lum_vsliver3\\lumenairy\\elements\\pmm\\stack.py",
-    "/mnt/c/tmp/lum_vsliver3/lumenairy/elements/pmm/stack.py"
+    "<scratch>\\lum_vsliver3\\lumenairy\\elements\\pmm\\stack.py",
+    "<scratch>/lum_vsliver3/lumenairy/elements/pmm/stack.py"
    ],
    [
     "v6.build.numpy",
@@ -150,8 +150,8 @@
   "decisions_differing": [
    [
     "v9.build.lumenairy",
-    "C:\\tmp\\lum_vsliver3\\lumenairy\\elements\\pmm\\stack.py",
-    "/mnt/c/tmp/lum_vsliver3/lumenairy/elements/pmm/stack.py"
+    "<scratch>\\lum_vsliver3\\lumenairy\\elements\\pmm\\stack.py",
+    "<scratch>/lum_vsliver3/lumenairy/elements/pmm/stack.py"
    ],
    [
     "v9.build.numpy",

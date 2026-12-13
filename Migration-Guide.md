@@ -3236,3 +3236,120 @@ absorbing structure) now return the right answer, and `PMMStack` solves with
 gain layers (`Im(eps) < 0`) on the dense and conical paths, which returned
 `R + T` of 1e1 .. 1e4, now agree with `RCWAStack`.  None of these has a switch
 back.
+
+---
+
+## Unreleased -- Maslov / FGA: no rescaling unless asked, passivity refusal
+
+The CHANGELOG `[Unreleased]` entries are the full record; this is the recipe.
+
+### `apply_real_lens_maslov` returns the unscaled field by default
+
+`normalize_output` now defaults to `'none'` (it was `'power'`) on
+`apply_real_lens_maslov` and `apply_real_lens_maslov_vector`.  OLD Maslov
+results were rescaled to exactly P = 1, so any absolute power read from them
+was the input power by construction, not a computed transmission.  The raw
+integral is already absolutely scaled, so new numbers differ from old ones by
+the evaluator's own loss: about 1e-4 on a well-sampled on-axis call, 8.5 % for
+a tilted input on the stationary-phase evaluator (0.915 at 15 mrad on an f/32
+singlet).  To get the old answer:
+
+```python
+# before (implicit 'power')
+E = apply_real_lens_maslov(E0, prescription=rx, wavelength=lam, dx=dx)
+# after, same numbers as before
+E = apply_real_lens_maslov(E0, prescription=rx, wavelength=lam, dx=dx,
+                           normalize_output='power')
+```
+
+Maslov now applies the element's clear aperture; previously it treated a
+stopped element as unstopped.  Its input is masked by the entrance clear
+aperture (centred on the element axis) and the removed fraction is recorded,
+with a warning above 1 %.  Old results of a clipped beam therefore change by
+the power the stop removes: for a centred Gaussian, w = D/4 by 3.4e-4,
+w = D/3 by 1.1 %, w = D/2 by 13.5 % (a beam at (0.9, 0.9) mm on a 2.5 mm
+aperture: 0.999 -> 0.464, the stopped reference).  Absolute Maslov output
+changes wherever the entrance aperture removes power, not only for large
+clips: in the library's own test suite the mask removes more than 1e-6 of the
+input on 135 test fixtures and more than 1e-2 on 18 (largest 0.593); none of
+them pinned an absolute value, so no test moved -- check your own absolute
+numbers against the removed fraction the numerics record carries for each
+call (its resolved entry entrance_aperture_removed).  To compare
+with the old unstopped result pass `entrance_aperture='ignore'`.
+
+A DECENTRED entrance stop (first surface `decenter` with an entrance aperture)
+now raises `ValueError` whatever the policies: the element cannot apply it (the
+shared ray trace clips every surface's semi-diameter about the axis, ignoring
+the decenter).  What to do: `apply_real_lens` with `stop_index` set applies it
+about the stop surface's decenter (without `stop_index` its entrance aperture is
+centred on the axis); `apply_real_lens_traced` is NOT a remedy (its aperture is
+centred on the axis, and with `stop_index` its ray trace still clips about the
+axis); for a lens decentred as a whole, shift the input by `-decenter`, run the
+centred prescription and shift the output back.
+
+A stop on a later surface that the mask cannot represent (a smaller
+semi-diameter, or a decentred one) raises
+`lumenairy._passivity.ApertureSpillError` when more than 5e-5 of the input
+power lies outside it (warns above 1e-6); `apply_real_lens_traced` vignettes
+its rays at each surface's semi-diameter (about the axis); or pass
+`on_aperture_spill='warn'` / `'ignore'`.
+
+### `apply_real_lens_fga`: `'none'` now means none, and is refused where it cannot be honest
+
+FGA already defaulted to `'none'` but rescaled to the input power anyway on its
+near-collimated content-sizing path (a collimated beam into a fast lens; it
+warns "near-collimated") and with `momentum_sampling='adaptive'`.  OLD results
+on those paths were therefore P = 1 by construction.  The unscaled field there
+has the right shape but an absolute power that is not a physical quantity:
+0.065-0.29 of the transmitted power on an f ~ 6 mm singlet, 3.4-15x below the
+old P = 1 and falling further as the grid is refined (as dx^2); 1.4-1.7x for
+the adaptive swarm.  So a call that asks for `'none'` on an under-complete
+swarm (`p_max` at or below 0.75 of the beamlet completeness floor, 0.75
+itself included, whoever chose it -- the auto content sizing or your own
+`p_max`) or on the adaptive swarm --
+the DEFAULT call on a collimated beam into a fast lens included -- now raises
+`lumenairy._passivity.UncalibratedScaleError` (a `ValueError`).  What to do:
+
+```python
+# the old numbers (shape at the input power)
+E = apply_real_lens_fga(E0, prescription=rx, wavelength=lam, dx=dx,
+                        normalize_output='power')
+# or a complete momentum swarm whose unscaled power is physical
+# (p_max at or above the value the error message prints: the smallest
+#  3-significant-figure p_max the guard accepts, rounded up)
+E = apply_real_lens_fga(E0, prescription=rx, wavelength=lam, dx=dx, p_max=p_printed)
+```
+
+`on_uncalibrated_scale='warn'` returns the unscaled field with a warning.
+
+### Results with more power than the input are refused
+
+Maslov (all integrators; the vector wrapper on the polarisation pair) and FGA (scalar and
+vector) raise `lumenairy._passivity.PowerGainError` (a `ValueError`) when the
+UNSCALED output power exceeds the input power by more than 1e-2 (1 %), whatever
+`normalize_output` asks for.  Before, these results were returned, most of
+them rescaled to P = 1 by the old Maslov default.  What now raises, measured:
+uniform quadrature on an under-resolved or small chart (`integration_method=
+'quadrature'`, or `'auto'` resolving to it: 22.3x, 2.64x), an output plane too
+close to the input for the chart (an identity leg: 3.1x at 0.1 mm), FGA with a
+beam off axis on a coarse grid (1.46x at 15 mrad), FGA adaptive sampling when
+its uncalibrated power lands above 1.01 (only with `on_uncalibrated_scale`
+off: under `'none'` the adaptive swarm is refused earlier by that guard,
+whatever its power), and smaller gains above 1 % (an
+anamorphic Maslov fixture 1.026).  What to do: refine the sampling (more
+`n_v2`, a finer `dx`), use `integration_method='stationary_phase'`, or, to
+inspect the wrong result, pass `on_power_gain='warn'` (returned with a warning)
+or `'ignore'` (recorded only).  The measured ratio is in the numerics
+fingerprint either way (guard `maslov:power_gain` / `fga:power_gain`).
+
+The check is necessary, not sufficient: a result can pass it and still be
+several percent wrong (under-resolved quadrature at n_v2 = 80 keeps P 1.0083,
+accepted, with a 9.2 % field error), and a failure that LOSES power -- a
+missing stop, a vanishing identity leg -- is invisible to it.
+
+### The record says what was applied
+
+Every Maslov and FGA call records, under "resolved" in the numerics
+fingerprint, the keys normalize_output_applied, power_ratio_unscaled and
+normalize_scale.  An `roi=` call that asked for `'power'` records `'none'` as
+applied (and the request under the key normalize_output_roi_fallback).

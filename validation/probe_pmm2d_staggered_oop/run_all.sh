@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run every probe script.  Usage:  bash validation/probe_pmm2d_staggered_oop/run_all.sh [m1 m2 ...]
 set -u
-W=/c/tmp/lum_aniso_oop
+W=<scratch>/lum_aniso_oop
 D=$W/validation/probe_pmm2d_staggered_oop
 export PYTHONPATH=$W OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
 mkdir -p "$D/logs"

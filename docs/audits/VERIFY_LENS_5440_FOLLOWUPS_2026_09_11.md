@@ -1,7 +1,7 @@
 # VERIFY -- the seven 5.44.0 lens follow-ups (D1-D7), independently
 
 **Date** 2026-09-11 **Branch** `verify/lens-followups` (worktree
-`C:/tmp/lum_vlens2`, off `24651c8` = the integration branch `wave2/pmm2d`
+`<scratch>/lum_vlens2`, off `24651c8` = the integration branch `wave2/pmm2d`
 with `fix/lens-5440-followups` merged at `a1954c0`)
 **Subject** every claim of `docs/audits/FIX_LENS_5440_FOLLOWUPS_2026_09_11.md`
 (commits `e55d0c3..dc8fcef`), which are the defects D1-D7 of
@@ -22,10 +22,10 @@ rather than whether the physics does.
 
 | arm | tree | build |
 |---|---|---|
-| NEW | `C:/tmp/lum_vlens2` @ `verify/lens-followups` | Windows 11, py 3.14.6, numpy 2.4.4, scipy 1.17.1 |
-| v5.44.0 | `C:/tmp/lum_v5440c` @ `v5.44.0` (`9af9376`) | as NEW |
-| v5.43.0 | `C:/tmp/lum_v5430v` @ `v5.43.0` (`78e4091`) -- D6 attribution only | as NEW |
-| SECOND BUILD | WSL Ubuntu `~/lumvenv` on `/mnt/c/tmp/lum_vlens2` | py 3.12.3, numpy 2.4.6, scipy 1.17.1 |
+| NEW | `<scratch>/lum_vlens2` @ `verify/lens-followups` | Windows 11, py 3.14.6, numpy 2.4.4, scipy 1.17.1 |
+| v5.44.0 | `<scratch>/lum_v5440c` @ `v5.44.0` (`9af9376`) | as NEW |
+| v5.43.0 | `<scratch>/lum_v5430v` @ `v5.43.0` (`78e4091`) -- D6 attribution only | as NEW |
+| SECOND BUILD | WSL Ubuntu `~/lumvenv` on `<scratch>/lum_vlens2` | py 3.12.3, numpy 2.4.6, scipy 1.17.1 |
 
 Every script asserts `lumenairy.__file__` before it measures anything and
 REFUSES a tree it was not pointed at; the JSON carries the same block.
@@ -667,8 +667,8 @@ SECOND BUILD, the three touched files plus the two that keep an
 `test_niche_s10_sibling_patterns`):
 
 ```
-wsl.exe -e bash -lc "cd /mnt/c/tmp/lum_vlens2 && OMP/OPENBLAS/MKL/NUMEXPR_NUM_THREADS=1 \
-  PYTHONPATH=/mnt/c/tmp/lum_vlens2 ~/lumvenv/bin/python -m pytest <5 files> -q -p no:randomly"
+wsl.exe -e bash -lc "cd <scratch>/lum_vlens2 && OMP/OPENBLAS/MKL/NUMEXPR_NUM_THREADS=1 \
+  PYTHONPATH=<scratch>/lum_vlens2 ~/lumvenv/bin/python -m pytest <5 files> -q -p no:randomly"
 -> 105 passed, 80 warnings in 125.98s     (py 3.12.3, numpy 2.4.6)
 ```
 
@@ -766,7 +766,7 @@ this document.
 4. **The halo self-check's attribution** -- like the builder, I could not make
    it fire on a fixture that also fires the other two, so its `stacklevel` is
    verified only by shared frame depth with the two that do fire.
-5. **The prototypes' figures** and the design-121 `.zmx` arms cited in the
+5. **The prototypes' figures** and the design-willow `.zmx` arms cited in the
    original 5.44.0 entry, unchanged from the verification's own section 12.
 6. **CROSS-BUILD bit identity of anything complex128.**  It does not hold and
    was not claimed: `np.exp(1j*arg)` on the same float64 argument returns

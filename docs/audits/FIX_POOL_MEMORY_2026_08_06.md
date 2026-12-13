@@ -1,15 +1,15 @@
 # FIX -- the Newton process pool had no resource accounting
 
 **2026-08-06.  Branch `feat/pmm-per-layer-roadmap`.  Closes open item 1 of
-`CAPSTONE_D121_2026_08_06.md` ("the Newton pool memory clamp -- the one blocker
-to running design 121 unattended at the shipped defaults on a 128 GB box").
+`CAPSTONE_D_WILLOW_2026_08_06.md` ("the Newton pool memory clamp -- the one blocker
+to running design willow unattended at the shipped defaults on a 128 GB box").
 No git command was run.**
 
 ---
 
 ## 0. VERDICT
 
-> **Design 121's Stage-B acceptance now COMPLETES at the shipped
+> **Design willow's Stage-B acceptance now COMPLETES at the shipped
 > `n_workers=8`.  346.6 s wall, peak RSS 21.37 GB, peak system commit
 > 46.0 / 244.3 GB, minimum free physical RAM 93.6 GB, and the banner reads
 > `AT-PLANE dz=0: 3.350um / 90.3 / 99.7 / 99.8`, on-axis.  Before the fix the
@@ -20,9 +20,9 @@ And the finding that the assignment asked for and that the capstone could not
 see from outside the library:
 
 > **The 22.1 GB/worker was NOT the chunk, the pickled payload, or the fine
-> grid.  It was the caller's own program.  `focus_scan_121.py` has no
+> grid.  It was the caller's own program.  `focus_scan_willow.py` has no
 > `if __name__ == '__main__':` guard, so every `spawn` worker RE-EXECUTED the
-> entire design-121 acceptance chain before serving its Newton chunk.  The
+> entire design-willow acceptance chain before serving its Newton chunk.  The
 > intrinsic cost of the chunk those workers were given is 1.9 GB.  22.1 / 1.9 =
 > 11.5x, and 22.1 GB is within 6 % of the 20.86 GB the SAME chain peaks at
 > serially -- because that is exactly what each worker was running.**
@@ -50,7 +50,7 @@ The same library already fixed the identical bug for the OTHER pool:
 `carrier._multi_resolve_workers` clamps `congruence_workers` against free RAM,
 and its comment records the failure being fixed there ("3 workers each correctly
 decided they could afford a 16384^2 fine grid (17.2 GB) and then collectively
-asked for 123 GB of a 127 GB box -- MEASURED on design 121's fan").  The Newton
+asked for 123 GB of a 127 GB box -- MEASURED on design willow's fan").  The Newton
 pool never received that treatment.
 
 ---
@@ -59,7 +59,7 @@ pool never received that treatment.
 
 Measured by spying on `_Cheb2DEvaluator.__init__` (gives the ray-fit grid
 `n_launch`) and `.ev_value_and_grad` (gives the Newton point count) through a
-real, serial, complete Stage-B run of `focus_scan_121.py`
+real, serial, complete Stage-B run of `focus_scan_willow.py`
 (`N=2048, rs=4, NFC=8192, WF=4.0`).  Not read off a docstring:
 
 ```
@@ -102,7 +102,7 @@ Box: Windows 11 Pro 10.0.26200, Ryzen 9 5950X / 24 logical CPUs, 137.4 GB
 physical + 107.0 GB pagefile = 244.3 GB commit limit, python 3.14.6, numpy
 2.4.4, psutil 7.2.2, numba present.  Quiet box (96-120 GB free throughout).
 
-### 3.1 Chunk axis, fit grid fixed at design 121's own 531^2
+### 3.1 Chunk axis, fit grid fixed at design willow's own 531^2
 
 | chunk points | peak commit | peak wset | marginal |
 |---|---|---|---|
@@ -190,8 +190,8 @@ in **every spawned child**.  A `__main__` with no `if __name__ == '__main__':`
 guard therefore executes its **entire module body once per worker**, before the
 worker ever touches the task it was spawned for.
 
-`validation/repro_traced_carrier_121/focus_scan_121.py` has no such guard, and
-its module body IS the design-121 acceptance chain.
+`validation/repro_traced_carrier_willow/focus_scan_willow.py` has no such guard, and
+its module body IS the design-willow acceptance chain.
 
 ### 4.1 Proved by running it
 
@@ -406,10 +406,10 @@ correctly did not bind at 94 GB free):
 ```
 _lens_traced.py:9114: RuntimeWarning: apply_real_lens_traced: running the Newton
 inversion SERIAL instead of on 8 workers, because this process's __main__
-(...\focus_scan_121.py) has no top-level `if __name__ == '__main__':` guard.
+(...\focus_scan_willow.py) has no top-level `if __name__ == '__main__':` guard.
 multiprocessing's spawn workers RE-EXECUTE the whole __main__ module body before
 serving their chunk, so each worker would re-run your entire program: MEASURED
-on design 121, 22.1 GB committed per worker (~177 GB across 8) against 1.9 GB of
+on design willow, 22.1 GB committed per worker (~177 GB across 8) against 1.9 GB of
 actual chunk, which took a 227.5 GB-commit box to 0.0 GB free.  Wrap the
 top-level code of that file in the guard to get the pool back -- the serial
 result is bit-identical either way, so nothing but wall time changes here.
@@ -615,15 +615,15 @@ other cache.
 
 ## 8. WHAT THIS DOES NOT CLOSE
 
-1. **`focus_scan_121.py` still has no main guard.**  It is out of scope for a
+1. **`focus_scan_willow.py` still has no main guard.**  It is out of scope for a
    library fix and the library now degrades correctly and says so -- but the
-   pool speed-up on design 121 stays unavailable until someone adds the guard
+   pool speed-up on design willow stays unavailable until someone adds the guard
    to the harness.  With it added, rule 1 stops firing and rule 2 (the memory
    cap) becomes the operative one; at Stage B's shape the model then approves
    all 8 workers on this box (16 GB projected against ~96 GB free).
-2. **`fan_multi_121.py` was not touched** (out of scope by instruction).  It
+2. **`fan_multi_willow.py` was not touched** (out of scope by instruction).  It
    has the same shape, so Stage C inherits the same serial degradation.
-3. **No measured pool speed-up for design 121 is claimed.**  The 8-worker run
+3. **No measured pool speed-up for design willow is claimed.**  The 8-worker run
    still never completes *as a pool* on this harness, so there is no pooled
    timing for this workload and none is quoted.  The library's own cold/warm
    tables put the pool at 1.10-1.53x on chain-sized problems.

@@ -163,6 +163,6 @@
   "s_shapes_ellipse_scalar_con": "AssertionError: _chi_* reached under a map"
  },
  "n": 153,
- "lumenairy": "C:\\tmp\\lum_vcurved_e1\\lumenairy\\__init__.py",
+ "lumenairy": "<scratch>\\lum_vcurved_e1\\lumenairy\\__init__.py",
  "mode": "chitrap"
 }

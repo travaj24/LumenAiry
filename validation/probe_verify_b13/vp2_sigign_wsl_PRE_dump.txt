@@ -1,4 +1,4 @@
-{"event": "import", "lumenairy": "/mnt/c/tmp/lum_vpool_pre/lumenairy/__init__.py", "mode": "sigign", "pid": 18, "python": "3.12.3", "t": 0.4755, "version": "5.47.0"}
+{"event": "import", "lumenairy": "<scratch>/lum_vpool_pre/lumenairy/__init__.py", "mode": "sigign", "pid": 18, "python": "3.12.3", "t": 0.4755, "version": "5.47.0"}
 {"event": "gate", "resolved_workers": 4, "t": 0.4833, "unguarded_main": null}
 {"event": "reference_enter", "t": 0.4834}
 {"event": "reference_exit", "sha": "3a4ecdf3ffddca82de6f8c427483e7cf1a20505c3bcea5b1654c2dd724cbe0b3", "t": 2.8046}
@@ -18,9 +18,9 @@ Thread 0x00007fcfbecc06c0 (most recent call first):
 
 Thread 0x00007fcfe6de1080 (most recent call first):
   File "/usr/lib/python3.12/concurrent/futures/process.py", line 865 in shutdown
-  File "/mnt/c/tmp/lum_vpool_pre/lumenairy/elements/_lens_traced.py", line 1409 in close_worker_pool
-  File "/mnt/c/tmp/lum_vpool_pre/lumenairy/elements/_lens_traced.py", line 12624 in _invert_newton_parallel
-  File "/mnt/c/tmp/lum_vpool_pre/lumenairy/elements/_lens_traced.py", line 13147 in apply_real_lens_traced
-  File "/mnt/c/tmp/lum_vpool/validation/probe_verify_b13/vp2_broken_drivers.py", line 120 in _traced
-  File "/mnt/c/tmp/lum_vpool/validation/probe_verify_b13/vp2_broken_drivers.py", line 260 in main
-  File "/mnt/c/tmp/lum_vpool/validation/probe_verify_b13/vp2_broken_drivers.py", line 284 in <module>
+  File "<scratch>/lum_vpool_pre/lumenairy/elements/_lens_traced.py", line 1409 in close_worker_pool
+  File "<scratch>/lum_vpool_pre/lumenairy/elements/_lens_traced.py", line 12624 in _invert_newton_parallel
+  File "<scratch>/lum_vpool_pre/lumenairy/elements/_lens_traced.py", line 13147 in apply_real_lens_traced
+  File "<scratch>/lum_vpool/validation/probe_verify_b13/vp2_broken_drivers.py", line 120 in _traced
+  File "<scratch>/lum_vpool/validation/probe_verify_b13/vp2_broken_drivers.py", line 260 in main
+  File "<scratch>/lum_vpool/validation/probe_verify_b13/vp2_broken_drivers.py", line 284 in <module>

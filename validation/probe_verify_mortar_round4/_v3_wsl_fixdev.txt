@@ -58,7 +58,7 @@
   y         M=5 g=1.0e-02 warn=0[] R00=0.247088457739 (2.4s)
   y         M=5 g=3.0e-03 warn=0[] R00=0.247088457739 (2.5s)
   y         M=5 g=1.2e-03 warn=0[] R00=0.247088457739 (2.8s)
-wrote /mnt/c/tmp/lum_vmortar4/validation/probe_verify_mortar_round4/v3_ladder_wsl_fixdev.json
+wrote <scratch>/lum_vmortar4/validation/probe_verify_mortar_round4/v3_ladder_wsl_fixdev.json
 trivial   x_mortared M4: max_abs_move=4.273e-06 at3e-2=3.585e-06 at1.2e-3=4.273e-06 warn=1['x']
 trivial   y_conforming M4: max_abs_move=8.968e-08 at3e-2=6.410e-08 at1.2e-3=8.968e-08 warn=0[]
 trivial   x_conforming M4: max_abs_move=1.893e-07 at3e-2=1.301e-07 at1.2e-3=1.893e-07 warn=0[]

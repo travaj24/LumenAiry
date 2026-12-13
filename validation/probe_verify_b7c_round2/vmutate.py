@@ -1,7 +1,7 @@
 """The MUTATION MATRIX for the shipped decision tests (claim 8 / claim 9).
 
 Every mutation is a plausible regression of the arbiter, applied to a
-SEPARATE detached worktree (``C:/tmp/lum_vmb2_mut``) -- ``lumenairy/`` on the
+SEPARATE detached worktree (``<scratch>/lum_vmb2_mut``) -- ``lumenairy/`` on the
 verification branch is never touched.  For each mutation the pinned decision
 tests are run against that tree with ``PYTHONPATH`` pinning it, and the
 result recorded.  A mutation that leaves the suite GREEN is a gap in the
@@ -19,7 +19,7 @@ import subprocess
 import sys
 import time
 
-MUT_TREE = os.environ.get('MUT_TREE', r'C:\tmp\lum_vmb2_mut')
+MUT_TREE = os.environ.get('MUT_TREE', r'<scratch>\lum_vmb2_mut')
 MB = os.path.join(MUT_TREE, 'lumenairy', 'elements',
                   '_lens_traced_multibranch.py')
 UN = os.path.join(MUT_TREE, 'lumenairy', 'elements', '_lens_traced_uniform.py')
@@ -71,7 +71,7 @@ def m_branch_sum():
         "    _arbitrate(_mb_cont, 'the completed fold field')")
 
 
-def m_bar_120():
+def m_bar_alder():
     """M3 -- the bar is loosened from 1.06 to 1.20."""
     sub(MB, '_PIXEL_CONTINUITY_MAX = 1.06', '_PIXEL_CONTINUITY_MAX = 1.20')
 
@@ -161,8 +161,8 @@ MUTATIONS = [
     ('M1_alias_bypasses_seam', m_alias, CORE + SEAM),
     ('M2_reads_branch_sum', m_branch_sum, CORE),
     ('M2plus_reads_branch_sum', m_branch_sum, CORE_PLUS),
-    ('M3_bar_1_20', m_bar_120, CORE),
-    ('M3plus_bar_1_20', m_bar_120, CORE_PLUS),
+    ('M3_bar_1_20', m_bar_alder, CORE),
+    ('M3plus_bar_1_20', m_bar_alder, CORE_PLUS),
     ('M4plus_reading_at_N_dx', m_same_grid, CORE_PLUS),
     ('M13plus_entry_cap_2e6', m_cap_2e6, CORE_PLUS),
     ('M4_reading_at_N_dx', m_same_grid, CORE),

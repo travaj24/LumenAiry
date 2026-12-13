@@ -1,7 +1,7 @@
 {
  "fixture": "V",
  "note": "VERIFY-B7b's N-BAF10 biconvex R=+/-2.6 mm, t=0.70 mm, 0.90 mm aperture, 1.064 um",
- "lumenairy_file": "C:\\tmp\\lum_mb2\\lumenairy\\__init__.py",
+ "lumenairy_file": "<scratch>\\lum_mb2\\lumenairy\\__init__.py",
  "N": 512,
  "dx": 2.2e-06,
  "rows": [

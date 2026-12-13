@@ -46,5 +46,5 @@
    "lumenairy.elements.lenses._is_cupy_array is a re-export of lumenairy.elements._lens_kernels._is_cupy_array, and the code that reads it reads it out of lumenairy"
   ]
  },
- "tree": "/mnt/c/tmp/vhyg2_arch/branch"
+ "tree": "<scratch>/vhyg2_arch/branch"
 }

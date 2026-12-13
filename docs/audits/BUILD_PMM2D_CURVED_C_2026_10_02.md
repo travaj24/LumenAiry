@@ -1,14 +1,14 @@
 # BUILD -- curved cells for the pure staggered 2-D PMM, Phase C (shape primitives, the stack-level map merge, the public API, the exact incident decomposition, curved viewers)
 
 Date: 2026-10-02 / 03.  Status: BUILT + gated, not pushed.
-Mount: worktree `C:/tmp/lum_curved_c`, branch `feat/pmm2d-curved-c`, built on
+Mount: worktree `<scratch>/lum_curved_c`, branch `feat/pmm2d-curved-c`, built on
 `91d00288` (Phase B) with the Phase A verifier branch merged
-(`verify/pmm2d-curved-a`, `3f041b1c`); Windows 11 (tesla-ryzen), CPython
+(`verify/pmm2d-curved-a`, `3f041b1c`); Windows 11 (box-a), CPython
 3.14.6, numpy 2.4.4, scipy 1.17.1, `OMP_NUM_THREADS = OPENBLAS_NUM_THREADS =
 MKL_NUM_THREADS = 1` on the command line, `lumenairy.__file__` asserted under
 the tree being measured in every probe (`build_c/_common.py`; the BEFORE arms
 set `LUM_TREE` to the PRE tree).  PRE tree for byte identity and for every
-before/after: `git archive 91d00288` extracted to `C:/tmp/curved_pre_c/`.
+before/after: `git archive 91d00288` extracted to `<scratch>/curved_pre_c/`.
 The box was saturated by other agents' jobs for the whole build (up to 44
 single-threaded Python processes on 24 logical cores, 96-100 % CPU), so every
 WALL TIME below is an upper bound, several-fold the idle figure; no accuracy
@@ -494,24 +494,24 @@ its idle time on this box (Phase B's comparable tests read 15-17 s idle).
 ## 7. Reproduction
 
 ```
-cd /c/tmp/lum_curved_c/validation/probe_pmm2d_curved/build_c
-export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONPATH=C:/tmp/lum_curved_c
-# C1 (PRE tree = git archive 91d00288 in C:/tmp/curved_pre_c)
-(cd /c/tmp/curved_pre_c && PYTHONPATH=C:/tmp/curved_pre_c python C:/tmp/lum_curved_c/validation/probe_pmm2d_curved/build_c/c1_bytes.py C:/tmp/curved_pre_c pre)
-python c1_bytes.py C:/tmp/lum_curved_c post idmap ; python c1_compare.py
-(cd ../verify_a && VA_ROOT=C:/tmp/curved_pre_c PYTHONPATH="C:/tmp/curved_pre_c;." python v1_bytes.py phaseCpre)   # and phaseCpost on this tree; move to c1_v1bytes_*.json
+cd <scratch>/lum_curved_c/validation/probe_pmm2d_curved/build_c
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONPATH=<scratch>/lum_curved_c
+# C1 (PRE tree = git archive 91d00288 in <scratch>/curved_pre_c)
+(cd <scratch>/curved_pre_c && PYTHONPATH=<scratch>/curved_pre_c python <scratch>/lum_curved_c/validation/probe_pmm2d_curved/build_c/c1_bytes.py <scratch>/curved_pre_c pre)
+python c1_bytes.py <scratch>/lum_curved_c post idmap ; python c1_compare.py
+(cd ../verify_a && VA_ROOT=<scratch>/curved_pre_c PYTHONPATH="<scratch>/curved_pre_c;." python v1_bytes.py phaseCpre)   # and phaseCpost on this tree; move to c1_v1bytes_*.json
 python c1_v1compare.py ; python c1_identity_oblique.py <M>            # M = 4 .. 7
 # C2 / C3 / C10 ladders (jobs2.txt lists every rung run here)
 ./runjobs.sh jobs2.txt 6 ; python c_ladders.py summary
 # C4
 python c4_walls.py film <M> ; python c4_walls.py pillar <M> ; python c4_walls.py steep
 python c4b_steep.py <A> <M> ; python c4c_plateau.py <M>
-# C9 (before: LUM_TREE=C:/tmp/curved_pre_c PYTHONPATH=C:/tmp/curved_pre_c)
+# C9 (before: LUM_TREE=<scratch>/curved_pre_c PYTHONPATH=<scratch>/curved_pre_c)
 python c9_incident.py <M> c3|c3off ; python c9b_normalisation.py <M> film|pillar|filmobl
 # unit-test readings
 python c_unit_readings.py c3fid|c6|c13|c14|c16|c12 ; python c6b_absorb.py 3
 python c_misc_readings.py c4|d6|c11|c16
-cd /c/tmp/lum_curved_c && python -m pytest tests/unit/test_pmm2d_staggered_curved_c.py --capture=sys -p no:randomly
+cd <scratch>/lum_curved_c && python -m pytest tests/unit/test_pmm2d_staggered_curved_c.py --capture=sys -p no:randomly
 ```
 
 Test tails, both builds:
@@ -520,7 +520,7 @@ Test tails, both builds:
   `-n 4`: `tests/unit/test_pmm2d_staggered_curved_c.py` -> `20 passed in
   218.33s` (C17, added after: `2 passed` with C7, 8.7 s); slowest 73 s (C6).
 * WSL Ubuntu (CPython 3.12.3, numpy 2.4.6, scipy 1.17.1, BLAS pinned,
-  `lumenairy` from `/mnt/c/tmp/lum_curved_c`), Phases A + B + C + the Phase A
+  `lumenairy` from `<scratch>/lum_curved_c`), Phases A + B + C + the Phase A
   verifier's tests: `1 failed, 56 passed in 505.33s` -- the failure was
   Phase B's B2 fail-before arm, re-derived (F-C7) and then `2 passed`
   (B2 and C17) on WSL.

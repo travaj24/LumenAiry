@@ -4,7 +4,7 @@
  "band_lo": 0.001,
  "env": {
   "lumenairy": "5.44.0",
-  "lumenairy_file": "/mnt/c/tmp/lum_vmortar4/lumenairy/__init__.py",
+  "lumenairy_file": "<scratch>/lum_vmortar4/lumenairy/__init__.py",
   "numpy": "2.4.6",
   "platform": "Linux-4.4.0-26100-Microsoft-x86_64-with-glibc2.39",
   "python": "3.12.3",
@@ -1396,9 +1396,9 @@
    }
   }
  },
- "lumenairy_file": "/mnt/c/tmp/lum_vmortar4/lumenairy/__init__.py",
+ "lumenairy_file": "<scratch>/lum_vmortar4/lumenairy/__init__.py",
  "tag": "wsl_post",
- "tree": "/mnt/c/tmp/lum_vmortar4",
+ "tree": "<scratch>/lum_vmortar4",
  "w": {
   "1": {
    "accepted": false,

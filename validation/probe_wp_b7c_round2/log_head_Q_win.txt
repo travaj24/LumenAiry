@@ -1,4 +1,4 @@
-lumenairy C:\tmp\lum_mb2\lumenairy\__init__.py  Q: cemented doublet N-BK7 R=+3.0/-2.0 + N-SF6 -2.0/-6.0, 1.40 mm aperture, 1.31 um
+lumenairy <scratch>\lum_mb2\lumenairy\__init__.py  Q: cemented doublet N-BK7 R=+3.0/-2.0 + N-SF6 -2.0/-6.0, 1.40 mm aperture, 1.31 um
 z=  5380.000 br=1.011152475 Cmb=1.0144069 Cret=1.0144069 nbr=    1 deg=     0 zx=     None no_fold
 z=  5400.000 br=1.106026150 Cmb=1.1004295 Cret=      1.1 nbr=    1 deg=     0 zx=     None REFUSED:pixel_continuity
 z=  5410.000 br=1.288886633 Cmb=1.2651953 Cret=    1.265 nbr=    1 deg=     0 zx=     None REFUSED:pixel_continuity

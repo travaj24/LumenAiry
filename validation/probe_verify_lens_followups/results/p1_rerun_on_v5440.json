@@ -1,6 +1,6 @@
 {
  "version": "5.44.0",
- "file": "C:\\tmp\\lum_v5440c\\lumenairy\\__init__.py",
+ "file": "<scratch>\\lum_v5440c\\lumenairy\\__init__.py",
  "cases": {
   "2048/sph/envelope/c128": {
    "N": 2048,

@@ -3,7 +3,7 @@
 **Date:** 2026-06-01
 **Purpose:** DynaMeta's v0.3 modulation roadmap (`docs/roadmap_v0.3_modulation.md`) needs a
 fast, differentiable, periodic optical solver. Rather than build one, port Lumenairy's
-native RCWA (`Free_Space_Optics/Lumenairy/lumenairy/elements/rcwa.py`, ~3380 LOC, ~v5.6).
+native RCWA (`<workspace>/Lumenairy/lumenairy/elements/rcwa.py`, ~3380 LOC, ~v5.6).
 This write-up is the **Lumenairy-side feature list to add BEFORE the port** + the
 DynaMeta-side adapter work, based on an audit of the current module on 2026-06-01.
 

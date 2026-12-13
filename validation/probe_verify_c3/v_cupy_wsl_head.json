@@ -1,7 +1,7 @@
 {
  "bar_ulps_of_one": 8.0,
  "build": "WSL-py3.12-np2.4.6",
- "carrier_file": "/mnt/c/tmp/vc3_head/lumenairy/propagators/carrier.py",
+ "carrier_file": "<scratch>/vc3_head/lumenairy/propagators/carrier.py",
  "device_helpers": null,
  "env": {
   "MKL_NUM_THREADS": "1",
@@ -30,5 +30,5 @@
   "version": null
  },
  "public_legs": null,
- "tree": "/mnt/c/tmp/vc3_head"
+ "tree": "<scratch>/vc3_head"
 }

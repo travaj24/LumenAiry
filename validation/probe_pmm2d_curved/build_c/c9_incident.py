@@ -1,5 +1,5 @@
 """C9 -- the incident-field fix (Phase B finding F-B4, Phase A verifier D4),
-measured BEFORE (the PRE tree, ``LUM_TREE=C:/tmp/curved_pre_c``: the
+measured BEFORE (the PRE tree, ``LUM_TREE=<scratch>/curved_pre_c``: the
 least-squares overlap ``cinc = lstsq(Hsup, delta_00)``) and AFTER (this tree:
 the exact L2 modal decomposition ``cinc = W0^-1 G^-1 b``).
 

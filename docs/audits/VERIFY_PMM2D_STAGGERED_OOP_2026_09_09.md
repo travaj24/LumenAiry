@@ -1,6 +1,6 @@
 # VERIFY -- adversarial verification of Stage B (OUT-OF-PLANE anisotropic pure staggered 2-D PMM)
 
-Date: 2026-09-09.  Worktree `C:/tmp/lum_aniso`, branch
+Date: 2026-09-09.  Worktree `<scratch>/lum_aniso`, branch
 `feat/pmm2d-staggered-anisotropic`, HEAD at the start of this verification
 `6e49bed` (the merge of `feat/pmm2d-staggered-oop`: build commits `63893d1`,
 `514381e`, `7621256`, `aa88fdc`).  The pre-integration head -- the point Stage A
@@ -11,7 +11,7 @@ with scripts under `validation/probe_verify_staggered_oop/` (see its
 `README.md`).  Nothing was accepted from a comment, a table or a docstring, and
 the fixtures are deliberately not the build's.
 
-Machine for every measurement: tesla-ryzen, Windows 11 Pro 26200, CPython
+Machine for every measurement: box-a, Windows 11 Pro 26200, CPython
 3.14.6, NumPy 2.4.4, SciPy 1.17.1 (scipy-openblas),
 `OMP_NUM_THREADS = OPENBLAS_NUM_THREADS = MKL_NUM_THREADS = 1` unless a row
 says otherwise.  Every probe asserts `lumenairy.__file__` is under the root it
@@ -58,11 +58,11 @@ fixture sensitivities written into the docstrings.
 
 `v1_paths_untouched.py`, run once per `PYTHONPATH`:
 
-* this worktree `C:\tmp\lum_aniso\lumenairy\__init__.py` (5.42.1, HEAD `6e49bed`)
-* the pre-integration head `C:\tmp\lum_aniso_pre\lumenairy\__init__.py`
+* this worktree `<scratch>\lum_aniso\lumenairy\__init__.py` (5.42.1, HEAD `6e49bed`)
+* the pre-integration head `<scratch>\lum_aniso_pre\lumenairy\__init__.py`
   (5.42.1, `0c3e871`) -- a temporary `git worktree`, removed at the end
 * the read-only main clone
-  `D:\Metacept\...\Lumenairy\lumenairy\__init__.py` (5.42.1, `f70628d`), which
+  `<workspace>\...\Lumenairy\lumenairy\__init__.py` (5.42.1, `f70628d`), which
   predates Stage A and therefore has no tensor entry (scalar fixtures only)
 
 Nine public solves (four scalar efficiency fixtures, one scalar pure stack,
@@ -672,7 +672,7 @@ twice the size.
 Command shape for every run (from the worktree, one process each):
 
 ```
-PYTHONPATH=/c/tmp/lum_aniso OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+PYTHONPATH=<scratch>/lum_aniso OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
   MKL_NUM_THREADS=1 python -m pytest -q -p no:randomly [-W always] <files>
 ```
 
@@ -704,7 +704,7 @@ two-file run; no test above 26 s; grids `(2,2)` and `(3,3)`, `M <= 8`).
 | `507d76a` | this report, plus every probe's console output and the two pytest tails kept as tracked `.txt` (the repo `.gitignore` excludes `*.log`) |
 
 **No library file was touched.  No merge, push, tag or version bump.**  The
-temporary worktree `C:/tmp/lum_aniso_pre` created for task 1 was removed with
+temporary worktree `<scratch>/lum_aniso_pre` created for task 1 was removed with
 `git worktree remove` at the end.
 
 ---

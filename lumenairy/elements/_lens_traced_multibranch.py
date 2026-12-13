@@ -55,7 +55,10 @@ from typing import Any, Dict, Optional
 
 import numpy as np
 
-from .. import raytrace as rt
+from .. import (
+    _fingerprint as _fpr,  # numerics fingerprint (census H1/H6)
+    raytrace as rt,
+)
 
 # ``_lens_kernels`` is a leaf too: the warning attribution helper walks
 # out to the caller's frame so a notice names the user's line.
@@ -880,6 +883,7 @@ def _shift_clamped(a, shift, axis):
     return out
 
 
+@_fpr.records_numerics
 def apply_real_lens_traced_multibranch(
     E_in: np.ndarray,
     *,

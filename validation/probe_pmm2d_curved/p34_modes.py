@@ -20,8 +20,8 @@ ladder is read against its own top rung.
   fillet<r> : side 0.6 with fillet r/side = 0.05, 0.1, 0.2 (5x5 map)
   stripe3   : y-uniform ridge x in [0.3, 0.9] (3x3)      -- corner-free control
 
-Run:  cd /c/tmp/lum_curved && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
-        MKL_NUM_THREADS=1 PYTHONPATH=C:/tmp/lum_curved \
+Run:  cd <scratch>/lum_curved && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+        MKL_NUM_THREADS=1 PYTHONPATH=<scratch>/lum_curved \
         python validation/probe_pmm2d_curved/p34_modes.py circle3 4 12
 Output: p34_modes_<case>.json
 """

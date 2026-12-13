@@ -65,7 +65,7 @@ adds or modifies, plus the era-pin file.
 
 ### 2.1 The two full-gate failures are pre-existing on `main`, not this branch
 
-Both were re-run on worktree `C:/tmp/lum_base`, which sits at `755ad99` --
+Both were re-run on worktree `<scratch>/lum_base`, which sits at `755ad99` --
 plain `main` BEFORE PR 29 -- and both reproduce there.
 
 ```text
@@ -91,7 +91,7 @@ so git from Linux reports:
 
 ```text
 fatal: not a git repository:
-  /mnt/c/tmp/lum_base/D:/Metacept/.../Lumenairy/.git/worktrees/lum_base
+  <scratch>/lum_base/<workspace>/.../Lumenairy/.git/worktrees/lum_base
 ```
 
 `git diff v5.1.0..v5.1.1` therefore exits 128, the walker exits 2, and the

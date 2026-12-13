@@ -38,7 +38,7 @@ from lumenairy.elements.pmm import stack2d_pure as _sp
 from lumenairy.elements.pmm import twod_staggered as _ts
 from lumenairy.elements.pmm.twod_staggered import Granet2DTransverseE
 
-assert lumenairy.__file__.startswith("C:\\tmp\\lum_vmag"), lumenairy.__file__
+assert lumenairy.__file__.startswith("<scratch>\\lum_vmag"), lumenairy.__file__
 
 _K0 = 2.0 * np.pi / 0.55e-6
 

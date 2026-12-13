@@ -7,12 +7,12 @@ the one claim that makes the whole staging trustworthy: a single-beam run
 through the pipeline is BIT-IDENTICAL to calling the primitives directly.  It
 does not test physics: the physics lives in
 ``lumenairy.propagators.carrier_field`` and is pinned by
-``tests/unit/test_carrier_field.py``, and the design-121 reproduction is
-scored by ``validation/repro_traced_carrier_121/pipeline_accept_121.py``
+``tests/unit/test_carrier_field.py``, and the design-willow reproduction is
+scored by ``validation/repro_traced_carrier_willow/pipeline_accept_willow.py``
 against PROBE_SUM_AT_APERTURE's printed numbers.
 
 The fixtures are SYNTHETIC and small (192-256 square) so this file runs in
-seconds on a fresh checkout with no Zemax file, no design-121 caches and no
+seconds on a fresh checkout with no Zemax file, no design-willow caches and no
 optional dependency.  The pipeline's own plug-in registries are what make that
 possible, which is itself part of the design being tested.
 
@@ -37,6 +37,7 @@ if _VALIDATION not in sys.path:
 import pipeline as P  # noqa: E402
 from pipeline import artifacts as PA  # noqa: E402
 from pipeline import driver as PD  # noqa: E402
+from pipeline import metrics as PM  # noqa: E402
 from pipeline import sources as PS  # noqa: E402
 from pipeline.spec import SpecError  # noqa: E402
 
@@ -82,12 +83,19 @@ def _synth_full_field(centre, origin, tilt=(0.0, 0.0)):
 def _synth_decompose(params, spec):
     beams = []
     for i, b in enumerate(params['beams']):
+        payload = {'centre': list(b['centre']), 'origin': list(b['origin']),
+                   'tilt': list(b.get('tilt', [0.0, 0.0]))}
+        # optional: the exact chief-ray landing (lab metres at the target
+        # plane), the plane it was traced to, and a power LOSS the synthetic
+        # chain applies after launch
+        for opt in ('chief_exact', 'target_plane_distance', 'power_kept'):
+            if opt in b:
+                payload[opt] = b[opt]
         beams.append(PS.Beam(
             key=b['key'], index=i,
             weight=complex(b['weight'][0], b['weight'][1]),
             frame_centre=tuple(b['frame_centre']), label=b['key'],
-            payload={'centre': list(b['centre']), 'origin': list(b['origin']),
-                     'tilt': list(b.get('tilt', [0.0, 0.0]))}))
+            payload=payload))
     return PS.DecomposeResult(beams=beams, context={'synthetic': True})
 
 
@@ -96,8 +104,16 @@ def _synth_chain(beam, context, spec):
     E, grid, car = _synth_full_field(beam.payload['centre'],
                                      beam.payload['origin'],
                                      beam.payload['tilt'])
+    # The LAUNCHED power is the power of the field before the chain loses
+    # any: a chain that keeps a fraction ``power_kept`` of it scales the
+    # field by sqrt(power_kept) and reports the launch power unchanged.
+    p_launch = float((np.abs(E) ** 2).sum()) * DX_AP ** 2
+    kept = float(beam.payload.get('power_kept', 1.0))
+    if kept != 1.0:
+        E = E * np.sqrt(kept)
     meta = PS._aperture_meta(E, DX_AP, grid.origin, R_AP, car.centre, car.tilt,
-                             power_exit=None)
+                             power_exit=None, power_launched=p_launch,
+                             power_launched_source='synthetic launch field')
     meta.update(runner='synthetic', order=None, ray_subsample=1,
                 n_fine_cap=N_AP, window_factor=4.0, t_retrace=0.0,
                 t_readout=0.0, readout_skipped=True, wall=0.0, warnings=[],
@@ -110,7 +126,7 @@ PS.register_decomposer('test_synth', _synth_decompose)
 PS.register_chain_runner('test_synth', _synth_chain)
 
 
-def _beam_cfg(key, centre, frame=None, weight=(1.0, 0.0)):
+def _beam_cfg(key, centre, frame=None, weight=(1.0, 0.0), **extra):
     # The frame centre is where a beam referenced to a sphere of radius R
     # about ``centre`` actually images: the sphere's own centre of curvature,
     # i.e. ``centre`` again.  Spelling it that way keeps the synthetic fixture
@@ -118,7 +134,7 @@ def _beam_cfg(key, centre, frame=None, weight=(1.0, 0.0)):
     # something.
     frame = centre if frame is None else frame
     return {'key': key, 'centre': list(centre), 'origin': list(centre),
-            'frame_centre': list(frame), 'weight': list(weight)}
+            'frame_centre': list(frame), 'weight': list(weight), **extra}
 
 
 def _spec_dict(workdir, beams, **over):
@@ -971,3 +987,623 @@ def test_the_reference_tile_is_written_atomically(tmp_path):
     PA.save_npy_atomic(p, b)
     assert np.array_equal(np.load(p), b)
     assert not [q for q in os.listdir(str(tmp_path)) if '.tmp-' in q]
+
+
+# ===========================================================================
+# (f) ENCLOSED-ENERGY COLUMNS -- denominator, centre and radius unit in the
+#     name (conventions audit finding 8)
+# ===========================================================================
+_EE_DX = 2.0e-7
+_EE_RADII = (1.0e-6, 2.5e-6, 3.0e-6)
+
+
+def _ee_frame(shift=(0.0, 0.0), n=128, w=1.5e-6):
+    """A Gaussian spot on the readout's own grid convention, x_j = (j - N/2)
+    dx: rows are y, columns are x.  ``shift`` is where it lands relative to
+    the tile's centre pixel, in metres."""
+    x = (np.arange(n) - n / 2) * _EE_DX
+    u = x[None, :] - shift[0]
+    v = x[:, None] - shift[1]
+    return np.exp(-(u * u + v * v) / (w * w)).astype(np.complex128)
+
+
+def _ee_power(F):
+    return float((np.abs(F) ** 2).sum()) * _EE_DX * _EE_DX
+
+
+def test_ee_a_frame_scaled_to_0p83_of_its_power_moves_only_the_launched_columns():
+    """THE AUDIT'S CASE: a frame that lost 17 % of its power.  Every
+    ``of_launched`` column reads 0.83 x its lossless value; every ``of_tile``
+    column is UNCHANGED -- which is exactly why the tile-referenced EE could
+    not see the loss."""
+    F = _ee_frame()
+    P = _ee_power(F)
+    kw = dict(launched_power=P, chief_ray_offset=(0.0, 0.0))
+    s0 = PM.spot(F, _EE_DX, _EE_RADII, **kw)
+    s1 = PM.spot(F * np.sqrt(0.83), _EE_DX, _EE_RADII, **kw)
+    assert s0['tile_power_frac_of_launched'] == pytest.approx(1.0, rel=1e-12)
+    assert s1['tile_power_frac_of_launched'] == pytest.approx(0.83, rel=1e-12)
+    for r in _EE_RADII:
+        for about in PM.EE_CENTRES:
+            lc = PM.ee_column(r, 'launched', about)
+            tc = PM.ee_column(r, 'tile', about)
+            assert np.isfinite(s0[lc]) and 0.0 < s0[lc] < 1.0
+            assert s1[lc] == pytest.approx(0.83 * s0[lc], rel=1e-12), lc
+            assert s1[tc] == pytest.approx(s0[tc], rel=1e-12), tc
+        # lossless: launched and tile normalisation coincide (same disc
+        # quadrature; tile / peak is the hard count, so compare about chief)
+        assert s0[PM.ee_column(r, 'launched', 'chief')] == pytest.approx(
+            s0[PM.ee_column(r, 'tile', 'chief')], rel=1e-12)
+
+
+def test_ee_a_spot_off_its_chief_ray_reads_lower_about_the_chief_ray():
+    """A spot that lands 1 um off its chief ray: the chief-centred columns
+    read LOWER than the peak-centred ones (the peak follows the spot, the
+    chief ray does not).  Control: the same spot read with the landing ON
+    the spot gives the peak-centred value exactly."""
+    F = _ee_frame(shift=(1.0e-6, 0.0))
+    P = _ee_power(F)
+    off = PM.spot(F, _EE_DX, _EE_RADII, launched_power=P,
+                  chief_ray_offset=(0.0, 0.0))
+    on = PM.spot(F, _EE_DX, _EE_RADII, launched_power=P,
+                 chief_ray_offset=(1.0e-6, 0.0))
+    for r in _EE_RADII:
+        # same quadrature (area-weighted), different centre
+        c = off[PM.ee_column(r, 'launched', 'chief')]
+        p = off[PM.ee_column(r, 'launched', 'peak')]
+        assert c < p, (r, c, p)
+        assert on[PM.ee_column(r, 'launched', 'chief')] == pytest.approx(
+            on[PM.ee_column(r, 'launched', 'peak')], abs=1e-15)
+        # and against the old (hard-count, peak-centred) column
+        assert (off[PM.ee_column(r, 'tile', 'chief')]
+                < off[PM.ee_column(r, 'tile', 'peak')])
+    gap = (off[PM.ee_column(1e-6, 'launched', 'peak')]
+           - off[PM.ee_column(1e-6, 'launched', 'chief')])
+    assert gap > 0.1, gap
+    assert off['chief_ray_offset_m'] == [0.0, 0.0]
+
+
+def _gauss_disc_quadrature(R, w, d, n_rho=160, n_phi=256):
+    """Independent reference: fraction of a continuous Gaussian, intensity
+    exp(-2 r^2 / w^2), inside a disc of radius R whose centre is d from the
+    spot centre.  Gauss-Legendre in rho, periodic trapezoid in phi (spectral
+    for a smooth periodic integrand); total power pi w^2 / 2."""
+    x, wt = np.polynomial.legendre.leggauss(n_rho)
+    rho = 0.5 * R * (x + 1.0)
+    phi = 2.0 * np.pi * np.arange(n_phi) / n_phi
+    X = rho[:, None] * np.cos(phi)[None, :] - d
+    Y = rho[:, None] * np.sin(phi)[None, :]
+    g = np.exp(-2.0 * (X * X + Y * Y) / (w * w))
+    inner = (g.mean(axis=1) * 2.0 * np.pi) * rho
+    return float((0.5 * R * wt * inner).sum() / (np.pi * w * w / 2.0))
+
+
+def _gauss_disc_closed_form(R, w, d):
+    """Closed form of the same fraction: the non-central chi-square cdf with
+    2 degrees of freedom (Marcum Q), sigma = w / 2."""
+    from scipy.stats import ncx2
+    s = 0.5 * w
+    if d == 0.0:
+        return 1.0 - np.exp(-2.0 * R * R / (w * w))
+    return float(ncx2.cdf(R * R / (s * s), 2, d * d / (s * s)))
+
+
+def test_ee_the_closed_form_reference_is_itself_validated():
+    """The two references agree with each other (and the centred closed form
+    is exact), so the area-weighting test below does not rest on one."""
+    for w in (1.5e-6, 2e-6, 3e-6):
+        for d in (0.0, 0.5e-6, 1e-6, 2e-6):
+            for R in (1e-6, 3e-6, 5e-6):
+                a = _gauss_disc_quadrature(R, w, d)
+                b = _gauss_disc_closed_form(R, w, d)
+                assert a == pytest.approx(b, abs=1e-9), (w, d, R, a, b)
+
+
+def test_ee_area_weighted_columns_match_the_gaussian_closed_forms():
+    """B-C1: the NEW columns integrate an area-weighted disc.  Against the
+    closed forms at dx 0.2 um (the pipeline's readout pitch), R = 1, 3, 5 um,
+    spot centred on the landing and displaced 0.5 / 1 / 2 um from it, with
+    the landing off-pixel: error <= 1e-3 (measured worst 2.6e-4).  The old
+    hard pixel count misses by up to 2e-2 at R = 1 um on the same frames,
+    and it stays the tile / peak column (bit identity)."""
+    rng = np.random.default_rng(20261205)
+    n, dx = 256, 0.2e-6
+    worst = 0.0
+    worst_hard = 0.0
+    for w in (1.5e-6, 2e-6, 3e-6):
+        for trial in range(3):
+            lx, ly = rng.uniform(-0.5, 0.5, 2) * dx
+            for d in (0.0, 0.5e-6, 1e-6, 2e-6):
+                a = rng.uniform(0.0, 2.0 * np.pi)
+                sx, sy = lx + d * np.cos(a), ly + d * np.sin(a)
+                x = (np.arange(n) - n / 2) * dx
+                I = np.exp(-2.0 * ((x[None, :] - sx) ** 2
+                                   + (x[:, None] - sy) ** 2) / (w * w))
+                F = np.sqrt(I).astype(np.complex128)
+                P = float(np.pi * w * w / 2.0)        # continuous power
+                s = PM.spot(F, dx, (1e-6, 3e-6, 5e-6), launched_power=P,
+                            chief_ray_offset=(lx, ly))
+                for R in (1e-6, 3e-6, 5e-6):
+                    t = _gauss_disc_closed_form(R, w, d)
+                    for col in (PM.ee_column(R, 'launched', 'chief'),
+                                PM.ee_column(R, 'tile', 'chief')):
+                        worst = max(worst, abs(s[col] - t))
+                    if d == 0.0:
+                        # the peak pixel is the pixel nearest the spot centre;
+                        # its own disc has its own closed form
+                        py, px = s['peak_ij']
+                        dp = float(np.hypot((px - n / 2) * dx - sx,
+                                            (py - n / 2) * dx - sy))
+                        tp = _gauss_disc_closed_form(R, w, dp)
+                        worst = max(worst, abs(
+                            s[PM.ee_column(R, 'launched', 'peak')] - tp))
+                        worst_hard = max(worst_hard, abs(
+                            s[PM.ee_column(R, 'tile', 'peak')] - tp))
+    assert worst <= 1e-3, worst
+    assert worst_hard > 5e-3, worst_hard     # the hard count is coarser
+
+
+def _airy_field(n, dx, fc, lx, ly):
+    """Airy amplitude 2 J1(v) / v, v = 2 pi fc r, about (lx, ly); its
+    enclosed energy is 1 - J0(v_R)^2 - J1(v_R)^2 of a total 1 / (pi fc^2)."""
+    from scipy.special import j1
+    x = (np.arange(n) - n / 2) * dx
+    v = 2.0 * np.pi * fc * np.hypot(x[None, :] - lx, x[:, None] - ly)
+    with np.errstate(invalid='ignore', divide='ignore'):
+        a = np.where(v > 1e-12, 2.0 * j1(v) / np.where(v > 1e-12, v, 1.0), 1.0)
+    return a.astype(np.complex128)
+
+
+def test_ee_the_field_estimator_matches_the_airy_closed_form_at_nyquist():
+    """B-C3 (i): an Airy pattern sampled AT the field Nyquist limit
+    (intensity FWHM 1.03 px), at twice it (2.06 px) and at four times it
+    (4.1 px), three landings, radii on its nulls and rings.  The band-limited
+    FIELD estimator (chirp-Z up-sample, then the shared quintic resampler)
+    reads every one to <= 5e-3 (measured 9.3e-4; the intensity quadratic read
+    0.21 off at Nyquist, the old hard count 6.6e-2).  Through ``spot()`` a
+    pattern under the 3 px FWHM floor is REFUSED (its samples misstate its
+    power), so the two sharp ones are checked on the estimator itself and the
+    4x one through ``spot()`` as well."""
+    from scipy.special import j0, j1
+    dx = 0.2e-6
+    worst = 0.0
+    n_read = 0
+    for fc in (1.0 / (2.0 * dx), 1.0 / (4.0 * dx), 1.0 / (8.0 * dx)):
+        P = 1.0 / (np.pi * fc * fc)
+        vz = (3.8317, 5.1356, 7.0156, 8.4172, 10.1735)
+        radii = sorted({v / (2.0 * np.pi * fc) for v in vz}
+                       | {0.15e-6, 0.4e-6, 1e-6, 3e-6})
+        for fx, fy in ((0.0, 0.0), (0.5, 0.5), (0.27, -0.38)):
+            lx, ly = fx * dx, fy * dx
+            F = _airy_field(256, dx, fc, lx, ly)
+            c = (128.0 + lx / dx, 128.0 + ly / dx)
+            est, why = PM._FieldDiscs.build(F, [c], max(radii) / dx)
+            assert est is not None, why
+            s = PM.spot(F, dx, radii, launched_power=P,
+                        chief_ray_offset=(lx, ly))
+            sharp = PM._halfmax_fwhm_px(np.abs(F) ** 2) < PM._MIN_FWHM_PX
+            assert s['ee_status']['estimator'].startswith(
+                'refused' if sharp else 'field'), s['ee_status']
+            n_read += 0 if sharp else 1
+            for R in radii:
+                v = 2.0 * np.pi * fc * R
+                t = 1.0 - j0(v) ** 2 - j1(v) ** 2
+                e_est = est.integral(c[0], c[1], R / dx) * dx * dx / P
+                worst = max(worst, abs(e_est - t))
+                got = s[PM.ee_column(R, 'launched', 'chief')]
+                if sharp:
+                    assert np.isnan(got)
+                else:
+                    worst = max(worst, abs(got - t))
+    assert n_read == 3                     # the 4x-Nyquist pattern, 3 landings
+    assert worst <= 5e-3, worst
+
+
+def _ee_hard_cases():
+    """The reviewer's sharp cases: Airy at the field Nyquist limit, Gaussians
+    of FWHM 1 / 1.5 / 2 px, one bright pixel, a 7.5 : 1 ellipse with a 2 px
+    minor axis.  (name, field, landing (m), launched power)."""
+    dx = 0.2e-6
+    n = 128
+    x = (np.arange(n) - n / 2) * dx
+    out = []
+    fc = 1.0 / (2.0 * dx)
+    lx, ly = 0.27 * dx, -0.38 * dx
+    out.append(('Airy at Nyquist', _airy_field(n, dx, fc, lx, ly), (lx, ly),
+                1.0 / (np.pi * fc * fc)))
+    for f_px in (1.0, 1.5, 2.0):
+        w = f_px * dx / 1.17741
+        I = np.exp(-2.0 * ((x[None, :] - 0.31 * dx) ** 2
+                           + (x[:, None] + 0.17 * dx) ** 2) / (w * w))
+        out.append((f'Gaussian FWHM {f_px} px', np.sqrt(I).astype(complex),
+                    (0.31 * dx, -0.17 * dx), np.pi * w * w / 2.0))
+    D = np.zeros((64, 64), complex)
+    D[32, 32] = 1.0
+    out.append(('single bright pixel', D, (0.0, 0.0), dx * dx))
+    wx, wy = 3e-6, 0.4e-6
+    I = np.exp(-2.0 * ((x[None, :] - 0.23 * dx) ** 2 / wx ** 2
+                       + (x[:, None] - 0.41 * dx) ** 2 / wy ** 2))
+    out.append(('ellipse 7.5:1', np.sqrt(I).astype(complex),
+                (0.23 * dx, 0.41 * dx), np.pi * wx * wy / 2.0))
+    return dx, out
+
+
+def test_ee_area_weighted_columns_never_exceed_the_tile_and_never_decrease():
+    """B-C3 (iii): on every sharp case, scanned in R, each tile-referenced
+    area-weighted value lies in [0, 1] and never decreases with R; a
+    launched-referenced value above 1 (samples that misstate the power) is
+    refused -- NaN with the reason -- never reported.  The intensity quadratic
+    reached 1.177 of the tile and fell by 3.1e-2 on these cases."""
+    dx, cases = _ee_hard_cases()
+    radii = [k * 0.05e-6 for k in range(1, 41)]          # 0.05 .. 2 um
+    for name, F, c, p_launch in cases:
+        s = PM.spot(F, dx, radii, launched_power=p_launch, chief_ray_offset=c)
+        for about in PM.EE_CENTRES:
+            t = np.array([s[PM.ee_column(R, 'tile', about)] if about == 'chief'
+                          else np.nan for R in radii])
+            lv = np.array([s[PM.ee_column(R, 'launched', about)]
+                           for R in radii])
+            fin = t[np.isfinite(t)]
+            assert np.all(fin >= -1e-12) and np.all(fin <= 1.0 + 1e-9), (
+                name, about, fin.min() if fin.size else None,
+                fin.max() if fin.size else None)
+            assert np.all(np.diff(fin) >= -1e-12), (name, about)
+            fl = lv[np.isfinite(lv)]
+            assert np.all(fl <= 1.0 + 1e-9), (name, about, fl.max())
+            assert np.all(np.diff(fl) >= -1e-12), (name, about)
+            if np.isnan(lv).all() and about == 'chief':
+                assert ('refused' in s['ee_status']['launched']
+                        or s['ee_status']['estimator'].startswith('refused')
+                        ), name
+
+
+def test_ee_intensity_input_keeps_the_quadratic_but_refuses_sharp_spots():
+    """B-C3 (ii): with only an INTENSITY, the quadratic is used on a
+    well-sampled spot (closed form to 1e-3) and REFUSED -- NaN plus the reason
+    -- on a spot under 3 px FWHM or one bright pixel."""
+    dx = 0.2e-6
+    n = 128
+    x = (np.arange(n) - n / 2) * dx
+    w = 2e-6
+    I = np.exp(-2.0 * ((x[None, :] - 0.1 * dx) ** 2
+                       + (x[:, None] - 0.2 * dx) ** 2) / (w * w))
+    s = PM.spot(I, dx, (1e-6, 3e-6), launched_power=np.pi * w * w / 2.0,
+                chief_ray_offset=(0.1 * dx, 0.2 * dx), input_kind='intensity')
+    assert s['ee_status']['estimator'].startswith('intensity')
+    for R in (1e-6, 3e-6):
+        t = 1.0 - np.exp(-2.0 * R * R / (w * w))
+        assert abs(s[PM.ee_column(R, 'launched', 'chief')] - t) <= 1e-3
+    # the hard tile/peak column is the same count on intensity input
+    assert s[PM.ee_column(3e-6, 'tile', 'peak')] == PM.spot(
+        np.sqrt(I), dx, (3e-6,))[PM.ee_column(3e-6, 'tile', 'peak')]
+    _dx, cases = _ee_hard_cases()
+    for name in ('Gaussian FWHM 1.0 px', 'single bright pixel',
+                 'Airy at Nyquist'):
+        F, c, p_launch = next((f, cc, p) for nm, f, cc, p in cases
+                              if nm == name)
+        si = PM.spot(np.abs(F) ** 2, dx, (0.2e-6, 0.6e-6),
+                     launched_power=p_launch, chief_ray_offset=c,
+                     input_kind='intensity')
+        assert si['ee_status']['estimator'].startswith('refused'), name
+        for R in (0.2e-6, 0.6e-6):
+            for of, about in (('launched', 'chief'), ('tile', 'chief'),
+                              ('launched', 'peak')):
+                assert np.isnan(si[PM.ee_column(R, of, about)]), (name, R)
+    with pytest.raises(ValueError, match='intensity'):
+        PM.spot(I.astype(complex), dx, (1e-6,), input_kind='intensity')
+
+
+def test_ee_field_input_refuses_a_spot_under_3_px_fwhm():
+    """The 3 px FWHM floor covers the FIELD path too.  The case it exists
+    for: a FWHM 1 px Gaussian landing on a pixel CORNER, whose samples hold
+    only 0.889 of its continuous power, read 0.889 in the launched column
+    with nothing flagged (no check can see too LITTLE power).  It, and FWHM
+    1 / 1.5 / 2 px spots at other landings, are refused (NaN plus the reason);
+    a well-sampled spot is unchanged, bit for bit (the guard only refuses)."""
+    dx = 0.2e-6
+    n = 128
+    x = (np.arange(n) - n / 2) * dx
+    radii = (0.2e-6, 0.6e-6, 1e-6)
+    cases = [(1.0, 0.5, 0.5)] + [(f, 0.31, -0.17) for f in (1.0, 1.5, 2.0)] \
+        + [(f, 0.0, 0.0) for f in (1.0, 1.5, 2.0)]
+    for f_px, fx, fy in cases:
+        w = f_px * dx / 1.17741
+        lx, ly = fx * dx, fy * dx
+        I = np.exp(-2.0 * ((x[None, :] - lx) ** 2 + (x[:, None] - ly) ** 2)
+                   / (w * w))
+        s = PM.spot(np.sqrt(I).astype(complex), dx, radii,
+                    launched_power=np.pi * w * w / 2.0,
+                    chief_ray_offset=(lx, ly))
+        st = s['ee_status']['estimator']
+        assert st.startswith('refused') and 'FWHM' in st, (f_px, fx, st)
+        for R in radii:
+            for of, about in (('launched', 'chief'), ('tile', 'chief'),
+                              ('launched', 'peak')):
+                assert np.isnan(s[PM.ee_column(R, of, about)]), (f_px, R, of)
+            # the old hard column is not touched (bit identity, D5)
+            assert np.isfinite(s[PM.ee_column(R, 'tile', 'peak')])
+    # well sampled (w 2 um = 10 px): exactly what the estimator returns
+    w = 2e-6
+    lx, ly = 0.27 * dx, -0.38 * dx
+    I = np.exp(-2.0 * ((x[None, :] - lx) ** 2 + (x[:, None] - ly) ** 2)
+               / (w * w))
+    F = np.sqrt(I).astype(complex)
+    P = np.pi * w * w / 2.0
+    radii = (1e-6, 3e-6)
+    s = PM.spot(F, dx, radii, launched_power=P, chief_ray_offset=(lx, ly))
+    assert s['ee_status']['estimator'].startswith('field')
+    c = (n / 2 + lx / dx, n / 2 + ly / dx)
+    est, _why = PM._FieldDiscs.build(F, [s_c for s_c in (
+        (float(s['peak_ij'][1]), float(s['peak_ij'][0])), c)], max(radii) / dx)
+    for R in radii:
+        assert s[PM.ee_column(R, 'launched', 'chief')] == (
+            est.integral(c[0], c[1], R / dx) * dx * dx / P)
+
+
+def test_ee_a_peak_disc_off_the_tile_is_nan_on_the_new_columns_and_flagged():
+    """B-C2: a spot 2 um inside the tile edge.  ``launched_about_peak`` is NaN
+    for a disc that leaves the tile (it read 0.9799 against a true 1.0000);
+    ``tile_about_peak`` keeps its partial hard count (bit identity) and
+    ``ee_status['peak']`` says so."""
+    n, dx = 128, 0.2e-6
+    edge = (n / 2 - 1) * dx                     # outermost pixel centre, +x
+    F = _ee_frame(shift=(edge - 2e-6, 0.0), n=n, w=2e-6)
+    P = float(np.pi * (2e-6) ** 2 / 2.0)
+    s = PM.spot(F, dx, (1e-6, 6e-6), launched_power=P)
+    assert np.isfinite(s[PM.ee_column(1e-6, 'launched', 'peak')])
+    assert np.isnan(s[PM.ee_column(6e-6, 'launched', 'peak')])
+    assert np.isfinite(s[PM.ee_column(6e-6, 'tile', 'peak')])
+    assert s['ee_status']['peak'].startswith('partial')
+    assert '6 um' in s['ee_status']['peak']
+    # a disc wholly on the tile is not flagged
+    s_ok = PM.spot(_ee_frame(n=n, w=2e-6), dx, (1e-6, 6e-6),
+                   launched_power=P)
+    assert s_ok['ee_status']['peak'] == 'ok'
+    assert np.isfinite(s_ok[PM.ee_column(6e-6, 'launched', 'peak')])
+
+
+def test_ee_the_tile_peak_column_is_the_pre_refactor_number_bit_for_bit():
+    """The rename moves no number: ``ee_frac_of_tile_about_peak_r<R>um`` is
+    the old ``ee<R>`` formula, sum(I[rr <= r]) / sum(I) about the argmax."""
+    F = _ee_frame(shift=(0.3e-6, -0.7e-6))
+    s = PM.spot(F, _EE_DX, _EE_RADII)
+    I = np.abs(F) ** 2
+    iy, ix = np.unravel_index(np.argmax(I), I.shape)
+    rr = np.hypot((np.arange(I.shape[1]) - ix)[None, :] * _EE_DX,
+                  (np.arange(I.shape[0]) - iy)[:, None] * _EE_DX)
+    for r in _EE_RADII:
+        old = float(I[rr <= float(r)].sum()) / float(I.sum())
+        assert s[PM.ee_column(r, 'tile', 'peak')] == old
+
+
+def test_ee_an_old_column_name_is_an_alias_that_records_its_use():
+    """D5: the old name returns the SAME value as its new name, warns through
+    lumenairy._deprecation (pointing at the caller's line) and is recorded --
+    on the object and process-wide.  Reading the new name records nothing."""
+    PM.reset_deprecated_column_reads()
+    s = PM.spot(_ee_frame(), _EE_DX, _EE_RADII)
+    new3 = 'ee_frac_of_tile_about_peak_r3um'
+    v_new = s[new3]
+    assert PM.deprecated_column_reads() == {}
+    with pytest.warns(DeprecationWarning, match="'ee3'") as rec:
+        v_old = s['ee3']
+    assert v_old == v_new
+    assert any(os.path.normcase(w.filename) == os.path.normcase(__file__)
+               for w in rec), [w.filename for w in rec]
+    with pytest.warns(DeprecationWarning, match="'ee2p5'"):
+        assert s.get('ee2p5') == s['ee_frac_of_tile_about_peak_r2p5um']
+    assert PM.deprecated_column_reads() == {'ee3': 1, 'ee2p5': 1}
+    assert s.deprecated_reads == ['ee3', 'ee2p5']
+    # membership resolves the alias; iteration and dict() see new names only
+    assert 'ee3' in s and 'ee3' not in list(s) and 'ee3' not in dict(s)
+    assert s.get('ee99', 'absent') == 'absent'
+    with pytest.raises(KeyError):
+        s['ee99']
+    PM.reset_deprecated_column_reads()
+
+
+def test_ee_without_launched_power_or_landing_the_columns_are_nan_not_a_fallback():
+    F = _ee_frame()
+    s = PM.spot(F, _EE_DX, _EE_RADII)
+    for r in _EE_RADII:
+        assert np.isfinite(s[PM.ee_column(r, 'tile', 'peak')])
+        assert np.isnan(s[PM.ee_column(r, 'tile', 'chief')])
+        assert np.isnan(s[PM.ee_column(r, 'launched', 'peak')])
+        assert np.isnan(s[PM.ee_column(r, 'launched', 'chief')])
+    assert s['ee_status']['launched'].startswith('unavailable')
+    assert s['ee_status']['chief'].startswith('unavailable')
+    assert np.isnan(s['tile_power_frac_of_launched'])
+    assert s['chief_ray_offset_m'] is None
+    # a disc about the landing that leaves the tile is NaN for that radius
+    # (25.6 um tile; landing 2 um off centre leaves a 10.6 um disc on it)
+    s = PM.spot(F, _EE_DX, (1e-6, 12e-6), launched_power=_ee_power(F),
+                chief_ray_offset=(2e-6, 0.0))
+    assert np.isfinite(s[PM.ee_column(1e-6, 'tile', 'chief')])
+    assert np.isnan(s[PM.ee_column(12e-6, 'tile', 'chief')])
+    assert np.isnan(s[PM.ee_column(12e-6, 'launched', 'chief')])
+    assert s['ee_status']['chief'].startswith('partial')
+
+
+def test_ee_the_on_disk_record_round_trips_and_reads_a_pre_rename_record():
+    F = _ee_frame()
+    s = PM.spot(F, _EE_DX, _EE_RADII, launched_power=_ee_power(F),
+                chief_ray_offset=(0.0, 0.0))
+    rec = s.to_record()
+    assert rec['ee3'] == s['ee_frac_of_tile_about_peak_r3um']
+    assert rec['deprecated_aliases']['ee3'] == 'ee_frac_of_tile_about_peak_r3um'
+    back = PM.SpotMetrics.from_record(json.loads(json.dumps(rec)))
+    assert dict(back) == dict(s)
+    assert 'ee3' not in list(back)
+    with pytest.warns(DeprecationWarning):
+        assert back['ee3'] == s['ee_frac_of_tile_about_peak_r3um']
+    legacy = {'fwhm': 3.4e-6, 'ee3': 0.9, 'ee6': 0.99, 'power': 1.0}
+    old = PM.SpotMetrics.from_record(legacy)
+    assert old['ee_frac_of_tile_about_peak_r3um'] == 0.9
+    assert sorted(old) == ['ee_frac_of_tile_about_peak_r3um',
+                           'ee_frac_of_tile_about_peak_r6um', 'fwhm', 'power']
+    with pytest.warns(DeprecationWarning):
+        assert old['ee6'] == 0.99
+    PM.reset_deprecated_column_reads()
+
+
+def test_ee_pipeline_frame_that_lost_power_reads_0p83_on_the_launched_columns(
+        tmp_path):
+    """End to end: a chain that keeps 0.83 of the power it was launched with.
+    The launched power comes from the chain artifact (unchanged), the frame
+    loses 17 %: ``of_launched`` columns x 0.83, ``of_tile`` unchanged.  The
+    beam weight enters the launched power as |w|^2 (a 0.6 weight reads the
+    same fractions), and the landing is the decomposer's ``chief_exact``."""
+    c = (3.0e-5, 0.0)
+    runs = {}
+    for tag, extra, w in (('lossless', {}, (1.0, 0.0)),
+                          ('lossy', {'power_kept': 0.83}, (1.0, 0.0)),
+                          ('weighted', {}, (0.6, 0.0))):
+        st = _run(tmp_path / tag, [_beam_cfg('a', c, weight=w,
+                                             chief_exact=list(c),
+                                             target_plane_distance=Z_LEG,
+                                             **extra)])
+        runs[tag] = st.report['readout']['rows']['a']['spot']
+    s0, s1, sw = runs['lossless'], runs['lossy'], runs['weighted']
+    assert {k: s0['ee_status'][k] for k in ('tile', 'launched', 'peak',
+                                            'chief')} == {
+        'tile': 'ok', 'launched': 'ok', 'peak': 'ok', 'chief': 'ok'}
+    # the readout frame is a FIELD: the band-limited field estimator is used
+    assert s0['ee_status']['estimator'].startswith('field')
+    assert s1['power_launched_into_beam'] == pytest.approx(
+        s0['power_launched_into_beam'], rel=1e-12)
+    # units: a lossless frame holds (almost) all of the launched power
+    assert 0.99 < s0['tile_power_frac_of_launched'] < 1.0 + 1e-9
+    assert s1['tile_power_frac_of_launched'] == pytest.approx(
+        0.83 * s0['tile_power_frac_of_launched'], rel=1e-9)
+    assert sw['tile_power_frac_of_launched'] == pytest.approx(
+        s0['tile_power_frac_of_launched'], rel=1e-9)
+    assert sw['power_launched_into_beam'] == pytest.approx(
+        0.36 * s0['power_launched_into_beam'], rel=1e-12)
+    assert s0['chief_ray_offset_m'] == [0.0, 0.0]
+    for r in (5e-6, 1e-5):
+        for about in PM.EE_CENTRES:
+            lc = PM.ee_column(r, 'launched', about)
+            tc = PM.ee_column(r, 'tile', about)
+            assert s1[lc] == pytest.approx(0.83 * s0[lc], rel=1e-9), lc
+            assert s1[tc] == pytest.approx(s0[tc], rel=1e-9), tc
+            assert sw[lc] == pytest.approx(s0[lc], rel=1e-9), lc
+        # the spot lands on its chief ray: both centres agree
+        assert s0[PM.ee_column(r, 'launched', 'chief')] == pytest.approx(
+            s0[PM.ee_column(r, 'launched', 'peak')], abs=1e-12)
+
+
+def test_ee_pipeline_records_old_column_reads_fresh_resumed_and_on_disk(
+        tmp_path):
+    """The readout artifact states every column's meaning, keeps a raw copy
+    of each alias for raw-JSON readers, and a resumed run's rows still record
+    an alias read.  A beam whose decomposer gives no exact landing gets NaN
+    chief-centred columns with the reason -- not the frame centre."""
+    beams = [_beam_cfg('a', (0.0, 0.0), (0.0, 0.0))]
+    st = _run(tmp_path / 'wd', beams)
+    s = st.report['readout']['rows']['a']['spot']
+    assert np.isnan(s[PM.ee_column(5e-6, 'tile', 'chief')])
+    assert 'chief_exact' in s['ee_status']['chief']
+    PM.reset_deprecated_column_reads()
+    with pytest.warns(DeprecationWarning):
+        assert s['ee5'] == s['ee_frac_of_tile_about_peak_r5um']
+    with open(os.path.join(st.workdir, 'readout',
+                           f"{st.cache['agg_tag']}__full", 'metrics.json'),
+              encoding='cp1252') as fh:
+        disk = json.load(fh)['payload']
+    d = disk['rows']['a']['spot']
+    assert d['ee5'] == d['ee_frac_of_tile_about_peak_r5um']
+    assert d['deprecated_aliases']['ee10'] == 'ee_frac_of_tile_about_peak_r10um'
+    assert 'LAUNCHED' in disk['columns']['ee_frac_of_launched_about_chief_r5um']
+    assert '5 um' in disk['columns']['ee_frac_of_launched_about_chief_r5um']
+    st2 = _run(tmp_path / 'wd', beams)
+    assert st2.report['readout']['resumed'] is True
+    s2 = st2.report['readout']['rows']['a']['spot']
+    assert isinstance(s2, PM.SpotMetrics)
+    with pytest.warns(DeprecationWarning):
+        assert s2['ee10'] == s['ee_frac_of_tile_about_peak_r10um']
+    assert PM.deprecated_column_reads() == {'ee5': 1, 'ee10': 1}
+    PM.reset_deprecated_column_reads()
+
+
+def test_ee_a_beam_placed_for_another_plane_is_refused_before_the_leg(
+        tmp_path):
+    """B-3: the frame centre and the exact chief-ray landing are computed at
+    the decomposer's ``target_plane_distance``; a leg that propagates to
+    another plane would put the window and the chief-centred disc in the
+    wrong place, so the run is refused -- in ONE place, before the leg plan."""
+    c = (3.0e-5, 0.0)
+    beams = [_beam_cfg('a', c, chief_exact=list(c),
+                       target_plane_distance=Z_LEG * 1.001)]
+    with pytest.raises(PD.PipelineError, match='leg.distance'):
+        _run(tmp_path / 'wd', beams)
+    # the chains and the aggregate were allowed to run (they do not depend on
+    # the target plane); the leg plan and the readout were not written
+    wd = str(tmp_path / 'wd')
+    assert os.path.exists(os.path.join(wd, 'chains', 'a.json'))
+    assert not [p for p in os.listdir(os.path.join(wd, 'aggregate'))
+                if os.path.exists(os.path.join(wd, 'aggregate', p,
+                                               'leg_full.json'))]
+    assert not os.path.exists(os.path.join(wd, 'readout'))
+
+
+def test_ee_a_landing_without_its_plane_is_not_used(tmp_path):
+    """B-3: ``chief_exact`` with no ``target_plane_distance`` cannot be
+    checked against the leg, so the chief-centred columns are NaN with that
+    reason (never computed on an unverified landing)."""
+    c = (3.0e-5, 0.0)
+    st = _run(tmp_path / 'wd', [_beam_cfg('a', c, chief_exact=list(c))])
+    s = st.report['readout']['rows']['a']['spot']
+    assert np.isnan(s[PM.ee_column(5e-6, 'launched', 'chief')])
+    assert np.isnan(s[PM.ee_column(5e-6, 'tile', 'chief')])
+    assert 'target_plane_distance' in s['ee_status']['chief']
+    assert np.isfinite(s[PM.ee_column(5e-6, 'launched', 'peak')])
+
+
+def test_ee_every_decomposer_that_records_a_landing_records_its_plane():
+    """B-C4: a decomposer that writes ``chief_exact`` without
+    ``target_plane_distance`` loses its chief-centred columns (NaN by
+    design).  Static scan of every dict literal in ``validation/pipeline``:
+    one that carries the landing must carry the plane too."""
+    import ast
+    pipe = Path(_VALIDATION) / 'pipeline'
+    missing, seen = [], 0
+    for py in sorted(pipe.glob('*.py')):
+        tree = ast.parse(py.read_text(encoding='cp1252'))
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Dict):
+                continue
+            keys = {k.value for k in node.keys
+                    if isinstance(k, ast.Constant) and isinstance(k.value, str)}
+            if 'chief_exact' in keys:
+                seen += 1
+                if 'target_plane_distance' not in keys:
+                    missing.append(f'{py.name}:{node.lineno}')
+    assert seen >= 2, seen          # sources.py and doe_rcwa.py at least
+    assert not missing, missing
+
+
+def test_ee_report_prints_both_families_and_reads_no_alias(tmp_path):
+    """The report reader prints the tile / peak and launched / chief columns
+    by their new names (and so records no deprecated read of its own)."""
+    import io
+
+    from pipeline import report as PR
+    c = (3.0e-5, 0.0)
+    st = _run(tmp_path / 'wd', [_beam_cfg('a', c, chief_exact=list(c),
+                                          target_plane_distance=Z_LEG,
+                                          power_kept=0.83)])
+    PM.reset_deprecated_column_reads()
+    buf = io.StringIO()
+    assert PR.report(st.workdir, stream=buf) == 0
+    txt = buf.getvalue()
+    for col in ('EE5 T/P', 'EE10 T/P', 'EE5 L/C', 'EE10 L/C', 'P/P_launch'):
+        assert col in txt, col
+    # B-6: the area-weighted pair (same estimator) is printed side by side,
+    # and the header names the estimator of each column
+    for col in ('EE5 L/P', 'EE10 L/P'):
+        assert col in txt, col
+    assert txt.index('EE10 L/P') < txt.index('EE5 L/C')
+    assert 'HARD' in txt and 'AREA-WEIGHTED' in txt
+    assert 'area-weighted estimator: field' in txt
+    assert '0.829' in txt              # the frame's tile_power_frac_of_launched
+    assert PM.deprecated_column_reads() == {}

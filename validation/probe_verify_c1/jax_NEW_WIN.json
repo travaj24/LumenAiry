@@ -217,7 +217,7 @@
    "grad": 1709.966576488711
   }
  },
- "lumenairy_file": "C:\\tmp\\lum_vc1\\lumenairy\\__init__.py",
+ "lumenairy_file": "<scratch>\\lum_vc1\\lumenairy\\__init__.py",
  "lumenairy_version": "5.48.1",
  "nonfinite_outside_stop": {
   "jax_eager": {

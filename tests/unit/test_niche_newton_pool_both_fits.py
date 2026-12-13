@@ -58,12 +58,12 @@ so the pool engages on the very first call -- below that threshold everything
 used to run serial and a pool/serial comparison would be vacuously true.
 
 The WARM-tier tests (``_N_WARM`` / ``_RS_WARM``, 65 536 points per group --
-design 121's own per-group count at ray_subsample=4) sit deliberately BELOW the
+design willow's own per-group count at ray_subsample=4) sit deliberately BELOW the
 cold bar and ABOVE the warm bar.  That band is the whole reason the threshold
 was split in two, and until v5.32.2 nothing in this file entered it: review D1
 found the warm tier was UNREACHABLE from a cold process, because ``warm`` was
 derived from ``_PERSISTENT_POOL is not None`` and the pool is only ever created
-DOWNSTREAM of the gate that reads it.  A fresh process running the 121 shape
+DOWNSTREAM of the gate that reads it.  A fresh process running the willow shape
 therefore made 0 pool dispatches and ran every group serial -- byte-for-byte
 the behaviour the two-tier split was written to remove.  Each warm-tier test
 starts from ``close_worker_pool()`` (the one entry point that returns the
@@ -92,7 +92,7 @@ _WL = 1.31e-6
 # ray_subsample=2 on a 1024 grid gives (1024/2)^2 = 262144 Newton points,
 # comfortably past the 200k pool threshold.
 _N, _RS = 1024, 2
-# ...and 512/2 gives (512/2)^2 = 65536, which is design 121's per-group Newton
+# ...and 512/2 gives (512/2)^2 = 65536, which is design willow's per-group Newton
 # count at N=1024/ray_subsample=4: ABOVE the 8k warm bar, BELOW the 200k cold
 # bar.  Keep these two shapes distinct -- the cold-tier and warm-tier tests
 # are testing opposite halves of the policy.
@@ -225,7 +225,7 @@ def test_a_warm_pool_engages_sooner_than_a_cold_one():
     """The two-tier rule is the whole point: a multi-group chain calls
     apply_real_lens_traced once per group, so only the FIRST group is cold.  A
     single threshold would keep every later group serial too -- which is what
-    happened to design-121-class chains at ray_subsample=4 (65k points/group,
+    happened to design-willow-class chains at ray_subsample=4 (65k points/group,
     below the 200k cold bar) before this split.
 
     NOTE (review D1): this test only checks that the two CONSTANTS still
@@ -235,7 +235,7 @@ def test_a_warm_pool_engages_sooner_than_a_cold_one():
     actually runs a cold chain and counts dispatches."""
     assert LT._POOL_MIN_PIXELS_WARM < LT._POOL_MIN_PIXELS, (
         'warm and cold thresholds are equal, so the split does nothing')
-    # 65k is the measured design-121-class per-group count at rs=4: it must sit
+    # 65k is the measured design-willow-class per-group count at rs=4: it must sit
     # below the warm bar (so later groups parallelise) and below the cold bar
     # (so the first group does not pay a losing spawn)
     assert LT._POOL_MIN_PIXELS_WARM < 65_536 < LT._POOL_MIN_PIXELS, (
@@ -265,7 +265,7 @@ def test_the_warm_tier_shape_straddles_the_two_bars():
 
 # The point count every state-machine test below records its samples at, and
 # asks its questions at, unless it is deliberately testing the SIZE axis.
-# 65 536 is design 121's per-group Newton count at ray_subsample=4.
+# 65 536 is design willow's per-group Newton count at ray_subsample=4.
 _PTS = 65_536
 # The cost class the default path lands in on a numba box.  Spelled through the
 # library helper rather than hard-coded, so a rename cannot make these tests
@@ -323,7 +323,7 @@ def test_the_cost_gate_rejects_a_cheap_newton_step():
     ``@njit(parallel=True)`` kernel, so it already uses every core), 0.553 s
     on spline and 0.95 s with numba unavailable -- a 20x spread at identical
     size, against a measured ~0.22 s per-dispatch pool overhead.  A promotion
-    armed on size alone therefore made the 121-shape chain 5-7% SLOWER, which
+    armed on size alone therefore made the willow-shape chain 5-7% SLOWER, which
     is the same trap the campaign's own notes describe: a threshold change
     that looks like a speed-up and is not."""
     LT.close_worker_pool()
@@ -526,7 +526,7 @@ def test_the_cost_gate_default_is_a_real_bar():
 
 def test_a_promotable_chain_does_not_pool_when_the_step_is_cheap():
     """End-to-end counterpart to the state-machine test: with the cost gate
-    set unreachably high, a cold multi-group chain at the 121 shape must stay
+    set unreachably high, a cold multi-group chain at the willow shape must stay
     fully serial no matter how many groups it has."""
     _skip_if_low_ram()
     with _DispatchSpy(promote_min_seconds=1.0e9) as spy:

@@ -10,16 +10,16 @@ S2 records what a 2-D multilayer solve actually costs, which is not where the
 plan assumed.  S3-S6 record what was built against the measurement instead.**
 
 **Mount.**  Windows py3.14.6, numpy 2.4.4, scipy-openblas 0.3.31, 24 cores /
-128 GB (tesla-ryzen).  Every timing below ran with
+128 GB (box-a).  Every timing below ran with
 `OMP_NUM_THREADS=OPENBLAS_NUM_THREADS=MKL_NUM_THREADS=1` exported **in the
 environment before python started** (a `setdefault` after import does nothing),
 best-of-3 after a warm-up call, on an otherwise quiet box.
 
 **Import provenance.**  Every probe asserted `"lum_p2c" in lumenairy.__file__`
 and printed it.  Confirmed throughout:
-`lumenairy.__file__ = C:\tmp\lum_p2c\lumenairy\__init__.py`, version 5.35.5.
+`lumenairy.__file__ = <scratch>\lum_p2c\lumenairy\__init__.py`, version 5.35.5.
 The baseline oracle is a **separate pristine worktree** at
-`C:/tmp/lum_base` (detached at 40f28ae), driven by the same probe script
+`<scratch>/lum_base` (detached at 40f28ae), driven by the same probe script
 through `PYTHONPATH`, so "agreement with the pre-change path" is measured
 against code that predates this branch -- not against this branch's own escape
 hatch.

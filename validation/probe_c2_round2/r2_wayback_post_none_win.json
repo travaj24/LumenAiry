@@ -780,11 +780,11 @@
   "renormalize": null,
   "sphere_normal": null
  },
- "lumenairy_file": "C:\\tmp\\lum_c2b\\lumenairy\\__init__.py",
+ "lumenairy_file": "<scratch>\\lum_c2b\\lumenairy\\__init__.py",
  "mode": "post_none",
  "n_entry_points": 16,
  "numpy": "2.4.4",
  "python": "3.14.6",
- "root": "C:\\tmp\\lum_c2b",
+ "root": "<scratch>\\lum_c2b",
  "version": "5.48.1"
 }

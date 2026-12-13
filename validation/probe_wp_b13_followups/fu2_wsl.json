@@ -1,8 +1,8 @@
 {
- "lumenairy": "/mnt/c/tmp/lum_pool2/lumenairy/__init__.py",
+ "lumenairy": "<scratch>/lum_pool2/lumenairy/__init__.py",
  "python": "3.12.3 (main, Mar 23 2026, 19:04:32) [GCC 13.3.0]",
  "platform": "linux",
- "pin_source": "/mnt/c/tmp/lum_pool2/tests/unit/test_fix_newton_pool_broken_fallback.py",
+ "pin_source": "<scratch>/lum_pool2/tests/unit/test_fix_newton_pool_broken_fallback.py",
  "cases": {
   "synthetic": {
    "shipped_detector_offenders": [

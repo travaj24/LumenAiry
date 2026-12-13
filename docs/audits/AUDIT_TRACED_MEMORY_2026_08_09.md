@@ -1,4 +1,4 @@
-# AUDIT -- memory footprint of the traced propagation path (design 121)
+# AUDIT -- memory footprint of the traced propagation path (design willow)
 
 **2026-08-09.  Branch `main`, commit `c8bcbcb` (v5.33.1).  REPORT-ONLY: no
 file under `lumenairy/**` or `validation/**` was modified, no git command was
@@ -6,8 +6,8 @@ run, `CHANGELOG.md` was not touched.  Every probe lives in the session
 scratchpad.**
 
 Scope: items 1-6 of the memory-footprint assignment, against the workload
-`validation/repro_traced_carrier_121`.  Prior art read first:
-`CAPSTONE_D121_2026_08_06.md` (Stage B 21 GB serial, C-2 92 GB at the full-fan
+`validation/repro_traced_carrier_willow`.  Prior art read first:
+`CAPSTONE_D_WILLOW_2026_08_06.md` (Stage B 21 GB serial, C-2 92 GB at the full-fan
 grid), `HANDOFF_TRACED_EXACT_2026_08_05.md` sec 4 (the ~8*N^2 c128 chain
 working set; complex64 UNMEASURED through a 6-group chain),
 `FIX_POOL_MEMORY_2026_08_06.md` (the per-worker model).
@@ -16,7 +16,7 @@ working set; complex64 UNMEASURED through a 6-group chain),
 
 ## 0. VERDICT
 
-> **One design-121 order, at the shipped production configuration
+> **One design-willow order, at the shipped production configuration
 > (`RN=1024, RS=4, NFC=16384, WF=4.0, TILE=1024, DXO=0.2 um`, exact final leg,
 > serial Newton) peaks at **98.85 GB RSS / 99.88 GB peak working set /
 > 101.74 GB commit** -- measured from OUTSIDE the process, with no
@@ -115,7 +115,7 @@ function of what else the box was doing.  Both runs are reported.
 
 **Configuration measured.**  A single congruence of the 32-order fan, driven
 through `propagate_traced_carrier_chain` with exactly the arguments
-`fan_multi_121.py` gives it (order `(-4,-2)`, the historical worst case;
+`fan_multi_willow.py` gives it (order `(-4,-2)`, the historical worst case;
 `focus_readout = {dx_out: 0.2 um, N_out: 1024, centre_out: <lattice-snapped
 chief ray>, n_fine_cap: 16384, window_factor: 4.0, on_replica: 'error'}`;
 `final_leg='auto'` -> exact at `na_exit` 0.405).  The 32768-square common grid
@@ -124,9 +124,9 @@ exactly (17.18 GB complex128), so a single-congruence run reproduces the
 per-order cost without paying it.
 
 The probe deliberately has **no** `if __name__ == '__main__':` guard, because
-neither `fan_multi_121.py` nor `focus_scan_121.py` has one -- so the shipped
+neither `fan_multi_willow.py` nor `focus_scan_willow.py` has one -- so the shipped
 Newton pool rule 1 routes SERIAL in production today, and the probe must too.
-Verified directly: `_script_has_main_guard` returns False for all five d121
+Verified directly: `_script_has_main_guard` returns False for all five d_willow
 runners, and the serial-routing `RuntimeWarning` fires in every probe run.
 
 ---
@@ -265,7 +265,7 @@ Three things follow.
    `n_fine_cap`.  You have to buy it back from 2.4.
 2. **The clamp is contention-sensitive and the choice is invisible.**  The
    grid the exact leg builds -- and hence the resolution of the answer -- is a
-   function of free RAM at the instant of the call.  `focus_scan_121.py:34` is
+   function of free RAM at the instant of the call.  `focus_scan_willow.py:34` is
    a blanket `filterwarnings('ignore')`, so on the acceptance runner the
    `RESOLUTION-LIMITED (non-converged)` warning that announces the degradation
    is not printed.  (This is the capstone's own open item 2, now with a
@@ -300,7 +300,7 @@ in section 4.5 -- there is no memory regression in 5.33.
 
 ### 3.1 What was run
 
-`focus_scan_121.py`'s construction and its `metrics()` function reproduced
+`focus_scan_willow.py`'s construction and its `metrics()` function reproduced
 verbatim (same groups, same source beam, same `dx_out = 0.05 um / N_out =
 2048` readout, same encircled-energy definition), stopping at the AT-PLANE
 banner line -- the +/-80 um dz scan is post-processing on the readout field and
@@ -356,7 +356,7 @@ exact_focus_readout         in=complex128   out=complex128    (2048,2048)  +14.8
 ```
 
 The upcast is at the FIRST group hand-off, and the sites are identifiable.
-Probed directly with a complex64 field on a real design-121 prescription:
+Probed directly with a complex64 field on a real design-willow prescription:
 
 | helper | preserves complex64? |
 |---|---|
@@ -430,7 +430,7 @@ n_fine     = _memory_bounded_n_fine(n_fine, ...)  <- then the RAM clamp
 dx_fine    = win / n_fine
 ```
 
-At design 121's last group (`w_entrance = 3.1315 mm`, `cur_dx = 51.2334 um`,
+At design willow's last group (`w_entrance = 3.1315 mm`, `cur_dx = 51.2334 um`,
 `dx_fine target = lambda/(3*NA) = 1.0755 um`), the staircase is:
 
 | `wf` | window (mm) | `n_fine_req` | `n_fine` at `NFC=16384` | leg array size |
@@ -518,7 +518,7 @@ on-axis, everything else at library defaults), one full chain run per point:
 
 **The no-op claim holds at the acceptance bars.**  `wf = 7` reproduces `wf = 4`
 to every banner digit (`3.350um / 90.3 / 99.7 / 99.8`), and the EE3 difference
-is **0.028 points** against the campaign's 0.1-point bar.  So design 121's
+is **0.028 points** against the campaign's 0.1-point bar.  So design willow's
 `WF = 4.0` is not leaving accuracy on the table at the printed precision.
 
 Three things the sweep adds that the docstring does not say.
@@ -530,7 +530,7 @@ Three things the sweep adds that the docstring does not say.
   FWHM, with capture falling to 0.831 -- 4x the documented penalty.  `wf = 3`
   costs 2.30 EE3 points and 0.30 um of FWHM, where the docstring's 0.987
   factor implies a near-no-op.  Whatever case that table was measured on, it
-  is optimistic for design 121.
+  is optimistic for design willow.
 * **`wf` is not a memory lever here.**  Peak RSS across `wf` 2 -> 4 moves
   63.8 -> 64.4 GB (**0.9 %**) because `n_fine_cap` pins the leg grid at 8192
   for every one of them, and the readout's `N_fine` lands on 4096 at every
@@ -553,15 +553,15 @@ Three things the sweep adds that the docstring does not say.
 This started as an apparent 3x memory regression and ended as a methodological
 finding that anyone measuring this library's memory needs to know.
 
-The section-3 acceptance harness reproduces `focus_scan_121.py`'s construction
+The section-3 acceptance harness reproduces `focus_scan_willow.py`'s construction
 and metrics verbatim and returns the banner to every printed digit and the peak
 intensity to ten significant figures -- but it peaked at **63.4-65.1 GB** across
 five runs, against the capstone's recorded **20.86 GB**.  The bisect:
 
 | run | peak RSS | peak WSET (kernel high-water) | wall | banner |
 |---|---|---|---|---|
-| `focus_scan_121.py` UNMODIFIED, sampled from OUTSIDE, rep 1 | **24.569 GB** | -- | 346 s | `3.350 / 90.3 / 99.7 / 99.8` |
-| `focus_scan_121.py` UNMODIFIED, sampled from OUTSIDE, rep 2 | **24.506 GB** | **25.252 GB** | 346 s | identical |
+| `focus_scan_willow.py` UNMODIFIED, sampled from OUTSIDE, rep 1 | **24.569 GB** | -- | 346 s | `3.350 / 90.3 / 99.7 / 99.8` |
+| `focus_scan_willow.py` UNMODIFIED, sampled from OUTSIDE, rep 2 | **24.506 GB** | **25.252 GB** | 346 s | identical |
 | capstone record (5.32.1 / 5.33.0, three days earlier) | 20.86 / 21.37 GB | -- | 346.1 / 346.6 s | identical |
 | this audit's harness, in-process sampler @ 0.25 s (5 runs) | 63.358-65.147 GB | 63.361-65.163 GB | 303-367 s | identical |
 | ...same, sampled from OUTSIDE as well | 63.591 GB | 63.594 GB | 309 s | identical |
@@ -748,13 +748,13 @@ plans are in-place, `b, b`); the memory there is the RESIDENT plan buffers
 _chainA_v2_n1024_rs4_<12 hex>.npz     16.23 MB on disk (x3 present, 3 key variants)
 _chainA_1024_2000nm_rs2/rs4.npz       15.03 / 15.46 MB   (schema-v1, unreachable)
 _chainA_2048_1000nm_rs4.npz           60.38 MB           (schema-v1, unreachable)
-_dammann_121_4x8_128.npy               0.26 MB
+_dammann_willow_4x8_128.npy               0.26 MB
                                      -------
 total on disk                        139.8 MB
 chain-A envelope in RAM              (1024,1024) complex128 = 16.78 MB
 ```
 
-All 32 congruences in `fan_multi_121.py` are handed the SAME `env_doe` object
+All 32 congruences in `fan_multi_willow.py` are handed the SAME `env_doe` object
 and `propagate_traced_carrier_chain_multi` does not copy it, so the serial
 orchestrator holds ONE copy.  A K-way `congruence_workers` pool pickles it per
 worker: 32 x 16.78 MB = 537 MB -- real but two orders below anything else
@@ -838,7 +838,7 @@ uses it.
   `lumenairy.backend.__init__` lazy (PEP-562 `__getattr__`), a pattern this
   repo already uses and already has CI lessons about.
 * Accuracy verdict: **NONE** (import order only).
-* **Does it matter at the shipped worker counts?  On design 121, no.**  The
+* **Does it matter at the shipped worker counts?  On design willow, no.**  The
   per-worker model at Stage B's actual shape (32 768 points/chunk, 531^2 fit)
   is 2.00 GB; trimming 0.795 takes it to 1.21 GB, so 8 workers go from 16.0 GB
   to 9.7 GB of commit against a 244 GB limit -- and `FIX_POOL_MEMORY` sec 6
@@ -895,7 +895,7 @@ measured count (16, not 4), and
 `carrier_referenced_exact_focus_readout` should receive the same `n_fine_cap`
 the retrace leg already honours -- today the chain forwards eleven keys to it
 and that is not one of them.  Note the consequence, which is the point: with a
-calibrated model, design 121's shipped `NFC = 16384` does NOT fit a 137 GB box,
+calibrated model, design willow's shipped `NFC = 16384` does NOT fit a 137 GB box,
 which is exactly what the measurement says (18.4 GB free at peak).  The model
 being 4x optimistic is the only reason the run completes, and that is not a
 safety margin -- it is the absence of one.
@@ -934,7 +934,7 @@ in the Bluestein's case, not byte-identical.  They should follow, not lead.
    grid and scaled; row 3 is an estimate from the pointwise-array inventory,
    not a prototype.  None of them has been implemented, and this audit changed
    no library file.
-5. **Single order, single design, single box.**  Everything here is design 121
+5. **Single order, single design, single box.**  Everything here is design willow
    at `n_fine_cap = 16384` on one Windows box.  The array-size arithmetic
    scales exactly with `n_fine^2`; the allocator-retention component of peak
    RSS (2.3 GB, 2.3) does not, and is platform-dependent.

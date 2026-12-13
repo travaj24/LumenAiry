@@ -32,11 +32,11 @@ the final matrix: `/tmp/venv-py310` (py3.10.20, numpy 2.2.6) and
 
 **Import provenance.**  Every measurement and every verification in this
 document ran against the worktree, not an installed copy.  Probe scripts were
-written INSIDE `C:/tmp/lum_cons` (so the script directory that Python puts on
+written INSIDE `<scratch>/lum_cons` (so the script directory that Python puts on
 `sys.path` IS the worktree) and every pytest invocation used `python -m pytest`
 from inside the worktree.  Confirmed on both mounts:
-`lumenairy.__file__` = `C:\tmp\lum_cons\lumenairy\__init__.py` [W] and
-`/mnt/c/tmp/lum_cons/lumenairy/__init__.py` [M], version 5.35.4.
+`lumenairy.__file__` = `<scratch>\lum_cons\lumenairy\__init__.py` [W] and
+`<scratch>/lum_cons/lumenairy/__init__.py` [M], version 5.35.4.
 
 ---
 

@@ -471,8 +471,8 @@
   "sep/plain/s1o8/s1/sep0": "56b794baa875659e6e5bf713920cecc200d585b9e9e9bfedb826d70b04b15639",
   "sep/plain/s1o8/s1/sep1": "56b794baa875659e6e5bf713920cecc200d585b9e9e9bfedb826d70b04b15639"
  },
- "lumenairy_file": "C:\\Users\\Tesla\\AppData\\Local\\Temp\\claude\\C--Users-Tesla\\372a2d1f-acbe-4b57-a148-eeae3fe1d729\\scratchpad\\base49\\lumenairy\\__init__.py",
+ "lumenairy_file": "<home>\\AppData\\Local\\Temp\\claude\\C--Users-<user>\\372a2d1f-acbe-4b57-a148-eeae3fe1d729\\scratchpad\\base49\\lumenairy\\__init__.py",
  "rule_says": {},
- "tree": "C:/Users/Tesla/AppData/Local/Temp/claude/C--Users-Tesla/372a2d1f-acbe-4b57-a148-eeae3fe1d729/scratchpad/base49",
+ "tree": "<home>/AppData/Local/Temp/claude/C--Users-<user>/372a2d1f-acbe-4b57-a148-eeae3fe1d729/scratchpad/base49",
  "version": "5.48.1"
 }

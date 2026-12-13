@@ -2,7 +2,7 @@
 
 **Status: SUPERSEDED IN PART by §6 (same-day adversarial review).  The frozen-amplitude
 mechanism (§4) is CONFIRMED as a real defect, but it is a ~3-EE3-point effect, its
-chain-level narrative had the WRONG SIGN for the 121, and the DOMINANT defect is a
+chain-level narrative had the WRONG SIGN for the willow, and the DOMINANT defect is a
 different, first-order carrier-convention mismatch (§6.2) that closes the ideal chain
 EE6 63.4% → 99.7% by itself.  §5's fix design is superseded by §6.5 — implementing §5
 first would REGRESS the headline metric (measured, §6.3).  Read §6 before acting on
@@ -14,15 +14,15 @@ measured this session on this box; the prior box's axis-B rows reproduce here **
 digit** (EE6 50.0 / 59.8, window 58.2 / 68.7 at N=2048, wf=2.0, nfc=2048/4096), so
 cross-box parity is exact and every comparison below is like-for-like.
 
-Artifacts: `validation/repro_traced_carrier_121/stigmatic_control_121.py` (new),
-`validation/repro_traced_carrier_121/traced_group_dx_probe.py` (new),
+Artifacts: `validation/repro_traced_carrier_willow/stigmatic_control_willow.py` (new),
+`validation/repro_traced_carrier_willow/traced_group_dx_probe.py` (new),
 `repro_dx_scaling.py` (gained `NFC`/`WF`/`RNF` env knobs, defaults unchanged).
 
 ---
 
 ## 1. P0.1 stigmatic control — the MACHINERY IS CLEAN (both axes)
 
-`propagate_traced_carrier_chain` was run on the real 121 geometry with
+`propagate_traced_carrier_chain` was run on the real willow geometry with
 `apply_real_lens_traced` monkeypatched to an IDEAL STIGMATIC element (exact
 sphere(R_in)→sphere(R_out) phase map from the same ABCD the orchestrator uses, hard
 aperture, |T|=1).  Same gaps, same envelope/reconstruct hand-offs, same
@@ -48,7 +48,7 @@ readout machinery moves.**
 
 ## 2. Per-group dx probe — the element itself diverges at fixed physics
 
-`traced_group_dx_probe.py`: single 121 group, chain-representative carrier Gaussian
+`traced_group_dx_probe.py`: single willow group, chain-representative carrier Gaussian
 input, window fixed at 8.4 w, PHYSICAL ray pitch fixed (rs ∝ N), grid pitch alone swept.
 Exit compared pointwise to the exact meridional-ray oracle.
 
@@ -140,7 +140,7 @@ This also subsumes/illuminates:
 - **the axis-B collapse** (`_fine_trace_group_exit` re-runs the LAST group at
   dx_fine ≈ 1 µm at nfc=8192 — deep into defect A's fine-dx regime);
 - part of the **aperture:beam cliff**'s sharpness on fast singlets (E4) remains a
-  separate (fit-domain) finding — V4a shows the 121 divergence is NOT the cliff.
+  separate (fit-domain) finding — V4a shows the willow divergence is NOT the cliff.
 
 ## 5. Fix design (pending adversarial review — NOT yet implemented)
 
@@ -167,7 +167,7 @@ consume the raw (carrier-aliased) field.  The phase side already obeys this (tra
    chain default once gates pass.
 4. **Gates:** (a) per-group probe: w_out/w_in = q-trace ratio ± <1% and rms_res ≤
    ~0.02 rad, FLAT across N = 512…8192; (b) chain axis A+B: EE6 plateau (<2 pt drift),
-   window ≤ stop losses, monotone approach; (c) byte-identical default suite; (d) 121
+   window ≤ stop losses, monotone approach; (c) byte-identical default suite; (d) willow
    vs Zemax POP (2.74 µm) — the P1 measurement, expected to close most of the 50→99
    gap if this diagnosis is complete.
 
@@ -186,7 +186,7 @@ band-limited ASM, no lens: Gaussian × exact sphere, sweep dx so the alias radiu
 1e-6, exit stays Gaussian) and is pure *angular clamping* (the grid cannot transport
 rays beyond λ/2dx).  Transition at `r_al/w ≈ 1`, full recovery by `≈ 2`; reproduces
 the §2 probe numbers quantitatively.  **Compression freezes identically** — and that
-flips §4's sign for the 121: the relay is net DEMAGNIFYING
+flips §4's sign for the willow: the relay is net DEMAGNIFYING
 (Π|m_k| = 1.1267 · 1.0549 · 1.0000 · 1.0000 · 0.9419 · 0.9179 · 0.8744 · 0.3776 =
 **0.339**), so the frozen chain runs its final leg at an artifactual NA ≈ 0.45 where
 the TRUE design exit NA is **0.152** — every audit's "NA ~ 0.46 final leg" is itself
@@ -283,7 +283,7 @@ look harmful if ever benchmarked in isolation.
 ### 6.6 EXECUTION RESULT (same day): §6.5 step 1 REFUTED on the real chain;
 ###     step 2 (`ray_density`) CONFIRMED as the working fix
 
-All §6.5 candidates were executed on the real 121 chain (N=2048, NFC=8192, WF=4.0,
+All §6.5 candidates were executed on the real willow chain (N=2048, NFC=8192, WF=4.0,
 wide ±51.2 µm readout so the diagonal focus walk cannot escape the window):
 
 | config | peak offset | FWHM | EE3 | EE6 | window |
@@ -394,7 +394,7 @@ pitch-preserving rays, NFC=8192, WF=4.0, wide ±51.2 µm readout):
   carrier-de-chirped input residual phase transported geometrically to the
   exit, sampled at each exit pixel's Newton-inverted entrance point (the
   ray-density pullback).  dx-independent by construction; no-double-count and
-  carried-residual pins green (8/8 in the lattice-fix test file).  On the 121
+  carried-residual pins green (8/8 in the lattice-fix test file).  On the willow
   it is fidelity-neutral (best-focus EE6 74.6 vs 79.9 for `False`) — the
   discarded-pre-correction hypothesis for the plateau is REFUTED.
 - **The remaining converged plateau** (best-focus FWHM ~5.15-5.35 µm / EE3
@@ -537,7 +537,7 @@ pitch-preserving rays, NFC=8192, WF=4.0, wide ±51.2 µm readout):
 ##    was the DISCARDED CARRIED CONTENT plus the PARABOLIC CARRIER CONVENTION,
 ##    and the two had to be fixed TOGETHER
 
-Scripts: `scratchpad/review2/{common121,run_chain,dump_exit,amp_factorial,
+Scripts: `scratchpad/review2/{common_willow,run_chain,dump_exit,amp_factorial,
 train_oracle,pupil_strehl}.py` with logs beside them (env knobs
 `AM/PIP/TAPER/NATIVE/PRECOMP/RN/RS/NFC/WF/NOUT/SCAN/DZ*/DUMP/TAG`).  All runs
 N=2048 unless stated, NFC=8192, WF=4.0, readout ±51.2 µm, **through-focus
@@ -705,7 +705,7 @@ RESIDUAL vs the exact sphere — the carried content — and
 `preserve_input_phase='remap'` transports it geometrically through each group.
 The three options are only meaningful together.
 
-Gate results (design-121, all measured this session):
+Gate results (design-willow, all measured this session):
 
 | gate | requirement | measured | verdict |
 |---|---|---|---|
@@ -735,7 +735,7 @@ candidate for the §6.8 default flip):
                        'preserve_input_phase': 'remap'},
         final_distance=z, focus_readout=fr)
 
-### 8.6 What remains (P2-class; none of it blocks design-121)
+### 8.6 What remains (P2-class; none of it blocks design-willow)
 
 * **The residual 9 % of Strehl sits beyond r > 1.5w** (1.2 % of the power), where
   the annulus rms is 0.965 rad against ≤0.16 rad everywhere inside 1.25w: that is
@@ -743,7 +743,7 @@ candidate for the §6.8 default flip):
   `RuntimeWarning` now fires when `r_safe < 2w`; refining dx is the lever.
 * The inter-group Sziklas-Siegman leg is still **paraxial**, so under `'sphere'`
   the `(S − parabola)` term rides inside the transported envelope (~7 rad at r=w
-  on the final 121 gap).  Verified against the oracle hand-off by hand-off
+  on the final willow gap).  Verified against the oracle hand-off by hand-off
   (≤0.01 rad), but it is an approximation with a validity envelope; an exact
   sphere-referenced gap transport (the existing exact-readout machinery applied
   to a gap) is the principled generalization, and the natural home for a

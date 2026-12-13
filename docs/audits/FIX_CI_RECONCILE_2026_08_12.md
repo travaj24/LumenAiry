@@ -82,7 +82,7 @@ carries 13 unit shards + JAX + mypy and no `Slow tests` shard.  Only
 
 Consequence: **a failure appearing in only one log is not thereby
 branch-specific.**  Every cluster below states its baseline explicitly, measured
-at 21802f9 in the `C:/tmp/lum_verify` worktree, rather than inferred from which
+at 21802f9 in the `<scratch>/lum_verify` worktree, rather than inferred from which
 log it appeared in.  Doing that is what re-attributed both EME clusters
 (section 5) from "nan's" to "main's".
 
@@ -113,7 +113,7 @@ is called out in section 7.
 Two ids fail on all three branches and reproduce on the shared base with
 nothing applied:
 
-    C:/tmp/lum_verify @ 21802f9, Windows py3.14:
+    <scratch>/lum_verify @ 21802f9, Windows py3.14:
       tests/unit/test_v4_16_0_walker_all_symmetry.py
       tests/unit/test_v4_15_3_dispatcher_pin_2d_scalar_field.py
       -> 2 failed, 18 passed
@@ -673,7 +673,7 @@ merge will not find it.
 
 ## 9.  UNCOMMITTED STATE PER WORKTREE
 
-**`C:/tmp/lum_pins` (`fix/runner-pins` @ fa8f719) -- CLEAN, nothing
+**`<scratch>/lum_pins` (`fix/runner-pins` @ fa8f719) -- CLEAN, nothing
 uncommitted.**  fa8f719 contains: `docs/audits/FIX_RUNNER_PINS_2026_08_12.md`
 (+329, new S3.1 / S4.1 / S5.1 / S8.0 / S8.0.1), `lumenairy/__init__.py` (+42,
 A1), `tests/unit/test_niche_audit_w3_oracles.py` (C1),
@@ -682,7 +682,7 @@ A1), `tests/unit/test_niche_audit_w3_oracles.py` (C1),
 `tests/unit/test_v4_15_3_dispatcher_pin_2d_scalar_field.py` (+17, A2),
 `tests/unit/test_v5_14_1_rcwa_deferred.py` (+106, R1).
 
-**`C:/tmp/lum_nan` (`fix/jax-nan-pins` @ 3032f4d) -- 6 files modified,
+**`<scratch>/lum_nan` (`fix/jax-nan-pins` @ 3032f4d) -- 6 files modified,
 uncommitted:**
 
     M lumenairy/__init__.py                                        (+42)  A1
@@ -692,7 +692,7 @@ uncommitted:**
     M tests/unit/test_v4_15_3_dispatcher_pin_2d_scalar_field.py    (+17)  A2
     M tests/unit/test_v5_14_1_rcwa_deferred.py                     (+85)  R1
 
-**`C:/tmp/lum_varch` (`fix/verify-arch` @ 0f46efb) -- 7 files modified + this
+**`<scratch>/lum_varch` (`fix/verify-arch` @ 0f46efb) -- 7 files modified + this
 document, uncommitted:**
 
     M lumenairy/__init__.py                                        (+42)  A1
@@ -704,5 +704,5 @@ document, uncommitted:**
     M tests/unit/test_v4_15_3_dispatcher_pin_2d_scalar_field.py    (+17)  A2
     ?? docs/audits/FIX_CI_RECONCILE_2026_08_12.md                         this file
 
-`C:/tmp/lum_verify` (the 21802f9 baseline worktree) is unmodified.
-`C:/tmp/lum_base` is a plain file copy used as a tip control by the pins work.
+`<scratch>/lum_verify` (the 21802f9 baseline worktree) is unmodified.
+`<scratch>/lum_base` is a plain file copy used as a tip control by the pins work.

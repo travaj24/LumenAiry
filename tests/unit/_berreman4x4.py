@@ -11,7 +11,7 @@ Built in the SOLVER-INTERNAL convention (conjugated eps, ``z' = k0 z``, forward
 ``exp(+i kz z)``) and conjugated back at the end to the PUBLIC ``exp(-i w t)``
 convention so it compares bit-for-bit with :func:`lumenairy.rcwa_jones_1d`.
 
-Ported from the validated standalone ``C:/tmp/gap7_proto_2.py`` with one fix:
+Ported from the validated standalone ``<scratch>/gap7_proto_2.py`` with one fix:
 the transmitted Jones ``Jt`` is taken as the substrate forward-mode tangential
 field AT THE EXIT PLANE (``Asub_fwd @ c_trn``), not the proto's version that
 erroneously propagated it back through the layer (``T_layer @ Asub_fwd``), which

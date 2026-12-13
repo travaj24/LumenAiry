@@ -1,4 +1,4 @@
-lumenairy: c:\tmp\lum_mortarp\lumenairy\__init__.py
+lumenairy: <scratch>\lum_mortarp\lumenairy\__init__.py
   M3 pillar (2,3)      M=4  calls  3  worst equilibrated rcond 4.57e-05
   M3 pillar (2,3)      M=5  calls  3  worst equilibrated rcond 1.48e-05
   M3 pillar (2,3)      M=6  calls  3  worst equilibrated rcond 5.29e-06

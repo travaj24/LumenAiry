@@ -51,7 +51,7 @@ from lumenairy.raytrace.trace import _make_bundle  # noqa: E402
 WL = 1.31e-6
 
 # Two independent prescriptions, matching the audit's out-of-tree
-# verification (which used designs 121 and 122 -- both multi-surface
+# verification (which used designs willow and birch -- both multi-surface
 # 1.31 um relays, neither in-tree).  A cemented catalog achromat and a
 # bare biconvex singlet differ in surface count, glass count and focal
 # length, so a fix that happened to work on one shape is not enough.
@@ -80,7 +80,14 @@ def _ray_lines(ax, n_surfaces, has_object_leg=False):
         f"polyline has {n_pts} points, colliding with the axis/image "
         f"lines (2) or a surface curve (81).  Use a fixture with a "
         f"different surface count.")
-    return [ln for ln in ax.get_lines() if len(ln.get_xdata()) == n_pts]
+    # s1-layout: the renderer tags its artists (``gid``): rays 'ray',
+    # surfaces 'surface_<i>', element edges 'edge_<i>', the object plane
+    # 'object_plane'.  Use the tag when present -- an element edge has
+    # 2 or 3 points and would otherwise collide with a short ray polyline.
+    lines = ax.get_lines()
+    if any(ln.get_gid() == 'ray' for ln in lines):
+        lines = [ln for ln in lines if ln.get_gid() == 'ray']
+    return [ln for ln in lines if len(ln.get_xdata()) == n_pts]
 
 
 def _by_field_angle(ray_lines):
@@ -359,8 +366,16 @@ def test_layout_honours_finite_object_distance(obj_d):
             f"plane z = {-obj_d:.9e} m.")
 
         # The image plane must be the finite conjugate, not the BFL.
+        # s1-layout: the finite object plane is drawn too (tagged
+        # 'object_plane'), at the object
+        obj = [ln for ln in ax.get_lines()
+               if ln.get_gid() == 'object_plane']
+        assert len(obj) == 1
+        assert float(obj[0].get_xdata()[0]) == pytest.approx(-obj_d,
+                                                             rel=1e-12)
         verticals = [ln for ln in ax.get_lines()
                      if len(ln.get_xdata()) == 2
+                     and ln.get_gid() != 'object_plane'
                      and float(ln.get_xdata()[0])
                      == float(ln.get_xdata()[1])]
         assert len(verticals) == 1, (

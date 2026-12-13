@@ -186,7 +186,7 @@ resolves its own kernel inside `_carrier_step_fast`).
 
 **F1 -- the readout's own sampling is the binding constraint on a default flip,
 and it is not in the report's list.**  WP-B4 sec. 5 lists four missing
-measurements (design-121, cost on a real design, the tilted congruence, the
+measurements (design-willow, cost on a real design, the tilted congruence, the
 backends).  Item 3 of those is now done (row 18 above).  But the readout's K1 is
 a fifth, and it is the one that decides whether a flip is usable: the one-step
 readout must sample the exit beam's convergence over `z_eff = z/A` on the

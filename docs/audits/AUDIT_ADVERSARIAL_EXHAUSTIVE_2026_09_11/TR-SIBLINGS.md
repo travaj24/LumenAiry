@@ -1,6 +1,6 @@
 # TR-SIBLINGS audit — traced-lens siblings (`_lens_traced_uniform`, `_lens_traced_multibranch`, `_lens_imap`, `_traced_flags`, `_lens_jax`)
 
-Repo `<workspace>/Python_Test_Scripts/Free_Space_Optics/Lumenairy`, v5.45.0, `main` @ `a1ff1e6e`.
+Repo `<repo>`, v5.45.0, `main` @ `a1ff1e6e`.
 All scratch under `docs/audits/AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11/repro/TR-SIBLINGS/`.
 No repository file was created, modified or deleted.
 
@@ -249,7 +249,7 @@ N=4096 sub=2  plain   91.62 s | ludwig 100.77 s  -> +9.14 s over 12 020 multi-br
 
 ### **[P2] The GRAM guard makes the returned FIELD a function of the machine's free RAM, and `report_refusal` tells the user the opposite** — `lumenairy/elements/_lens_imap.py:1510-1526` and `:1816-1825`
 
-**What is wrong.** `_imap_ram_budget()` reads `lumenairy.memory.get_ram_budget()` (psutil's *AVAILABLE*, i.e. a live, non-deterministic quantity). If the projection exceeds half of it, `build_inverse_map` returns `None`, `apply_real_lens_traced` keeps the coarse-Newton+`map_coordinates` path, and the returned field is a **different field**: the module's own flag docstring (`:118-141`) records that turning the map on moves design 121's banner from FWHM 3.350 → 3.450 µm and changes the peak by 0.8 %, and that the incumbent carries 6.0e-3–1.08e-2 waves rms of core WFE against the exact-trace oracle.
+**What is wrong.** `_imap_ram_budget()` reads `lumenairy.memory.get_ram_budget()` (psutil's *AVAILABLE*, i.e. a live, non-deterministic quantity). If the projection exceeds half of it, `build_inverse_map` returns `None`, `apply_real_lens_traced` keeps the coarse-Newton+`map_coordinates` path, and the returned field is a **different field**: the module's own flag docstring (`:118-141`) records that turning the map on moves design willow's banner from FWHM 3.350 → 3.450 µm and changes the peak by 0.8 %, and that the incumbent carries 6.0e-3–1.08e-2 waves rms of core WFE against the exact-trace oracle.
 
 Yet `report_refusal` tells the user: *"The call KEEPS the shipped coarse-Newton + map_coordinates upsample path unchanged (refuse, never degrade), so **this costs speed, never accuracy**."* That directly contradicts the module's own measurement three hundred lines above.
 

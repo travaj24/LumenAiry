@@ -2,7 +2,7 @@
 # Task A / C / D -- the oracle-scored ladders, one process per (fixture, build).
 # $1 = tree to import lumenairy from, $2 = tag for the JSON names
 T="$1"; TAG="$2"
-D=/c/tmp/lum_vmb/validation/probe_verify_b7c
+D=<scratch>/lum_vmb/validation/probe_verify_b7c
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
 export PYTHONPATH="$T"
 P_Z="840 856 872 888 904 920 960 1000 1015.00 1015.18 1015.20 1015.24 1015.28 1015.30 1015.34 1015.38 1016"

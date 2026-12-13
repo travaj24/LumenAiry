@@ -15,7 +15,7 @@ shipped private helpers rather than copying them, and asserts on import that
 All scripts, from the worktree root, single-threaded:
 
 ```bash
-cd /c/tmp/lum_slantp && PYTHONPATH=/c/tmp/lum_slantp \
+cd <scratch>/lum_slantp && PYTHONPATH=<scratch>/lum_slantp \
   OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
   python validation/probe_pmm2d_staggered_slant/<script>.py
 ```
@@ -53,7 +53,7 @@ comes from one of these files.
 ## Build pin
 
 CPython 3.14.6, numpy 2.4.4, scipy 1.17.1 (scipy-openblas), Windows 11,
-tesla-ryzen; `lumenairy` 5.43.0 + `fb3fd93`, worktree `C:/tmp/lum_slantp`,
+box-a; `lumenairy` 5.43.0 + `fb3fd93`, worktree `<scratch>/lum_slantp`,
 branch `probe/pmm2d-staggered-slant`.  Single-build campaign -- per
 `docs/TESTING_STANDARDS.md` rule 5 no test bar may be derived from these
 numbers until they are re-measured on a second build; they are used here to

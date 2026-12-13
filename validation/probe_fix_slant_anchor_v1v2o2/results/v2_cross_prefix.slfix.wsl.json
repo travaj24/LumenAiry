@@ -4,7 +4,7 @@
   "build": "wsl",
   "tag": "slfix.wsl",
   "tree": "prefix(4a987e3)",
-  "lumenairy": "/mnt/c/tmp/lum_slfix_pre/lumenairy/__init__.py",
+  "lumenairy": "<scratch>/lum_slfix_pre/lumenairy/__init__.py",
   "version": "5.44.0",
   "python": "3.12.3",
   "platform": "Linux-4.4.0-26100-Microsoft-x86_64-with-glibc2.39",

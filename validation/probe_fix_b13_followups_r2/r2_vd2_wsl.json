@@ -1,8 +1,8 @@
 {
  "python": "3.12.3 (main, Mar 23 2026, 19:04:32) [GCC 13.3.0]",
  "platform": "linux",
- "lumenairy_file": "/mnt/c/tmp/lum_pool3/lumenairy/__init__.py",
- "verifier_probe": "/mnt/c/tmp/lum_pool3/validation/probe_verify_b13_followups/vf2_d2_census.py",
+ "lumenairy_file": "<scratch>/lum_pool3/lumenairy/__init__.py",
+ "verifier_probe": "<scratch>/lum_pool3/validation/probe_verify_b13_followups/vf2_d2_census.py",
  "reps": 8,
  "fail_before_copy_of_the_pre_vd2_ordering": {
   "reps": 6,

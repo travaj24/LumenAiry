@@ -85,12 +85,12 @@ added, sorted, json-valid).
 ## 12. Reproduction
 
 ```
-git worktree add -b fix/branch-cut-round2 C:/tmp/lum_bc2 2898767
+git worktree add -b fix/branch-cut-round2 <scratch>/lum_bc2 2898767
 
 # every probe, either build -- PYTHONPATH=. is REQUIRED (each probe calls
 # b_fixtures.require_local_tree(), which REFUSES to produce a number if
 # lumenairy was imported from anywhere but the working directory)
-cd C:/tmp/lum_bc2 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+cd <scratch>/lum_bc2 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
   MKL_NUM_THREADS=1 PYTHONPATH=. python -u \
   validation/probe_fix_branch_cut_round2/b7_spacer.py out.json
 ```

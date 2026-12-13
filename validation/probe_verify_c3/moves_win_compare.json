@@ -2,29 +2,29 @@
  "arms": {
   "base": {
    "bind_stdout": [
-    "[bind] lumenairy.__file__ = C:\\tmp\\vc3_base\\lumenairy\\__init__.py",
+    "[bind] lumenairy.__file__ = <scratch>\\vc3_base\\lumenairy\\__init__.py",
     "[bind] lumenairy.__version__ = 5.48.1",
-    "[bind] tree = C:\\tmp\\vc3_base",
+    "[bind] tree = <scratch>\\vc3_base",
     "[probe_wayback] spelling=default keys=103 build=WIN-py3.14"
    ],
    "build": "WIN-py3.14",
    "n_keys": 103,
    "seconds": 104.5,
    "spelling": "default",
-   "tree": "C:\\tmp\\vc3_base"
+   "tree": "<scratch>\\vc3_base"
   },
   "minedefault": {
    "bind_stdout": [
-    "[bind] lumenairy.__file__ = C:\\tmp\\vc3_v_mine\\lumenairy\\__init__.py",
+    "[bind] lumenairy.__file__ = <scratch>\\vc3_v_mine\\lumenairy\\__init__.py",
     "[bind] lumenairy.__version__ = 5.48.1",
-    "[bind] tree = C:\\tmp\\vc3_v_mine",
+    "[bind] tree = <scratch>\\vc3_v_mine",
     "[probe_wayback] spelling=default keys=103 build=WIN-py3.14"
    ],
    "build": "WIN-py3.14",
    "n_keys": 103,
    "seconds": 111.7,
    "spelling": "default",
-   "tree": "C:\\tmp\\vc3_v_mine"
+   "tree": "<scratch>\\vc3_v_mine"
   }
  },
  "comparisons": {
@@ -2795,6 +2795,6 @@
    "verdict": "DIFFERS"
   }
  },
- "python": "C:\\Users\\Tesla\\AppData\\Local\\Programs\\Python\\Python314\\python.exe",
+ "python": "<home>\\AppData\\Local\\Programs\\Python\\Python314\\python.exe",
  "tag": "moves_win"
 }

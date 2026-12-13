@@ -1,10 +1,10 @@
 #!/bin/bash
 # Verifier probes on WSL (serial).  Usage: wsl -e bash run_wsl.sh [probes...]
-cd /mnt/c/tmp/lum_symgrad_verify/validation/probe_jax_symgrad_verify
+cd <scratch>/lum_symgrad_verify/validation/probe_jax_symgrad_verify
 export OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2
 PY=~/lumvenv/bin/python
-HEAD=/mnt/c/tmp/lum_symgrad_verify
-BASE=/mnt/c/tmp/lum_symgrad_verify_base
+HEAD=<scratch>/lum_symgrad_verify
+BASE=<scratch>/lum_symgrad_verify_base
 for p in "$@"; do
   case $p in
     b_bytes)

@@ -2,7 +2,7 @@
 
 > ## MEASURED (2026-08-05, same day) — two items below are now settled, and one of my own recommendations is RETRACTED
 >
-> Design-121 8-group chain, N=2048 (the shipped converged grid), `rs=4`,
+> Design-willow 8-group chain, N=2048 (the shipped converged grid), `rs=4`,
 > `nfc=4096`, `wf=2.0`. Memory-guarded; **peak RSS 3.48 GB of 34.3 GB**.
 >
 > ### (A) Profile — the batched-K-stack item is DEAD
@@ -111,7 +111,7 @@ Measured against the tree at v5.32.1, not from documentation:
 | 3 | **gap KERNEL** | **PARAXIAL — Fresnel TF**, and not overridable today (`fresnel_tf_propagate`, 8 call sites) | `_carrier_step_fast`, `carrier.py:532` |
 | 4 | **gap FRAME** | **PARAXIAL** — Sziklas-Siegman coordinate scaling `m = R_out/R`, reduced leg `z_eff = z·R/R_out`, derived from the paraxial wave equation | `carrier.py:513-558` |
 | 5 | **hand-off carrier R_out** | **PARAXIAL** — ABCD Möbius `R_out = (A·R_in+B)/(C·R_in+D)` | `_paraxial_group_r_out`, `carrier.py:3349` |
-| 6 | anisotropic tilt stretch (approx. "C") | **UNIMPLEMENTED** — documented in `_tilt_obliquity`, transport uses `z` not `z/(1−L²)^{3/2}`; priced 7.1e-05 waves rms worst leg / 2.2e-03 summed on 121 | `carrier.py:3444` |
+| 6 | anisotropic tilt stretch (approx. "C") | **UNIMPLEMENTED** — documented in `_tilt_obliquity`, transport uses `z` not `z/(1−L²)^{3/2}`; priced 7.1e-05 waves rms worst leg / 2.2e-03 summed on willow | `carrier.py:3444` |
 
 So: **#3, #5, #6 are the removable paraxial steps; #4 is the structural one.**
 That is a materially smaller surface than the spec implies, and #5 in particular
@@ -172,7 +172,7 @@ not want, so it is listed below as opt-in-and-measured, never default.
 | **Batched K-stack** | carry `(K, N, N)` envelopes, batch the FFTs and amortise per-call Python/dispatch over K | **unknown until profiled** — same FLOPs; helps only in proportion to how much of the 104 s/run is FFT + overhead rather than ray/Newton work | none |
 | Geometry-only caches | cos-grid cache, sag reuse | already shipped (R1/B1) | none |
 | Isoplanatic screen reuse | one traced screen + K shifts | potentially **~K×** on the traced leg | **YES** — field-dependent aberration dropped; must be measured and gated |
-| GBD | natively multi-valued (beamlets carry their own directions) | would be a true single multiplexed pass | measured **2.4 % chain power** at 121 conditions — not currently viable |
+| GBD | natively multi-valued (beamlets carry their own directions) | would be a true single multiplexed pass | measured **2.4 % chain power** at willow conditions — not currently viable |
 
 **Prerequisite for the batching estimate: a profile.** Nobody has recorded where
 the 104 s/run at N=2048 goes. If it is ray-trace/Newton bound, batching buys
@@ -195,7 +195,7 @@ FFT → multiply → IFFT with a different exponent, and `angular_spectrum_propa
 * **Cost: essentially zero.** Same FFT count; the only extra work is a `sqrt` over
   the frequency grid, which is per-`(z, grid)` and cacheable.
 * **Effect:** removes paraxial step #3 outright.
-* **Expected magnitude on 121-class geometry: small but real.** The spec's own S2
+* **Expected magnitude on willow-class geometry: small but real.** The spec's own S2
   measurement (verified) records the swap moving the end-to-end answer by
   relL2 3.56e-07 / +0.0000 EE3 points, with a closed-form dropped term of
   9.4e-07 waves rms worst leg. It is *free accuracy*, not a big accuracy gain —
@@ -229,7 +229,7 @@ the cause rather than the symptom.
 * **Mechanism:** the traced leg already computes the exit OPL map; fit its
   curvature (a low-order term of the existing Chebyshev fit, already available)
   and hand *that* to the next gap instead of the ABCD value.
-* **Immediate diagnostic, before writing any code:** on the 121 chain, compare
+* **Immediate diagnostic, before writing any code:** on the willow chain, compare
   `_paraxial_group_r_out`'s value against the traced exit curvature per group, and
   read `gap_env_theta` on each leg. If the paraxial `R_out` is already accurate,
   `gap_env_theta` stays at the ~1e-3 rad floor and P2 is unnecessary; if it is
@@ -243,7 +243,7 @@ the cause rather than the symptom.
 
 Documented in `_tilt_obliquity` but not applied: under tilt the envelope's own
 diffraction wants `z/(1−L²)^{3/2}` along the tilt and `z/(1−L²)^{1/2}` across it
-(+0.32 % / +0.11 % at 46 mrad). Priced on 121 at 7.1e-05 waves rms worst leg,
+(+0.32 % / +0.11 % at 46 mrad). Priced on willow at 7.1e-05 waves rms worst leg,
 2.2e-03 summed — i.e. ~75× larger than the kernel term (P1), and the largest
 *quantified* paraxial residual in the gap.
 

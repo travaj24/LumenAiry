@@ -1014,7 +1014,7 @@ def test_s8_gram_refusal_records_its_budget_provenance():
     boxes, or on the same box under load.  The record now says which it was,
     and ``report_refusal`` no longer claims the refusal "costs speed, never
     accuracy" (the module's own numbers three hundred lines above say it moves
-    design 121's FWHM 3.350 -> 3.450 um and the peak by 0.8 %).
+    design willow's FWHM 3.350 -> 3.450 um and the peak by 0.8 %).
     """
     import inspect
 

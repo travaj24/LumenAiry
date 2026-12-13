@@ -39,13 +39,17 @@ def test_maslov_output_plane_distance_matches_baked_prescription():
     N, dx = 64, 5e-6
     E = _gauss(N, dx)
     base = 2e-3
+    # passivity guard off (on_power_gain='ignore'): this small quadrature chart
+    # returns 19.3x the input power (refused by default); the test compares
+    # two routes to the same plane, not the answer.
     for d in (20e-3, 40e-3):
         F_compose = apply_real_lens_maslov(
             E, prescription=_singlet(base), wavelength=LAM, dx=dx,
-            integration_method='quadrature', n_v2=48, output_plane_distance=d)
+            integration_method='quadrature', n_v2=48, output_plane_distance=d,
+            on_power_gain='ignore')
         F_baked = apply_real_lens_maslov(
             E, prescription=_singlet(base + d), wavelength=LAM, dx=dx,
-            integration_method='quadrature', n_v2=48)
+            integration_method='quadrature', n_v2=48, on_power_gain='ignore')
         assert _relerr(F_compose, F_baked) < 1e-7
 
 
@@ -57,9 +61,11 @@ def test_maslov_focus_roi_equals_full_grid_crop():
     N, dx = 96, 5e-6
     E = _gauss(N, dx)
     base, d = 2e-3, 40e-3
+    # passivity guard off: this small quadrature chart returns 14.2x the
+    # input power (refused by default); the test checks ROI == full-grid crop.
     kw = dict(prescription=_singlet(base), wavelength=LAM, dx=dx,
               integration_method='quadrature', n_v2=48,
-              output_plane_distance=d)
+              output_plane_distance=d, on_power_gain='ignore')
     F_full = apply_real_lens_maslov(E, normalize_output='none', **kw)
     # on-axis window
     F_roi = apply_real_lens_maslov(E, roi=(0.0, 0.0, 10 * dx), **kw)

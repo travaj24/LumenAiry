@@ -8,7 +8,7 @@ py="${V3_PY:-python}"
 for m in converged gridladder windowladder ab fold; do
   echo "=== $m ==="
   OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
-    PYTHONPATH="${V3_ROOT:-/c/tmp/lum_vmb3}" "$py" v3control.py "$m" \
+    PYTHONPATH="${V3_ROOT:-<scratch>/lum_vmb3}" "$py" v3control.py "$m" \
     "control_${m}_${tag}.json" > "log_control_${m}_${tag}.txt" 2>&1
   echo "done $m"
 done

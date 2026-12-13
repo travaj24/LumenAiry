@@ -1,7 +1,7 @@
 # EXPERIMENT -- per-layer element grids (L2 mortar) for the PURE staggered 2-D PMM
 
 **Date:** 2026-09-10 · **Branch:** `probe/pmm2d-staggered-mortar` (worktree
-`C:/tmp/lum_mortarp`, off `main` `fb3fd93`) · **Class:** prototype + measurement,
+`<scratch>/lum_mortarp`, off `main` `fb3fd93`) · **Class:** prototype + measurement,
 **no library code**
 **Target:** `PMM2DStackPure` (`lumenairy/elements/pmm/stack2d_pure.py`), whose
 union-grid constraint is roadmap item §1 of

@@ -14,7 +14,7 @@ Run from the worktree root:
 
 ```
 python validation/probe_fix_mortar_round3/<script>.py win
-wsl -e bash -lc "cd /mnt/c/tmp/lum_mortar3 && \
+wsl -e bash -lc "cd <scratch>/lum_mortar3 && \
   ~/lumvenv/bin/python validation/probe_fix_mortar_round3/<script>.py wsl"
 ```
 
@@ -35,12 +35,12 @@ The round-2 verifier's own 30-fixture / 165-hash harness is reused rather than
 rewritten, against a pristine copy of the three changed files:
 
 ```
-mkdir -p /c/tmp/lum_r3pre && cp -r lumenairy /c/tmp/lum_r3pre/
+mkdir -p <scratch>/lum_r3pre && cp -r lumenairy <scratch>/lum_r3pre/
 for f in lumenairy/elements/pmm/{_core,twod_staggered,stack2d_pure}.py; do
-  git show HEAD:$f > /c/tmp/lum_r3pre/$f; done
-V1_TAG=r3pre  PYTHONPATH=/c/tmp/lum_r3pre  V1_EXPECT_ROOT=/c/tmp/lum_r3pre \
+  git show HEAD:$f > <scratch>/lum_r3pre/$f; done
+V1_TAG=r3pre  PYTHONPATH=<scratch>/lum_r3pre  V1_EXPECT_ROOT=<scratch>/lum_r3pre \
   python validation/probe_verify_mortar_round2/v1_bitid.py
-V1_TAG=r3with PYTHONPATH=/c/tmp/lum_mortar3 V1_EXPECT_ROOT=/c/tmp/lum_mortar3 \
+V1_TAG=r3with PYTHONPATH=<scratch>/lum_mortar3 V1_EXPECT_ROOT=<scratch>/lum_mortar3 \
   python validation/probe_verify_mortar_round2/v1_bitid.py
 python validation/probe_verify_mortar_round2/v1_compare.py r3with r3pre
 ```

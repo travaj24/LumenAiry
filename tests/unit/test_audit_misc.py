@@ -2322,6 +2322,9 @@ class TestAuditFixesV4_12_1_coverage_StopIndexWarn:
                 wavelength=wavelength, dx=dx,
                 # Keep ray-field sampling cheap; defaults are 16/16.
                 ray_field_samples=8, ray_pupil_samples=8, n_v2=8,
+                # passivity guard off: this cheap call returns 53.5x the input
+                # power (refused by default); the test is about the stop warning.
+                on_power_gain='ignore',
             )
         stop_warns = [
             w for w in caught
@@ -2712,7 +2715,7 @@ class TestAuditFixesV4_12_1_coverage_CassegrainSeidelHandDerivation:
     values pinned to 1e-9 (the formulas are exact to roundoff once
     parity is correctly threaded).
 
-    Hand calculation (see C:/tmp/_handcalc_cassegrain.py for the
+    Hand calculation (see <scratch>/_handcalc_cassegrain.py for the
     step-by-step trace):
 
     Primary (parity 0 -> 1):

@@ -1,7 +1,7 @@
 # JAX gradients at symmetric points: root cause and fix (2026-10-03)
 
 Builder: Claude Opus 5.5 (model ID `claude-opus-5-5`).  Worktree
-`C:/tmp/lum_symgrad`, branch `fix/jax-symmetric-point-gradients` from the
+`<scratch>/lum_symgrad`, branch `fix/jax-symmetric-point-gradients` from the
 integration commit `5ea82b44`.  Object: the two maintainer items of
 `docs/audits/BUILD_PMM2D_CURVED_E3_2026_10_03.md` section 9.9 (pinned there
 as strict xfails), and the W9 note of `rcwa/_core.py` ("exactly 0.0 stays
@@ -420,10 +420,10 @@ Results (logs in the session scratchpad, summarised here):
 ## 9. Reproduction
 
 ```
-cd /c/tmp/lum_symgrad/validation/probe_jax_symgrad
-git -C /c/tmp/lum_symgrad archive 5ea82b44 lumenairy | tar -x -C PRE_DIR
+cd <scratch>/lum_symgrad/validation/probe_jax_symgrad
+git -C <scratch>/lum_symgrad archive 5ea82b44 lumenairy | tar -x -C PRE_DIR
 bash run_win.sh PRE_DIR pre a1_rcwa.py a2_pmm1d.py b1_fwd_bytes.py e1_timing.py
-bash run_win.sh /c/tmp/lum_symgrad post a1_rcwa.py a2_pmm1d.py b1_fwd_bytes.py c1_gram.py e1_timing.py
+bash run_win.sh <scratch>/lum_symgrad post a1_rcwa.py a2_pmm1d.py b1_fwd_bytes.py c1_gram.py e1_timing.py
 wsl -e bash .../run_wsl.sh PRE_DIR_WSL pre ...  ;  ... post ...
 python b1_compare.py
 ```

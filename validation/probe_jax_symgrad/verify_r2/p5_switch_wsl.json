@@ -1,6 +1,6 @@
 {
  "build": "wsl",
- "root": "/mnt/c/tmp/lum_symgrad_verify2",
+ "root": "<scratch>/lum_symgrad_verify2",
  "cache_leak": {
   "jit": 0.0609369767574745,
   "jit_grad": 0.0035400524508378563,

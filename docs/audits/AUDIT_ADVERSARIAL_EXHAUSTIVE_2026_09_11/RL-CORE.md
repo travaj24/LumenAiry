@@ -573,7 +573,7 @@ N = 2048 whole grid: **4.01 s**, tracemalloc peak **16.13 float64 grids** (= 8.0
   piston+tilt removed, R = ±40 mm N-BK7 biconvex, 3 mm pupil) gives exit-plane rms:
   θ = 0.020 blind 2.333 nm / corrected 2.020 nm; θ = 0.050 blind 15.135 / corrected 15.812;
   θ = 0.100 blind 544.729 / corrected 536.605 — i.e. ±4 %, nothing like the 13.6× the docstring
-  reports for design 121 group 5. That is **not** a refutation: this element's residual is dominated
+  reports for design willow group 5. That is **not** a refutation: this element's residual is dominated
   by the normal-incidence sag·θ² floor, which equation (4) does not touch by construction, so the
   angular term it does correct is a small part of what I measured. RL-MODELS should build a fixture
   where the angular term dominates (fast surfaces, large carrier angle, and score it the way the

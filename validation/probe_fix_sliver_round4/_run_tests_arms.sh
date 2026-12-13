@@ -8,10 +8,10 @@
 BUILD="$1"
 shift
 if [ "$BUILD" = "wsl" ]; then
-  ROOT=/mnt/c/tmp/lum_sliver4
+  ROOT=<scratch>/lum_sliver4
   PY=$HOME/lumvenv/bin/python
 else
-  ROOT=/c/tmp/lum_sliver4
+  ROOT=<scratch>/lum_sliver4
   PY=python
 fi
 cd "$ROOT" || exit 1

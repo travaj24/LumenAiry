@@ -71,7 +71,11 @@ BASE = dict(prescription=RX, wavelength=LAM, dx=DX)
 #: ``ray_subsample=1`` for the traced arms: at N = 64 the shipped default of 8
 #: leaves 5 coarse samples across the 6 mm aperture and the undersample guard
 #: correctly refuses the call (WP-A15a measured the message).
-TRACED_BASE = dict(BASE, ray_subsample=1)
+#: ``on_input_sampling='ignore'`` (refactor 1b): the fixture's diverging
+#: sphere is aliased on its 112.5 um grid (50 % of the power at phase
+#: advances >= 0.5 pi rad/px) and the input-sampling guard refuses it; this file
+#: pins config / keyword identity, not that input's physics.
+TRACED_BASE = dict(BASE, ray_subsample=1, on_input_sampling='ignore')
 
 #: ``(id, fn, base kwargs, settings to configure)``.  The settings are spelled
 #: the way the ENTRY POINT spells them, so ``LensConfig.from_kwargs(
@@ -131,6 +135,12 @@ def _call(fn, base, **extra):
         # so several arms emit the library's (correct) diagnostics.  They are
         # not the subject of this file.
         warnings.simplefilter('ignore')
+        if fn is apply_real_lens_fga:
+            # The passivity guard (on_power_gain, default 'error') refuses FGA
+            # on this fixture: unscaled P_out/P_in 1.7e3 - 1.9e3 (non-collimated,
+            # clipped, coarse).  This file tests config/keyword identity, not
+            # the answer, so the guard records only here.
+            extra = dict(extra, on_power_gain='ignore')
         return _as_field(fn(E_IN, **base, **extra))
 
 

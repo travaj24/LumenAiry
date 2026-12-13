@@ -1,7 +1,7 @@
 # BUILD -- the angle-true screen, row-banded with a halo
 
 **2026-08-13.  Branch `fix/obl-banded-halo`, cut from `origin/main` @ `98abd37`
-= v5.35.1, in the worktree `C:/tmp/lum_halo`.  Commit on the branch only -- no
+= v5.35.1, in the worktree `<scratch>/lum_halo`.  Commit on the branch only -- no
 merge, no push, no `gh`.**
 
 Closes the memory hole `BUILD_SCREEN_OBLIQUITY_2026_08_11` opened.  That build
@@ -342,7 +342,7 @@ baseline.
 
 ### S5.6 The runner preflight
 
-`Reverse_Symmetric_ASM/tx_design_study_sim.py` (outside the repo, not git) --
+`<designs>/lens_design_study_sim.py` (outside the repo, not git) --
 `_preflight_memory_check`'s `screen_obliquity` extras term is now
 VERSION-AWARE via a new `_lumenairy_version_at_least(major, minor, patch)`
 helper reading `la.__version__`:

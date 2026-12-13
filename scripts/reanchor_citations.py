@@ -298,6 +298,17 @@ def lines(path, rev=None):
     return _cache[key]
 
 
+def _context_agrees(hay, i, ctx):
+    """True when the +-2 lines around 0-based ``i`` in ``hay`` are ``ctx``'s.
+
+    ``ctx`` is ``base_line``'s five-entry window, ``None`` where the base
+    file had no line; a position off either end of ``hay`` reads as
+    ``None`` too, so a line at the top of both files still agrees.
+    """
+    return all((hay[i + d] if 0 <= i + d < len(hay) else None) == ctx[2 + d]
+               for d in (-2, -1, 1, 2))
+
+
 def locate(want, ctx, hay, prefer=None):
     """1-based line of ``want`` in ``hay``, ties broken by +-2 lines of ctx.
 
@@ -307,11 +318,25 @@ def locate(want, ctx, hay, prefer=None):
     twin elsewhere in the file (``kxg = kx0 + m_orders * (wl / period_x)`` at
     ``rcwa/_core.py:1578`` and ``:1667``) reads as ambiguous and the tool asks
     for a human where there is nothing to do.
+
+    IDENTITY NEEDS ITS CONTEXT WHEN THE LINE IS NOT UNIQUE.  Text equal to
+    the base line at the old number proves nothing by itself when the same
+    text occurs elsewhere in the file: a BLANK line is the extreme case.  A
+    citation of a blank line (the gap before a docstring paragraph) whose
+    paragraph moved found another, unrelated blank line at its old number
+    and was reported ``unchanged`` -- the identity read as a match and the
+    real, moved line was never looked for.  So with more than one candidate
+    the old number wins only when its +-2 neighbours are the base
+    neighbours too (a neighbour that lies off either end of the file must
+    lie off the end in both); otherwise the context arm below decides,
+    exactly as it does for a line that moved.  A unique line, and a twin
+    whose neighbours did not change, keep the identity rule above.
     """
     cands = [i for i, ln in enumerate(hay) if ln == want]
     if not cands:
         return None, 'absent'
-    if prefer is not None and (prefer - 1) in cands:
+    if prefer is not None and (prefer - 1) in cands and (
+            len(cands) == 1 or _context_agrees(hay, prefer - 1, ctx)):
         return prefer, 'unchanged'
     if len(cands) == 1:
         return cands[0] + 1, 'unique'
@@ -339,6 +364,13 @@ def locate_def(want, hay, prefer=None):
     ``bld=np``) and ``carrier.py:1906``
     (``_collins_exact_kernel_correction``, which gained ``(xp, is_jax, bld)``)
     could not be anchored by content -- H2-2 changed both signatures.
+
+    Its identity rule needs no context check of the kind ``locate`` has: a
+    definition line is never blank, and this arm runs only after the exact
+    text was already absent.  With more than one ``def NAME`` in a module
+    the old number still wins when it is one of them -- a definition of the
+    same name, never an unrelated line -- and anything else is reported
+    ``ambiguous`` below.
     """
     m = _DEF_RE.match(want)
     if not m:

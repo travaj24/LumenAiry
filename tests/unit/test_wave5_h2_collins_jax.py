@@ -867,9 +867,33 @@ def test_the_central_difference_through_this_merit_has_no_truncation_branch():
     the other.  The two ladders differ on purpose; the next id's docstring
     says what happens when the cubic one is extended onto this one.
 
-    The second assertion is the one the previous id's bar actually needs: the
-    implied truncation contribution ``|P'''| h^2 / (6|g|)`` stays under the
-    cancellation floor at every rung, on both builds.
+    THE SECOND ASSERTION IS THE PREMISE ITSELF: the JAX transport is LINEAR to
+    its own round-off, which is what makes ``P`` an exact quadratic form and
+    ``P''' == 0``.  It replaces (2026-12-05, D1) an assertion that the
+    "implied truncation" ``|P'''_est| h^2 / (6|g|)`` sat under the
+    cancellation floor.  That assertion re-read ROUND-OFF as truncation:
+    algebraically it is ``statistic <= 6`` (the first assertion's own bar is
+    100), and the statistic moves in steps of 0.362 (one ulp of ``P = 88.36``
+    in the stencil's numerator) with the CPU XLA compiles for.  MEASURED,
+    same tree, same fixture:
+
+        h                         1e-1    1e-2    1e-3    1e-4
+        Ryzen 5900XT  jax 0.11.0  0.362   1.449   0.724   0.362
+        Ryzen 5900XT  jax 0.10.1  2.173   2.897   0.724   0.362
+        Xeon w3-2535  jax 0.10.1  2.535   5.432   8.692   1.811
+
+    while every PHYSICAL quantity agrees across the two CPUs to the last
+    printed digit: JAX vs NumPy transport rel L2 8.271e-16, jax.grad vs the
+    exact quadratic-form gradient (through the NumPy transport, by linearity)
+    2.22e-16, transport linearity 8.22e-16.  One-ulp nudges of input entries
+    far from the stencil (true effect on ``P`` far below one ulp) move the
+    Xeon's ``h = 1e-3`` statistic over 7.97 .. 9.42: it reads rounding.
+    The bar below is DERIVED, not chosen: each of the three transports in
+    ``T(a+b) - T(a) - T(b)`` departs from the exact linear map by at most the
+    measured per-chain FFT spread (:func:`_fft_spread_bar`) times its own
+    norm.  A transport with an intensity-dependent GAIN of ``1e-10 |u|^2`` --
+    which gives ``P`` a quartic term, i.e. a real third derivative -- is
+    refused by it (the falsification arm at the end).
     """
     amp0 = jnp.asarray(np.real(_gauss()))
     merit = _merit_factory(gap_kernel='fresnel',
@@ -896,16 +920,43 @@ def test_the_central_difference_through_this_merit_has_no_truncation_branch():
         f" -- so it is NOT pure round-off: this merit has a real third "
         f"derivative and the cancellation-only bar in the previous id is not "
         f"the right model.  P0={P0:.6e}")
-    # and the implied truncation contribution is below the cancellation floor
-    # at every rung, which is the statement the bar actually needs.
-    g_ij = float(np.asarray(jax.grad(merit)(amp0))[ij])
-    for h, p3 in ests:
-        trunc = abs(p3) * h * h / (6.0 * abs(g_ij))
-        cancel = eps * abs(P0) / (h * abs(g_ij))
-        assert trunc <= cancel, (
-            f"at h={h:.0e} the implied truncation term {trunc:.3e} exceeds the "
-            f"cancellation floor {cancel:.3e}; the ladder has a truncation "
-            f"branch after all")
+    # and the premise: the transport is linear to its own round-off, so P is
+    # an exact quadratic form and the ladder has no truncation branch.
+    kw = dict(dx_out=DX, dy_out=DX, N_out_x=N, N_out_y=N, R_ref=R_REF,
+              gap_kernel='fresnel', on_collins_sampling='ignore')
+
+    def _T(env):
+        return np.asarray(CA._collins_transport(
+            jnp.asarray(env, dtype=jnp.complex128), R_IN, Z, WL, DX, DX,
+            **kw))
+
+    b = np.random.default_rng(7).normal(size=a.shape) * 0.1
+    bar = _fft_spread_bar(a)
+
+    def _nonlinearity(T):
+        ta, tb, tab = T(a), T(b), T(a + b)
+        err = float(np.linalg.norm(tab - ta - tb))
+        allow = bar * (float(np.linalg.norm(tab)) + float(np.linalg.norm(ta))
+                       + float(np.linalg.norm(tb)))
+        return err, allow
+
+    err, allow = _nonlinearity(_T)
+    assert err <= allow, (
+        f"the JAX Collins transport departs from linearity by {err:.3e}, over "
+        f"the {allow:.3e} its three transports' round-off allows -- P is then "
+        f"not an exact quadratic form and the cancellation-only bar in the "
+        f"previous id is not the right model")
+    # falsification arm: an intensity-dependent gain 1 + 1e-10 |u|^2 (P gains
+    # a quartic term, i.e. a real third derivative)
+    def _T_nl(env):
+        u = _T(env)
+        return u * (1.0 + 1e-10 * np.abs(u) ** 2)
+
+    err_nl, allow_nl = _nonlinearity(_T_nl)
+    assert err_nl > allow_nl, (
+        f"a 1e-10 |u|^2 nonlinear gain passes the linearity bound "
+        f"({err_nl:.3e} <= {allow_nl:.3e}); the bound cannot see a third "
+        f"derivative")
 
 
 def test_the_same_statistic_finds_a_truncation_branch_on_a_cubic_merit():

@@ -1,4 +1,4 @@
-# PROTOTYPE -- the INVERSE (mixed) characteristic for the design-121 traced fan
+# PROTOTYPE -- the INVERSE (mixed) characteristic for the design-willow traced fan
 
 **2026-08-11.  Working tree on branch `fix/tilt-quadratic-opl` @ `a185cfc`, two
 commits ahead of `main` @ `755ad99` (v5.34.0): `63e6905` (the tilt-quadratic OPL
@@ -10,7 +10,7 @@ Both are inert for everything measured here: `63e6905`'s own commit message pins
 bit-for-bit, and `_exact_sphere_eikonal` is not on any path this prototype
 exercises.  NO file under `lumenairy/**` was touched by this prototype; no
 `git`, no `gh`, no `CHANGELOG`.  Everything added is
-`validation/repro_traced_carrier_121/imap_*.py` plus this note.**
+`validation/repro_traced_carrier_willow/imap_*.py` plus this note.**
 
 Answers the one item `PROTO_HAMILTON_MAP_2026_08_11` S8.3 left unmeasured:
 
@@ -105,7 +105,7 @@ The element under test is driven exactly as `_fine_trace_group_exit` drives it
 at `n_fine_cap = 8192`, with `propagate_traced_carrier_chain`'s own `base_kw`:
 
 ```
-prescription  design 121's LAST post-DOE group (doublet SK2/SF57)
+prescription  design willow's LAST post-DOE group (doublet SK2/SF57)
 n_fine 8192   dx 1.5324 um   window 12.5534 mm   ray_subsample 87
 carrier       order (-4,-2)'s own TiltedCarrier at that group's entrance
 amplitude_model='ray_density'   preserve_input_phase='remap'
@@ -124,7 +124,7 @@ G(x_out, y_out ; x_src, y_src)  ->  (x_in, y_in, OPL, det J)
 * **Source axes** -- tensor Chebyshev-Lobatto NODES on the source-label box.
   This is the parametrisation `PROTO_HAMILTON_MAP_2026_08_11` S2.1 proved
   EXACT: `_tilted_carrier_parts` depends on `(x0, y0, L, M)` only through
-  `(x_src, y_src) = (x0 - R L/N, y0 - R M/N)`, and design 121's last-group
+  `(x_src, y_src) = (x0 - R L/N, y0 - R M/N)`, and design willow's last-group
   entrance carries ONE order-independent `R = -21.139185 mm`, so the 32-order
   fan is a two-parameter family and a node in `(x_src, y_src)` hits every order
   with no parametrisation residual.  Box padded by the niche-C6 widening
@@ -161,7 +161,7 @@ forward-fit-then-invert versus direct inverse fit.
 
 ## 3. MEASUREMENT 1 -- THE EXIT DEGREE AND THE NODE COUNT
 
-`imap_probe_121.py degree` (~75 s), `imap_cost_121.py fitorder` (~91 s).
+`imap_probe_willow.py degree` (~75 s), `imap_cost_willow.py fitorder` (~91 s).
 
 ### 3.1 The exit degree alone (ONE congruence, no source interpolation)
 
@@ -239,7 +239,7 @@ the forward fit's order.
 | 12 | 91 | 2.62e-06 | 0.0145 | 4.22e-08 | 2.05 / 3 |
 
 **Which one is actually in force is not a guess.**  Wrapping the module-global
-`_Cheb2DEvaluator` and running the real element (`imap_cost_121.py fitorder`)
+`_Cheb2DEvaluator` and running the real element (`imap_cost_willow.py fitorder`)
 shows **five fits built, four of them at order 10 and weighted** -- the
 niche-C11 arbiter takes the OFF-CENTRE branch, because the launch lattice is
 axis-centred while the beam sits at the chief ray, and
@@ -278,7 +278,7 @@ than the code it replaces, with no warning and no energy to show for it.**
 
 The amplitude error saturates at **1.58e-05** relative for EVERY node count and
 EVERY exit degree in S3.2.  A quantity that moves with neither axis of the
-interpolant is not an interpolation error, so `imap_probe_121.py ampctl` asks
+interpolant is not an interpolation error, so `imap_probe_willow.py ampctl` asks
 what it is:
 
 ```
@@ -300,7 +300,7 @@ because `amplitude_model='ray_density'` consumes exactly this Jacobian.
 
 ## 4. MEASUREMENT 2 -- COST
 
-`imap_cost_121.py newtonsite / profile / mapcoords / evalcost / newtonpp /
+`imap_cost_willow.py newtonsite / profile / mapcoords / evalcost / newtonpp /
 build`.
 
 ### 4.1 The measurement that refutes the premise
@@ -353,7 +353,7 @@ fits, two Newtons, the Jacobian -- is 0.744 s, 0.8 % of the element.**
 
 ### 4.3 The `map_coordinates` census -- what G would actually replace
 
-`imap_cost_121.py mapcoords` spies the scipy entry point (the module imports it
+`imap_cost_willow.py mapcoords` spies the scipy entry point (the module imports it
 inside the function, so patching `scipy.ndimage` reaches the call site).  One
 element call, 114.7 s wall:
 
@@ -455,7 +455,7 @@ attacks per-PIXEL work instead of per-RAY work.**
 
 ### 5.1 What the coarse-lattice upsample actually costs in accuracy
 
-`imap_probe_121.py upsample`.  Newton the coarse `X[::87, ::87]` lattice,
+`imap_probe_willow.py upsample`.  Newton the coarse `X[::87, ::87]` lattice,
 cubic-upsample it exactly as the library does (`_opl_up_order = 3` whenever a
 carrier is set, plus the order-1 NaN pass), and difference against the SAME
 Newton run directly at 1 048 576 fine pixels.
@@ -486,7 +486,7 @@ spend any.
 
 ### 5.2 Error growth toward the fit-domain rim
 
-`imap_probe_121.py edge`, two arms per order: test points from the ORDER's own
+`imap_probe_willow.py edge`, two arms per order: test points from the ORDER's own
 pupil (the production domain) and from the whole UNION pupil, which walks them
 out to the map's own fit-domain rim.  Ten radial deciles of the exit footprint,
 7 x 6 nodes:
@@ -538,7 +538,7 @@ guard **G6**.
 
 ### 5.4 Single-valuedness, from the INVERSE side
 
-`imap_probe_121.py single`, 7 x 6 nodes, degree 10: differentiate G's own
+`imap_probe_willow.py single`, 7 x 6 nodes, degree 10: differentiate G's own
 entrance-coordinate channels analytically with respect to the EXIT coordinates
 and census `det d(x_in, y_in)/d(x_out, y_out)` over each order's own footprint.
 
@@ -627,7 +627,7 @@ cvec = imap.at(TiltedCarrier(R, L, M, x0, y0))    # G4 + G5 checked here
 G1-G5 carry over from `PROTO_HAMILTON_MAP_2026_08_11` S5 unchanged.  G6-G8 are
 NEW and are what the inverse side needs and the forward side did not.
 
-| guard | when | refuses on | measured on design 121 |
+| guard | when | refuses on | measured on design willow |
 |---|---|---|---|
 | G1 one radius | build | any congruence's `R` off the map's by > tol | passes by construction (`R` closure is order-independent) |
 | G2 Jacobian sign + floor | build | `det J` sign change on any node | 0 flips; inverse-side range 1.2627 |
@@ -691,29 +691,29 @@ the caller keeps the shipped Newton path unchanged.  Refuse, never degrade.
 
 | file | what |
 |---|---|
-| `validation/repro_traced_carrier_121/imap_probe_121.py` | `degree` / `edge` / `single` / `ampctl` / `upsample` / `newton` -- every accuracy, edge and single-valuedness measurement, plus the G builder and the reproduced shipped Newton |
-| `validation/repro_traced_carrier_121/imap_cost_121.py` | `newtonsite` / `profile` / `mapcoords` / `fitorder` / `evalcost` / `newtonpp` / `build` -- the cost decomposition |
+| `validation/repro_traced_carrier_willow/imap_probe_willow.py` | `degree` / `edge` / `single` / `ampctl` / `upsample` / `newton` -- every accuracy, edge and single-valuedness measurement, plus the G builder and the reproduced shipped Newton |
+| `validation/repro_traced_carrier_willow/imap_cost_willow.py` | `newtonsite` / `profile` / `mapcoords` / `fitorder` / `evalcost` / `newtonpp` / `build` -- the cost decomposition |
 
 Both are `__main__`-guarded and import-safe; both import
-`hmap_probe_121` (the forward prototype) for the shared geometry, so that
-note's `_d121_common` chain-A cache and its guards apply unchanged.  Results of
+`hmap_probe_willow` (the forward prototype) for the shared geometry, so that
+note's `_d_willow_common` chain-A cache and its guards apply unchanged.  Results of
 record are `_imap_*.json` (a few kB each).
 
 Reproducing, in the order the sections appear:
 
 ```
-python imap_cost_121.py newtonsite      # S4.1, ~2 min, ~21 GB
-python imap_cost_121.py profile         # S4.2, ~3 min, ~21 GB
-python imap_cost_121.py mapcoords       # S4.3, ~3 min, ~21 GB
-python imap_cost_121.py fitorder        # S3.4, ~2 min, ~21 GB
-python imap_cost_121.py evalcost        # S4.4, ~3 min, ~7 GB
-python imap_cost_121.py newtonpp        # S4.4 Newton row, ~1 min
-python imap_probe_121.py degree         # S3.2 + S3.4, ~75 s
-python -c "import imap_probe_121 as I; I.mode_degree(pad=0.0)"   # S3.3
-python imap_probe_121.py ampctl         # S3.5, ~1 s
-python imap_probe_121.py upsample       # S5.1, ~4 s
-python imap_probe_121.py edge           # S5.2 + S5.3, ~5 s
-python imap_probe_121.py single         # S5.4, ~3 s
+python imap_cost_willow.py newtonsite      # S4.1, ~2 min, ~21 GB
+python imap_cost_willow.py profile         # S4.2, ~3 min, ~21 GB
+python imap_cost_willow.py mapcoords       # S4.3, ~3 min, ~21 GB
+python imap_cost_willow.py fitorder        # S3.4, ~2 min, ~21 GB
+python imap_cost_willow.py evalcost        # S4.4, ~3 min, ~7 GB
+python imap_cost_willow.py newtonpp        # S4.4 Newton row, ~1 min
+python imap_probe_willow.py degree         # S3.2 + S3.4, ~75 s
+python -c "import imap_probe_willow as I; I.mode_degree(pad=0.0)"   # S3.3
+python imap_probe_willow.py ampctl         # S3.5, ~1 s
+python imap_probe_willow.py upsample       # S5.1, ~4 s
+python imap_probe_willow.py edge           # S5.2 + S5.3, ~5 s
+python imap_probe_willow.py single         # S5.4, ~3 s
 ```
 
 **Housekeeping:** the directory's `.gitignore` covers `_*.npz` only, so the

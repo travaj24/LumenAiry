@@ -23,8 +23,8 @@ Every script calls `vfix.assert_arm(...)` and refuses to run if the imported
 All commands from the worktree root, one BLAS thread:
 
 ```
-cd /c/tmp/lum_vacc
-export PYTHONPATH=/c/tmp/lum_vacc OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+cd <scratch>/lum_vacc
+export PYTHONPATH=<scratch>/lum_vacc OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
        MKL_NUM_THREADS=1
 python validation/probe_verify_oop_block_eig/<script>.py
 ```
@@ -35,8 +35,8 @@ which otherwise wins over `PYTHONPATH`):
 
 ```
 cd <any other directory>
-PYTHONPATH="D:/Metacept/.../Lumenairy" OMP_NUM_THREADS=1 ... \
-  python /c/tmp/lum_vacc/validation/probe_verify_oop_block_eig/v1_default_on.py main
+PYTHONPATH="<workspace>/.../Lumenairy" OMP_NUM_THREADS=1 ... \
+  python <scratch>/lum_vacc/validation/probe_verify_oop_block_eig/v1_default_on.py main
 ```
 
 | script | what it measures | wall time |

@@ -1,7 +1,7 @@
 <!-- lumenairy-history-doc
 module: lumenairy/propagators/mft.py
-ast_sha256: 1aadf398ce0775a1536979a965c0f3f0c2ac15401cfd12ad0d7babf1358dafbf
-token_sha256: 2719cc7299bc72d8f3421df1c574b6d91056f09ce368e26cc8b71ad092f5f9e9
+ast_sha256: 5c4dd3acb6f3fb0993f3a56281efc1c51fb37f2cf358f8a8994a4c21c5af1d45
+token_sha256: 4a29df6451537b5c6fdd0289bc3ba27b267db829353d24f14caa84041aaf3996
 pre_relocation_lines: 1073
 recorded_by: WP-A17 SWEEP-1 (audit AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11, finding P2-4 / sec. 14 V6)
 checker: tests/unit/test_audit2609_a17_history_relocation.py
@@ -10,6 +10,8 @@ re_recorded: 2026-09-14 -- Wave-5 item D (CI run 34914295323): DIGEST-SCHEME cha
 re_recorded: 2026-09-19 -- H2-1 (audit item 14): method= selector threaded to the three public MFT entry points for the opt-in direct matrix-Fourier route; default 'auto' byte-identical (179/179 archive-to-archive, both builds)
 re_recorded: 2026-09-20 -- WP-C4 round 2 (VERIFY-WP-C4 D2): mft_method= added and threaded to the MFT call, so the shape rule's default flip keeps a one-keyword way back at every public entry point; None stamps nothing and no answer moves
 re_recorded: 2026-09-20 -- WP-C4 round 3 (VERIFY-WP-C4 round 2, V-R2-3): resample_field refuses mft_method= on the spline leg, which reaches no matrix Fourier transform, with the same ValueError the other three doors carry; docstring updated to match
+re_recorded: 2026-12-04 -- perf/traced-pipeline: readout prefix/zoom split + multi-window readout (code motion), threaded row-band evaluation of elementwise phase builders (bit-identical), narrowed two broad excepts
+re_recorded: 2026-12-05 -- refactor 1b: refusing guards (multi-congruence detector C at every group, stationary-phase launch refusal, source-window refusal, announced retrace cap / exact n_fine_retrace, on_aliased / on_aperture_beam fatal, real_lens element key validation, pyFFTW import fallback)
 -->
 
 # Version history -- `lumenairy/propagators/mft.py`

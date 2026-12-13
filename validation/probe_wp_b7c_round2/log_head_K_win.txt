@@ -1,4 +1,4 @@
-lumenairy C:\tmp\lum_mb2\lumenairy\__init__.py  K: N-LAK22 biconvex R=+/-3.0 mm with CONIC k1=-0.55 on surface 1, t=0.70 mm, 1.00 mm aperture, 1.31 um
+lumenairy <scratch>\lum_mb2\lumenairy\__init__.py  K: N-LAK22 biconvex R=+/-3.0 mm with CONIC k1=-0.55 on surface 1, t=0.70 mm, 1.00 mm aperture, 1.31 um
 z=  1940.000 br=0.990853461 Cmb=0.9992869 Cret=1.0006944 nbr=    2 deg=     4 zx=314.70710 fold_ring
 z=  1960.000 br=0.970981250 Cmb=0.9980633 Cret=0.9980182 nbr=    2 deg=    20 zx=28.429931 fold_ring
 z=  1980.000 br=0.952937274 Cmb=0.9960578 Cret=0.9962719 nbr=    2 deg=    12 zx=9.6746544 fold_ring

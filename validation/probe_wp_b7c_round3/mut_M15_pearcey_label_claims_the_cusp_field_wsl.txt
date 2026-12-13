@@ -7,5 +7,5 @@ E   AssertionError: the Pearcey cusp field
         the Pearcey cusp field
       ?     +++++++ or 'branch sum' in 'the Pearcey cusp field')
      +  where 'the Pearcey cusp field' = str('the Pearcey cusp field')
-/mnt/c/tmp/lum_mb3_mut2/tests/unit/test_wp_b7c_round3.py:289: AssertionError: the Pearcey cusp field
+<scratch>/lum_mb3_mut2/tests/unit/test_wp_b7c_round3.py:289: AssertionError: the Pearcey cusp field
 1 failed, 41 passed in 50.82s

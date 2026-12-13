@@ -10,7 +10,7 @@ import numpy as np
 
 import lumenairy
 
-assert lumenairy.__file__.replace("\\", "/").startswith("C:/tmp/lum_aniso"), \
+assert lumenairy.__file__.replace("\\", "/").startswith("<scratch>/lum_aniso"), \
     lumenairy.__file__
 
 from lumenairy.elements.pmm import pmm_jones_2d  # noqa: E402

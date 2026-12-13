@@ -648,7 +648,8 @@ def test_the_switch_environment_value_is_parsed_or_refused(value, expect):
     env = dict(os.environ, LUMENAIRY_JAX_CLUSTER_RULE=value)
     code = ("from lumenairy.backend import jax_cluster_rule_enabled as e; "
             "print(e())")
-    r = subprocess.run([sys.executable, "-c", code], env=env,
+    from tests.support.syspath_guard import tree_child_env
+    r = subprocess.run([sys.executable, "-c", code], env=tree_child_env(env),
                        capture_output=True, text=True, timeout=300, stdin=subprocess.DEVNULL)
     if expect == "ValueError":
         assert r.returncode != 0 and "LUMENAIRY_JAX_CLUSTER_RULE" in r.stderr

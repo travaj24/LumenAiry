@@ -21,7 +21,7 @@ import numpy as np  # noqa: E402
 
 import lumenairy  # noqa: E402
 
-_ROOT = os.path.abspath("C:/tmp/lum_aniso")
+_ROOT = os.path.abspath("<scratch>/lum_aniso")
 assert os.path.abspath(lumenairy.__file__).startswith(_ROOT), lumenairy.__file__
 
 from lumenairy.elements.berreman import berreman_jones_1d  # noqa: E402
@@ -407,7 +407,7 @@ if __name__ == "__main__":
         RES[g]["_wall_s"] = round(time.time() - t0, 2)
         print("=== %s  (%s s) ===" % (g, RES[g]["_wall_s"]))
         print(json.dumps(RES[g], indent=1, default=float))
-    fn = ("C:/tmp/lum_aniso/validation/probe_verify_staggered_aniso/out_v2_"
+    fn = ("<scratch>/lum_aniso/validation/probe_verify_staggered_aniso/out_v2_"
           + "_".join(want) + ".json")
     json.dump(RES, open(fn, "w"), indent=1, default=float)
     print("written", fn)

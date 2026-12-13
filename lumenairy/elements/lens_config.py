@@ -54,9 +54,9 @@ What this module deliberately does NOT do
   parameter names are here.  The rest are single-model tuning constants
   (``levin_tol``, ``w0_factor``, ``reexpand_threshold``, ...), private
   diagnostics sinks (``_exit_na_out``, ``_imap_out``, ...), or names whose
-  DEFAULTS disagree between siblings (``normalize_output`` is ``'power'`` on
-  Maslov and ``'none'`` on GBD/FGA) -- a config field cannot carry two
-  defaults honestly.  ``docs/lens_configuration.md`` tables every one of them
+  DEFAULTS or VALUE SETS disagree between siblings (``normalize_output``: Maslov
+  also takes ``'peak'`` / a scalar that GBD/FGA refuse) -- a config field cannot
+  carry two meanings honestly.  ``docs/lens_configuration.md`` tables every one of them
   with the reason, and
   ``tests/unit/test_audit2609_a16_lens_config_round_trip.py`` fails if a
   parameter is in neither the config tables nor the documented exclusion list.
@@ -1064,8 +1064,30 @@ KWARG_ONLY: Dict[str, Dict[str, str]] = {
         'on_aperture_beam': "per-call diagnostic policy knob.",
         'on_fit_domain_basis': "per-call diagnostic policy knob.",
         'on_pool_memory': "per-call diagnostic policy knob.",
+        'on_carrier_frame': "per-call diagnostic policy knob.",
+        'carrier_frame_frac': "bar of the per-call on_carrier_frame check.",
         'preserve_input_phase': _MODEL_PRIVATE,
         'remap_sampling': _MODEL_PRIVATE,
+        # 2026-12-04 (traced remap linearity fix): which residual quantity
+        # 'remap' transports and how it is interpolated -- the traced
+        # element's own model choice.
+        'remap_interp': _MODEL_PRIVATE,
+        # refactor 1b (decision D3): the stationary-phase launch is a
+        # one-engine model switch, and its validity depends on the INPUT
+        # (one congruence) -- a config reused on a multi-beam field would be
+        # wrong, so it belongs at the call.
+        'stationary_phase_launch':
+            "input-dependent model switch (valid for ONE congruence only; "
+            "refuses a multi-congruence residual), so it belongs at the "
+            "call, not in a config reused across fields.",
+        'on_multi_congruence': "per-call diagnostic policy knob.",
+        # refactor 1b: the polynomial ray-map fit residual guard
+        # (default 'auto': spline fallback where the spline is valid, refuse
+        # where it is not) -- a per-call policy.
+        'on_poly_fit_residual': "per-call diagnostic policy knob.",
+        # refactor 1b: the input-sampling entry guard (an input whose phase
+        # its grid does not resolve) -- a per-call policy.
+        'on_input_sampling': "per-call diagnostic policy knob.",
         'tilt_aware_rays': _MODEL_PRIVATE,
         'decentred_fit_poly_order': _MODEL_PRIVATE,
         'newton_amp_mask_rel': _MODEL_PRIVATE,
@@ -1077,6 +1099,10 @@ KWARG_ONLY: Dict[str, Dict[str, str]] = {
             "a shared config object.",
         '_exit_na_out': _PRIVATE_SINK,
         '_remap_launch_out': _PRIVATE_SINK,
+        '_c6_congruence_policy':
+            "the CHAIN's multi-congruence policy handed to its element "
+            "calls (D3); a per-call policy, not a shared configuration.",
+        '_c6_call_label': "diagnostic label of the chain call (D3).",
         '_imap_out': _PRIVATE_SINK,
     },
     'prepare_real_lens_traced': {
@@ -1098,7 +1124,7 @@ KWARG_ONLY: Dict[str, Dict[str, str]] = {
         'ray_field_samples': _MODEL_PRIVATE,
         'ray_pupil_samples': _MODEL_PRIVATE,
         'poly_order': _MODEL_PRIVATE,
-        'n_v2': _MODEL_PRIVATE,
+        'n_v2': _MODEL_PRIVATE, 'entrance_aperture': "per-call stop handling (apply / ignore).",
         'extract_linear_phase': _MODEL_PRIVATE,
         'chunk_v2':
             "work-chunk size, but the family spells it three different ways "
@@ -1114,12 +1140,12 @@ KWARG_ONLY: Dict[str, Dict[str, str]] = {
         'local_window_sigma': _MODEL_PRIVATE,
         'levin_tol': _MODEL_PRIVATE,
         'collimated_input': _MODEL_PRIVATE,
-        'input_na': _MODEL_PRIVATE,
-        'fold_split': _MODEL_PRIVATE,
+        'input_na': _MODEL_PRIVATE, 'on_aperture_spill': "per-call diagnostic guard policy.",
+        'fold_split': _MODEL_PRIVATE, 'on_power_gain': "per-call diagnostic policy knob.",
         'normalize_output':
-            "DEFAULT CLASH: 'power' here, 'none' on gbd and fga.  A single "
-            "field cannot default to both, and silently picking one would "
-            "change a sibling's behaviour.  See docs/lens_configuration.md.",
+            "VALUE-SET CLASH: default 'none' here and on gbd/fga, but only this "
+            "entry point takes 'peak' / a scalar factor, which gbd and fga "
+            "refuse.  See docs/lens_configuration.md.",
     },
     'apply_real_lens_gbd': {
         'sample_step': _MODEL_PRIVATE,
@@ -1137,7 +1163,7 @@ KWARG_ONLY: Dict[str, Dict[str, str]] = {
             "DEFAULT CLASH: 512.0 here, None on fga.  See "
             "docs/lens_configuration.md.",
         'normalize_output':
-            "DEFAULT CLASH -- see the maslov entry.",
+            "VALUE-SET CLASH -- see the maslov entry.",
         'diagnostics':
             "MUTABLE out-parameter (the call fills the dict the caller "
             "passes); a frozen config must not carry one.",
@@ -1155,9 +1181,9 @@ KWARG_ONLY: Dict[str, Dict[str, str]] = {
         'separable': _MODEL_PRIVATE,
         'coarse_stride': _MODEL_PRIVATE,
         'exact_jacobian': _MODEL_PRIVATE,
-        'cache_trace': _MODEL_PRIVATE,
-        'normalize_output': "DEFAULT CLASH -- see the maslov entry.",
-        'momentum_sampling': _MODEL_PRIVATE,
+        'cache_trace': _MODEL_PRIVATE, 'on_uncalibrated_scale': "per-call diagnostic guard policy.",
+        'normalize_output': "VALUE-SET CLASH -- see the maslov entry.",
+        'momentum_sampling': _MODEL_PRIVATE, 'on_power_gain': "per-call diagnostic policy knob.",
     },
     'apply_real_lens_traced_multibranch': {
         'input_carrier':

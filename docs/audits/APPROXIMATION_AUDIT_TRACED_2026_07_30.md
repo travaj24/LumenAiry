@@ -1,4 +1,4 @@
-# Approximation audit of the traced-carrier path -- design 121, 2026-07-30
+# Approximation audit of the traced-carrier path -- design willow, 2026-07-30
 
 **Question.** The traced-carrier path is to be used as an ORACLE, so every
 remaining APPROXIMATION in it has to be named, priced, and either justified or
@@ -11,7 +11,7 @@ absorbs exactly, so it costs nothing when the downstream is exact) or a
 `lumenairy/elements/_lens_traced.py`, and the raytrace / glass / MFT helpers
 they call.
 
-**Headline.** Every classic suspect measures NULL on design 121 at HEAD:
+**Headline.** Every classic suspect measures NULL on design willow at HEAD:
 
 * the paraxial **Fresnel / Sziklas-Siegman envelope transport** drops
   **9.4e-07 waves rms** at its worst coarse leg, and the *unimplemented*
@@ -20,7 +20,7 @@ they call.
 * the **tensor-Chebyshev ray-map fit** costs **1.1e-05 waves rms** at the
   shipped off-centre order 10, 3.1e-03 waves at the on-axis order 6 (S4);
 * the **intersection / refraction / OPD / glass** layer is exact to
-  **1.6e-10 waves**, and design 121 never enters the 10-iteration Newton
+  **1.6e-10 waves**, and design willow never enters the 10-iteration Newton
   intersection path at all -- all 16 relay surfaces are closed-form (S5);
 * every **band limit** in the exact readout is INERT (the ASM mask sits at
   NA 1.20 and the evanescent cut at NA 1.0, against a grid Nyquist of 0.4343),
@@ -76,7 +76,7 @@ One convention that is decisive and must not be touched:
 **`carrier_reference='sphere'`**.  Switching it to `'parabola'` costs
 **-30.15 EE3 points** (`relL2` 0.537).  That is not a taper or a band limit --
 it is the difference between referencing the exact sphere and its paraxial
-parabola, and design 121's carrier NA makes it dominant.
+parabola, and design willow's carrier NA makes it dominant.
 
 ---
 
@@ -98,8 +98,8 @@ of the package:
 | `elements/_lens_traced.py` | sha256 `957f00129f8b467c` (353 908 bytes) |
 | `propagators/carrier.py` | sha256 `2d30f1ed7beb3c7e` (405 470 bytes) |
 
-`validation/repro_traced_carrier_121/approx_common.py` prepends that tree to
-`sys.path` **before** `_d121_common` prepends the live repo, and every runner
+`validation/repro_traced_carrier_willow/approx_common.py` prepends that tree to
+`sys.path` **before** `_d_willow_common` prepends the live repo, and every runner
 prints the two sha256s it actually imported.  `LUMEN_PIN=0` measures the live
 working tree instead.
 
@@ -111,7 +111,7 @@ in-flight version is recorded in S7.
 
 ### 0.2 The instrument, and why it is not the one ABLATE S6 broke
 
-`approx_ablate_121.py` runs the **complete shipped path** once per row --
+`approx_ablate_willow.py` runs the **complete shipped path** once per row --
 chain A (cached, source -> DOE) -> `TiltedCarrier(R, L, M)` for the DOE order
 -> the six post-DOE groups -> the 7.7058 mm trailing leg -> the **exact**
 Bluestein readout -- on a **fixed** output lattice centred on that order's
@@ -182,7 +182,7 @@ too-coarse grid makes meaningful rather than meaningless.
 
 ## 1. RANKED table
 
-Ranked by MEASURED cost on design 121, worst first.  `R` = reference /
+Ranked by MEASURED cost on design willow, worst first.  `R` = reference /
 conditioning choice (a residual absorbs it exactly in the continuum);
 `P` = physics approximation (information lost).  Every "cost" cell names its
 method; `relL2` is the relative L2 change of the delivered complex field
@@ -192,7 +192,7 @@ peak-centred EE3 in points.
 | # | approximation | file:symbol | exact alternative | MEASURED cost (method) | R / P | effort | risk (on-axis byte-identity?) |
 |---|---|---|---|---|---|---|---|
 | 1 | `preserve_input_phase='remap'` launches along `grad(W)` only, dropping the stationary-phase term that scales with `grad a` | `_lens_traced.py`: the `remap` launch + `_pip_sample_residual` (3656-3690) | launch along `grad(W + a_fit)` (exactly what the in-flight C6 branch does) | **+15.44 EE3 pts** -- identical end-to-end config, pinned HEAD 72.501 % vs in-flight C6 snapshot 87.943 % (`Ptile` 95.65 -> 98.73) | **P** | ALREADY IN FLIGHT (441 lines) | **owned by another agent** -- not this audit's to touch.  Changes the ray launch, so on-axis is NOT byte-identical unless gated |
-| 2 | `_paraxial_group_r_out` -- exit carrier radius from the group's **paraxial** ABCD via the wavefront Moebius law | `carrier.py:3139` `_paraxial_group_r_out` (via `_group_abcd` -> `seidel.system_abcd`), used at `carrier.py:5605` | the sphere fitted to the group's **own traced exit wavefront** about the traced chief ray, iterated to self-consistency (prototype: `approx_rout_traced_121.py`) | **at HEAD +5.97 EE3 pts** (72.501 -> 78.472); **against the C6 snapshot -0.16 pts** (87.771 -> 87.609, `relL2` 2.33e-02).  The HEAD figure is the open C6 defect being fed a badly-conditioned carrier, not an independent loss.  Independently: the residual it leaves is band-limited (0.062 cyc/px amplitude-weighted, 1.3e-04 of the beam above the limit, S3) | **R** -- a clean reference choice, confirmed by two independent methods | **DO NOT REPLACE** | n/a |
+| 2 | `_paraxial_group_r_out` -- exit carrier radius from the group's **paraxial** ABCD via the wavefront Moebius law | `carrier.py:3139` `_paraxial_group_r_out` (via `_group_abcd` -> `seidel.system_abcd`), used at `carrier.py:5605` | the sphere fitted to the group's **own traced exit wavefront** about the traced chief ray, iterated to self-consistency (prototype: `approx_rout_traced_willow.py`) | **at HEAD +5.97 EE3 pts** (72.501 -> 78.472); **against the C6 snapshot -0.16 pts** (87.771 -> 87.609, `relL2` 2.33e-02).  The HEAD figure is the open C6 defect being fed a badly-conditioned carrier, not an independent loss.  Independently: the residual it leaves is band-limited (0.062 cyc/px amplitude-weighted, 1.3e-04 of the beam above the limit, S3) | **R** -- a clean reference choice, confirmed by two independent methods | **DO NOT REPLACE** | n/a |
 | 3 | `_sphere_parab_conversion`'s `cos^2` taper at `r_safe = (\|R\|^3 lambda/dx)^(1/3)` | `carrier.py:1970` `_sphere_parab_conversion` (taper at `:2050-2051`) | `T == 1`, the whole-grid convention swap | **+0.67 EE3 pts recoverable** (`relL2` 3.31e-02).  The taper reaches inside 1.63 w on the last two planes and 0.50-0.57 % of envelope power sits beyond its onset (S6) | **R** (band-limit guard) | LOW -- one constant, but the taper exists to stop aliased guard-band junk, so it needs its own convergence check | breaks byte-identity everywhere `R` is finite, on axis included |
 | 4 | `fit_radius_beam_factor = 2.0` -- the ray-fit domain is tied to 2 beam radii | `_lens_traced.py:1182` `_FIT_RADIUS_BEAM_FACTOR_DEFAULT`, applied by the chain at `carrier.py:5406` | none "exact"; it is a conditioning knob | **+0.66 EE3 pts recoverable at 3.0** (`relL2` 2.55e-02) | **R** | TRIVIAL (a default) | changes the fit on every path |
 | 5 | `ray_subsample = 4` -- rays launched on a `4 dx` lattice, OPL and ray-density amplitude upsampled back (`map_coordinates`, order 3 / order 1) | `_lens_traced.py:4209` (launch), `:5410` (OPL, cubic when a carrier is engaged), `:5474` (amplitude, **always linear**) | `ray_subsample = 1` | **+0.38 EE3 pts at rs=2** (`relL2` 3.87e-03); `Ptile` +0.52 | **P** | TRIVIAL (a default) x ~4 runtime | changes everything |
@@ -204,8 +204,8 @@ peak-centred EE3 in points.
 | 11 | Newton inversion cap `_NEWTON_MAX_ITERS = 12`, `tol = 0.01 dx`, clip bracket `0.999 launch_radius` | `_lens_traced.py:4859` `_invert_newton` | iterate to convergence | **`relL2` = 0.000e+00 -- BIT-IDENTICAL at 60 iterations**, despite the run reporting 2.9 % / 38.2 % / 44.3 % non-convergence at groups 3 / 4 / 5.  More iterations change nothing: the unconverged pixels are frozen (`\|det\| < 1e-12` or clipped at the bound), not slowly converging | **P** in principle | n/a | n/a -- but the warning text is misleading and should say so |
 | 12 | `newton_poly_order = 6` (the concentric-branch fit order) | `_lens_traced.py` signature default | order 10+ | **`relL2` = 0.000e+00 -- BIT-IDENTICAL at 10.**  Every group on a tilted congruence takes the off-centre branch, so this knob is inert here.  Its cost on a concentric path would be **3.05e-03 waves rms** (S4) | **P** | TRIVIAL | on-axis paths WOULD change |
 | 13 | glass value cache quantises the wavelength to 1 pm | `glass.py:1344` `_cached_glass_value` | no quantisation | measured `dn` over a 0.5 pm step: **0.0** for every cached glass (the quantisation is real), **-6.03e-09** for the uncached `N-BK7` (bounds it).  Over the relay's worst 25.4 mm glass path that is **1.9e-04 waves** | **P** | TRIVIAL | changes every index everywhere |
-| 14 | DOE grating kick has no `1/n2` medium factor | `trace.py:215-218`, `carrier.py:4074-4075` | `dL = m lambda / (n2 Lambda)` | **INERT on design 121** -- both DGRATINGs are air-immersed (the chain hard-refuses a glass-immersed DOE gap, `carrier.py:4062`, and did not fire) | **P** (latent) | TRIVIAL | zero for air-immersed designs |
-| 15 | 10-iteration Newton **surface intersection** with a `1e-15` step tolerance, non-convergence silently reclassified as a vignette | `intersection.py:276-313` | closed-form conic root | **NEVER ENTERED on design 121** -- all 16 relay surfaces are flat or `conic == 0` with no asphere.  Measured intersection residual on the closed-form path: **1.585e-10 waves** of OPL, 0 ray deaths in 25 441 rays | **P** (latent) | MEDIUM (a conic closed form) | zero for design 121 |
+| 14 | DOE grating kick has no `1/n2` medium factor | `trace.py:215-218`, `carrier.py:4074-4075` | `dL = m lambda / (n2 Lambda)` | **INERT on design willow** -- both DGRATINGs are air-immersed (the chain hard-refuses a glass-immersed DOE gap, `carrier.py:4062`, and did not fire) | **P** (latent) | TRIVIAL | zero for air-immersed designs |
+| 15 | 10-iteration Newton **surface intersection** with a `1e-15` step tolerance, non-convergence silently reclassified as a vignette | `intersection.py:276-313` | closed-form conic root | **NEVER ENTERED on design willow** -- all 16 relay surfaces are flat or `conic == 0` with no asphere.  Measured intersection residual on the closed-form path: **1.585e-10 waves** of OPL, 0 ray deaths in 25 441 rays | **P** (latent) | MEDIUM (a conic closed form) | zero for design willow |
 | 16 | `_fourier_upsample_crop` uses `//2` integer-centre anchors while every coordinate builder uses the float `N/2` convention | `carrier.py:2097, 2106, 2111` | fold `(n/2 - n//2) dx` into a shift, as `mft.py:432-435` already does | **LATENT** -- costs half a pixel of lateral registration for an ODD input `N` or an ODD user-supplied `N_fine`; the shipped path forces `n_crop` even and `n_fine` a power of two (measured run: `N` 1024, `n_fine` 12288) | **P** (latent) | LOW | a parity guard is inert for even sizes -- zero risk |
 | 17 | `_group_chief_transfer` falls back to the paraxial ABCD on ANY exception, silently and unguarded | `carrier.py:3353-3356` | the exact trace above it | **NEVER FIRED** in any run here.  If it did, it would feed direction cosines into a `[height, slope]` ABCD -- the exact convention error niche C3 removed (0.1214 um/group) | **P** (latent) | TRIVIAL (add a guard) | adding a `warn` disposition is inert -- zero risk |
 | 18 | the exact readout's ASM band-limit mask and evanescent cut | `mft.py:378-393` | none needed | **INERT** -- the mask sits at NA 1.2024 and the cut at NA 1.0, against a fine-grid Nyquist NA of 0.4343.  Not one bin is removed | n/a | n/a | n/a |
@@ -234,7 +234,7 @@ It is left at #2 so the retraction is visible rather than quietly deleted --
 and because it is the worked example of the contamination that every other
 non-null row is still exposed to.
 
-The ranking is by measured cost **on design 121, order (-4,-2), at HEAD**.
+The ranking is by measured cost **on design willow, order (-4,-2), at HEAD**.
 Three of these rows would rank very differently on a different design and the
 document says where:
 
@@ -245,7 +245,7 @@ document says where:
 * the **Chebyshev fit** converges geometrically in order but degrades steeply
   with the fit RADIUS -- see S4;
 * the **closed-form intersection** is exact only because all 16 of design
-  121's relay surfaces have `conic == 0` and no asphere.  One conic or
+  willow's relay surfaces have `conic == 0` and no asphere.  One conic or
   aspheric surface routes every ray through the 10-iteration Newton with its
   hard-coded `1e-15` step tolerance and its silent
   non-convergence-becomes-a-vignette failure mode (S5.1).
@@ -254,7 +254,7 @@ document says where:
 
 ## 2. The transport: paraxial Fresnel / Sziklas-Siegman -- priced exactly, and it is NULL
 
-`approx_leg_budget_121.py`.  This is deliberately **not** a substitution
+`approx_leg_budget_willow.py`.  This is deliberately **not** a substitution
 experiment, because the honest exact counterpart of the reduced-frame leg is
 not obvious.  Instead the two dropped terms are written in closed form and
 integrated against the envelope's OWN measured angular spectrum at each leg,
@@ -296,7 +296,7 @@ the dropped terms scale as NA^4 and NA^2 respectively.
 This is the quantitative form of what niche C3 established qualitatively (the
 quartic cancels exactly under `carrier_reference='sphere'`): **what is
 genuinely left is nothing.**  Neither an ASM envelope kernel nor the
-anisotropic tilt stretch is worth implementing for design-121-class geometry.
+anisotropic tilt stretch is worth implementing for design-willow-class geometry.
 
 **Confirmed end to end, independently.**  Substituting the exact
 `exp(i k z sqrt(1 - (lambda f)^2))` kernel for `fresnel_tf_propagate` on every
@@ -322,7 +322,7 @@ what the code does there (the near-focus ASM bridge fires).
 
 ## 3. `_paraxial_group_r_out` -- wrong by up to 3.5 %, and worth +5.97 EE3 points
 
-`approx_reference_fit_121.py` PART 1.  The chain's exit carrier radius comes
+`approx_reference_fit_willow.py` PART 1.  The chain's exit carrier radius comes
 from the group's air-to-air **paraxial** ABCD (`seidel.system_abcd`, a
 linearised `phi = (n2-n1)/R` y-nu trace) mapped by the wavefront Moebius law
 `R_out = (A R_in + B)/(C R_in + D)` (`carrier.py:3139-3154`, used at
@@ -448,7 +448,7 @@ contamination and should be read the same way.
 
 **Caveat, stated because it matters for the fix.**  "The exact R_out" is not
 unique -- it depends on the weighting of the wavefront fit.  An
-amplitude-weighted fit (`approx_rout_traced_121.py`, Gaussian weight
+amplitude-weighted fit (`approx_rout_traced_willow.py`, Gaussian weight
 `exp(-2 r^2/w^2)`) gives *different* radii from the unweighted 1.3 w fit
 above: `-263.698` vs `-276.955` mm at group 2, `-7.983` vs `-8.174` mm at
 group 5.  The right objective is not "minimise the wavefront rms" but
@@ -459,7 +459,7 @@ replacement must state its objective.
 
 ## 4. The tensor-Chebyshev fit of the entrance -> exit ray map
 
-`approx_reference_fit_121.py` PART 2.  The element's fit stage is reproduced
+`approx_reference_fit_willow.py` PART 2.  The element's fit stage is reproduced
 verbatim -- the same `_Cheb2DEvaluator`, the same total-degree tensor basis,
 the same launch lattice pitch (`dx * ray_subsample`, count bumped odd), NaN
 for dead rays, piston removed -- then evaluated at 7 800+ **traced** points
@@ -523,7 +523,7 @@ The end-to-end rows `newton_poly_order 6 -> 10` and
 
 `approx_raytrace_census.py`, `approx_static_checks.py`.
 
-1. **Surface intersection.**  All **16** surfaces of design 121's post-DOE
+1. **Surface intersection.**  All **16** surfaces of design willow's post-DOE
    relay are flat or `conic == 0` with no asphere, so every intersection takes
    the **closed-form quadratic** root (`intersection.py:100-107`).  The
    10-iteration Newton path (`intersection.py:276-313`) is **never entered on
@@ -540,7 +540,7 @@ The end-to-end rows `newton_poly_order 6 -> 10` and
 4. **OPD accumulation.**  `n_medium * t` per segment with `|(L,M,N)| = 1`,
    index resolved per surface at the exact trace wavelength
    (`trace.py:149-150`).  No reference index is substituted.
-5. **Glass / dispersion.**  Six of design 121's seven relay glasses are
+5. **Glass / dispersion.**  Six of design willow's seven relay glasses are
    closed-form Sellmeier.  `N-BK7` alone resolves through the external
    `refractiveindex` package -- verified to land on its **formula** (Sellmeier-2)
    branch, not a tabulated interpolation.  The value cache quantises the
@@ -554,7 +554,7 @@ The end-to-end rows `newton_poly_order 6 -> 10` and
    unit-vector constraint and evanescent rejection.  This is exact at any
    angle, including conical -- the `trace.py:1131-1138` docstring calling it
    "small-angle / paraxial" is WRONG and should be corrected, not the code.
-   Design 121's two DGRATINGs are air-immersed (the chain refuses a
+   Design willow's two DGRATINGs are air-immersed (the chain refuses a
    glass-immersed DOE gap, `carrier.py:4062`, and did not fire), so the one
    real gap in that layer -- the missing `1/n2` medium factor in the kick --
    is inert here.  `_doe_axes` snaps the 270.0 deg azimuth of the second
@@ -629,10 +629,10 @@ tilt-exactness taper OFF    dEE3 -0.0003   dEE6 +0.0000   relL2 2.42e-05
 ```
 
 The tilt-exactness taper (and therefore its `r_safe` mismatch) is a measured
-null.  The sphere/parabola taper is NOT: removing it **improves** design 121
+null.  The sphere/parabola taper is NOT: removing it **improves** design willow
 by 0.67 EE3 points and 0.22 points of tile power.  That contradicts the
 function's own docstring, which records `r_safe*1.5` and `r_safe=inf`
-reproducing "the shipping design-121 result to the digit" -- true on the
+reproducing "the shipping design-willow result to the digit" -- true on the
 ON-AXIS best-focus metrics that docstring quotes, evidently not on a tilted
 congruence at 51 mrad, where the taper onset sits at 1.63 w and 0.5 % of the
 power is in a mixed-convention region.  The docstring should be narrowed.
@@ -661,7 +661,7 @@ power is in a mixed-convention region.  The docstring should be narrowed.
    I could not run the controlled live-vs-pinned pair: at the time, the three
    ablation batches held ~40 GB and system available memory hit 0.
    It nonetheless revises the brief's premise that "the fold-caustic warning
-   never fires on design 121" -- it does not fire at HEAD, but it did on the
+   never fires on design willow" -- it does not fire at HEAD, but it did on the
    in-flight tree, and the note may be stale in either direction.
 2. **The exact multibranch alternative to `amplitude_model='ray_density'`.**
    `caustic='multibranch'` RAISES on this configuration (already recorded in
@@ -711,11 +711,11 @@ Recorded because ~20 artefacts have passed as findings in this project.
    been a mixture of my intervention and someone else's edit.  Fixed by pinning
    to a `git archive HEAD` export and printing the sha256 of the two files
    actually imported in every run.
-2. **The pin did not take on the first attempt.**  `_d121_common` prepends the
+2. **The pin did not take on the first attempt.**  `_d_willow_common` prepends the
    live repo root at import time, so inserting the pinned path first was not
    enough -- `lumenairy` was already resolved from the live tree.  Caught by
    printing `LT.__file__`.  Fixed by importing the package from the pin BEFORE
-   importing `_d121_common`.
+   importing `_d_willow_common`.
 3. **`z_eff` for the seventh leg is meaningless.**  The leg-budget script
    computes `z_eff = z R/(R+z)` analytically, which is only what the code does
    on the NON-crossing fast path.  The trailing leg lands 6 um from the
@@ -775,7 +775,7 @@ Recorded because ~20 artefacts have passed as findings in this project.
 
 ## 9. Reproduction
 
-All commands from `validation/repro_traced_carrier_121/`.  Chain A is cached to
+All commands from `validation/repro_traced_carrier_willow/`.  Chain A is cached to
 `_chainA_1024_2000nm_rs4.npz` on first use.  The pinned library tree is created
 once with
 
@@ -792,10 +792,10 @@ ORD=-4,-2 python approx_raytrace_census.py
 
 # 2. Exact per-leg accounting of the dropped Fresnel + tilt-anisotropy terms
 #    (~3 min; runs the chain once on the paraxial route to capture the legs).
-ORD=-4,-2 python approx_leg_budget_121.py
+ORD=-4,-2 python approx_leg_budget_willow.py
 
 # 3. R_out reference error + Chebyshev fit-order sweep (~5 min).
-ORD=-4,-2 NW=4 python approx_reference_fit_121.py
+ORD=-4,-2 NW=4 python approx_reference_fit_willow.py
 
 # 4. Taper geometry, ASM band-limit inertness, upsample parity (~3 min).
 ORD=-4,-2 NW=4 python approx_static_checks.py
@@ -806,18 +806,18 @@ ORD=-4,-2 python approx_smoke.py
 # 6. The ablation table.  ~7 min per row on an IDLE machine; do NOT run the
 #    three batches concurrently -- three 12288-point fine retraces exhaust
 #    128 GB and the third process is killed.
-ORD=-4,-2 SET=ctl,a python approx_ablate_121.py
-ORD=-4,-2 SET=b,c   python approx_ablate_121.py
-ORD=-4,-2 SET=d     python approx_ablate_121.py
+ORD=-4,-2 SET=ctl,a python approx_ablate_willow.py
+ORD=-4,-2 SET=b,c   python approx_ablate_willow.py
+ORD=-4,-2 SET=d     python approx_ablate_willow.py
 
 # 7. The self-consistent traced exit sphere, end to end (~25 min IDLE).
-ORD=-4,-2 ITERS=2 python approx_rout_traced_121.py
+ORD=-4,-2 ITERS=2 python approx_rout_traced_willow.py
 
 # 8. THE CONTROL that retracts row 2: the same experiment against a tree
 #    WITHOUT the open C6 defect.  Snapshot the working tree first so the
 #    control is itself reproducible:
 #        cp -r lumenairy <scratch>/pin_live_c6/ && rm -rf <scratch>/pin_live_c6/**/__pycache__
-LUMEN_PIN='<scratch>/pin_live_c6' ORD=-4,-2 ITERS=2 python approx_rout_traced_121.py
+LUMEN_PIN='<scratch>/pin_live_c6' ORD=-4,-2 ITERS=2 python approx_rout_traced_willow.py
 ```
 
 Runtime warning: a single row is ~7 min on an idle 24-core / 128 GB box at
@@ -827,14 +827,14 @@ and killed a fourth process; run them one at a time.
 ### Files added by this study (none are library code)
 
 ```
-validation/repro_traced_carrier_121/approx_common.py            pinned harness + metrics
-validation/repro_traced_carrier_121/approx_smoke.py             floor + positive-control smoke
-validation/repro_traced_carrier_121/approx_ablate_121.py        end-to-end ablation table
-validation/repro_traced_carrier_121/approx_leg_budget_121.py    per-leg dropped-term budget
-validation/repro_traced_carrier_121/approx_reference_fit_121.py R_out + Chebyshev fit
-validation/repro_traced_carrier_121/approx_rout_traced_121.py   traced exit sphere, end to end
-validation/repro_traced_carrier_121/approx_raytrace_census.py   raytrace/glass/DOE exactness
-validation/repro_traced_carrier_121/approx_static_checks.py     tapers, band limits, parity
+validation/repro_traced_carrier_willow/approx_common.py            pinned harness + metrics
+validation/repro_traced_carrier_willow/approx_smoke.py             floor + positive-control smoke
+validation/repro_traced_carrier_willow/approx_ablate_willow.py        end-to-end ablation table
+validation/repro_traced_carrier_willow/approx_leg_budget_willow.py    per-leg dropped-term budget
+validation/repro_traced_carrier_willow/approx_reference_fit_willow.py R_out + Chebyshev fit
+validation/repro_traced_carrier_willow/approx_rout_traced_willow.py   traced exit sphere, end to end
+validation/repro_traced_carrier_willow/approx_raytrace_census.py   raytrace/glass/DOE exactness
+validation/repro_traced_carrier_willow/approx_static_checks.py     tapers, band limits, parity
 ```
 
 Raw run logs (the evidence behind every number, kept alongside the existing

@@ -1,6 +1,6 @@
 """V7 -- the verifier's MUTATION MATRIX over the Phase C tests.
 
-  python v7_mutants.py make      -> C:/tmp/vcc_mut/<id>/ (git archive HEAD +
+  python v7_mutants.py make      -> <scratch>/vcc_mut/<id>/ (git archive HEAD +
                                     one edit each; asserts the edit applied)
 Then each tree runs (runmut.sh):
   pytest tests/unit/test_pmm2d_staggered_curved_c.py [+ verifier file]
@@ -14,7 +14,7 @@ import shutil
 import subprocess
 import sys
 
-BASE = "C:/tmp/vcc_mut"
+BASE = "<scratch>/vcc_mut"
 HERE = os.path.dirname(os.path.abspath(__file__))
 SH = "lumenairy/elements/pmm/shapes2d.py"
 CMP = "lumenairy/elements/pmm/_curvemap.py"

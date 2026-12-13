@@ -1,6 +1,6 @@
 {
  "build": "WIN-py3.14",
- "carrier_file": "C:\\tmp\\lum_c3\\lumenairy\\propagators\\carrier.py",
+ "carrier_file": "<scratch>\\lum_c3\\lumenairy\\propagators\\carrier.py",
  "device_helpers": [
   {
    "R": -0.05,
@@ -89,5 +89,5 @@
   "outcome": "raised",
   "reached_device_transform": true
  },
- "tree": "C:\\tmp\\lum_c3"
+ "tree": "<scratch>\\lum_c3"
 }

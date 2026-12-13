@@ -1,11 +1,11 @@
-# PROTOTYPE -- a shared-pupil Hamilton characteristic map for the design-121 traced fan
+# PROTOTYPE -- a shared-pupil Hamilton characteristic map for the design-willow traced fan
 
 **2026-08-11.  Working tree on branch `fix/tilt-quadratic-opl` off `main` @
 `755ad99` (v5.34.0), with that branch's one library edit
 (`lumenairy/elements/_lens_traced.py`, the tilt-quadratic OPL piston) in place
 and NOT further modified.  No file under `lumenairy/**` was touched by this
 prototype; no `git`, no `gh`, no `CHANGELOG`.  Everything added is
-`validation/repro_traced_carrier_121/hmap_*.py` plus this note.**
+`validation/repro_traced_carrier_willow/hmap_*.py` plus this note.**
 
 Answers the blocking item `PROBE_SUM_AT_APERTURE_2026_08_11` S9.1 named:
 
@@ -45,7 +45,7 @@ Answers the blocking item `PROBE_SUM_AT_APERTURE_2026_08_11` S9.1 named:
 > (`4 x 33.2112 um`) and the group's aperture, **not from `n_fine`** -- so it
 > does not grow with the fine grid, and it is 52 k rays whether `n_fine` is
 > 2048 or 8192 (measured: 51 529 / 54 289 / 52 441).  Break-even is at
-> **30 orders**; design 121 has 32; the saving is **0.14 s of a ~22 000 s
+> **30 orders**; design willow has 32; the saving is **0.14 s of a ~22 000 s
 > 32-order run = 0.0006 %**.
 >
 > **The 76.4 % the sum-at-aperture probe attributed to "the fine re-trace" is
@@ -55,7 +55,7 @@ Answers the blocking item `PROBE_SUM_AT_APERTURE_2026_08_11` S9.1 named:
 >
 > **Consumer 2 is the real result.**  Evaluating `apply_real_lens` at the
 > carrier's own incidence angle instead of at normal incidence is worth, on
-> design 121's last group at the extreme order, **0.212 waves** of wavefront
+> design willow's last group at the extreme order, **0.212 waves** of wavefront
 > (piston and tilt removed) at a 3 mm pupil radius -- **21x** lambda/100 --
 > plus a **14.97-wave** piston and a **25.68-wave** tilt.  That is a real
 > accuracy gap in a shipped, widely-used element model, and the map closes it
@@ -130,7 +130,7 @@ grad W = sign(R) * (uu, vv) / sqrt(uu^2 + vv^2 + R^2)
 so the launch-direction field depends on the four congruence parameters ONLY
 through the source's transverse projection `(x_src, y_src) = (x0 - R L/N,
 y0 - R M/N)`.  At a plane where every order shares one `R` -- which design
-121's last-group entrance does exactly, because the chain's `R` closure
+willow's last-group entrance does exactly, because the chain's `R` closure
 (`_paraxial_group_r_out` + gaps) carries no order dependence -- the entire fan
 is a **two-parameter family of congruences**.
 
@@ -159,8 +159,8 @@ exists and one that does not.**
 
 ## 3. MEASUREMENT 1 + 2 -- THE ANGULAR DOMAIN AND THE NODE COUNT
 
-`hmap_geom_121.py` (census, ~15 s), `hmap_probe_121.py smooth` (~1 s),
-`hmap_probe_121.py src` (~23 s).
+`hmap_geom_willow.py` (census, ~15 s), `hmap_probe_willow.py smooth` (~1 s),
+`hmap_probe_willow.py src` (~23 s).
 
 ### 3.1 The domain -- and the number the sum-at-aperture probe did NOT measure
 
@@ -244,7 +244,7 @@ Two structural readings:
 `a_fit` is fitted to THIS order's own field, so it is order-dependent and
 **cannot be absorbed into a shared congruence label**: it is an extra angular
 offset the shared domain must cover.  Measured on order (-4,-2), all six
-post-DOE groups (`hmap_cost_121.py afit`, 320 s):
+post-DOE groups (`hmap_cost_willow.py afit`, 320 s):
 
 ```
 group      0          1          2          3          4          5
@@ -289,7 +289,7 @@ that samples the box at all gets the `theta^2` law right.
 
 ## 4. MEASUREMENT 3 -- VIGNETTING
 
-`hmap_probe_121.py vig`.  180 325 rays: 7 213 pupil points on the union disc
+`hmap_probe_willow.py vig`.  180 325 rays: 7 213 pupil points on the union disc
 `r <= 9.6490 mm` x 25 angular nodes spanning the full reduced box.
 
 ```
@@ -328,7 +328,7 @@ NO pupil the shipped per-order path does not already pay for.
 
 ## 5. MEASUREMENT 5 -- CAUSTIC GUARD / SINGLE-VALUEDNESS
 
-`hmap_probe_121.py caustic`.  `det J = det d(x_out, y_out)/d(x_in, y_in)`
+`hmap_probe_willow.py caustic`.  `det J = det d(x_out, y_out)/d(x_in, y_in)`
 evaluated ALONG each congruence (the angle moves with the pupil point, exactly
 as the shipped launch does), central difference `h = 5 um`, 3 209 pupil points
 per order on that order's own support.
@@ -357,7 +357,7 @@ to be a runtime precondition:
 
 * **G1 -- one radius.**  Refuse to build the map unless every congruence's `R`
   at the map plane agrees to a stated tolerance.  Without that the family is
-  not two-parameter and the source-position label is not a label.  Design 121
+  not two-parameter and the source-position label is not a label.  Design willow
   passes by construction (the chain's `R` closure is order-independent); a
   design with a chromatic or per-order `R` does not.
 * **G2 -- Jacobian sign and floor.**  Compute `det J` at every node
@@ -380,7 +380,7 @@ to be a runtime precondition:
 
 ## 6. MEASUREMENT 4 -- COST, AND WHY THE PREMISE FAILS
 
-`hmap_cost_121.py run` -- one order, end to end, with pass-through timing
+`hmap_cost_willow.py run` -- one order, end to end, with pass-through timing
 spies on `lumenairy.raytrace.trace`,
 `lumenairy.elements.apply_real_lens_traced`,
 `carrier.._fine_trace_group_exit` and `carrier..carrier_referenced_exact_focus_readout`.
@@ -431,7 +431,7 @@ n_launch  = 2 * launch_radius / (dx_fine * rs_fine)
 132.8 um`), by construction.  So the launch lattice is a function of the
 CHAIN's ray pitch and the GROUP's aperture -- and of nothing else.  Confirmed
 by driving `apply_real_lens_traced` directly at three output grids
-(`hmap_cost_121.py scaling`):
+(`hmap_cost_willow.py scaling`):
 
 | `n_fine` | `dx` (um) | element (s) | trace (s) | rays | trace share |
 |---|---|---|---|---|---|
@@ -473,7 +473,7 @@ Build cost and break-even, from the measured 0.0118 s per lattice trace:
 | 36 | 0.426 s | 0.379 s | -0.047 s | -0.0002 % |
 | 49 | 0.580 s | 0.379 s | -0.201 s | -0.0009 % |
 
-**Break-even order count = the node count = 30.**  Design 121 runs 32 orders,
+**Break-even order count = the node count = 30.**  Design willow runs 32 orders,
 so the map is 6 % cheaper on the trace and 0.0001 % cheaper on the run.  A fan
 of 24 orders would be SLOWER with the map than without it -- and it would still
 be slower by 0.0002 %, which is the real point: **the quantity is irrelevant in
@@ -495,7 +495,7 @@ pull-back any faster.
 
 ### 6.5 Amplitude / Jacobian interpolation accuracy
 
-`hmap_probe_121.py amp`: interpolate the map, then differentiate the
+`hmap_probe_willow.py amp`: interpolate the map, then differentiate the
 INTERPOLANT along each order's congruence on a 4-point pupil stencil
 (`h = 20 um`), and score the ray-tube amplitude `|det J|^-1/2` against the same
 quantity from direct traces.  Square reduced-angle box (conservative in y).
@@ -520,7 +520,7 @@ result.
 
 ## 7. MEASUREMENT 6 -- CONSUMER 2: THE ANGLE-BLIND ELEMENT MODEL
 
-`hmap_probe_121.py consumer2` (~10 s).
+`hmap_probe_willow.py consumer2` (~10 s).
 
 `apply_real_lens` builds its element phase as a sum of per-surface sag screens,
 `phi += -k0 (n2 - n1) sag(x, y)` (`_geometric_lens_phase`), with ASM steps
@@ -679,7 +679,7 @@ Where it plugs in:
   decentre; give it a congruence label (a `TiltedCarrier`, the same object the
   traced element already consumes) and, when given, replace
   `_geometric_lens_phase`'s angle-blind sag sum with the map evaluated at that
-  label.  Worth 0.212 waves on design 121's last group
+  label.  Worth 0.212 waves on design willow's last group
   (S7).  Note `_geometric_lens_phase` is documented NOT origin-aware
   (niche D9); the map is origin-aware by construction, so this closes that
   restriction rather than inheriting it.
@@ -735,9 +735,9 @@ than degrading:
 
 | file | what |
 |---|---|
-| `validation/repro_traced_carrier_121/hmap_geom_121.py` | the angular-domain census: 32 orders at the last group's entrance, the three domains, the union pupil |
-| `validation/repro_traced_carrier_121/hmap_probe_121.py` | `smooth` / `src` / `vig` / `caustic` / `amp` / `consumer2` / `trace` -- every accuracy and geometry measurement |
-| `validation/repro_traced_carrier_121/hmap_cost_121.py` | `run` (instrumented chain) / `afit` / `scaling` / `model` -- the cost decomposition |
+| `validation/repro_traced_carrier_willow/hmap_geom_willow.py` | the angular-domain census: 32 orders at the last group's entrance, the three domains, the union pupil |
+| `validation/repro_traced_carrier_willow/hmap_probe_willow.py` | `smooth` / `src` / `vig` / `caustic` / `amp` / `consumer2` / `trace` -- every accuracy and geometry measurement |
+| `validation/repro_traced_carrier_willow/hmap_cost_willow.py` | `run` (instrumented chain) / `afit` / `scaling` / `model` -- the cost decomposition |
 
 All three are `__main__`-guarded and import-safe.  Results of record are
 `_hmap_*.json` (a few kB each) plus `_hmap_cost_run.log` and `_hmap_afit.log`.
@@ -745,12 +745,12 @@ All three are `__main__`-guarded and import-safe.  Results of record are
 Reproducing, in the order the sections appear:
 
 ```
-python hmap_geom_121.py                       # S3.1, ~15 s
-python hmap_probe_121.py all                  # S3.2/3.3/3.5, S4, S5, S6.5, S7; ~50 s
-python -c "import hmap_probe_121 as P; P.mode_src(pad=0.6884e-3)"   # S3.3 padded column
-HM_M=-4 HM_N=-2 python hmap_cost_121.py afit  # S3.4, ~320 s
-python hmap_cost_121.py run                   # S6.1, ~11 min loaded, ~23 GB
-python hmap_cost_121.py scaling               # S6.2, ~3 min
+python hmap_geom_willow.py                       # S3.1, ~15 s
+python hmap_probe_willow.py all                  # S3.2/3.3/3.5, S4, S5, S6.5, S7; ~50 s
+python -c "import hmap_probe_willow as P; P.mode_src(pad=0.6884e-3)"   # S3.3 padded column
+HM_M=-4 HM_N=-2 python hmap_cost_willow.py afit  # S3.4, ~320 s
+python hmap_cost_willow.py run                   # S6.1, ~11 min loaded, ~23 GB
+python hmap_cost_willow.py scaling               # S6.2, ~3 min
 ```
 
 Every measurement except `run` / `afit` / `scaling` is pure ray tracing and

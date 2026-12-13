@@ -1405,6 +1405,6 @@
   "build": "WSL-py3.12",
   "lumenairy": "5.48.1",
   "python": "3.12.3",
-  "tree": "/mnt/c/tmp/vc3_base"
+  "tree": "<scratch>/vc3_base"
  }
 }

@@ -11,9 +11,9 @@
 # 4, which is why 4 is on the ladder as well.
 BUILD="$1"; KERN="$2"; shift 2
 if [ "$BUILD" = "wsl" ]; then
-  ROOT=/mnt/c/tmp/lum_sliver4; PY=$HOME/lumvenv/bin/python
+  ROOT=<scratch>/lum_sliver4; PY=$HOME/lumvenv/bin/python
 else
-  ROOT=/c/tmp/lum_sliver4; PY=python
+  ROOT=<scratch>/lum_sliver4; PY=python
 fi
 cd "$ROOT" || exit 1
 mkdir -p validation/probe_fix_sliver_round4/logs

@@ -6,10 +6,10 @@ Object under verification: branch `feat/pmm2d-curved-cells`, commits
 `5651bec4 .. 539ce4a3` on the plan commit `47c1c3a0`; build doc
 `docs/audits/BUILD_PMM2D_CURVED_A_2026_10_02.md`; plan
 `docs/audits/PLAN_PMM2D_CURVED_CELLS_2026_09_26.md` sections 2, 3, 4.1.
-Mount: worktree `C:/tmp/lum_vcurved_a`, branch `verify/pmm2d-curved-a`.
+Mount: worktree `<scratch>/lum_vcurved_a`, branch `verify/pmm2d-curved-a`.
 PRE tree for byte identity: `git archive 47c1c3a0` extracted to
-`C:/tmp/va_pre_47c` (outside the worktree).  Mutant trees: `git archive
-539ce4a3` copies under `C:/tmp/va_mut/<mutant>` (the worktree's `lumenairy/`
+`<scratch>/va_pre_47c` (outside the worktree).  Mutant trees: `git archive
+539ce4a3` copies under `<scratch>/va_mut/<mutant>` (the worktree's `lumenairy/`
 was never edited).
 Builds: (W) Windows 11, CPython 3.14.6, numpy 2.4.4, scipy 1.17.1; (L) WSL
 Ubuntu, CPython 3.12.3, numpy 2.4.6, scipy 1.17.1.  `OMP_NUM_THREADS =
@@ -396,7 +396,7 @@ the layers' partitions, which is Phase E of the curved-cell plan"),
 ## 9. The tests: mutation matrix
 
 17 source mutants (`v9_mutants.py`), each run against the 13 build ids and
-the 6 verifier ids (`C:/tmp/va_mut/log13_*.txt`, `logV_*.txt`):
+the 6 verifier ids (`<scratch>/va_mut/log13_*.txt`, `logV_*.txt`):
 
 | mutant | what it breaks | build ids failing | verifier ids failing |
 |---|---|---|---|

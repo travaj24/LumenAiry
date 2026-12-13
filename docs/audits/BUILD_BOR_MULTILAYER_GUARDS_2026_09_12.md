@@ -5,7 +5,7 @@
 > measured while building it, and what a caller sees. The scoping this all
 > descends from is `docs/audits/SCOPE_BOR_MULTILAYER_GUARDS_2026_09_12.md`.
 >
-> Tree: `C:\tmp\lum_bor1`, branch `fix/bor-multilayer-guards`, forked from
+> Tree: `<scratch>\lum_bor1`, branch `fix/bor-multilayer-guards`, forked from
 > `scope/bor-guards` (`657988b`). Probes and JSON:
 > `validation/probe_fix_bor_guards/`. Every number below was measured on this
 > tree, on both local builds, and every probe asserts the tree it loaded from
@@ -654,7 +654,7 @@ python -m pytest $(ls tests/unit | grep -iE 'walker|census|dispatcher_pin|public
 and `ruff` under the WSL venv over everything this build touched:
 
 ```
-wsl -e bash -lc 'cd /mnt/c/tmp/lum_bor1 && ~/lumvenv/bin/ruff check lumenairy/ tests/ \
+wsl -e bash -lc 'cd <scratch>/lum_bor1 && ~/lumvenv/bin/ruff check lumenairy/ tests/ \
                  validation/probe_fix_bor_guards/'
 -> All checks passed!
 ```

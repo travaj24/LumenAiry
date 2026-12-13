@@ -2,11 +2,11 @@
 
 Date: 2026-10-03.  Verifier: Claude Opus 5.5 (model ID `claude-opus-5-5`),
 independent adversarial verification.
-Mount: worktree `C:/tmp/lum_vcurved_e1`, branch `verify/pmm2d-curved-e1`, on
+Mount: worktree `<scratch>/lum_vcurved_e1`, branch `verify/pmm2d-curved-e1`, on
 the builder's tip `893d48df` (`feat/pmm2d-curved-e1-oop-slant`, commits
 `46cf85f0` .. `893d48df` on the Phase D tip `eae470d9`, Phase C and D
 verifier branches merged in).  PRE tree: the verifier's own `git archive
-eae470d9` in `C:/tmp/vce1_pre_eae4` (not the builder's).
+eae470d9` in `<scratch>/vce1_pre_eae4` (not the builder's).
 Builds: Windows 11 (CPython 3.14.6, numpy 2.4.4, scipy 1.17.1) and WSL
 Ubuntu (CPython 3.12.3, numpy 2.4.6, scipy 1.17.1, `~/lumvenv`), BLAS pinned
 to one thread on the command line, `lumenairy.__file__` asserted under the
@@ -768,7 +768,7 @@ build already has and gets right; the new decision test pins it.
   block); the 3 xfails are the Phase C verifier's strict pins `test_vc4` /
   `test_vc5` (E2's) and V-E1-1.
 * WSL Ubuntu (CPython 3.12.3, numpy 2.4.6, scipy 1.17.1, BLAS pinned,
-  `lumenairy` from `/mnt/c/tmp/lum_vcurved_e1`): the builder's E1 file and
+  `lumenairy` from `<scratch>/lum_vcurved_e1`): the builder's E1 file and
   this one -> `25 passed, 1 xfailed in 103.47s` (`suite_wsl_e1.txt`).
 * The mutation matrix (`mut_logs/summary.txt`, section 8) and the `chitrap`
   unmapped suites `266 passed in 713.96s`.
@@ -782,7 +782,7 @@ Reproduction (BLAS pinned on every command line, `PYTHONPATH` the tree
 measured):
 
 ```
-cd /c/tmp/lum_vcurved_e1/validation/probe_pmm2d_curved/verify_e1
+cd <scratch>/lum_vcurved_e1/validation/probe_pmm2d_curved/verify_e1
 python v0_oracle.py                                    # the oracle, three ways
 python v1_bytes.py <tree> <label> [trap|chitrap]; python v1_compare.py ...
 python v2_derivation.py a|b 6 7 8|c c3 6 eps35|d       # 3.1 .. 3.4

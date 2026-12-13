@@ -1,7 +1,7 @@
 # FIX RELEASE FIFTEEN -- the release run's 15, recovered from 7 names and closed
 
 **2026-08-13.  Branch `fix/release-fifteen` off `origin/main` (`1e6b1b5`),
-worktree `C:/tmp/lum_r15` (checkout only -- nothing committed, nothing
+worktree `<scratch>/lum_r15` (checkout only -- nothing committed, nothing
 pushed).  Closes the 15 failures the full serial release run reported on
 merged main, of which only 7 names survived the output pipe.  No `xfail`, no
 `skip`, no `importorskip`, no tolerance moved, no assertion deleted, ASCII
@@ -228,7 +228,7 @@ is AUTO-ON at `N >= 4096`, and `_chunk_assembly` additionally requires the
 `'screen'` amplitude (`ray_density` forces it off).  So a large-N `'screen'`
 call keeps the incumbent coarse-Newton inversion -- refused, never degraded,
 i.e. the pre-5.35 shipped behaviour -- and `sag_chunk_rows=0` is the way to
-keep the evaluator.  Design 121's production path is `ray_density`, so it is
+keep the evaluator.  Design willow's production path is `ray_density`, so it is
 unaffected; the shipping banner is not moved by this.
 
 ### 2.3 r8 -- the manual pattern was missing the orchestrator's own scoping
@@ -267,7 +267,7 @@ that the control exercises is itself pinned in
 Item 2 of `FIX_PERF_ROUND2_2026_08_10` skips the second, NaN-mask
 `map_coordinates` pass when the coarse array carries no NaN.  The model
 replaces that whole chain with one per-pixel evaluation
-(`_lens_traced.py` :10455).  Counted on the test's own design-121-like
+(`_lens_traced.py` :10455).  Counted on the test's own design-willow-like
 fixture:
 
 | arm | guard active | guard defeated | `isnan` calls seen |
@@ -503,7 +503,7 @@ OpenBLAS/py3.12 as well as on MKL/py3.14:
 
 ## 7. UNCOMMITTED FILES
 
-`git status --porcelain` on `C:/tmp/lum_r15` (branch `fix/release-fifteen`,
+`git status --porcelain` on `<scratch>/lum_r15` (branch `fix/release-fifteen`,
 base `1e6b1b5`).  7 modified test files + 1 modified library file + 1 new
 doc; `git diff --stat` = **369 insertions, 37 deletions**.
 

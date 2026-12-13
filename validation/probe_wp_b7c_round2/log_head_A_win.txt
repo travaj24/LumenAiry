@@ -1,4 +1,4 @@
-lumenairy C:\tmp\lum_mb2\lumenairy\__init__.py  A: AIR-SPACED doublet N-BK7 +3.2/-3.2 (t=0.80) | gap 0.35 | N-SF11 -12.0/+30.0 (t=0.55), 1.20 mm aperture, 1.064 um
+lumenairy <scratch>\lum_mb2\lumenairy\__init__.py  A: AIR-SPACED doublet N-BK7 +3.2/-3.2 (t=0.80) | gap 0.35 | N-SF11 -12.0/+30.0 (t=0.55), 1.20 mm aperture, 1.064 um
 z=  2700.000 br=0.899396298 Cmb=0.9900236 Cret=0.9981807 nbr=    2 deg=     8 zx=2.4134084 fold_ring
 z=  2720.000 br=0.898664374 Cmb=1.0036894 Cret=0.9996348 nbr=    2 deg=     0 zx=1.8933411 fold_ring
 z=  2740.000 br=0.892993995 Cmb=1.0088515 Cret=0.9989430 nbr=    2 deg=    12 zx=1.5199639 fold_ring

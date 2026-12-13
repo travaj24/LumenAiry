@@ -1,6 +1,6 @@
 {
  "python": "3.14.6",
- "repo": "C:\\tmp\\lum_vc2b",
+ "repo": "<scratch>\\lum_vc2b",
  "source_version": "5.48.1",
  "shipped_line": "sphere_normal: str = 'analytic',",
  "expected_digest": "5d0d66152214935b80f74a951839e9030acbc6f731e495ae60331c9ecf4fecb0",

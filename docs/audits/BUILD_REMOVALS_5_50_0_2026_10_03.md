@@ -158,7 +158,7 @@ the three `test_audit2609_a21_*`, `test_pipeline.py`,
 
 | gate | Windows py3.14 | WSL py3.12 |
 |---|---|---|
-| import path asserted under this tree | yes (`c:/tmp/lum_removals/...`, 5.49.0) | yes (`/mnt/c/tmp/lum_removals/...`, 5.49.0) |
+| import path asserted under this tree | yes (`<scratch>/lum_removals/...`, 5.49.0) | yes (`<scratch>/lum_removals/...`, 5.49.0) |
 | targeted pytest, `-n 2` | **1537 passed, 44 skipped, 0 failed** (19 files, 1199 s) | **1540 passed, 44 skipped, 1 failed** (20 files incl. a15a, 721 s) |
 | `test_audit2609_a15a_durations_staleness.py` | 4 passed (run separately, 84 s) | in the batch above, passed |
 | ruff `lumenairy tests scripts` | All checks passed | All checks passed |
@@ -173,7 +173,7 @@ SHA-256 digests that are host-specific by construction and run only with
 
 The one WSL failure is `test_public_api.py::test_installed_metadata_version_matches_source_version`:
 `importlib.metadata.version('lumenairy')` reads **5.11.0** because the WSL
-venv carries `/home/travaj/lumvenv/lib/python3.12/site-packages/lumenairy-5.11.0.dist-info`
+venv carries `<home>/lumvenv/lib/python3.12/site-packages/lumenairy-5.11.0.dist-info`
 while the tree under test is imported through `PYTHONPATH`.  It is an
 environment fact independent of this tree (the same test passes on Windows,
 whose editable install reports 5.49.0); it was not rerun, and the shared venv

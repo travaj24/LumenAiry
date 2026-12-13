@@ -13,8 +13,8 @@ ONE analytic carrier first.  That operation is what this module packages.
 
 It productizes the arm-B code path of
 ``docs/audits/PROBE_SUM_AT_APERTURE_2026_08_11.md`` (and its reference
-scripts ``validation/repro_traced_carrier_121/sumap_*.py``), which measured
-the physics half of the architecture and passed every bar the design-121
+scripts ``validation/repro_traced_carrier_willow/sumap_*.py``), which measured
+the physics half of the architecture and passed every bar the design-willow
 campaign uses: null control 2.8e-05 field relative L2 against the shipped
 per-order path, 1e-07 on energy, 0.000 EE points, FWHM identical, piston
 below 2.3e-06 rad, linearity 2.3e-16.
@@ -23,7 +23,7 @@ THREE THINGS THE PROBE PROVED THAT THIS MODULE ENCODES
 ------------------------------------------------------
 1. **The only summable plane is the fine-retrace exit.**  A traced group's
    coarse co-moving exit plane cannot carry its own exit congruence (design
-   121: it lands at dx = 33.2 um where the exit sphere needs 4.26 um -- 7.8x
+   willow: it lands at dx = 33.2 um where the exit sphere needs 4.26 um -- 7.8x
    under-sampled), and a plane BEFORE the last group cannot be traced at all.
    Nothing here can rescue a field sampled at the wrong plane; the caller
    supplies the field, and :func:`re_reference` only refuses when the TARGET
@@ -48,7 +48,7 @@ THREE THINGS THE PROBE PROVED THAT THIS MODULE ENCODES
    while a beam's absolute angular band is set by how far its own sphere is
    sampled from its OWN centre and does not move with the chief ray.  The
    binding pitch is therefore the ``min`` of the two bounds, not
-   ``lambda/(2*(ramp + NA_carrier))``.  Measured on design 121: the probe
+   ``lambda/(2*(ramp + NA_carrier))``.  Measured on design willow: the probe
    ran the whole aggregation at dx = 1.2292 um, which is 1.5x INSIDE
    ``lambda/(2*(ramp + NA_carrier))``; if that were the operative bound the
    extreme order would have aliased and moved.  It did not (probe S8.1: two
@@ -71,14 +71,14 @@ composes with ``docs/audits/FIX_TILT_QUADRATIC_OPL_2026_08_11.md``, which
 makes ``apply_real_lens_traced`` (and hence every chain) return an ABSOLUTE
 optical path instead of one referenced to nothing.  Once the element hands
 back an absolute path, the inter-order relative phase is a real quantity
-(measured there at 0.0042 waves across design 121's whole 51 mrad fan), and a
+(measured there at 0.0042 waves across design willow's whole 51 mrad fan), and a
 coherent sum is admissible.  A primitive that quietly dropped the constant
 would put the defect straight back.
 
 Two consequences the implementation takes seriously:
 
 * the piston is applied as a UNIT PHASOR and is never added into an eikonal
-  array.  ``k0 * piston`` is ~5e+04 rad on a design-121 group while the
+  array.  ``k0 * piston`` is ~5e+04 rad on a design-willow group while the
   interesting variation of an eikonal map is ~1e-03 rad; adding them would
   spend the mantissa on the constant (this is the same argument
   ``_lens_traced.py`` makes for its own ``_opl_piston_phasor``);
@@ -120,6 +120,7 @@ from typing import Any, Dict, Iterable, List, NamedTuple, Optional, Sequence, Tu
 
 import numpy as np
 
+from .. import _fingerprint as _fpr
 from ._bluestein import _mft_route_kwargs
 from .carrier import (
     _check_guard_action,
@@ -163,12 +164,12 @@ CARRIER_FIELD_SCHEMA = 1
 #: measured over that disc, so the number is a policy and is named.
 #:
 #: 0.99999 is the probe's own choice (PROBE_SUM_AT_APERTURE S3): on design
-#: 121's back aperture it reads 2.64 mm, against a 1/e amplitude radius of
+#: willow's back aperture it reads 2.64 mm, against a 1/e amplitude radius of
 #: 1.185 mm -- i.e. 2.23 w.  The bound it feeds, ``r/sqrt(r^2+R^2)`` = 0.3239
 #: -> dx <= 2.0225 um, is the pitch that actually governed that geometry.
 SUPPORT_POWER_FRACTION = 0.99999
 
-#: Rows per chunk in the memory-bounded radial reductions.  A design-121
+#: Rows per chunk in the memory-bounded radial reductions.  A design-willow
 #: aperture grid is 8192^2 complex128 = 1.07 GB; a whole-grid ``hypot`` +
 #: ``argsort`` on top of it is not affordable, and the probe's own peak
 #: working set (17.5 GB) is already the constraint that decides whether the
@@ -471,7 +472,11 @@ class CarrierSpec:
             ph = _phasor_rows(lambda r0, r1, _S=S: (sign * 1j * k) * _S[r0:r1],
                               shape, np.complex64)
         else:
-            ph = np.exp((sign * 1j * k) * S)
+            # perf/traced-pipeline: row bands in threads, bit-identical to
+            # the whole-grid ``np.exp`` (elementwise; see carrier._rows_eval).
+            from .carrier import _rows_eval
+            _sk = sign * 1j * k
+            ph = _rows_eval(shape, lambda r0, r1, _S=S: np.exp(_sk * _S[r0:r1]))
         del S
         rp = _tilt_ramp(shape, dx, wavelength, self.tilt[0], self.tilt[1],
                         cx, cy, sign, dtype=dtype)
@@ -512,7 +517,7 @@ def _piston_phase(piston, wavelength):
 
     THE ARITHMETIC, because the accuracy of the piston bookkeeping is one of
     this module's acceptance bars and it is bounded by float64, not by the
-    code.  A design-121 group's piston is ~3 mm = ~2300 waves = ~1.4e+04 rad.
+    code.  A design-willow group's piston is ~3 mm = ~2300 waves = ~1.4e+04 rad.
     Forming ``k0 * piston`` first and exponentiating loses the low bits of
     the ANGLE: the relative error of the product is ``eps``, so its absolute
     error is ``eps * k0 * |piston|`` ~ 3e-12 rad, and it grows without bound
@@ -564,7 +569,7 @@ class FieldGrid:
     convention -- see ``_exact_sphere_eikonal``, whose ``x`` is built exactly
     this way.  The ``origin`` is the part the library's private helpers do
     NOT carry, and it is required here because a per-order retrace grid is
-    centred on that order's own chief ray (design 121: origins 0.000 /
+    centred on that order's own chief ray (design willow: origins 0.000 /
     -1.508 / -3.016 mm)."""
 
     shape: Tuple[int, int]
@@ -796,7 +801,7 @@ class CarrierField:
         need a whole-grid radius array on top of itself.  Sized this way
         rather than as a multiple of the amplitude radius because the bound
         it feeds -- ``r/sqrt(r^2+R^2)`` -- is a strongly non-linear function
-        of it, and design 121's own ratio is 2.23 w (2.64 mm against a 1.185
+        of it, and design willow's own ratio is 2.23 w (2.64 mm against a 1.185
         mm amplitude radius), not a universal constant."""
         cx = self.carrier.centre[0] - self.grid.origin[0]
         cy = self.carrier.centre[1] - self.grid.origin[1]
@@ -856,7 +861,7 @@ def _enclosed_power_radius(env, dx, dy, centre, frac, *,
     ``x_axis`` / ``y_axis`` override the implied centred lattice.  They exist
     so :func:`_enclosed_band_radius` can run the SAME reduction over an
     unshifted FFT's ``fftfreq`` axes -- one statistic, one implementation,
-    and no full-size ``fftshift`` copy of a design-121 spectrum.
+    and no full-size ``fftshift`` copy of a design-willow spectrum.
 
     Returns the OUTER edge of the first bin at which the cumulative fraction
     reaches ``frac``, so it is an upper bound on the true radius by at most
@@ -940,7 +945,7 @@ def _enclosed_band_radius(env, dx, dy, wavelength, frac):
     (:func:`_enclosed_power_radius`) run over the spectrum's own ``fftfreq``
     axes -- one statistic, one implementation.
 
-    NOT ``fftshift``ed: at design-121 scale the spectrum is already a 1.07 GB
+    NOT ``fftshift``ed: at design-willow scale the spectrum is already a 1.07 GB
     transient on top of the envelope, and centring it would cost another
     copy for nothing.  Passing the frequency axes in reaches the same bins in
     a different order, and a histogram does not care about order."""
@@ -1064,7 +1069,7 @@ def carrier_difference_nyquist(src_carrier, dst_carrier, wavelength,
       beam's absolute carrier band is set by how far its own sphere is
       sampled from its OWN centre and does not move with the chief ray.
       ``dx_sum_bound`` is reported so the mistake stays visible, and it is
-      NOT what binds: PROBE_SUM_AT_APERTURE S8.1 ran design 121 at a pitch
+      NOT what binds: PROBE_SUM_AT_APERTURE S8.1 ran design willow at a pitch
       1.5x INSIDE that bound and the extreme order did not move (two pitches
       2x apart agree to every printed digit).
 
@@ -1075,7 +1080,7 @@ def carrier_difference_nyquist(src_carrier, dst_carrier, wavelength,
 
     **What is NOT a bound: the destination carrier's own band.**
     ``max|grad C_dst|`` over the SOURCE's support is large whenever the two
-    chief rays are far apart -- design 121 reads 0.527, which is the
+    chief rays are far apart -- design willow reads 0.527, which is the
     union-band red herring wearing a different hat, and taking it seriously
     would demand a 1.24 um pitch where 2.02 um is correct.  It is not a
     bound because the destination phasor is never SAMPLED as a signal: it is
@@ -1085,7 +1090,7 @@ def carrier_difference_nyquist(src_carrier, dst_carrier, wavelength,
     co-moving grid that under-samples its own sphere).  It is reported as
     ``dx_dst_ref`` for diagnosis and excluded from ``dx_binding``.
 
-    Design-121 back aperture, order (-4,-2) onto the on-axis common carrier,
+    Design-willow back aperture, order (-4,-2) onto the on-axis common carrier,
     support radius 2.64 mm -- for calibration:
 
     .. code-block:: text
@@ -1186,6 +1191,7 @@ class ReReferenceReport(NamedTuple):
     piston_phase: float
 
 
+@_fpr.records_numerics
 def re_reference(field: CarrierField, to_carrier: CarrierSpec,
                  target_grid: FieldGrid, *,
                  support_frac: float = SUPPORT_POWER_FRACTION,
@@ -1196,6 +1202,8 @@ def re_reference(field: CarrierField, to_carrier: CarrierSpec,
                  on_window: str = 'warn',
                  bandlimit: bool = False,
                  mft_method: Optional[str] = None,
+                 on_source_window: str = 'error',
+                 pad_source: bool = False,
                  _separable: bool = True) -> CarrierField:
     """Move ``field`` onto ``target_grid`` and onto ``to_carrier``, exactly.
 
@@ -1221,7 +1229,7 @@ def re_reference(field: CarrierField, to_carrier: CarrierSpec,
     (:func:`angular_spectrum_propagate_mft` at ``z=0``), which is the
     library's own exact interpolation and the only route that can hit an
     arbitrary PITCH and an arbitrary ORIGIN at once.  Both are needed: a
-    traced fan's per-order retrace grids differ in both (design 121: 1.5324
+    traced fan's per-order retrace grids differ in both (design willow: 1.5324
     vs 1.5243 um; origins 0.000 / -1.508 / -3.016 mm).  When the target
     lattice is EXACTLY the field's own, the resample is skipped -- it would
     be an identity, and skipping it makes ``re_reference`` bit-exact for the
@@ -1280,7 +1288,7 @@ def re_reference(field: CarrierField, to_carrier: CarrierSpec,
 
         NOTE that the guard's ``reconstruct`` term also refuses a field whose
         OWN grid cannot carry its own carrier -- a chain's coarse co-moving
-        exit plane, for instance (design 121: dx 33.2 um where the exit
+        exit plane, for instance (design willow: dx 33.2 um where the exit
         sphere needs 4.26 um).  That refusal is correct and is the point:
         PROBE_SUM_AT_APERTURE S2 established that the ONLY plane at which
         traced orders may legitimately be summed is the last group's back
@@ -1307,6 +1315,21 @@ def re_reference(field: CarrierField, to_carrier: CarrierSpec,
         ``mft_method='separable'`` (this call passes ``_separable=True`` by
         default) -- see the MFT shape-rule section of
         ``Migration-Guide.md``.
+    on_source_window : {'error', 'warn', 'ignore'}, default 'error'
+        Disposition when the TARGET window reaches outside the SOURCE grid's
+        own cell (``2|c| + N_t d_t > N_s d_s`` on an axis, ``c`` the target
+        centre relative to the source grid centre).  The zero-distance
+        ASM-MFT resample is periodic with the source cell, so every target
+        sample beyond it is a REPLICA of the source field, not the zero the
+        source grid implies there: an aggregate onto a common grid wider than
+        a retrace grid put 9.0x the power on the common grid (study83 smoke
+        b2).  A wrong answer, so it refuses by default (refactor 1b, census
+        H11); the kernel's own warning used to stay inside it.
+    pad_source : bool, default False
+        The remedy: zero-pad the source envelope (symmetrically, so its
+        centre and origin do not move) until its cell covers the target
+        window, then resample.  Exact -- the source field IS zero outside its
+        grid -- at the cost of the padded array.
 
     Returns
     -------
@@ -1325,6 +1348,7 @@ def re_reference(field: CarrierField, to_carrier: CarrierSpec,
                         f"{type(target_grid).__name__}.")
     _check_guard_action('on_nyquist', on_nyquist, 're_reference')
     _check_guard_action('on_window', on_window, 're_reference')
+    _check_guard_action('on_source_window', on_source_window, 're_reference')
 
     lam = field.wavelength
     src = field.carrier
@@ -1347,7 +1371,7 @@ def re_reference(field: CarrierField, to_carrier: CarrierSpec,
     # ---- the ENVELOPE's own band, which convolves with the ramp ---------
     # Skipped for a strict identity: nothing is resampled and no ramp is
     # applied, so there is no product whose band could exceed either
-    # factor's -- and an fft2 of a design-121 aperture is not free.
+    # factor's -- and an fft2 of a design-willow aperture is not free.
     if band_slope is not None:
         b_env = float(band_slope)
     elif identity:
@@ -1359,6 +1383,13 @@ def re_reference(field: CarrierField, to_carrier: CarrierSpec,
     dx_t = max(target_grid.dx, target_grid.dy)
     rep = carrier_difference_nyquist(src, to_carrier, lam, r_sup,
                                      dx_target=dx_t, env_band=b_env)
+    _fpr.note_guard(
+        'on_nyquist:measurement',
+        fired=bool(not identity
+                   and rep.dx_binding < float(nyquist_margin) * dx_t),
+        disposition=on_nyquist, value=rep.dx_binding,
+        threshold=float(nyquist_margin) * dx_t,
+        binding_term=rep.binding_term, identity=bool(identity))
     if not identity and rep.dx_binding < float(nyquist_margin) * dx_t:
         _guard_dispose(
             on_nyquist,
@@ -1403,6 +1434,9 @@ def re_reference(field: CarrierField, to_carrier: CarrierSpec,
     reach_y = abs(src.centre[1] - target_grid.origin[1]) + r_sup
     hx, hy = target_grid.half_extent
     margin = min(hx - reach_x, hy - reach_y)
+    _fpr.note_guard('on_window:measurement', fired=bool(margin < 0.0),
+                    disposition=on_window, value=float(margin), threshold=0.0,
+                    support_radius=r_sup)
     if margin < 0.0:
         _guard_dispose(
             on_window,
@@ -1436,8 +1470,50 @@ def re_reference(field: CarrierField, to_carrier: CarrierSpec,
                 f"dy={target_grid.dy!r}.  Use a square target, or a target "
                 f"that is exactly this field's own lattice (then no resample "
                 f"is needed).")
+        # ---- (2a) the SOURCE-cell containment (census H11) --------------
+        from .mft import _asm_mft_spatial_period, _mft_output_window_excess
+        src_env = field.envelope
+        ny_s, nx_s = src_env.shape
+        c_x = target_grid.origin[0] - field.grid.origin[0]
+        c_y = target_grid.origin[1] - field.grid.origin[1]
+        bad = _mft_output_window_excess(
+            *_asm_mft_spatial_period(nx_s, field.dx, ny_s, field.dy),
+            target_grid.dx, target_grid.dy, target_grid.n,
+            centre_x=c_x, centre_y=c_y)
+        _fpr.note_guard('on_source_window:measurement', fired=bool(bad),
+                        disposition=('pad' if (bad and pad_source)
+                                     else on_source_window),
+                        value=[list(b) for b in bad])
+        if bad and pad_source:
+            need_x = 2.0 * abs(c_x) + target_grid.n * target_grid.dx
+            need_y = 2.0 * abs(c_y) + target_grid.n * target_grid.dy
+            nx_n = max(nx_s, int(np.ceil(need_x / field.dx)) + 2)
+            ny_n = max(ny_s, int(np.ceil(need_y / field.dy)) + 2)
+            nx_n += (nx_n - nx_s) % 2        # keep the centre pixel put
+            ny_n += (ny_n - ny_s) % 2
+            px, py = (nx_n - nx_s) // 2, (ny_n - ny_s) // 2
+            src_env = np.pad(src_env, ((py, py), (px, px)))
+        elif bad:
+            _ax = ', '.join(
+                f"{ax}: 2|c| + N_t*d_t = {2 * c + w:.6e} m vs source cell "
+                f"{p:.6e} m ({(2 * c + w) / p:.3f}x)"
+                for ax, w, p, _d, c, _n in bad)
+            _guard_dispose(
+                on_source_window,
+                f"re_reference: the target window reaches outside the SOURCE "
+                f"grid's cell ({_ax}).  The zero-distance band-limited "
+                f"resample is periodic with that cell, so every target sample "
+                f"beyond it would be a periodic REPLICA of the source field "
+                f"rather than the zero the source grid implies there (an "
+                f"aggregate onto a common grid wider than a retrace grid "
+                f"once put 9.0x the power on the common grid).  Pass "
+                f"pad_source=True to zero-pad the source envelope to cover "
+                f"the window (exact), give the source a wider grid, or "
+                f"shrink the target window.  on_source_window='warn' / "
+                f"'ignore' accept the replicas.",
+                exc=ValueError, stacklevel=None)
         env = angular_spectrum_propagate_mft(
-            field.envelope, 0.0, lam, field.dx, target_grid.dx,
+            src_env, 0.0, lam, field.dx, target_grid.dx,
             target_grid.n,
             dy_in=field.dy, dy_out=target_grid.dy,
             centre_out=(target_grid.origin[0] - field.grid.origin[0],
@@ -1451,7 +1527,7 @@ def re_reference(field: CarrierField, to_carrier: CarrierSpec,
     # Built from the library's own trio, in the same order and with the same
     # signs the shipped exact readout uses, so this reproduces the probe's
     # arm B rather than merely agreeing with it.  Applied in place: at
-    # design-121 scale each of these is a 1.07 GB array.
+    # design-willow scale each of these is a 1.07 GB array.
     # The SHAPE short-circuit is a strict identity, and it has to skip BOTH
     # phasors or neither: exp(+i k C_src) alone is not the carrier
     # DIFFERENCE, it is the carrier, and applying it would silently return a
@@ -1462,7 +1538,7 @@ def re_reference(field: CarrierField, to_carrier: CarrierSpec,
         shape_dst = CarrierSpec(R=to_carrier.R, centre=to_carrier.centre,
                                 tilt=to_carrier.tilt, piston=0.0)
         # Both phasors in the resampled envelope's own dtype (C3): at
-        # design-121 scale this pair was ~2 whole-grid complex128 arrays
+        # design-willow scale this pair was ~2 whole-grid complex128 arrays
         # (1.07 GB each) regardless of what the field was stored as.
         _pdt = np.asarray(env).dtype if np.iscomplexobj(env) else None
         ph = shape_src.phasor_on(target_grid, lam, sign=+1,
@@ -1559,6 +1635,18 @@ class AggregateResult(NamedTuple):
     ledger: AggregateLedger
 
 
+_AggregateResultFields = AggregateResult
+
+
+class AggregateResult(_AggregateResultFields):
+    # Same fields, same tuple behaviour; NO ``__slots__``, so an instance
+    # can carry ``numerics_fingerprint`` as an ATTRIBUTE (not a field):
+    # len(), unpacking, equality and pickling are unchanged.  See
+    # ``lumenairy._fingerprint``.
+    __doc__ = _AggregateResultFields.__doc__
+
+
+@_fpr.records_numerics
 def aggregate(fields: Sequence[CarrierField], common_carrier: CarrierSpec,
               grid: FieldGrid, *, weights: Optional[Iterable] = None,
               support_frac: float = SUPPORT_POWER_FRACTION,
@@ -1566,7 +1654,9 @@ def aggregate(fields: Sequence[CarrierField], common_carrier: CarrierSpec,
               nyquist_margin: float = 1.0,
               on_nyquist: str = 'error',
               on_window: str = 'warn',
-              bandlimit: bool = False) -> AggregateResult:
+              bandlimit: bool = False,
+              on_source_window: str = 'error',
+              pad_source: bool = False) -> AggregateResult:
     """Re-reference every field onto ``common_carrier`` / ``grid`` and sum.
 
     ``aggregate == re_reference + weighted sum``, and the equality is exact:
@@ -1589,7 +1679,7 @@ def aggregate(fields: Sequence[CarrierField], common_carrier: CarrierSpec,
         The ONE carrier every field is referenced to.  On a traced fan at a
         shared back aperture this is the central frame's own congruence --
         same ``R`` (the paraxial closure is order-independent there:
-        design 121 measured -7.712425 mm for every order), chief ray on
+        design willow measured -7.712425 mm for every order), chief ray on
         axis, no tilt.  A design whose exit radius VARIES across the fan
         needs the mean sphere plus a residual quadratic per order; that case
         is outside what the probe validated.
@@ -1605,6 +1695,11 @@ def aggregate(fields: Sequence[CarrierField], common_carrier: CarrierSpec,
         ``support_radius`` argument of :func:`re_reference` provides, and it
         saves one ``fft2`` per field.  A caller who supplies it owes the fan
         a bound that covers its narrowest beam.
+    on_source_window, pad_source
+        Forwarded to :func:`re_reference` for every field: a common window
+        wider than a field's own grid REFUSES by default (it would sum
+        periodic replicas of that field), and ``pad_source=True`` zero-pads
+        each source envelope to cover the window instead.
 
     Returns
     -------
@@ -1647,7 +1742,9 @@ def aggregate(fields: Sequence[CarrierField], common_carrier: CarrierSpec,
                           band_slope=band_slope,
                           nyquist_margin=nyquist_margin,
                           on_nyquist=on_nyquist, on_window=on_window,
-                          bandlimit=bandlimit)
+                          bandlimit=bandlimit,
+                          on_source_window=on_source_window,
+                          pad_source=pad_source)
         rep = rr.provenance['re_reference']
         aw2 = abs(w) ** 2
         p_src = _dec_float(rep['power_in']) * aw2
@@ -1710,8 +1807,8 @@ def _default_codecs(zarr, dtype):
     De-interleaving the byte planes before the entropy coder is what makes
     the compression work.
 
-    MEASURED, design-121 back aperture, 8192^2 complex128 = 1.0737 GB
-    (``validation/repro_traced_carrier_121/cf_compression_121.py``; full
+    MEASURED, design-willow back aperture, 8192^2 complex128 = 1.0737 GB
+    (``validation/repro_traced_carrier_willow/cf_compression_willow.py``; full
     table in ``docs/audits/BUILD_CARRIER_FIELD_2026_08_11.md``):
 
     .. code-block:: text

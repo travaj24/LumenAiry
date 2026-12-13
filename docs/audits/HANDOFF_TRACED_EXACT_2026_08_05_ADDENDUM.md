@@ -28,7 +28,7 @@ restriction**. Two guards in `_lens_traced.py` are written
 ```
 
 That restriction is `fit_radius_beam_factor`, and it is **not optional for real
-designs**. Design 121's post-DOE groups carry 20–32 mm apertures against a
+designs**. Design willow's post-DOE groups carry 20–32 mm apertures against a
 sub-millimetre beam (~75×), far past the 1.5× aperture:beam ratio at which the
 traced OPL fit is corrupted by marginal rays the beam never occupies. Measured
 this session: without it the post-DOE exit field comes back **non-finite**.
@@ -106,7 +106,7 @@ partial run.
     above (mine).
   * `lumenairy/propagators/carrier.py` (+384/-87),
     `tests/unit/test_niche_exact_gap_kernel.py` (+243),
-    `validation/repro_traced_carrier_121/_d121_common.py` — in-flight work from
+    `validation/repro_traced_carrier_willow/_d_willow_common.py` — in-flight work from
     the review, NOT mine. Do not attribute these to the original handoff.
   * `lumenairy/elements/pmm/stack.py`, `tests/unit/test_v5_13_0_pmm_tapered.py`
     — unrelated PMM work, deliberately excluded from `6dfc79d`.

@@ -1,6 +1,6 @@
 # VERIFY -- an independent re-measurement of the V1 / V2 / O2 slant-anchor fix
 
-**Date:** 2026-09-11 - **Worktree:** `C:/tmp/lum_vslant`, branch
+**Date:** 2026-09-11 - **Worktree:** `<scratch>/lum_vslant`, branch
 `verify/slant-anchor-v1-v2-o2` at the `wave2/pmm2d` tip `2ec4359`.
 **Under verification:** `docs/audits/FIX_SLANT_ANCHOR_V1_V2_O2_2026_09_11.md`
 -- items **V1** (`pmm_jones_2d`'s JAX dispatch), **V2** (the 1-D `PMMStack`
@@ -59,9 +59,9 @@ moved; no tolerance is involved.
 
 | tree | commit | what it is |
 |---|---|---|
-| `post` `C:/tmp/lum_vslant` | `2ec4359` | the wave2 tip -- HOLDS the fix |
-| `pre` `C:/tmp/lum_vslant_pre` | `4a987e3` | the fix's BRANCH POINT |
-| `rev` `C:/tmp/lum_vslant_rev` | `2ec4359` minus `c8cb563`, `006c031`, `b678747` | the SURGICAL isolation |
+| `post` `<scratch>/lum_vslant` | `2ec4359` | the wave2 tip -- HOLDS the fix |
+| `pre` `<scratch>/lum_vslant_pre` | `4a987e3` | the fix's BRANCH POINT |
+| `rev` `<scratch>/lum_vslant_rev` | `2ec4359` minus `c8cb563`, `006c031`, `b678747` | the SURGICAL isolation |
 
 **Why three and not two.**  `wave2/pmm2d` moved between the fix's branch point
 and the tip for reasons that are not this fix: the sliver round-2 and mortar

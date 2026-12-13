@@ -1,8 +1,8 @@
 ============================= test session starts =============================
-platform win32 -- Python 3.14.6, pytest-9.0.3, pluggy-1.6.0 -- C:\Users\Tesla\AppData\Local\Programs\Python\Python314\python.exe
+platform win32 -- Python 3.14.6, pytest-9.0.3, pluggy-1.6.0 -- <home>\AppData\Local\Programs\Python\Python314\python.exe
 cachedir: .pytest_cache
 benchmark: 5.2.3 (defaults: timer=time.perf_counter disable_gc=False min_rounds=5 min_time=0.000005 max_time=1.0 calibration_precision=10 warmup=False warmup_iterations=100000)
-rootdir: C:\tmp\lum_curved_e1
+rootdir: <scratch>\lum_curved_e1
 configfile: pyproject.toml
 plugins: anyio-4.13.0, benchmark-5.2.3, cov-7.1.0, split-0.11.0, timeout-2.4.0, xdist-3.8.0, zarr-3.1.6
 collecting ... collected 18 items

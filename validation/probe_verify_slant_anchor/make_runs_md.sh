@@ -1,7 +1,7 @@
 #!/bin/sh
 # Assemble results/RUNS.md -- the pytest and lint transcripts, which cannot be
 # committed as *.log (.gitignore:43).
-D=/c/tmp/lum_vslant/validation/probe_verify_slant_anchor/results
+D=<scratch>/lum_vslant/validation/probe_verify_slant_anchor/results
 {
 echo "# Run transcripts"
 echo

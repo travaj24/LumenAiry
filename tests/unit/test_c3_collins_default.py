@@ -50,7 +50,7 @@ WHAT THIS FILE GATES, IN THE ORDER THE WORK PACKAGE ASKS FOR IT.
    | the CuPy arm demoting a device array to the host | HERE: ``test_no_collins_helper_demotes_the_field_to_host_numpy`` (structural, both builds; 14 of 14 injections caught, ``validation/probe_c3_round2/r2_d10_demotion_mutants.py``) AND ``test_a_device_array_reaches_the_device_transform`` (premise-gated, and on THIS box it only reaches the broken-cuFFT decision) |
    | the FFT dispatcher answering "this is a CuPy array" without binding its ``cp``, so the device transform raises ``NameError`` | HERE: ``test_a_true_cupy_answer_really_binds_the_fft_dispatchers_cp`` (substituted module; runs with no CuPy).  The JAX half of that row is caught only ON A JAX BUILD, by ``test_wave5_h2_collins_jax.py`` |
    | the readout's route resolution deleted, so the default returns the aliased one-step answer | HERE: ``test_the_readout_resolves_its_quadrature_and_the_fallback_is_bit_identical`` |
-   | the readout's routing BAR moved (``<= 1.0`` -> ``<= 2.0``) | NOT HERE and nowhere in the shipped suite before round 2: every assertion in this file reads ``readout_route_k1 is None`` or the 82.36 fixture.  ``tests/unit/test_verify_c3_collins_default.py`` carries the fixture that straddles the bar (K1 = 1.7342235907130157) |
+   | the readout's routing BAR moved (``<= 1.0`` -> ``<= 2.0``) | NOT HERE and nowhere in the shipped suite before round 2: every assertion in this file reads ``readout_route_k1 is None`` or the 80.51 fixture.  ``tests/unit/test_verify_c3_collins_default.py`` carries the fixture that straddles the bar (K1 = 1.7342235907130157) |
    | the leg's fallback calling ``_carrier_step_fast`` again | NOT HERE: ``tests/unit/test_audit2609_b4_collins_transport.py`` |
    | the stop-plane keys refused again instead of selecting | NOT HERE: ``tests/unit/test_audit2609_b4_collins_transport.py::TestVocabulary`` |
    | an internal caller riding the public default again | HERE: ``test_every_internal_transport_call_site_names_its_transport``, 7 of 7 placements caught (``validation/probe_c3_round2/r2_d9_census_mutants.py``) |
@@ -248,7 +248,8 @@ def test_the_chain_and_the_multi_take_the_default_through_to_their_legs():
     """
     env, dx, r_in, groups = _chain_fixture()
     kw = dict(r_in=r_in, ray_subsample=16, n_workers=1,
-              traced_kwargs=_TKW, final_leg='paraxial', final_distance=8e-3)
+              traced_kwargs=_TKW, final_leg='paraxial', final_distance=8e-3,
+              **_COARSE_FIXTURE)
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
         plain = CA.propagate_traced_carrier_chain(env, groups, 1.31e-6, dx,
@@ -263,6 +264,20 @@ def test_the_chain_and_the_multi_take_the_default_through_to_their_legs():
 
 
 _TKW = dict(on_undersample='silent', on_noncollimated='silent')
+
+#: s1-gap-guard.  ``_chain_fixture`` (256 px, about 16 rays across the beam)
+#: is DELIBERATELY coarse and under-resolved upstream of its second gap:
+#: measured against a 4x-finer twin of the same chain, the envelope entering
+#: that gap is 35-52 % off in field.  At the defaults its second gap now
+#: passes (spread fraction 0.535 against F 0.696, Q_eff 0.0005), and every
+#: test on it runs at the defaults EXCEPT the one with no readout: there the
+#: 8 mm paraxial final leg reads spread fraction 0.832 against F 0.695 (Q_eff
+#: 0.028) and is refused.  That test compares the chain with ITSELF (unnamed
+#: against named transport, stage list included) and makes no accuracy claim,
+#: so the guard records only there.  The statement about DEFAULTS
+#: (test_the_default_does_not_start_warning_on_the_shipped_fixtures) runs on
+#: the resolved twin.
+_COARSE_FIXTURE = {'on_gap_spread': 'ignore'}
 
 
 def _singlet():
@@ -581,7 +596,8 @@ def test_the_sziklas_stage_list_gains_no_key_from_the_route_publisher():
                                                  transport='sziklas', **kw)
         coll = CA.propagate_traced_carrier_chain(env, groups, 1.31e-6, dx,
                                                  transport='collins', **kw)
-    keys = ('readout_route', 'readout_route_k1', 'readout_route_reason')
+    keys = ('readout_route', 'readout_route_k1', 'readout_route_reason',
+            'readout_route_angle_saturated')
     assert not any(k in szik.stages[-1] for k in keys)
     assert all(k in coll.stages[-1] for k in keys)
 
@@ -757,6 +773,59 @@ _HOST_SIDE_BY_DESIGN = {
         '-- but it IS a demotion-census root, because it does receive the '
         'array (WP-C3 round 2, VERIFY-WP-C3 D10(d), which recorded it as '
         'allow-listed-and-unchecked)',
+    '_collins_leg_plan':
+        'takes a FIELD and returns the leg\'s measured decisions as floats '
+        'and flags (s1-final-leg-recal: the decision block moved verbatim '
+        'out of _collins_carrier_leg).  Like _collins_readout_k1 it holds no '
+        'kernel of its own: its one transform is inside _collins_input_box, '
+        'which IS xp-parametrised',
+    '_collins_angle_saturated': 'takes only Python floats',
+    '_collins_k1_over_bar':
+        'takes only a Python float: its callers pass the float() returned '
+        'by _collins_k1_worst (_check_collins_sampling) or by '
+        '_collins_readout_k1 (_collins_readout_route); never an array',
+    '_collins_k1_worst':
+        'takes only Python floats and float()s them: K1 per axis, formed '
+        'host-side in _collins_sampling_stats and _collins_readout_k1 from '
+        'float() ABCD terms and the float() radii of '
+        '_collins_containment_radius',
+    '_predicted_beam_landing':
+        'evaluated lazily, only to word the empty-window refusal of '
+        '_fill_readout_replicas (never on a readout that returns: '
+        'test_the_predicted_landing_runs_only_to_word_the_refusal); pulls the '
+        'field through backend.to_numpy and returns Python floats',
+    '_envelope_mean_direction':
+        'pulls the field through backend.to_numpy and returns two Python '
+        'floats (a diagnostic reading: the unwrapped-centre arm and the '
+        'predicted landing of an empty-window refusal)',
+    '_wrap_risk_frac':
+        'receives only the host array its callers pulled through '
+        'backend.to_numpy (_predicted_beam_landing, _paraxial_readout_measure) '
+        'and returns a Python float',
+    '_phase_increment_sums':
+        'receives only host arrays its callers pulled through '
+        'backend.to_numpy (_input_sampling_readings, _envelope_mean_direction, '
+        '_wrap_risk_frac) and returns Python sums; reducing on device would '
+        'change the summation order the readings are bitwise to',
+    '_phase_increment_pairs':
+        'the phase-increment primitive under _phase_increment_sums and '
+        '_envelope_wrms_waves: receives only the host arrays those callers '
+        'hold (pulled through backend.to_numpy) and yields host pair arrays '
+        'block by block; the sums built on it are bitwise to host order',
+    '_collins_check_plan':
+        'compares a plan\'s recorded leg inputs (shape, z, R, pitches, '
+        'carrier) with the leg\'s own: it reads the field\'s shape only, '
+        'never its values',
+    '_exact_transfer_conversion':
+        'the landing frame\'s output conversion (s1-landing-frame): reached '
+        'on the Collins path only through the near-focus bridge\'s hand-off, '
+        'which runs only on the silent second run of a leg that '
+        'propagate_traced_carrier_chain converts (a host-side NumPy chain); '
+        'it computes host-side in memory-bounded blocks and chunks, against '
+        'a predicted peak checked before it allocates',
+    '_kb_kernel':
+        'the Kaiser-Bessel weights of _exact_transfer_conversion\'s type-2 '
+        'read-out: receives host arrays of target offsets only',
     '_check_collins_sampling': 'disposes of a stats dict of floats',
     '_check_transport': 'vocabulary gate on a string',
     '_publish_readout_route': 'writes three entries into a stage dict',
@@ -777,6 +846,33 @@ _XP_PARAMETRISED = {
     '_fft2_pair': ('xp', 'is_jax'),
     '_as_c_order': ('xp',),
     '_to_dev': ('xp', 'is_jax'),
+}
+
+#: Helpers that receive a FIELD on the Collins path, are NOT xp-parametrised,
+#: and are NOT host-side by design either: they are UNFINISHED, and reachable
+#: only behind a module switch that defaults to False.  Each entry names that
+#: switch and says what the helper does with the field.  While a helper sits
+#: here its switch must stay off by default
+#: (:func:`test_deferred_helpers_sit_behind_switches_that_default_off`); the
+#: day a switch's default turns True, the helper owes the backend triple (one
+#: xp-parametrised implementation per kernel) and moves to
+#: :data:`_XP_PARAMETRISED`.  Stage 4 (transport) owns the work.
+_DEFERRED_BEHIND_DEFAULT_OFF_SWITCH = {
+    '_exact_sphere_leg': (
+        'CHAIN_EXACT_SPHERE_LEG',
+        'a field propagation step: host-demotes the envelope (np.asarray), '
+        'rebuilds the full field on a fine grid and carries it by an exact '
+        'angular-spectrum step -- NumPy only, no backend parameter'),
+    '_focus_crossing_caustic': (
+        'CHAIN_BRIDGE_FIX',
+        'a field propagation step across a focus: host-demotes the envelope, '
+        'sizes the hand-off planes from the rays, then steps and rebuilds the '
+        'field -- NumPy only, no backend parameter'),
+    '_ray_crossings': (
+        'CHAIN_BRIDGE_FIX',
+        'reads the FIELD array (host-demoted with np.asarray) and returns ray '
+        'positions, direction tangents, axis-crossing distances and weights '
+        'for _focus_crossing_caustic; called by nothing else'),
 }
 
 
@@ -876,18 +972,64 @@ def test_every_helper_on_the_collins_path_is_xp_parametrised():
         f'only {len(field_takers)} reached helpers take a field; the census '
         f'is not reading the module')
     stray = sorted(nm for nm in field_takers
-                   if nm not in known and nm not in _SZIKLAS_SIDE_REACHED)
+                   if nm not in known and nm not in _SZIKLAS_SIDE_REACHED
+                   and nm not in _DEFERRED_BEHIND_DEFAULT_OFF_SWITCH)
     assert not stray, (
         f'these helpers receive a FIELD on the Collins path and are in no '
         f'classification at all: {stray}.  Put each one in '
-        f'_XP_PARAMETRISED, in _HOST_SIDE_BY_DESIGN with its reason, or in '
-        f'_SZIKLAS_SIDE_REACHED.')
+        f'_XP_PARAMETRISED, in _HOST_SIDE_BY_DESIGN with its reason, in '
+        f'_SZIKLAS_SIDE_REACHED, or -- only if it is reachable solely behind a '
+        f'switch that defaults off -- in _DEFERRED_BEHIND_DEFAULT_OFF_SWITCH.')
+    stale = sorted(nm for nm in _DEFERRED_BEHIND_DEFAULT_OFF_SWITCH
+                   if nm not in reached)
+    assert not stale, (
+        f'these names are declared deferred but the Collins path no longer '
+        f'reaches them, so the list has gone stale: {stale}')
     gone = sorted(nm for nm in _SZIKLAS_SIDE_REACHED if nm not in reached)
     assert not gone, (
         f'these names are declared Sziklas-side-reached but the Collins path '
         f'no longer reaches them, so the list has gone stale: {gone}')
     for nm, why in _HOST_SIDE_BY_DESIGN.items():
         assert why and len(why) > 10, f'{nm} is allow-listed with no reason'
+
+
+def test_deferred_helpers_sit_behind_switches_that_default_off():
+    """A helper in :data:`_DEFERRED_BEHIND_DEFAULT_OFF_SWITCH` is excused from
+    the one-implementation-per-kernel rule ONLY while no default run can reach
+    it.  This fails the moment a switch's DEFAULT (the module-level literal,
+    read from the source) or its imported value is True while a helper still
+    sits in the deferred class -- the helper must then be xp-parametrised
+    first.  It also fails if a deferred helper is no longer defined, if the
+    entry carries no reason, or if the named switch does not exist."""
+    src, funcs = _module_functions()
+    tree = ast.parse(src)
+    defaults = {}
+    for node in tree.body:
+        if (isinstance(node, ast.Assign) and len(node.targets) == 1
+                and isinstance(node.targets[0], ast.Name)):
+            defaults[node.targets[0].id] = node.value
+    problems = []
+    for nm, (switch, why) in _DEFERRED_BEHIND_DEFAULT_OFF_SWITCH.items():
+        if nm not in funcs:
+            problems.append(f'{nm}: no longer defined in this module')
+        if not why or len(why) <= 10:
+            problems.append(f'{nm}: deferred with no reason')
+        if switch not in defaults or not hasattr(CA, switch):
+            problems.append(f'{nm}: switch {switch} is not a module-level '
+                            f'assignment of the carrier module')
+            continue
+        lit = defaults[switch]
+        if not (isinstance(lit, ast.Constant) and lit.value is False):
+            problems.append(f'{nm}: switch {switch} does not default to the '
+                            f'literal False ({ast.dump(lit)})')
+        if getattr(CA, switch) is not False:
+            problems.append(f'{nm}: switch {switch} is {getattr(CA, switch)!r} '
+                            f'at import')
+    assert not problems, (
+        'a helper excused from the xp-parametrisation rule is reachable by '
+        'default, or its entry is broken -- parametrise the helper (move it to '
+        '_XP_PARAMETRISED) before turning its switch on:\n  '
+        + '\n  '.join(problems))
 
 
 #: The names a FIELD travels under inside the carrier module.  A host
@@ -1408,7 +1550,12 @@ def test_the_default_does_not_start_warning_on_the_shipped_fixtures():
     be capable of firing, by driving a leg that has no fallback (a caller-named
     output lattice) past its own condition.
     """
-    env, dx, r_in, groups = _chain_fixture()
+    # s1-gap-guard: a statement about DEFAULTS, so it runs with default knobs
+    # on the RESOLVED twin of the fixture (4x the samples over the same
+    # extent: spread fractions 0.06-0.23 on its legs) -- the coarse fixture's
+    # final leg without a readout is refused by the envelope-spread guard
+    # (see _COARSE_FIXTURE).
+    env, dx, r_in, groups = _chain_fixture(n=1024, dx=15e-6)
     fr = dict(dx_out=0.5e-6, N_out=64)
     with warnings.catch_warnings(record=True) as rec:
         warnings.simplefilter('always')
@@ -1564,10 +1711,15 @@ def test_an_ordinary_two_group_relay_with_a_readout_matches_the_old_default():
     reads 192 IDENTICAL / 0 MOVED / 0 OK->RAISED / 0 warnings, on both builds.
 
     Asserted as a DECISION rather than as those counts: on this family the
-    default returns, agrees with ``transport='sziklas'`` to the bit, and warns
-    about nothing.  The fixture's own relevance is asserted too -- the readout
-    really does route to the Sziklas quadrature here (K1 > 1), which is what
-    made the containment guard reachable at all.
+    default returns, agrees with ``transport='sziklas'`` to the bit, and emits
+    neither a Kelly (chirp-Z under-sampling) warning nor a gap-guard warning.
+    The fixture's own relevance is asserted too -- the readout really does
+    route to the Sziklas quadrature here (K1 > 1), which is what made the
+    containment guard reachable at all.
+
+    The gap guards run at their defaults and pass both gaps (current head:
+    Q_eff 1.2e-5 / 8.7e-5, spread fraction 0.016 / 0.158 against F 0.575 /
+    0.608); the final legs are read-outs, which they do not judge.
     """
     p = _singlet()
     groups = [{'prescription': p, 'gap_before': 20e-3},
@@ -1604,3 +1756,7 @@ def test_an_ordinary_two_group_relay_with_a_readout_matches_the_old_default():
                     if 'chirp-Z stage is under-sampled' in str(x_.message)], (
             'the default emitted a Kelly warning on an ordinary relay where '
             'the pre-flip default emitted none')
+        assert not [x_ for x_ in rec if any(
+                k in str(x_.message) for k in
+                ('(on_gap_spread', '(on_gap_q_eff', '(on_gap_focus'))], (
+            'a gap guard warned on an ordinary relay whose gaps it passes')

@@ -97,6 +97,10 @@ _LOCK_PATTERN = re.compile(r'^_.*_LOCK$')
 # guard a monkey-patch operation (per audit spec) and are exempt by
 # pattern -- documented at the regex below.
 _LOCK_WITHOUT_CACHE_EXEMPTIONS = frozenset({
+    # ``_UNRECORDED_COUNT_LOCK`` in ``lumenairy._fingerprint`` guards the
+    # process-wide COUNT of calls made inside ``numerics_unrecorded()``
+    # (re-check R3), a counter, not a cache: nothing is memoised under it.
+    '_UNRECORDED_COUNT_LOCK',
     # ``_ZARR_MKDIR_LOCK`` (audit spec) -- if it lands as a bare
     # ``_LOCK`` (no ``_PATCH`` infix), guards a mkdir operation
     # not a cache.
@@ -151,6 +155,18 @@ _LOCK_WITHOUT_CACHE_EXEMPTIONS = frozenset({
     # path), and re-acquiring a non-reentrant lock would be a deadlock of the
     # library's own making.
     '_ABANDONED_POOLS_LOCK',
+    # Refactor 1c: ``_HOOK_LOCK`` in ``lumenairy._fingerprint`` serialises
+    # the ONE-TIME installation of the warnings.warn / warn_explicit wrappers
+    # (double-checked, idempotent) -- an operation on the ``warnings``
+    # module, not a keyed cache.  Same build-once rationale as
+    # ``_BLAS_CONTROLLER_LOCK``.
+    '_HOOK_LOCK',
+    # Refactor 1c: ``_LIB_SHA_LOCK`` in ``lumenairy._fingerprint`` guards
+    # the build-once of the library source hash (``_LIB_SHA``, one string
+    # computed on first use and deliberately never recomputed: a process
+    # keeps the hash of the code it imported).  A read-only singleton, not
+    # a keyed cache.
+    '_LIB_SHA_LOCK',
 })
 
 # Pattern-based exemption: ``_<X>_PATCH_LOCK`` guards an in-place
@@ -262,6 +278,19 @@ _SHARED_LOCK_MAPPING = {
         '_ASM_CACHE_LOCK',
     ('lumenairy.propagators.fft_infra', '_H_CACHE'):
         '_ASM_CACHE_LOCK',
+    # Refactor 1c: the numerics fingerprint's memo tables are all written
+    # under ONE lock, ``_RECORD_CACHE_LOCK`` (store only, never held over a
+    # computation, so no write path nests it; reads are lock-free dict /
+    # list reads).  See the comment at the lock in lumenairy/_fingerprint.py.
+    ('lumenairy._fingerprint', '_TYPES_CACHE'): '_RECORD_CACHE_LOCK',
+    ('lumenairy._fingerprint', '_NAME_CACHE'): '_RECORD_CACHE_LOCK',
+    ('lumenairy._fingerprint', '_SIG_CACHE'): '_RECORD_CACHE_LOCK',
+    ('lumenairy._fingerprint', '_PLAN_CACHE'): '_RECORD_CACHE_LOCK',
+    ('lumenairy._fingerprint', '_SIMD_CACHE'): '_RECORD_CACHE_LOCK',
+    ('lumenairy._fingerprint', '_MATERIAL_CACHE'): '_RECORD_CACHE_LOCK',
+    ('lumenairy._fingerprint', '_MAT_CACHE'): '_RECORD_CACHE_LOCK',
+    ('lumenairy._fingerprint', '_TABLE_VERDICT_CACHE'): '_RECORD_CACHE_LOCK',
+    ('lumenairy._fingerprint', '_PLAIN_PLAN'): '_RECORD_CACHE_LOCK',
 }
 
 

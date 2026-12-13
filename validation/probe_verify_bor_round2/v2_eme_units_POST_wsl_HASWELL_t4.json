@@ -1,7 +1,7 @@
 {
  "provenance": {
   "tag": "POST_wsl_HASWELL_t4",
-  "lumenairy_file": "/mnt/c/tmp/lum_vbor2/lumenairy/__init__.py",
+  "lumenairy_file": "<scratch>/lum_vbor2/lumenairy/__init__.py",
   "python": "3.12.3",
   "numpy": "2.4.6",
   "scipy": "1.17.1",

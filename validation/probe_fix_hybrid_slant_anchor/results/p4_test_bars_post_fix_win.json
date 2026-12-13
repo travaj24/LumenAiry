@@ -152,7 +152,7 @@
  },
  "_wall_s": 55.64354705810547,
  "_env": {
-  "lumenairy": "C:\\tmp\\lum_hyb\\lumenairy\\__init__.py",
+  "lumenairy": "<scratch>\\lum_hyb\\lumenairy\\__init__.py",
   "version": "5.44.0",
   "python": "3.14.6",
   "numpy": "2.4.4",

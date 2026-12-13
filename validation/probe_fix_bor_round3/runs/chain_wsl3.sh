@@ -6,7 +6,7 @@
 # during this round was ``tee`` block-buffering pytest's dots, not contention:
 # the process read 1950 s of CPU in 1953 s of wall clock throughout.)
 set -u
-R=/mnt/c/tmp/lum_bor3/validation/probe_fix_bor_round3/runs
+R=<scratch>/lum_bor3/validation/probe_fix_bor_round3/runs
 for a in "KATMAI 1" "SANDYBRIDGE 1" "HASWELL 4"; do
   bash "$R/arm_wsl.sh" $a
 done

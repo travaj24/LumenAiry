@@ -2,7 +2,7 @@
 
 Date: 2026-09-09.  Status: Stage A BUILT (Sections 1-3 of
 `docs/audits/PLAN_PMM2D_STAGGERED_ANISOTROPIC_2026_09_09.md`).  Branch
-`feat/pmm2d-staggered-anisotropic`, worktree `C:/tmp/lum_aniso`, off `main`
+`feat/pmm2d-staggered-anisotropic`, worktree `<scratch>/lum_aniso`, off `main`
 `f70628d` (= 5.42.1 + the three BOR SEM commits).  Stage B (out-of-plane) is
 NOT in this build: an out-of-plane tensor raises `NotImplementedError`.
 
@@ -697,7 +697,7 @@ Probes live in `validation/probe_pmm2d_staggered_aniso/` (see its `README.md`).
 Run any of them as:
 
 ```
-cd /c/tmp/lum_aniso && PYTHONPATH=/c/tmp/lum_aniso OMP_NUM_THREADS=1 \
+cd <scratch>/lum_aniso && PYTHONPATH=<scratch>/lum_aniso OMP_NUM_THREADS=1 \
   OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
   python validation/probe_pmm2d_staggered_aniso/<probe>.py
 ```
@@ -705,7 +705,7 @@ cd /c/tmp/lum_aniso && PYTHONPATH=/c/tmp/lum_aniso OMP_NUM_THREADS=1 \
 Tests:
 
 ```
-cd /c/tmp/lum_aniso && PYTHONPATH=/c/tmp/lum_aniso OMP_NUM_THREADS=1 \
+cd <scratch>/lum_aniso && PYTHONPATH=<scratch>/lum_aniso OMP_NUM_THREADS=1 \
   OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
   python -m pytest tests/unit/test_pmm2d_staggered_anisotropic.py -q
 ```

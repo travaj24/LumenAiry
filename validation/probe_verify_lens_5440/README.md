@@ -19,8 +19,8 @@ Findings and verdicts: `docs/audits/VERIFY_LENS_BANDED_COMPLEX64_2026_09_10.md`.
 
 | arm | tree | assert |
 |---|---|---|
-| WITH | `C:/tmp/lum_vlens` @ `50824e9` (5.44.0) | `lumenairy.__file__` printed by `_fix.banner()` |
-| WITHOUT | `C:/tmp/lum_v5430` @ `v5.43.0` | same |
+| WITH | `<scratch>/lum_vlens` @ `50824e9` (5.44.0) | `lumenairy.__file__` printed by `_fix.banner()` |
+| WITHOUT | `<scratch>/lum_v5430` @ `v5.43.0` | same |
 | second build | WSL, `~/lumvenv` (py 3.12.3 / numpy 2.4.6) | same |
 
 Every script prints `lumenairy.__file__` and `__version__` first; the JSON it
@@ -30,15 +30,15 @@ writes carries them too, so an arm can never be mistaken for the other.
 
 ```
 # WITH arm
-cd /c/tmp/lum_vlens
-PYTHONPATH=/c/tmp/lum_vlens OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+cd <scratch>/lum_vlens
+PYTHONPATH=<scratch>/lum_vlens OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
   MKL_NUM_THREADS=1 python validation/probe_verify_lens_5440/<script>.py \
   validation/probe_verify_lens_5440/results/<out>.json
 
 # WITHOUT arm (same script, other tree)
-cd /c/tmp/lum_v5430
-PYTHONPATH=/c/tmp/lum_v5430 ... python \
-  /c/tmp/lum_vlens/validation/probe_verify_lens_5440/<script>.py <out>.json
+cd <scratch>/lum_v5430
+PYTHONPATH=<scratch>/lum_v5430 ... python \
+  <scratch>/lum_vlens/validation/probe_verify_lens_5440/<script>.py <out>.json
 ```
 
 ## Scripts

@@ -25,7 +25,7 @@
     "carrier.py:1269:propagate_carrier_referenced",
     "carrier.py:2337:_collins_carrier_leg"
    ],
-   "msg": "The numpy.ndarray conversion method __array__() was called on traced array with shape complex128[64,64]\nThe error occurred while tracing the function f at C:\\tmp\\lum_vhyg2\\validation\\probe_verify_wave5_hyg2\\v0_public_entry_trace.py:75 for jit. This concrete value was not available in Python because it depends on the value of the argument e.\nSee https://docs.jax.dev/en/latest/errors.html#jax.errors.TracerArrayConversionError",
+   "msg": "The numpy.ndarray conversion method __array__() was called on traced array with shape complex128[64,64]\nThe error occurred while tracing the function f at <scratch>\\lum_vhyg2\\validation\\probe_verify_wave5_hyg2\\v0_public_entry_trace.py:75 for jit. This concrete value was not available in Python because it depends on the value of the argument e.\nSee https://docs.jax.dev/en/latest/errors.html#jax.errors.TracerArrayConversionError",
    "names_fresnel": false,
    "names_gap_kernel": false,
    "names_ignore": false,
@@ -39,7 +39,7 @@
     "carrier.py:1269:propagate_carrier_referenced",
     "carrier.py:2337:_collins_carrier_leg"
    ],
-   "msg": "The numpy.ndarray conversion method __array__() was called on traced array with shape complex128[64,64]\nThe error occurred while tracing the function f at C:\\tmp\\lum_vhyg2\\validation\\probe_verify_wave5_hyg2\\v0_public_entry_trace.py:75 for jit. This concrete value was not available in Python because it depends on the value of the argument e.\nSee https://docs.jax.dev/en/latest/errors.html#jax.errors.TracerArrayConversionError",
+   "msg": "The numpy.ndarray conversion method __array__() was called on traced array with shape complex128[64,64]\nThe error occurred while tracing the function f at <scratch>\\lum_vhyg2\\validation\\probe_verify_wave5_hyg2\\v0_public_entry_trace.py:75 for jit. This concrete value was not available in Python because it depends on the value of the argument e.\nSee https://docs.jax.dev/en/latest/errors.html#jax.errors.TracerArrayConversionError",
    "names_fresnel": false,
    "names_gap_kernel": false,
    "names_ignore": false,
@@ -53,7 +53,7 @@
     "carrier.py:1269:propagate_carrier_referenced",
     "carrier.py:2337:_collins_carrier_leg"
    ],
-   "msg": "The numpy.ndarray conversion method __array__() was called on traced array with shape complex128[64,64]\nThe error occurred while tracing the function f at C:\\tmp\\lum_vhyg2\\validation\\probe_verify_wave5_hyg2\\v0_public_entry_trace.py:75 for jit. This concrete value was not available in Python because it depends on the value of the argument e.\nSee https://docs.jax.dev/en/latest/errors.html#jax.errors.TracerArrayConversionError",
+   "msg": "The numpy.ndarray conversion method __array__() was called on traced array with shape complex128[64,64]\nThe error occurred while tracing the function f at <scratch>\\lum_vhyg2\\validation\\probe_verify_wave5_hyg2\\v0_public_entry_trace.py:75 for jit. This concrete value was not available in Python because it depends on the value of the argument e.\nSee https://docs.jax.dev/en/latest/errors.html#jax.errors.TracerArrayConversionError",
    "names_fresnel": false,
    "names_gap_kernel": false,
    "names_ignore": false,

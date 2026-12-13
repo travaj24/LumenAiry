@@ -108,7 +108,7 @@
   "build": "WSL-py3.12",
   "python": "3.12.3",
   "spelling": "sziklas",
-  "tree": "/mnt/c/tmp/lum_c3b"
+  "tree": "<scratch>/lum_c3b"
  },
  "notes": {
   "C1-bare-final": {

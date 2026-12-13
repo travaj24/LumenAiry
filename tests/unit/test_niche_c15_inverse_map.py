@@ -14,7 +14,7 @@ shipped path, not a degraded one).  The accuracy tests are comparative
 by construction -- the bar is the incumbent Newton path at the same
 OFF-LATTICE probe points against the same exact ray truth, never an absolute
 wave tolerance,
-because the incumbent on design 121's last group is 90x tighter than
+because the incumbent on design willow's last group is 90x tighter than
 ``lambda/100`` and an absolute bar at that tolerance would have admitted a 24x
 regression.  The probe points are off the lattice because at the lattice an
 ``s = 0`` spline incumbent is exact by construction and the bar is decided by
@@ -68,8 +68,14 @@ def _field(n=_N, dx=_DX, w=_W):
     return np.exp(-(X ** 2 + Y ** 2) / w ** 2).astype(np.complex128)
 
 
+#: ``on_input_sampling='ignore'`` (refactor 1b input-sampling guard): the
+#: input is a FLAT Gaussian under a converging carrier, so its residual is the
+#: conjugate 60 mm sphere, which this 16 um grid aliases (7.8 % of the power
+#: at advances >= 0.5 pi rad/px) and the default refuses.  The subject here
+#: is the inverse map built from the carrier's rays, not that residual.
 _RD_KW = dict(amplitude_model='ray_density', carrier=_RC,
-              preserve_input_phase='remap', remap_sampling='full')
+              preserve_input_phase='remap', remap_sampling='full',
+              on_input_sampling='ignore')
 
 
 def _call(flag=None, rd=True, **over):
@@ -169,7 +175,7 @@ def test_the_map_beats_the_incumbent_at_off_lattice_probe_points(_on):
     the evaluation actually happens.
 
     ``lambda/100`` is not the bar: the incumbent delivers lambda/9 000 on
-    design 121's last group, so an absolute bar at lambda/100 would have
+    design willow's last group, so an absolute bar at lambda/100 would have
     admitted a 24x regression (proto S3.4).
 
     AND THE PROBE POINTS ARE NOT LAUNCH NODES, which is the correction
@@ -225,9 +231,9 @@ def test_a_degree_too_low_to_reach_parity_refuses(_off, degree):
     because it loses the ENTRANCE POSITION channel at 1.49x -- which is the
     envelope rule doing its job: the ray-density amplitude and the C8 taper
     both read the entrance coordinates, so a model may not buy OPL with them.
-    (The knee sits lower here than on design 121 because this fixture is a
+    (The knee sits lower here than on design willow because this fixture is a
     short singlet whose exit map a degree-8 polynomial spans easily; on design
-    121's decentred order (-4,-2) degree 8 is refused at 2.17x.)
+    willow's decentred order (-4,-2) degree 8 is refused at 2.17x.)
     """
     old = IM._IMAP_EXIT_DEGREE
     try:

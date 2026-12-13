@@ -12,8 +12,8 @@ Every script pins `PYTHONPATH` to this worktree and asserts
 OMP / OpenBLAS / MKL caps are exported **before** python starts.
 
 ```bash
-cd /c/tmp/lum_aniso_oop
-export PYTHONPATH=/c/tmp/lum_aniso_oop
+cd <scratch>/lum_aniso_oop
+export PYTHONPATH=<scratch>/lum_aniso_oop
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
 
 python validation/probe_pmm2d_staggered_oop/m0_convention.py
@@ -36,7 +36,7 @@ bash validation/probe_pmm2d_staggered_oop/run_all.sh m0 m1 m2 m3 m4 m5 m6 m7 m8 
 
 Logs land in `validation/probe_pmm2d_staggered_oop/logs/`, JSON summaries in
 `validation/probe_pmm2d_staggered_oop/results/`.  Total wall time on
-tesla-ryzen (single-threaded): ~90 min, the M2, M5 and M8 ladders
+box-a (single-threaded): ~90 min, the M2, M5 and M8 ladders
 dominating (the 2-D Fourier oracles at high truncation are most of it).
 
 ## Files
@@ -58,5 +58,5 @@ dominating (the 2-D Fourier oracles at high truncation are most of it).
 
 ## Mount
 
-Windows 11, python 3.14.6, numpy 2.4.4, scipy 1.17.1, tesla-ryzen.
-`lumenairy 5.42.1` from `C:\tmp\lum_aniso_oop\lumenairy\__init__.py`.
+Windows 11, python 3.14.6, numpy 2.4.4, scipy 1.17.1, box-a.
+`lumenairy 5.42.1` from `<scratch>\lum_aniso_oop\lumenairy\__init__.py`.

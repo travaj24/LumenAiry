@@ -2,7 +2,7 @@
 
 Branch `feat/deterministic-carrier-fit`, rebased onto `origin/main` @
 `9a24d76` (the 5.40.0 release; the work was cut from its parent `7bd61372`
-while the release gate was still running) -- worktree `C:/tmp/lum_dg`.
+while the release gate was still running) -- worktree `<scratch>/lum_dg`.
 Follows
 `docs/audits/BUILD_LENS_32K_MEMORY_2026_08_22.md` S4.2, which caught the
 defect and left it open.
@@ -12,7 +12,7 @@ Windows 11 Pro 10.0.26200        AMD Ryzen 9 5950X   137.4 GB (104 GB free)
 python 3.14.6   numpy 2.4.4      scipy 1.17.1
 scipy-openblas 0.3.31.188.0      USE64BITINT DYNAMIC_ARCH NO_AFFINITY
                                  Haswell  MAX_THREADS=24
-lumenairy 5.40.0+ (worktree C:/tmp/lum_dg)
+lumenairy 5.40.0+ (worktree <scratch>/lum_dg)
 ```
 
 ---
@@ -546,7 +546,7 @@ implied by omission.
 ### 9.1 Reproducing the evidence
 
 ```bash
-export LUMENAIRY_ROOT=C:/tmp/lum_dg PYTHONPATH=C:/tmp/lum_dg
+export LUMENAIRY_ROOT=<scratch>/lum_dg PYTHONPATH=<scratch>/lum_dg
 # thread-invariance, one arm per process, width pinned BEFORE numpy loads
 for T in 1 2 4 8; do
   OMP_NUM_THREADS=$T OPENBLAS_NUM_THREADS=$T MKL_NUM_THREADS=$T \

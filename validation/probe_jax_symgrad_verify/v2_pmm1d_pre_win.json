@@ -60,7 +60,7 @@
   "python": "3.14.6",
   "numpy": "2.4.4",
   "jax": "0.11.0",
-  "lumenairy": "c:\\tmp\\lum_symgrad_verify_base\\lumenairy\\__init__.py",
+  "lumenairy": "<scratch>\\lum_symgrad_verify_base\\lumenairy\\__init__.py",
   "build": "win",
   "tag": "pre"
  }

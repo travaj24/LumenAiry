@@ -41,7 +41,7 @@
   "self_gap": 1.4911507085352271e-05
  },
  "l_seconds": 178.1,
- "lumenairy": "/mnt/c/tmp/lum_mortar4/lumenairy/__init__.py",
+ "lumenairy": "<scratch>/lum_mortar4/lumenairy/__init__.py",
  "numpy": "2.4.6",
  "python": "3.12.3",
  "tag": "wsl_ladder",

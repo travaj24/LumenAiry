@@ -2,10 +2,10 @@
 remediation commits: every commit touching lumenairy/ is extracted with `git archive` into the
 scratchpad and the CURRENT test module's _through_focus(_d_doublet, 2e-3, 2.5) is run against it.
 Prints the ratio per commit (binary search first, then the crossing's neighbours)."""
-import subprocess, sys, pathlib, shutil, os
+import subprocess, sys, pathlib, shutil, os, tempfile
 
 REPO = pathlib.Path(os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..", "..", "..")))
-S = pathlib.Path("C:/Users/AndrewT/AppData/Local/Temp/claude/workspace-Python-Test-Scripts-Metasurface-QWP/78f7e8ef-9607-4e41-ba1d-ebd1c2e74c7e/scratchpad/bisect_p2")
+S = pathlib.Path(tempfile.gettempdir()) / 'bisect_p2'
 S.mkdir(exist_ok=True)
 CHILD = r"""
 import sys, importlib.util, warnings

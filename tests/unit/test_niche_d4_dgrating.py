@@ -1,10 +1,10 @@
 """Niche D4 -- DGRATING import + a DOE entry in the traced carrier chain.
 
-Roadmap ``ROADMAP_DESIGN121_FULL_CONFIGURATION_2026_07_27`` P2, "Let the full
+Roadmap ``ROADMAP_DESIGN_WILLOW_FULL_CONFIGURATION_2026_07_27`` P2, "Let the full
 design be expressed as ONE object".
 
 Two halves, both exercised here against SELF-CONTAINED synthetic fixtures (CI
-has no ``.zmx``; the design-121 acceptance runs locally and is reported, never
+has no ``.zmx``; the design-willow acceptance runs locally and is reported, never
 pinned here):
 
 1. **Import.**  ``DGRATING`` surfaces used to fall into the unknown-SURFTYPE
@@ -23,7 +23,7 @@ pinned here):
    reproduces the manual hand-split + hand-folded-gap arrangement" -- is
    pinned three ways here: gap_after <-> next gap_before is BITWISE, an
    undeflected DOE reproduces the hand-folded gap, and a deflected order
-   reproduces the two-chain hand split that design 121's own fan runner does
+   reproduces the two-chain hand split that design willow's own fan runner does
    by hand.  The discriminator test shows what the manual FOLD (as opposed to
    the manual SPLIT) gets wrong, which is the failure this feature removes.
 
@@ -92,7 +92,7 @@ def _load(lines):
 
 
 def _crossed_doe_zmx():
-    """The design-121 LAYOUT in miniature, and nothing else about it.
+    """The design-willow LAYOUT in miniature, and nothing else about it.
 
     Singlet -- 51.539 mm -- flat air-air STOP dummy -- DGRATING(x) --
     COORDBRK(+90 roll) -- DGRATING(y) -- COORDBRK(-90) -- flat air-air dummy
@@ -177,7 +177,7 @@ def _separated_doe_zmx():
     """A pair of DGRATINGs with a REAL distance between them.
 
     ``lensA -- 20 mm -- DGRATING-A -- 10 mm -- DGRATING-B -- 7 mm -- lensB``.
-    Design 121's crossed pair sits at ``DISZ 0.0``, and so does
+    Design willow's crossed pair sits at ``DISZ 0.0``, and so does
     :func:`_crossed_doe_zmx`, so neither can tell whether the inter-DOE leg
     is recorded ONCE or TWICE.  This one can: with the leg double-counted the
     documented drop-in transports 47 mm instead of 37."""
@@ -275,22 +275,32 @@ class TestDgratingImport:
     def test_coordbrk_roll_and_sign_set_the_azimuth(self):
         """The crossed pair is crossed BECAUSE of the +90 deg z-roll between
         the two DGRATINGs; without folding it in, both gratings would fan
-        along x and the whole 2-D lattice would collapse onto one axis."""
+        along the same axis and the whole 2-D lattice would collapse onto it.
+
+        Axis AND sign are pinned, not just orthogonality (an orthogonality
+        check passed while the whole fan was rotated by -90 deg).  Zemax rules
+        the lines parallel to local x, so the unrolled first grating fans
+        along +y; the second (negative lines/um inside the +90 roll) fans
+        along +x.  ZOS-API landings on the design file with this DOE island:
+        first grating order -4 -> y = -4 pitches, second grating order -2 ->
+        x = -2 pitches (physical landings in test_dgrating_zemax_landing)."""
         rx, _ = _load(_crossed_doe_zmx())
         d = rx['diffractives']
-        assert d[0]['angle_deg'] == 0.0
-        # +90 from the COORDBRK, +180 from the negative lines/um (the sign
-        # is the grating vector's direction; ``period`` stays positive)
-        assert d[1]['angle_deg'] == 270.0
+        assert d[0]['angle_deg'] == 90.0
+        # +180 from the negative lines/um (the sign is the grating vector's
+        # direction; ``period`` stays positive), +90 from the COORDBRK:
+        # 90 + 180 + 90 = 360, reported as 0
+        assert d[1]['angle_deg'] == 0.0
         assert d[0]['period'] > 0.0 and d[1]['period'] > 0.0
-        # the deflections are therefore ORTHOGONAL, which is the point
-        _, _, _, dL0, dM0, _, _, _ = _normalise_doe_entry(
-            {'doe': d[0], 'order': 1}, 0, LAM, 'test')
-        _, _, _, dL1, dM1, _, _, _ = _normalise_doe_entry(
-            {'doe': d[1], 'order': 1}, 1, LAM, 'test')
-        assert dM0 == 0.0 and dL0 > 0.0
-        assert dL1 == 0.0 and dM1 < 0.0
-        assert abs(dL0) == abs(dM1)
+        step = LAM / d[0]['period']
+        for k, m, want in ((0, -4, (0.0, -4.0)), (1, -2, (-2.0, 0.0)),
+                           (0, 1, (0.0, 1.0)), (1, 1, (1.0, 0.0))):
+            _, _, _, dL, dM, _, _, _ = _normalise_doe_entry(
+                {'doe': d[k], 'order': m}, k, LAM, 'test')
+            assert (dL / step, dM / step) == pytest.approx(want, abs=1e-12), (
+                f"grating {k} order {m}: (dL, dM) = "
+                f"({dL / step:+.6f}, {dM / step:+.6f}) orders, Zemax "
+                f"{want}")
 
     def test_gaps_to_the_neighbouring_powered_elements(self):
         """THE bookkeeping the roadmap asks for: the 51.539 mm gap arrives
@@ -362,12 +372,43 @@ class TestDgratingImport:
         # warning, so a multi-config .zmx imported as its base LDE state in
         # silence).  The key is additive exactly as 'diffractives' was.
         assert rx['configurations'] is None
+        # And 'ignored_tilt_decenter_records': a non-zero per-surface tilt /
+        # decenter (SCBD / SCAD) is now REFUSED unless the caller opts out,
+        # and the opted-out records are listed here -- empty for this file.
+        assert rx['ignored_tilt_decenter_records'] == []
+        # s1-apertures step 1 (the loader keeps what the file says): 'stop'
+        # (the STOP block), 'surface_apertures', 'surface_tilt_decenter' and
+        # 'ignored_lens_decenter_tilt' -- see
+        # test_zemax_loader_keeps_file_records.py.  This file has no STOP and
+        # no aperture / tilt records.
+        assert rx['stop'] is None
+        assert rx['surface_apertures'] == []
+        assert rx['surface_tilt_decenter'] == []
+        assert rx['ignored_lens_decenter_tilt'] == []
+        # and 'object_offset_m' (an off-axis source, the object's (x, y) in
+        # the returned prescription's frame): coaxial here
+        assert rx['object_offset_m'] == (0.0, 0.0)
+        # s1-apertures step 2: 'ignored_surface_types' lists surfaces whose
+        # type the caller let through with ignore_surface_types=[...] (their
+        # optical effect is dropped) -- empty for this all-STANDARD file
+        assert rx['ignored_surface_types'] == []
+        # s1-surface-types review C1: QBFS / QCON surfaces (this library's
+        # own Q convention) are listed here -- none in this file
+        assert rx['library_convention_surface_types'] == []
         assert set(rx) == {
             'name', 'aperture_diameter', 'surfaces', 'thicknesses',
             'stop_index', 'elements', 'all_thicknesses', 'object_distance',
-            'coord_breaks', 'diffractives', 'configurations'}, (
-            "load_zemax_zmx's returned key set must only GAIN 'diffractives' "
-            "and 'configurations'")
+            'coord_breaks', 'diffractives', 'configurations',
+            'ignored_tilt_decenter_records', 'stop', 'surface_apertures',
+            'surface_tilt_decenter', 'ignored_lens_decenter_tilt',
+            'object_offset_m', 'frame_roll_deg', 'object_at_infinity',
+            'object_to_first_vertex_m', 'object_distance_as_loaded',
+            'ignored_surface_types', 'library_convention_surface_types',
+            # s1-layout R1: which surface list the object keys describe
+            'as_loaded_surfaces'}, (
+            "load_zemax_zmx's returned key set must only GAIN 'diffractives', "
+            "'configurations', 'ignored_tilt_decenter_records' and the "
+            "s1-apertures keys")
         # pre-existing contract, recomputed independently from the file
         assert np.isclose(rx['surfaces'][0]['radius'], (1.0 / 0.01) * 1e-3)
         assert np.isclose(rx['surfaces'][0]['conic'], -0.5)
@@ -387,9 +428,10 @@ class TestDgratingImport:
         assert np.isclose(gb, 51.5393280925041e-3, rtol=1e-12)
         assert ga == 0.0
         assert order == (-4.0, 0.0)          # the .zmx's own design order
-        assert np.isclose(dL, -4 * LAM / rx['diffractives'][0]['period'],
+        # Zemax DGRATING: lines parallel to local x, orders along local y
+        assert np.isclose(dM, -4 * LAM / rx['diffractives'][0]['period'],
                           rtol=1e-15)
-        assert dM == 0.0 and amp == 1.0 and org == (0.0, 0.0)
+        assert dL == 0.0 and amp == 1.0 and org == (0.0, 0.0)
         assert 'Diffractive' in name
 
 
@@ -401,7 +443,7 @@ class TestImportedGapsTileTheAxisOnce:
     An adversarial re-measure caught it recording the inter-DOE leg TWICE
     (once as DOE_k's ``gap_after``, once as DOE_(k+1)'s ``gap_before``,
     because a diffractive is an anchor for the neighbour scan), which made
-    the documented drop-in transport 47 mm on a 37 mm .zmx.  Design 121's
+    the documented drop-in transport 47 mm on a 37 mm .zmx.  Design willow's
     crossed pair is at DISZ 0.0 and could never expose it."""
 
     def test_the_inter_doe_leg_is_recorded_exactly_once(self):
@@ -476,6 +518,11 @@ class TestDgratingOutsideTheGlassSpan:
         assert rx['object_distance'] == 0.0
         assert np.isclose(rx['object_distance'] + d['gap_before']
                           + d['gap_after'], 12.0e-3, rtol=1e-12)
+        # s1-apertures review round 2 (C1): object_distance keeps its legacy
+        # meaning (the launch plane, 0 here); the object at INFINITY is said
+        # by the separate conjugate keys
+        assert rx['object_at_infinity'] is True
+        assert rx['object_to_first_vertex_m'] == float('inf')
         assert np.isclose(rx['all_thicknesses'][0], 12.0e-3, rtol=1e-12)
 
     def test_a_dgrating_without_grating_data_does_not_widen_the_window(self):
@@ -486,6 +533,8 @@ class TestDgratingOutsideTheGlassSpan:
         assert rx['diffractives'] == []
         assert [e['surf_num'] for e in rx['elements']] == [2, 3]
         assert np.isclose(rx['object_distance'], 12.0e-3, rtol=1e-12)
+        # (review round 2, C1: the legacy launch plane; the conjugate is inf)
+        assert rx['object_to_first_vertex_m'] == float('inf')
         assert not any('no usable PARM 1' in m for m in msgs), (
             "the surface is outside the imported window, so it is not "
             "imported at all and must not warn about its PARM table")
@@ -684,8 +733,8 @@ def runs(_shipped_fft_for_this_module):
         pre + [{'doe': DOE, 'gap_after': 0.0, 'order': m},
                {'prescription': G2, 'gap_before': TDOE + D2}])
     # the hand-split reference: chain A to the DOE plane, deflect by hand,
-    # chain B onward -- what validation/repro_traced_carrier_121/
-    # fan_multi_121.py does today, one order at a time.
+    # chain B onward -- what validation/repro_traced_carrier_willow/
+    # fan_multi_willow.py does today, one order at a time.
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
         for tag, cref, tk in (('', 'sphere', {}),
@@ -801,7 +850,7 @@ class TestDoeChainBookkeeping:
     def test_matches_the_manual_hand_split(self, runs, process_state_dump):
         """(b) The binding equivalence for a DEFLECTED order: the DOE entry
         reproduces the two-chain hand split (chain to the DOE plane, re-seed
-        a TiltedCarrier by hand, chain onward) that design 121's fan runner
+        a TiltedCarrier by hand, chain onward) that design willow's fan runner
         performs today.
 
         The two differ only in what the HAND SPLIT does extra, and both terms
@@ -1030,7 +1079,7 @@ class TestImportedDropInTransport:
     Both halves of this were broken by the same defect: the loader recorded
     the inter-DOE leg twice, so on the 37 mm layout of
     :func:`_separated_doe_zmx` the drop-in transported 47 mm.  That is
-    invisible on design 121 (its pair is at DISZ 0.0) and was invisible to
+    invisible on design willow (its pair is at DISZ 0.0) and was invisible to
     every other test in this file for the same reason."""
 
     def _groups(self, diffractives, order=0, extra_gap_after=None):
@@ -1097,10 +1146,12 @@ class TestImportedDropInTransport:
         xa, ya, _, _ = _chain_chief_ray_at_target(drop, LAM, np.inf, FD, 'p')
         xb, yb, _, _ = _chain_chief_ray_at_target(hand, LAM, np.inf, FD, 'p')
         assert xa == xb and ya == yb
-        # and it is genuinely deflected in BOTH axes (orders -4 and -2 on
-        # gratings 90 deg apart would be the interesting case; here both
-        # gratings run along x, so check the deflection is non-trivial)
-        assert abs(xa) > 100e-6
+        # and it is genuinely deflected (orders -4 and -2 on gratings 90 deg
+        # apart would be the interesting case; here both gratings are
+        # unrolled, so both fan along y -- Zemax rules DGRATING lines parallel
+        # to local x -- and nothing moves in x)
+        assert abs(ya) > 100e-6
+        assert abs(xa) <= 1e-12
 
 
 # ==========================================================================
@@ -1111,7 +1162,7 @@ class TestImportedDropInTransport:
 class TestSplitLegPathDependence:
     """The measured basis for deferring the DOE's transport, pinned here
     because the shipped justification was once cited WRONG (a "5.5x co-moving
-    pitch split on design 121's own DOE leg" that does not exist: that leg is
+    pitch split on design willow's own DOE leg" that does not exist: that leg is
     collimated, R = +703.6 m, and the two routes agree to 2.1e-11).
 
     Two facts, both on a bare carrier leg with no lens in sight:
@@ -1123,10 +1174,10 @@ class TestSplitLegPathDependence:
       That 1e-11 is what deferring the transport turns into 0.
     * splitting AT a plane inside the near-focus bridge zone is NOT inert at
       all: the bridge re-grids, and the routes land on different grids.  This
-      is the case a DOE entry has to be safe for even though design 121 is
+      is the case a DOE entry has to be safe for even though design willow is
       not it."""
 
-    LEG_1 = 51.5393e-3          # design 121's DOE gap_before, to scale
+    LEG_1 = 51.5393e-3          # design willow's DOE gap_before, to scale
     LEG_2 = 7.0e-3              # ... and its gap_after
 
     def _env(self, n=256, dx=20e-6, w=1.5e-3):

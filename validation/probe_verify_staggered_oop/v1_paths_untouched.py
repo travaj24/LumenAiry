@@ -10,8 +10,8 @@ when ``_region_modes`` grew a guard, and when ``PMM2DStackPure.solve`` grew the
 
 This probe runs the SAME fixtures under three PYTHONPATHs, one process each:
 
-  (a) this worktree            C:/tmp/lum_aniso           (HEAD, merge 6e49bed)
-  (b) the pre-integration head C:/tmp/lum_aniso_pre       (0c3e871, Stage A)
+  (a) this worktree            <scratch>/lum_aniso           (HEAD, merge 6e49bed)
+  (b) the pre-integration head <scratch>/lum_aniso_pre       (0c3e871, Stage A)
   (c) the read-only main clone D:/.../Lumenairy           (f70628d, pre-Stage-A)
 
 (a) vs (b) must be bit-identical on BOTH the scalar and the in-plane-tensor

@@ -12,9 +12,9 @@
 > theirs appears it is labelled as theirs and is either reproduced from their
 > own JSON (§4.5) or contrasted with a number of mine on a different battery.
 >
-> Tree: `C:\tmp\lum_vbor2`, branch `verify/bor-guards-round2`, forked from
+> Tree: `<scratch>\lum_vbor2`, branch `verify/bor-guards-round2`, forked from
 > `fix/bor-guards-round2` (`3d76abf4`).  `lumenairy/` was not edited.
-> Pre-round tree: `C:\tmp\lum_vbor2_pre`, detached at `f2d331c5` (the round-1
+> Pre-round tree: `<scratch>\lum_vbor2_pre`, detached at `f2d331c5` (the round-1
 > verification's tip, which is round 2's own fork point).
 > Probes and per-arm JSON: `validation/probe_verify_bor_round2/`.
 > New gates: `tests/unit/test_verify_bor_guards_round2.py`.
@@ -529,7 +529,7 @@ exactly, and holds the file at 31.5 s on Haswell against the 60 s shard cap.
 ### 8.3 ruff
 
 ```
-wsl -e bash -lc 'cd /mnt/c/tmp/lum_vbor2 && ~/lumvenv/bin/ruff check \
+wsl -e bash -lc 'cd <scratch>/lum_vbor2 && ~/lumvenv/bin/ruff check \
                  lumenairy/ tests/ validation/probe_verify_bor_round2/'
 -> All checks passed!
 ```

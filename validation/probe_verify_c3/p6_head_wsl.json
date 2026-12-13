@@ -1,6 +1,6 @@
 {
  "label": "HEAD-WSL",
- "lumenairy_file": "/mnt/c/tmp/vc3_head/lumenairy/__init__.py",
+ "lumenairy_file": "<scratch>/vc3_head/lumenairy/__init__.py",
  "transport_default": "collins",
  "fixture": {
   "N": 128,

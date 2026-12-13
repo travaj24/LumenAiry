@@ -1,7 +1,7 @@
 # Audit — `apply_real_lens_universal` auto-dispatcher (+ FGA memory levers)
 
 **Library:** lumenairy 5.24.0 · **File:** `lumenairy/propagators/fga.py` · **Date:** 2026-07-16
-**Trigger:** driving the design-121 relay (24.65 mm aperture, no-MLA divergent source, N=28672 @ dx 0.9 µm) through `method='universal'` and `apply_real_lens_fga`.
+**Trigger:** driving the design-willow relay (24.65 mm aperture, no-MLA divergent source, N=28672 @ dx 0.9 µm) through `method='universal'` and `apply_real_lens_fga`.
 
 The dispatcher no longer routes multi-valued fields to `traced` (fixed in 8b7e203), but three defects remain that make `method='auto'`/`'fga'` mis-behave on a **single-valued, strongly-diverging, large-aperture** beam. F1 is the dispatcher routing bug; F2/F3 are memory-lever bugs in the FGA route the dispatcher calls.
 
@@ -24,7 +24,7 @@ else:  # single-valued, high-NA
     chosen = "fga" if near else "traced"        # <-- no collimation check
 ```
 
-**Observed:** design-121 relay lens S3-S4 (input residual angular spread **0.128 rad**) routed to `traced`, which then emits its own `RuntimeWarning` (`fga.py:1259`):
+**Observed:** design-willow relay lens S3-S4 (input residual angular spread **0.128 rad**) routed to `traced`, which then emits its own `RuntimeWarning` (`fga.py:1259`):
 > `apply_real_lens_traced: input residual angular spread 0.128 rad exceeds the collimated-reference validity threshold (0.02 rad). The plane-wave-referenced traced correction will be inaccurate (blurred). Pass carrier= … or use apply_real_lens. Set on_noncollimated='delegate' to fall back automatically …`
 
 The field is still returned (only a warning), so the blur is **silent** to a caller that isn't watching stderr.
@@ -53,7 +53,7 @@ if use_sep:
     c_full = _gabor_coeff_sep(u0, qx, qy, px[:n_p], ...)   # <-- FULL (Nq×Np), pre-loop
 ```
 
-**Observed:** design-121 first lens, `Nq = 198,291,575`, `Np = 225` (n_p=15) → `np.zeros((198291575, 225))` = **332 GB** → `MemoryError`, **with `mem_budget_mb=40000` explicitly set**.
+**Observed:** design-willow first lens, `Nq = 198,291,575`, `Np = 225` (n_p=15) → `np.zeros((198291575, 225))` = **332 GB** → `MemoryError`, **with `mem_budget_mb=40000` explicitly set**.
 
 **Root cause:** `separable='auto'` turns on at `n_p ≥ 5` (the default), and the separable analysis "needs the FULL tensor momentum grid, so compute all coefficients ONCE up front" (`fga.py:528-531`). That `c_full` allocation happens *before* the chunk loop, and `_chunk_from_budget` / the `cw` chunk only bound the per-chunk beamlet-transport arrays (`QX/QY/PX/PY/AW`, `fga.py:559-563`). So the memory lever silently does not apply to the **dominant** allocation. `separable=False` avoids it (per-chunk `_gabor_coeff`), but nothing in the API/docs tells the caller that `mem_budget_mb` is a no-op while `separable` is on.
 
@@ -78,7 +78,7 @@ if use_sep:
 
 **Recommended fix:** support position-lattice (Nq) chunking of the ray trace + scatter, **or** document that `mem_budget_mb` bounds momentum-chunk memory only and that `Nq` must be controlled via `dq_step`/`prune_frac`.
 
-**Runtime corollary (not just memory):** coarsening to avoid F2/F3's memory does not rescue *speed*. At `dq_step=6, n_p=10, separable=False` (`Nq≈2.2e7`) the design-121 **first lens alone ran >14 min** (numba JIT + 100 momenta × 2.2e7-ray `ray_transfer_jacobian` calls) → ~2 h for a 9-lens 1×1, at already-degraded accuracy. The per-momentum full-Nq ray trace is the bottleneck; there is no `dq_step` that is both accurate *and* fast on this aperture. This is the practical ceiling that motivates F3's Nq-chunking / a vectorized-once ray trace shared across momenta.
+**Runtime corollary (not just memory):** coarsening to avoid F2/F3's memory does not rescue *speed*. At `dq_step=6, n_p=10, separable=False` (`Nq≈2.2e7`) the design-willow **first lens alone ran >14 min** (numba JIT + 100 momenta × 2.2e7-ray `ray_transfer_jacobian` calls) → ~2 h for a 9-lens 1×1, at already-degraded accuracy. The per-momentum full-Nq ray trace is the bottleneck; there is no `dq_step` that is both accurate *and* fast on this aperture. This is the practical ceiling that motivates F3's Nq-chunking / a vectorized-once ray trace shared across momenta.
 
 ---
 
@@ -92,17 +92,17 @@ if use_sep:
 ```bash
 # F1 (blurred traced): universal on the single-valued diverging relay
 POC_LENS_MODEL=universal POC_NTX=1 POC_N_GRID=28672 POC_DX_UM=0.9 \
-  python run_poc_119_120_v518.py 121 --fresh      # -> S3-S4 warns "0.128 rad … blurred"
+  python run_poc_maple_alder_v518.py willow --fresh      # -> S3-S4 warns "0.128 rad … blurred"
 
 # F2 (OOM despite budget): FGA with the default separable path
 POC_LENS_MODEL=fga POC_NTX=1 POC_N_GRID=28672 POC_DX_UM=0.9 POC_FGA_MEM_MB=40000 \
-  python run_poc_119_120_v518.py 121 --fresh      # -> np.zeros((198291575,225)) = 332 GB
+  python run_poc_maple_alder_v518.py willow --fresh      # -> np.zeros((198291575,225)) = 332 GB
 
 # F2 avoided but F3 exposed: separable=False still 99% RAM + >19 min/lens at dq_step=2
 POC_FGA_SEPARABLE=false … POC_FGA_DQ_STEP=2 …
 ```
 
-Net: the 24 mm-aperture 121 sits outside the FGA's practical envelope at accuracy-preserving `dq_step`, and the auto-dispatcher's single-valued path mis-handles its diverging relay. F1 + F2 are the two "should just work" defects to fix first.
+Net: the 24 mm-aperture willow sits outside the FGA's practical envelope at accuracy-preserving `dq_step`, and the auto-dispatcher's single-valued path mis-handles its diverging relay. F1 + F2 are the two "should just work" defects to fix first.
 
 ---
 

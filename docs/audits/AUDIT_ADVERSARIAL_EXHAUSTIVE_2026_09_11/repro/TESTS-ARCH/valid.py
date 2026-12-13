@@ -32,7 +32,7 @@ for cand in ("run_all.py", "run_validation.py", "_harness.py", "conftest.py", "R
           + (f"  ({os.path.getsize(p)} bytes)" if os.path.exists(p) else ""))
 
 # ---------- validation/real_lens_opd + repro dirs ----------
-for d in ("real_lens_opd", "repro_traced_carrier_121", "repro_traced_carrier_122"):
+for d in ("real_lens_opd", "repro_traced_carrier_willow", "repro_traced_carrier_birch"):
     p = os.path.join(ROOT, "validation", d)
     print(f"   validation/{d}: {'EXISTS' if os.path.isdir(p) else 'MISSING'}"
           + (f"  ({len(os.listdir(p))} entries)" if os.path.isdir(p) else ""))

@@ -17,23 +17,23 @@ COMMAND LINE (a probe launched elsewhere silently measures a different
 library; see `_path.py`).  `<tag>` is the build: `win` or `wsl`.
 
 ```sh
-cd /c/tmp/lum_vmortar3
+cd <scratch>/lum_vmortar3
 E="OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1"
 env $E python -u validation/probe_verify_mortar_round3/v1_mechanism.py win
 env $E python -u validation/probe_verify_mortar_round3/v2_populations.py \
     win_healthy healthy          # also: win_sliver sliver, win_broken broken
 env $E python -u validation/probe_verify_mortar_round3/v3_cost.py gen
 env $E python -u validation/probe_verify_mortar_round3/v3_cost.py bench \
-    win_post C:/tmp/lum_vmortar3
+    win_post <scratch>/lum_vmortar3
 env $E python -u validation/probe_verify_mortar_round3/v4_band.py win rest
 env $E python -u validation/probe_verify_mortar_round3/v4_band.py win ladder
 env $E python -u validation/probe_verify_mortar_round3/v5_falsepos.py win fp2
 env $E python -u validation/probe_verify_mortar_round3/v6_bitid.py selfcheck \
-    C:/tmp/lum_vmortar3
+    <scratch>/lum_vmortar3
 env $E python -u validation/probe_verify_mortar_round3/v7_convergence.py win
 env $E python -u validation/probe_verify_mortar_round3/v8_hunt_ladder.py win
 
-wsl -e bash -lc 'cd /mnt/c/tmp/lum_vmortar3 && OMP_NUM_THREADS=1 \
+wsl -e bash -lc 'cd <scratch>/lum_vmortar3 && OMP_NUM_THREADS=1 \
   OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 ~/lumvenv/bin/python -u \
   validation/probe_verify_mortar_round3/v1_mechanism.py wsl'
 ```

@@ -20,8 +20,8 @@ This probe measures the two things the remedy depends on:
    the per-shard totals against the 1 800 s and 2 700 s step caps.
 
 Run:
-  cd /c/tmp/lum_reds && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
-  MKL_NUM_THREADS=1 PYTHONPATH=/c/tmp/lum_reds \
+  cd <scratch>/lum_reds && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+  MKL_NUM_THREADS=1 PYTHONPATH=<scratch>/lum_reds \
   python validation/probe_known_reds/t3_slow_lane_split_probe.py
 
 Writes ``t3_slow_lane_split_probe_slow.json`` beside this file.

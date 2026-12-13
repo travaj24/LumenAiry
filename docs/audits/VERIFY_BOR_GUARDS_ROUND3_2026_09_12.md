@@ -6,8 +6,8 @@
 > `1ac6de7e`) on fixtures written for this verification, against the same
 > baseline.
 >
-> Tree: `C:\tmp\lum_vbor3`, branch `verify/bor-guards-round3`. Baseline tree:
-> `C:\tmp\lum_vbor3_pre`, detached at `1ac6de7e`. Probes and per-arm JSON:
+> Tree: `<scratch>\lum_vbor3`, branch `verify/bor-guards-round3`. Baseline tree:
+> `<scratch>\lum_vbor3_pre`, detached at `1ac6de7e`. Probes and per-arm JSON:
 > `validation/probe_verify_bor_round3/`. Binding: `docs/TESTING_STANDARDS.md`.
 >
 > **Nothing here is read out of the fix round's numbers.** Every geometry is
@@ -52,7 +52,7 @@ interpreter into its JSON, and `PYTHONPATH` pinned the tree.
 
 > **A trap worth recording, because it would have invalidated every probe.**
 > This host has an EDITABLE install of `lumenairy` at
-> `D:\Metacept\...\Lumenairy` on `sys.path`. Run as `python script.py` the
+> `<workspace>\...\Lumenairy` on `sys.path`. Run as `python script.py` the
 > script's own directory is `sys.path[0]` and the working directory is NOT on
 > the path, so **`import lumenairy` resolves to the D: tree, not the
 > worktree** — silently, with a module that has 20 names where the worktree's
@@ -62,7 +62,7 @@ interpreter into its JSON, and `PYTHONPATH` pinned the tree.
 > the check into a hard `SystemExit` when `LUM_EXPECT_ROOT` is set (the arm
 > scripts set it). Verified as a negative control: run without `PYTHONPATH`,
 > `v9_tables.py` refuses with *"WRONG TREE: lumenairy resolved to
-> `D:\Metacept\...`"* instead of silently measuring it.
+> `<workspace>\...`"* instead of silently measuring it.
 
 | build | python / numpy / scipy | requested | **loaded** | threads | what ran on it |
 |---|---|---|---|---|---|
@@ -512,7 +512,7 @@ line-count claim declared there); this verification adds no version header.
 
 ### 7.3 ruff
 
-    wsl -e bash -lc 'cd /mnt/c/tmp/lum_vbor3 && ~/lumvenv/bin/ruff check
+    wsl -e bash -lc 'cd <scratch>/lum_vbor3 && ~/lumvenv/bin/ruff check
                      lumenairy/ tests/ validation/probe_verify_bor_round3/'
     -> All checks passed!
 

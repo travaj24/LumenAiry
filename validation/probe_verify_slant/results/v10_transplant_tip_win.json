@@ -293,7 +293,7 @@
  "n_differing": 0,
  "wrong_sign_relation_dA": 0.1814366351247611,
  "_env": {
-  "lumenairy": "C:\\tmp\\lum_vslant\\lumenairy\\__init__.py",
+  "lumenairy": "<scratch>\\lum_vslant\\lumenairy\\__init__.py",
   "version": "5.43.0",
   "python": "3.14.6",
   "numpy": "2.4.4",

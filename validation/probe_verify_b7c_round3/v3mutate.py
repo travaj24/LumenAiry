@@ -29,7 +29,7 @@ taken at import -- not by ``git checkout``, because a git worktree's ``.git``
 is a Windows gitdir pointer that a WSL git cannot resolve.
 
 Usage:
-    MUT_TREE=C:/tmp/lum_vmb3_mut python v3mutate.py <out.json> [id ...]
+    MUT_TREE=<scratch>/lum_vmb3_mut python v3mutate.py <out.json> [id ...]
     MUT_TREE=... V3_PY=<python> V3_TAG=wsl python v3mutate.py ...
 """
 from __future__ import annotations
@@ -41,7 +41,7 @@ import subprocess
 import sys
 import time
 
-MUT_TREE = os.environ.get('MUT_TREE', r'C:\tmp\lum_vmb3_mut')
+MUT_TREE = os.environ.get('MUT_TREE', r'<scratch>\lum_vmb3_mut')
 PY = os.environ.get('V3_PY', sys.executable)
 MB = os.path.join(MUT_TREE, 'lumenairy', 'elements',
                   '_lens_traced_multibranch.py')
@@ -96,7 +96,7 @@ def m_branch_sum():
         "    _arbitrate(_mb_cont, 'the completed fold field', ")
 
 
-def m_bar_120():
+def m_bar_alder():
     """M3 -- the bar is loosened to 1.20."""
     sub(MB, '_PIXEL_CONTINUITY_MAX = ', '_PIXEL_CONTINUITY_MAX = 1.20  # ')
 
@@ -256,7 +256,7 @@ def n_scope_note_contradicts():
 MUTATIONS = [
     ('M1_alias_bypasses_seam', m_alias, CORE + SEAM),
     ('M2_reads_branch_sum', m_branch_sum, CORE),
-    ('M3_bar_1_20', m_bar_120, CORE),
+    ('M3_bar_1_20', m_bar_alder, CORE),
     ('M4_reading_at_N_dx', m_same_grid, CORE),
     ('M5_loss_arm_refuses', m_loss_refuses, CORE),
     ('M6_band_asymmetric', m_band_asymmetric, CORE),

@@ -8,7 +8,7 @@
 # this is CI's configuration exactly: Linux, four cores, no pin -- measured
 # back as num_threads = 4 -- rather than this box's twenty-four, which is an
 # extreme neither CI nor any user runs and which does not finish.
-cd /mnt/c/tmp/lum_sliver4 || exit 1
+cd <scratch>/lum_sliver4 || exit 1
 for k in "$@"; do
   (
     PMM_PROBE_UNPINNED=1 PMM_PROBE_AFFINITY=4 \

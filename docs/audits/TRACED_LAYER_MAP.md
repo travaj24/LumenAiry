@@ -42,7 +42,7 @@ fails CI here.  The registry itself is
 ## S2. The switch table
 
 Shipped values and fail-before values are as of 2026-08-03 on
-`feat/d121-final-closure`.  **Line numbers are deliberately absent**: they move
+`feat/d_willow-final-closure`.  **Line numbers are deliberately absent**: they move
 every campaign and a stale number is worse than none.  Grep the identifier.
 
 `FAIL-BEFORE` is the value that restores the previous library behaviour.  `--`
@@ -92,6 +92,31 @@ absence of a carrier); those are called out in S2.2.
 | 39 | D15 | `_DET_EINSUM_BLOCK_ROWS` | `_lens_traced` | `64` | -- | (unreleased) |
 | 40 | D15 | `_DET_REFINE_STEPS` | `_lens_traced` | `1` | -- | (unreleased) |
 | 41 | D15 | `_DET_REFINE_MAX_CORRECTION` | `_lens_traced` | `1e-3` | -- | (unreleased) |
+| 42 | C6S | `RESID_SLOPE_SPAN_STRIDE` | `_lens_traced` | `True` | `False` | (unreleased) |
+| 43 | C6D | `C6_BEAM_FIT_DISC` | `_lens_traced` | `True` | `False` | (unreleased) |
+| 44 | D1 | `REMAP_RING_FILL` | `_lens_traced` | `True` | `False` | (unreleased) |
+| 45 | D1F | `REMAP_FORWARD_RING_FILL` | `_lens_traced` | `True` | `False` | (unreleased) |
+| 46 | D3 | `REMAP_LATTICE_AS_FULL` | `_lens_traced` | `True` | `False` | (unreleased) |
+| 47 | D4 | `REMAP_RESIDUAL_QUINTIC` | `_lens_traced` | `True` | `False` | (unreleased) |
+| 48 | FL | `CHAIN_FINAL_LEG_SPHERE_FRAME` | `carrier` | `True` | `False` | (unreleased) |
+| 49 | D3C | `C6_CONGRUENCE_CHECK` | `_lens_traced` | `'error'` | `'off'` | (unreleased) |
+| 50 | D3C | `C6_SECOND_LOBE_EXCL_THD` | `_lens_traced` | `1.5` | -- | (unreleased) |
+| 51 | D3C | `C6_SECOND_LOBE_FRAC_MAX` | `_lens_traced` | `0.02` | -- | (unreleased) |
+| 52 | D3C | `_C6_LOBE_FOOT_THD` | `_lens_traced` | `1.0` | -- | (unreleased) |
+| 53 | D3C | `C6_RING_RATIO_MAX` | `_lens_traced` | `0.5` | -- | (unreleased) |
+| 54 | D3C | `_C6_RING_MAX_CANDIDATES` | `_lens_traced` | `8` | -- | (unreleased) |
+| 55 | FLR | `FINAL_LEG_PARAXIAL_PHASE_ROUTE` | `carrier` | `False` | `False` | (unreleased) |
+| 56 | FLR | `PARAXIAL_READOUT_FIELD_ERROR_TOL` | `carrier` | `5e-3` | -- | (unreleased) |
+| 57 | FLR | `_SUPPORT_POWER_FRAC` | `carrier` | `1e-4` | -- | (unreleased) |
+| 58 | FLR | `_PARAXIAL_MEASURE_MAX_SIDE` | `carrier` | `256` | -- | (unreleased) |
+| 59 | D3C | `C6_CHECK_RAM_BYTES` | `_lens_traced` | `1.5e9` | -- | (unreleased) |
+| 60 | D3C | `C6_MIN_BINS_PER_THETA_D` | `_lens_traced` | `3.0` | -- | (unreleased) |
+| 61 | D3C | `C6_CHECK_RANGE_THD` | `_lens_traced` | `128.0` | -- | (unreleased) |
+| 62 | FLR | `_PARAXIAL_DIR_SPAN_BEAM_FRAC` | `carrier` | `0.125` | -- | (unreleased) |
+| 63 | FLR | `_PARAXIAL_WINDOW_POWER_MIN` | `carrier` | `0.9` | -- | (unreleased) |
+| 64 | FLR | `_PARAXIAL_WINDOW_POWER_MEASURABLE` | `carrier` | `0.01` | -- | (unreleased) |
+| 65 | FLR | `_PARAXIAL_HARD_EDGE_STEP` | `carrier` | `0.2` | -- | (unreleased) |
+| 66 | FLR | `_PARAXIAL_HARD_EDGE_RATIO` | `carrier` | `0.85` | -- | (unreleased) |
 
 **`5.32.1` AND `v5.34` ARE SOURCE-ONLY ERA NAMES, and neither reproduces the
 release it resembles.**  `CHANGELOG.md` has no `5.32.1` header (C9-C12 sit under
@@ -350,7 +375,7 @@ reached**, not by preference.
 |---|---|---|
 | **shadow module** — load a second copy of `_lens_traced.py` under a different name inside the live package | the element is called through ONE name | `probe_c6_byte_identity.py` (29 configs), `probe_c8_byte_identity.py` (26), `probe_c14_byte_identity.py` (36) |
 | **`git archive` in a separate process** | the changed module is resolved under one name from several call sites | `fc_c9_byte_identity.py` (52 configs) — "the chain entry point, the element hand-off and half a dozen helpers all resolve it as `lumenairy.propagators.carrier`, so a shadow copy would be reached by some call sites and not others" |
-| **in-process patch** | the change is one value read at one site | C10's `rc_failbefore_121.py` |
+| **in-process patch** | the change is one value read at one site | C10's `rc_failbefore_willow.py` |
 
 **THE BOTH-SIDES RULE, and it is not optional.**  A probe that pins a flag on
 the LIVE side only goes stale the moment the default moves.
@@ -379,7 +404,7 @@ expressed relative to a default, evaluated after the default moved.**
 
 1. **Pin every arm's own value; never inherit the default.**  `TAPER='on'`
    stopped meaning "the taper" the moment the library default flipped:
-   `fc_sampling_121.py` returned byte-identical taper-on/off rows, and
+   `fc_sampling_willow.py` returned byte-identical taper-on/off rows, and
    `fc_production_taper.py` ran a nine-minute "BASELINE (taper as shipped)" row
    that was in fact the *exact* conversion — its baseline read 89.235 where
    v5.32.0 reads 87.834.  Use `traced_flags(**overrides)` or a script-side
@@ -430,18 +455,18 @@ Items are removed from this list only when a measurement closes them.
    not find out what."
 2. **The C1 decentre gate sits 10-14x below its own measured crossover.**
    Forcing the branch puts the concentric/off-centre crossover between 0.48 w
-   and 0.72 w on design 121, while `_DECENTRE_GATE_W_FRAC` switches at 0.05 w.
+   and 0.72 w on design willow, while `_DECENTRE_GATE_W_FRAC` switches at 0.05 w.
    *Partially addressed*: niche C11's `DECENTRED_FIT_ARBITER` now measures the
    branch instead of gating on the constant, but the constant remains the floor.
 3. **`_REMAP_RESID_DEGREE_CAP` is vestigial.**  C10's raise consumed the entire
    headroom the cap existed to provide; it is now *equal* to the default, and
    its justification text was written when the default was 4.
 4. **Two `cos^2` taper onsets disagree.**  `carrier._tilt_exactness_phase`'s
-   docstring says 3.2 beam radii; `D121_RESIDUAL_CLOSURE` S7 item 8 says 2.5
+   docstring says 3.2 beam radii; `D_WILLOW_RESIDUAL_CLOSURE` S7 item 8 says 2.5
    (group-6 exit at `(-4,0)`).  The reconciling per-call census
-   (`rc_c5taper_121.py`) is written and unrun.  This is a one-run item.
+   (`rc_c5taper_willow.py`) is written and unrun.  This is a one-run item.
 5. **C14's band check inherits C7's declination.**  On a grid whose extent is
-   comparable to its own exit fan — design 121's production readout leg — both
+   comparable to its own exit fan — design willow's production readout leg — both
    checks decline, for the measured reason at `_RD_HALO_AMAX_TOL` SCOPE (d).
    Closing the blind spot *there* needs a hull that fits the grid, which is a
    different problem.
@@ -460,7 +485,7 @@ Items are removed from this list only when a measurement closes them.
 ### Closed, but recorded because a document still says otherwise
 
 * **`_chain_chief_ray_at_target` WAS converted** to the exact chief-ray trace.
-  `ROADMAP_DESIGN121_FULL_CONFIGURATION_2026_07_27`'s "Still open (2026-07-30)"
+  `ROADMAP_DESIGN_WILLOW_FULL_CONFIGURATION_2026_07_27`'s "Still open (2026-07-30)"
   says it is on the lumped paraxial ABCD; the CHANGELOG says the opposite; the
   **source agrees with the CHANGELOG** (`carrier.py`, `_group_chief_transfer`,
   with a runtime cross-check that RAISES on mismatch).
@@ -487,10 +512,10 @@ Items are removed from this list only when a measurement closes them.
 | registry / manifest / cross-reference CI checks | `tests/unit/test_niche_c14_encapsulation.py` |
 | UNIT C object, band check, fail-before | same file |
 | dx self-check's four exits | same file |
-| C14 byte-identity (36 configs) | `validation/repro_traced_carrier_121/probe_c14_byte_identity.py` |
+| C14 byte-identity (36 configs) | `validation/repro_traced_carrier_willow/probe_c14_byte_identity.py` |
 | C8 byte-identity (26 configs) | `probe_c8_byte_identity.py` |
 | C6 byte-identity (29 configs, 17 stale by design) | `probe_c6_byte_identity.py` |
 | C9 byte-identity (52 configs, `git archive`) | `fc_c9_byte_identity.py` |
-| production acceptance | `focus_scan_121.py` via `c13_with_stepdown.py` |
-| conservation / halo 6-of-6 | `energy_stage_audit_121.py` via `c13_with_stepdown.py` |
+| production acceptance | `focus_scan_willow.py` via `c13_with_stepdown.py` |
+| conservation / halo 6-of-6 | `energy_stage_audit_willow.py` via `c13_with_stepdown.py` |
 | production warning dedup | `p2diag_prod_dedup.py` |

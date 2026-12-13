@@ -2,7 +2,7 @@
 isotropic assembly BIT-FOR-BIT (same build, two arms), and the two public
 entries must agree.
 
-Run:  PYTHONPATH=/c/tmp/lum_aniso python validation/probe_pmm2d_staggered_aniso/p1_reduction.py
+Run:  PYTHONPATH=<scratch>/lum_aniso python validation/probe_pmm2d_staggered_aniso/p1_reduction.py
 """
 import hashlib
 
@@ -10,7 +10,7 @@ import numpy as np
 
 import lumenairy
 
-assert lumenairy.__file__.replace("\\", "/").startswith("C:/tmp/lum_aniso"), \
+assert lumenairy.__file__.replace("\\", "/").startswith("<scratch>/lum_aniso"), \
     lumenairy.__file__
 
 from lumenairy.elements.pmm.twod_staggered import (  # noqa: E402

@@ -504,7 +504,7 @@ tractable substitute, and it reaches 2.03 rad on a resolvable caustic.
 ## 8. Tests run
 
 Every invocation carried `OMP_NUM_THREADS=OPENBLAS_NUM_THREADS=MKL_NUM_THREADS=1`
-and `--capture=sys -p no:randomly -X faulthandler`, from `C:\tmp\lum_b12`, on
+and `--capture=sys -p no:randomly -X faulthandler`, from `<scratch>\lum_b12`, on
 2026-09-14.  The box was running eight to twelve other heavy python jobs
 throughout (three sibling Wave-5 agents and the maintainer's own runs), so
 every wall clock below carries contention; they are reported, never asserted.

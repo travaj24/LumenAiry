@@ -5,7 +5,7 @@ out-of-plane) between the MAIN clone (fb3fd93) and the verify worktree
 Run one ARM per interpreter and diff the two JSON dumps::
 
     python v1_bitidentity.py main > main.json      # PYTHONPATH=D:/.../Lumenairy
-    python v1_bitidentity.py wt   > wt.json        # PYTHONPATH=/c/tmp/lum_vmag
+    python v1_bitidentity.py wt   > wt.json        # PYTHONPATH=<scratch>/lum_vmag
     python v1_bitidentity.py diff main.json wt.json
 
 Every quantity is hashed from the RAW BYTES of a C-contiguous complex128 (or
@@ -25,7 +25,7 @@ from lumenairy.elements.pmm.twod_staggered import (
     pmm_jones_2d_staggered,
 )
 
-_ARMS = {"main": "D:", "wt": "C:\\tmp\\lum_vmag"}
+_ARMS = {"main": "D:", "wt": "<scratch>\\lum_vmag"}
 
 
 def _h(*arrays):

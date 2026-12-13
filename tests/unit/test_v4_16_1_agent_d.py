@@ -286,7 +286,7 @@ def test_lens_traced_pool_uses_spawn_context():
 
 def test_stray_c_tmp_diff_file_removed():
     """The `C:tmpoptimize_diff.txt` echo-redirect artifact (a git
-    diff redirected via a typo'd ``C:\\tmp\\...`` path that Windows
+    diff redirected via a typo'd ``<scratch>\\...`` path that Windows
     substituted with the U+F03A private-use code point) must not
     exist at the repo root.  Audit UX item 20 closure.
     """
@@ -1091,10 +1091,12 @@ def test_factory_verb_naming_contract():
 # ============================================================================
 
 def test_lumenairy_imports_cleanly():
-    """Smoke-check: `import lumenairy as la` after Agent-D edits."""
-    import importlib
+    """Smoke-check: `import lumenairy as la` after Agent-D edits.
 
-    import lumenairy
-    importlib.reload(lumenairy)
-    # If we got here, the import succeeded.
-    assert hasattr(lumenairy, 'get_glass_index')
+    A FRESH import in a child interpreter (not ``importlib.reload`` in this
+    shared process, which rebinds the package every test holds; see
+    ``tests/support/syspath_guard.fresh_child_import``)."""
+    from tests.support.syspath_guard import TREE, fresh_child_import, inside
+    rep = fresh_child_import(('get_glass_index',))
+    assert inside(rep['file'], TREE), rep
+    assert rep['has']['get_glass_index'], rep

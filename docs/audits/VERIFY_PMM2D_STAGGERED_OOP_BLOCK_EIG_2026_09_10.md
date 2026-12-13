@@ -9,17 +9,17 @@ Date: 2026-09-10.  Independent adversarial verification of
 
 both merged into `wave2/pmm2d` at `9203843`.
 
-**Where this was done.**  Worktree `C:/tmp/lum_vacc`, branch
+**Where this was done.**  Worktree `<scratch>/lum_vacc`, branch
 `verify/oop-block-eig`, HEAD `9203843`.  The READ-ONLY comparison arm is the
 main clone
-`<workspace>/Python_Test_Scripts/Free_Space_Optics/Lumenairy` at
+`<repo>` at
 `fb3fd93` (5.43.0 plus one backend commit, i.e. WITHOUT the accelerator).
 Every script asserts `lumenairy.__file__` for its own arm before it computes
 anything (`vfix.assert_arm`), and the two-arm scripts were run with the
 neutral-cwd trick so `PYTHONPATH` actually decides which copy is imported.
 
 **Mount.**  Windows 11, python 3.14.6, numpy 2.4.4, scipy 1.17.1
-(scipy-openblas), tesla-ryzen; `OMP_NUM_THREADS = OPENBLAS_NUM_THREADS =
+(scipy-openblas), box-a; `OMP_NUM_THREADS = OPENBLAS_NUM_THREADS =
 MKL_NUM_THREADS = 1` exported before python started, every run.
 
 **What "verify" meant here.**  Nothing below is read off the build's own
@@ -695,7 +695,7 @@ untouched (`git diff --stat` shows `+1` line).
 ## 7.3  Task 8 -- the suites
 
 Command, every run:
-`PYTHONPATH=/c/tmp/lum_vacc OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 python -m pytest -q -p no:randomly <files>`
+`PYTHONPATH=<scratch>/lum_vacc OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 python -m pytest -q -p no:randomly <files>`
 
 | files | tests | result | duration |
 |---|---|---|---|
@@ -737,7 +737,7 @@ validation/probe_verify_oop_block_eig/` -- clean.
   including a 1e-6 rad polar angle where the gauge still refuses), not as a
   capability.
 * **Cross-BUILD durability.**  Everything here is one mount (py3.14.6 / numpy
-  2.4.4 / scipy-openblas / tesla-ryzen).  The durability argument in S7 is that
+  2.4.4 / scipy-openblas / box-a).  The durability argument in S7 is that
   each bar's headroom exceeds the quantity's own cross-build spread by decades,
   which is an argument, not a second-BLAS measurement.  The two-arm structure of
   every test (same build, two algorithms) is what makes that argument safe.

@@ -16,13 +16,13 @@ conditioning (the finding that most constrains it), S7 the memory, S8 the
 fail-before evidence, S9 the refutations.**
 
 **Mount.**  Windows py3.14.6, numpy 2.4.4, scipy 1.17.1, scipy-openblas
-0.3.31, 24 cores / 128 GB (tesla-ryzen).  Every timing ran with
+0.3.31, 24 cores / 128 GB (box-a).  Every timing ran with
 `OMP_NUM_THREADS=OPENBLAS_NUM_THREADS=MKL_NUM_THREADS=1` exported **in the
 environment before python started**, best-of-N after a warm-up solve, on an
 otherwise quiet box.  Every probe asserted `"lum_tc" in lumenairy.__file__`
 (and `"lum_tcb" not in`) and printed it:
-`C:\tmp\lum_tc\lumenairy\__init__.py`, version 5.36.1.  The baseline oracle is
-a **separate pristine worktree** at `C:/tmp/lum_tcb`, detached at fca83e2,
+`<scratch>\lum_tc\lumenairy\__init__.py`, version 5.36.1.  The baseline oracle is
+a **separate pristine worktree** at `<scratch>/lum_tcb`, detached at fca83e2,
 driven by the same probe scripts through `PYTHONPATH` -- so "byte-identical to
 the pre-change path" is measured against code that predates this branch, not
 against this branch's own escape hatch.
@@ -467,7 +467,7 @@ pytest tests/unit -q -p no:randomly -n 10 --dist loadfile
 The one failure is
 `test_v5_20_12_rcwa_jones_2d_fff_nv.py::test_fff_nv_stripe_reduces_to_rigorous_1d`,
 which **fails identically on the pristine `origin/main` worktree**
-(re-measured side by side on `C:/tmp/lum_tcb`, `1 failed in 2.03s`).  It is in
+(re-measured side by side on `<scratch>/lum_tcb`, `1 failed in 2.03s`).  It is in
 `rcwa_jones_2d`'s FFF-NV surface -- a module this branch does not touch -- and
 is the same pre-existing failure the 5.36.0 doc's S6 already recorded.  It is
 noted here so the next reader does not attribute it to this change.

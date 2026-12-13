@@ -7,7 +7,7 @@ Independent adversarial verification of `feat/c5-three-defaults` (commits
 and `validation/probe_c5_three_defaults/`.
 
 Nothing below is read out of that report.  Every number here was taken on a
-fresh worktree (`verify/c5-three-defaults` at `C:/tmp/lum_vc5`) with probes
+fresh worktree (`verify/c5-three-defaults` at `<scratch>/lum_vc5`) with probes
 written for this verification
 (`validation/probe_verify_c5/`), on fixtures this verification chose, and --
 for the one question the WP-C5 report files under "could not be measured" --
@@ -22,15 +22,15 @@ library.
 | numpy | 2.4.4 | 2.4.6 |
 | scipy | 1.17.1 | 1.17.1 |
 | interpreter | `python` | `~/lumvenv/bin/python` |
-| tree pin | `PYTHONPATH=C:/tmp/lum_vc5` | `PYTHONPATH=/mnt/c/tmp/lum_vc5` |
-| PRE pin | `PYTHONPATH=C:/tmp/vc5_arch/base` | `PYTHONPATH=/mnt/c/tmp/vc5_arch/base` |
+| tree pin | `PYTHONPATH=<scratch>/lum_vc5` | `PYTHONPATH=<scratch>/lum_vc5` |
+| PRE pin | `PYTHONPATH=<scratch>/vc5_arch/base` | `PYTHONPATH=<scratch>/vc5_arch/base` |
 
 Every command carried `OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 MKL_NUM_THREADS=1` on the command line; every GBD run additionally carried
 `LUMENAIRY_MEM_BUDGET_MB=2048`; every pytest run carried `--capture=sys` and
 `-p no:randomly`; every probe writes the resolved `lumenairy.__file__` into
 its JSON and prints it.  The PRE tree is this verification's own `git archive
-49ddf4bd` extracted to `C:/tmp/vc5_arch/base` and diffed against the clean
+49ddf4bd` extracted to `<scratch>/vc5_arch/base` and diffed against the clean
 worktree before use -- it differs in exactly two files,
 `lumenairy/propagators/carrier.py` and `lumenairy/propagators/gbd.py`, which
 are the two the branch edits.
@@ -550,7 +550,7 @@ Reproducer (both builds, identical):
 
 ```
 $ OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
-  PYTHONPATH=C:/tmp/lum_vc5 python -c \
+  PYTHONPATH=<scratch>/lum_vc5 python -c \
   "from lumenairy.propagators.gbd import _dense_budget_floor_bytes as f; \
    print(f(1705,1705)/1e6, f(1706,1706)/1e6)"
 511.6364 512.236736
@@ -886,7 +886,7 @@ claim IS that the refusal is fill-independent).  No id skipped on any arm.
 ### The mutation matrix
 
 Twelve source mutations applied one at a time to a scratch copy of the branch
-tip (`C:/tmp/vc5_mut` and `/mnt/c/tmp/vc5_mut_wsl`, never the worktree; the
+tip (`<scratch>/vc5_mut` and `<scratch>/vc5_mut_wsl`, never the worktree; the
 driver restores the file in a `finally` and the tree is diffed against the
 worktree afterwards), each scored against BOTH C5 test files
 (`test_c5_three_defaults.py` + `test_verify_c5_three_defaults.py`, 43 ids).
@@ -963,7 +963,7 @@ environment, not of the tree, and there are now no known reds on this branch.
 ## Runs
 
 All Windows runs carried `OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
-MKL_NUM_THREADS=1 LUMENAIRY_MEM_BUDGET_MB=2048 PYTHONPATH=C:/tmp/lum_vc5`,
+MKL_NUM_THREADS=1 LUMENAIRY_MEM_BUDGET_MB=2048 PYTHONPATH=<scratch>/lum_vc5`,
 `--capture=sys`, `-p no:randomly`.
 
 ### Windows py3.14.6 / numpy 2.4.4
@@ -987,7 +987,7 @@ sweep are pre-existing and none is a resource skip on a C5 path.
 
 ### WSL py3.12.3 / numpy 2.4.6
 
-`PYTHONPATH=/mnt/c/tmp/lum_vc5`, `~/lumvenv/bin/python`.
+`PYTHONPATH=<scratch>/lum_vc5`, `~/lumvenv/bin/python`.
 
 | what | result |
 |---|---|

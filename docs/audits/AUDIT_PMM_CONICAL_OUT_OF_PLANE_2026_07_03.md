@@ -15,11 +15,11 @@
 `ky0 = Re(n_sup)*sin(theta)*sin(phi)*k0 != 0` — to the **1-D** PMM solve
 (`pmm_efficiency_1d` / `pmm_jones_1d` / `PMMStack`), so that a 1-D grating (period in x,
 invariant in y) can be simulated off the classical mount and return a clean 2x2 zeroth-order
-reflection Jones matrix. Motivating consumer: exp12 (oblique-angle assessment of the exp10/exp11
+reflection Jones matrix. Motivating consumer: study14 (oblique-angle assessment of the study95/study62
 LC-QWP out-couplers, in-plane **and** out-of-plane, up to 25 deg).
 
 All file:line anchors are relative to
-`<workspace>\Python_Test_Scripts\Free_Space_Optics\Lumenairy\lumenairy\`.
+`<repo>\lumenairy\`.
 Evidence gathered by a 3-agent read-only sweep of the current source (no code was modified).
 
 ---
@@ -37,7 +37,7 @@ Concretely there are two paths, and I recommend doing both in sequence:
 - **Path A — PMM2DStack bridge (capability *today*, ~0.5 day).** `PMM2DStack.set_source(theta, phi)`
   is already conical (`stack2d.py:395-407, 471-472`). Feed the 1-D grating as a **y-invariant 2-D
   cell**; the solver hits its exact separable-in-y fast path. Correct now, at an `O(N^2)`-orders
-  cost. This unblocks exp12's out-of-plane cut immediately and doubles as the same-family oracle.
+  cost. This unblocks study14's out-of-plane cut immediately and doubles as the same-family oracle.
 - **Path B — native 1-D conical PMM (`O(N)`, ~3-6 days).** A dedicated 1-D conical entry point that
   builds the SEM operators with `GyF = ky0*Ip` and routes through the **already-shared** coupled
   eigenmode + generalized S-matrix + Jones chain. This is the 2-D build minus the wasted `(2n+1)^2`
@@ -94,7 +94,7 @@ operator everywhere.
 
 The upshot for the Jones matrix: at `phi=0` the off-diagonal Jones entries are nonzero **only** from
 material anisotropy (`eps_xy`); at `phi!=0` they also acquire a **purely geometric** contribution
-from `ky0`. That geometric cross-polarization is the physics exp12 is trying to measure.
+from `ky0`. That geometric cross-polarization is the physics study14 is trying to measure.
 
 ---
 
@@ -194,7 +194,7 @@ change:
   (`test_y_uniform_cell_reduces_to_1d_oblique`: forbidden `n_y!=0` orders < 1e-12, matches native
   `pmm_efficiency_1d`).
 
-**Usage sketch for exp12** (build the exp10/exp11 geometry into a y-invariant 2-D cell, or kron-tile
+**Usage sketch for study14** (build the study95/study62 geometry into a y-invariant 2-D cell, or kron-tile
 the existing 1-D cell along y):
 
 ```
@@ -203,7 +203,7 @@ J  = st.set_source(pt.WL, theta=deg2rad(tilt), phi=deg2rad(azimuth)).solve().jon
 side = pt.outcouple(J)
 ```
 
-**Costs / gotchas (call these out in exp12):**
+**Costs / gotchas (call these out in study14):**
 1. You pay for a full 2-D order set `(2*n_orders+1)^2` though only the `n_y=0` row carries power ->
    `O(N^2)` Fourier orders and a larger modal eig than a native 1-D conical solver's `O(N)`.
 2. `period_y` (defaults to `period_x`, `stack2d.py:87`) is arbitrary for a y-invariant cell — it only
@@ -211,7 +211,7 @@ side = pt.outcouple(J)
 3. The published reduction test is at `phi=0`. **Add a `phi!=0` test** (a y-invariant cell vs a
    Berreman/RCWA conical reference) before trusting it — that missing test is the single gap.
 
-Path A is the right way to unblock exp12's out-of-plane cut immediately; it also becomes the
+Path A is the right way to unblock study14's out-of-plane cut immediately; it also becomes the
 same-family regression oracle for Path B.
 
 ---
@@ -243,7 +243,7 @@ the **shared** coupled path. Two implementation options, in order of preference:
 **Phase 2 — full-tensor (LC) conical layers.** Route the off-plane tensor through
 `_layer_eigenmodes_tensor` (the 4N `G=[[A,P],[Q,B]]` generator) with SEM-projected `EZZ/EZX/EZY/EXZ/EYZ`
 and `ky0` present. Preserve the **pointwise-per-region `ezz`-Schur before projection** discipline
-(`twod_jones.py:181-187`). This is exactly the exp10/exp11 LC path.
+(`twod_jones.py:181-187`). This is exactly the study95/study62 LC path.
 
 **Phase 3 — half-spaces + Jones under conical.** Use `_homogeneous_eigenmodes(Kx, Ky, eps)` for the
 super/substrate (or the existing `_sem_modes_uniform` extended so its two n-blocks differ under
@@ -271,7 +271,7 @@ Build the gates in this order; each is a superset check of the last.
 | G1 | **Berreman 4x4 conical** (analytic, tightest) | `berreman_jones_1d(layers, n_sub, n_sup, wl, theta=, phi=)` / `BerremanStack` | conical **half-space + modal wiring** at duty=1 / uniform cell (< 1e-8) | `berreman.py:259-320` (`Kx,Ky` from `phi`, `:286, 315-316`); pattern in `test_v5_14_0_pmm2d_oop.py:56-69` |
 | G2 | **PMM2DStack conical** (same-family) | `PMM2DStack.set_source(theta, phi).solve()` on the y-invariant cell | the grating projection + reduction, same numerics family | `stack2d.py:395-407`; reduction test pattern `test_v5_14_0_pmm2d_conical.py:104-134` |
 | G3 | **RCWAStack conical** (cross-method) | `SegmentStackGeometry.to_rcwa_stack(...).set_source(theta, phi).solve()` | independent method, patterned grating, in-plane tensors; Cu at adequate `n_orders` | `rcwa/stack.py:1304-1322, 1759-1760` |
-| G4 | **in-plane continuity** | existing classical `PMMStack(angle=theta)` vs new conical at `phi=0` sweeping `theta` | the two engines agree along the shared `phi=0` cut (this is also exp12's built-in cross-check) | Sec. 4 |
+| G4 | **in-plane continuity** | existing classical `PMMStack(angle=theta)` vs new conical at `phi=0` sweeping `theta` | the two engines agree along the shared `phi=0` cut (this is also study14's built-in cross-check) | Sec. 4 |
 
 **Traps to encode as review gates (from prior OOP-tensor work):**
 - **`rcwa_jones_1d` / `rcwa_efficiency_1d` are NOT conical oracles** — they hardwire `Ky=0`
@@ -294,7 +294,7 @@ Build the gates in this order; each is a superset check of the last.
 ## 8. Effort, risk, recommendation
 
 **Effort (revised down from the initial "multi-week research problem"):**
-- Path A (PMM2DStack bridge + `phi!=0` reduction test): **~0.5 day.** Immediate exp12 capability.
+- Path A (PMM2DStack bridge + `phi!=0` reduction test): **~0.5 day.** Immediate study14 capability.
 - Path B (native 1-D conical, Phases 0-4 + G0-G4 gates): **~3-6 days**, dominated by wiring the SEM
   operators into the shared coupled path (Option 6a) and the validation matrix — not by novel solver
   math, which is already done and shared.
@@ -305,18 +305,18 @@ it; the flux selector is already validated on the SEM basis). Residual risks are
 cases near grazing, and Cu convergence at oblique — all covered by the gate ladder above.
 
 **Recommendation.**
-1. **Now:** implement Path A and add the `phi!=0` reduction test (G2 vs G1). This unblocks exp12's
+1. **Now:** implement Path A and add the `phi!=0` reduction test (G2 vs G1). This unblocks study14's
    out-of-plane cut immediately and gives the same-family oracle.
 2. **Then:** implement Path B (Option 6a — reduce the 2-D SEM builders) if the `O(N^2)` cost of Path A
    proves limiting for production sweeps, or if a first-class conical `pmm_jones_1d` is wanted for the
    library. Path B is a reduction, not research.
 
-For exp12 specifically, **Path A is sufficient** — the y-invariant PMM2DStack at `phi!=0`, validated
+For study14 specifically, **Path A is sufficient** — the y-invariant PMM2DStack at `phi!=0`, validated
 against Berreman/RCWA, gives trustworthy out-of-plane numbers without waiting on the native solver.
 
 ---
 
 *Prepared 2026-07-03. Source-verified against the current tree by a 3-agent read-only sweep
 (current-PMM internals, RCWA conical reference, prior-OOP/oracles). No code modified. Companion
-consumer: the exp12 oblique-angle study of the exp10/exp11 LC-QWP out-couplers. Path B was
+consumer: the study14 oblique-angle study of the study95/study62 LC-QWP out-couplers. Path B was
 subsequently implemented from this design — see the status banner at the top.*

@@ -1,7 +1,7 @@
 {
  "python": "3.12.3 (main, Mar 23 2026, 19:04:32) [GCC 13.3.0]",
  "platform": "linux",
- "lumenairy_file": "/mnt/c/tmp/lum_vpool2/lumenairy/__init__.py",
+ "lumenairy_file": "<scratch>/lum_vpool2/lumenairy/__init__.py",
  "stringio_premise": {
   "raises": true,
   "exception": "UnsupportedOperation",
@@ -22,8 +22,8 @@
   "carries_thread_dump_header": true,
   "names_the_parked_frame": true,
   "names_the_deadline_thread": false,
-  "message_head": "Failed: a VF1 engineered wedge did not return within 1 s -- this is the wedge P1 4.1b is about, not slowness (the same call returns in seconds on a healthy tree).  Thread dump:\nThread 0x00007fd5e7ad06c0 (most recent call first):\n  File \"/usr/lib/python3.12/threading.py\", line 355 in wait\n  File \"/usr/lib/python3.12/queue.py\", line 171 in get\n  File \"/mnt/c/tmp/lum_vpool2/validation/probe_verify_b1",
-  "message_tail": " _bootstrap\n\nCurrent thread 0x00007fd5eeb01080 (most recent call first):\n  File \"/mnt/c/tmp/lum_vpool2/tests/unit/test_fix_newton_pool_broken_fallback.py\", line 151 in _thread_dump\n  File \"/mnt/c/tmp/lum_vpool2/tests/unit/test_fix_newton_pool_broken_fallback.py\", line 179 in _with_deadline\n  File \"/mnt/c/tmp/lum_vpool2/validation/probe_verify_b13_followups/vf1_d1_dump.py\", line 72 in _arm\n  File \"/mnt/c/tmp/lum_vpool2/validation/probe_verify_b13_followups/vf1_d1_dump.py\", line 140 in main\n  File \"/mnt/c/tmp/lum_vpool2/validation/probe_verify_b13_followups/vf1_d1_dump.py\", line 176 in <module>\n"
+  "message_head": "Failed: a VF1 engineered wedge did not return within 1 s -- this is the wedge P1 4.1b is about, not slowness (the same call returns in seconds on a healthy tree).  Thread dump:\nThread 0x00007fd5e7ad06c0 (most recent call first):\n  File \"/usr/lib/python3.12/threading.py\", line 355 in wait\n  File \"/usr/lib/python3.12/queue.py\", line 171 in get\n  File \"<scratch>/lum_vpool2/validation/probe_verify_b1",
+  "message_tail": " _bootstrap\n\nCurrent thread 0x00007fd5eeb01080 (most recent call first):\n  File \"<scratch>/lum_vpool2/tests/unit/test_fix_newton_pool_broken_fallback.py\", line 151 in _thread_dump\n  File \"<scratch>/lum_vpool2/tests/unit/test_fix_newton_pool_broken_fallback.py\", line 179 in _with_deadline\n  File \"<scratch>/lum_vpool2/validation/probe_verify_b13_followups/vf1_d1_dump.py\", line 72 in _arm\n  File \"<scratch>/lum_vpool2/validation/probe_verify_b13_followups/vf1_d1_dump.py\", line 140 in main\n  File \"<scratch>/lum_vpool2/validation/probe_verify_b13_followups/vf1_d1_dump.py\", line 176 in <module>\n"
  },
  "arm_shipped": {
   "arm": "shipped (io.StringIO helper)",

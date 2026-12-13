@@ -2,11 +2,11 @@
 
 Every probe asserts that ``lumenairy`` is imported from the tree it is meant
 to measure: this worktree, or the tree named by ``LUM_TREE`` (the PRE tree =
-``git archive 91d00288`` extracted to ``C:/tmp/vcc_pre``).  Run with BLAS
+``git archive 91d00288`` extracted to ``<scratch>/vcc_pre``).  Run with BLAS
 pinned on the command line:
 
-  cd /c/tmp/lum_vcurved_c && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
-    MKL_NUM_THREADS=1 PYTHONPATH=C:/tmp/lum_vcurved_c \
+  cd <scratch>/lum_vcurved_c && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+    MKL_NUM_THREADS=1 PYTHONPATH=<scratch>/lum_vcurved_c \
     python validation/probe_pmm2d_curved/verify_c/<probe>.py ...
 """
 import json

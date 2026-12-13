@@ -2,7 +2,7 @@
  "env": {
   "python": "3.12.3",
   "numpy": "2.4.6",
-  "lumenairy": "/mnt/c/tmp/vcd_pre_607d/lumenairy/__init__.py",
+  "lumenairy": "<scratch>/vcd_pre_607d/lumenairy/__init__.py",
   "trap": false,
   "threads": {
    "OMP_NUM_THREADS": "1",

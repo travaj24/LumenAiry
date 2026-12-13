@@ -15,10 +15,10 @@ S5 is therefore a NO-GO on Phase B as chartered.  S6 records a genuine
 silent-wrong defect the floor measurement turned up, which IS fixed here.**
 
 **Mount.**  Windows 11 py3.14.6, numpy 2.4.4, lumenairy 5.39.0, 24 cores /
-128 GB (tesla-ryzen).  Every probe ran with
+128 GB (box-a).  Every probe ran with
 `OMP_NUM_THREADS=OPENBLAS_NUM_THREADS=MKL_NUM_THREADS=1` exported **in the
 environment before python started**, and asserted `"lum_fe" in
-lumenairy.__file__` (confirmed `C:\tmp\lum_fe\lumenairy\__init__.py` throughout).
+lumenairy.__file__` (confirmed `<scratch>\lum_fe\lumenairy\__init__.py` throughout).
 
 **Cells.**  Period 0.9 um, wl 1.55 um, depth 0.3 um, `n_sup` 1.0 / `n_sub` 1.5,
 normal incidence, both polarizations, all lossless:
@@ -26,7 +26,7 @@ normal incidence, both polarizations, all lossless:
 | cell | pattern |
 |---|---|
 | **A** | eps 4.0 / 1.0 (n=2.0), duty 0.5 |
-| **B** | eps 12.25 / 1.0 (Si n=3.5), duty 0.5 -- the high-contrast design-121-like pillar |
+| **B** | eps 12.25 / 1.0 (Si n=3.5), duty 0.5 -- the high-contrast design-willow-like pillar |
 | **C** | eps 12.25 / 1.0, duty 0.25 on a 4-segment grid |
 
 ---

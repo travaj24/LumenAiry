@@ -193,7 +193,7 @@ _TRACED_ERA_FLAGS = (
             'configuration"'),
     _f(_LT, '_DECENTRED_FIT_POLY_ORDER', 'D7', NOT_A_VALUE, (),
        note='fail-before is the kwarg ``decentred_fit_poly_order = '
-            'newton_poly_order``.  OPEN ANOMALY on design 121: orders 6, 8 and '
+            'newton_poly_order``.  OPEN ANOMALY on design willow: orders 6, 8 and '
             '12 close the (-1,0) chain residual and order 10 does not; the '
             'shipped order (16, re-derived against the full conic ray set) is '
             'not yet measured on that chain'),
@@ -335,6 +335,72 @@ _TRACED_ERA_FLAGS = (
             'whatever this holds, so it cannot change a returned bit.  '
             'Absent from the older eras because TRACED_INVERSE_MAP is '
             'False there, which makes it inert'),
+    # ---- 2026-12-05 debug fixes (all change returned bits, so each is valued
+    # in EVERY era: its fail-before in the older ones, the live default in the
+    # newest; see the header on why an unvalued bit-changing flag would let an
+    # "older era" arm silently run the new code) -------------------------------
+    _f(_LT, 'REMAP_RING_FILL', 'D1', False,
+       {'v5.31': False, 'v5.32': False, 'v5.32.1': False, 'v5.34': True},
+       note='inverse-map path: pixels inside the traced landing hull but '
+            'outside the model domain take the traced-map inversion '
+            '(focal wings up to 18.5 dB high before)'),
+    _f(_LT, 'REMAP_FORWARD_RING_FILL', 'D1F', False,
+       {'v5.31': False, 'v5.32': False, 'v5.32.1': False, 'v5.34': True},
+       note='the same fill on the forward Newton path (rs 1, '
+            'inverse_map=False): f/5 plate 0.116 / 0.215 -> 3.36e-3 against '
+            'the exact slab'),
+    _f(_LT, 'REMAP_LATTICE_AS_FULL', 'D3', False,
+       {'v5.31': False, 'v5.32': False, 'v5.32.1': False, 'v5.34': True},
+       note="under remap_interp='field' the 'lattice' residual sampling runs "
+            "at wave-grid resolution"),
+    _f(_LT, 'REMAP_RESIDUAL_QUINTIC', 'D4', False,
+       {'v5.31': False, 'v5.32': False, 'v5.32.1': False, 'v5.34': True},
+       note='transported residual resampled with the shared fixed quintic '
+            'B-spline (field-independent, exactly linear)'),
+    _f(_LT, 'RESID_SLOPE_SPAN_STRIDE', 'C6S', False,
+       {'v5.31': False, 'v5.32': False, 'v5.32.1': False, 'v5.34': True},
+       note='C6 slope samples span the decimation step (box filter): a '
+            'period-rs upstream lattice ripple no longer aliases into a_fit '
+            '(chain plate 2.47e-2 -> 4.47e-3); identical code path at rs 1'),
+    _f(_LT, 'C6_BEAM_FIT_DISC', 'C6D', False,
+       {'v5.31': False, 'v5.32': False, 'v5.32.1': False, 'v5.34': True},
+       note='C6 engaged + no fit_radius_beam_factor -> the beam disc 2.0 '
+            '(design-larch g4 corner order 2.6e-2 -> 1.25e-4); inert on the '
+            'chain, which always passes 2.0'),
+    _f(_LT, 'C6_CONGRUENCE_CHECK', 'D3C', 'off',
+       {'v5.31': 'off', 'v5.32': 'off', 'v5.32.1': 'off', 'v5.34': 'error'},
+       note="one-congruence check before the C6 launch is used; 'off' = not "
+            "measured (before it existed).  'error' refuses a multi-congruence "
+            "input, 'c6_off' runs the call with the launch off, 'record' only "
+            "records.  A refusal changes no bits of a returned field (nothing "
+            "is returned); 'c6_off' does"),
+    _f(_LT, 'C6_SECOND_LOBE_EXCL_THD', 'D3C', NOT_A_VALUE, (),
+       note='exclusion radius about the main spectral lobe, in diffraction '
+            'widths lambda/(pi w): sqrt(2) theta_d is where two equal smoothed '
+            'lobes first show two maxima; 1.5 sits just outside'),
+    _f(_LT, 'C6_SECOND_LOBE_FRAC_MAX', 'D3C', NOT_A_VALUE, (),
+       note='refusal level, secondary-lobe power over main-lobe power (within '
+            'theta_d of each).  Every legitimate single beam measured 0.0000-'
+            '0.0005; the weakest refused two-beam field 0.034'),
+    _f(_LT, '_C6_LOBE_FOOT_THD', 'D3C', NOT_A_VALUE, (),
+       note='window (theta_d) a spectral sample must be the maximum of to be '
+            'a lobe; 2.0 missed a 0.09-power beam at 2.6 theta_d'),
+    _f(_LT, 'C6_RING_RATIO_MAX', 'D3C', NOT_A_VALUE, (),
+       note='a candidate is a second LOBE (not a point on a ring) when the '
+            'spectrum median on the circle through it and the main maximum is '
+            'below this fraction of the larger maximum; an equal pair reads '
+            '~exp(-0.147 d^2/theta_d^2) (floor 2.17 theta_d), a vortex ~1'),
+    _f(_LT, 'C6_CHECK_RAM_BYTES', 'D3C', NOT_A_VALUE, (),
+       note="memory budget of the check's padded spectrum; above it 'not "
+            "checked' (warns)"),
+    _f(_LT, 'C6_MIN_BINS_PER_THETA_D', 'D3C', NOT_A_VALUE, (),
+       note="spectrum bins per diffraction width below which the check is "
+            "'under-resolved' (warns)"),
+    _f(_LT, 'C6_CHECK_RANGE_THD', 'D3C', NOT_A_VALUE, (),
+       note='half-range of directions (theta_d) of the low-passed (FFT-cropped) '
+            'check spectrum; power beyond it is measured and refused (cost)'),
+    _f(_LT, '_C6_RING_MAX_CANDIDATES', 'D3C', NOT_A_VALUE, (),
+       note='strongest field-spectrum candidates ring-tested'),
     # ---- chain side --------------------------------------------------------
     _f(_CM, 'SPHERE_PARAB_CONVERSION_EXACT', 'C9', False,
        {'v5.32': False, 'v5.32.1': True},
@@ -342,6 +408,44 @@ _TRACED_ERA_FLAGS = (
             'conversion; needs the git-archive byte-identity device, not the '
             'shadow-module one, because the chain resolves carrier.py under '
             'one name from several call sites'),
+    _f(_CM, 'CHAIN_FINAL_LEG_SPHERE_FRAME', 'FL', False,
+       {'v5.31': False, 'v5.32': False, 'v5.32.1': False, 'v5.34': True},
+       note='2026-12-05: the chain plain final leg transports the sphere-'
+            'referenced envelope (f = 8 mm singlet 2 mm leg 1.24e-1 -> '
+            '1.07e-2 against exact)'),
+    _f(_CM, 'FINAL_LEG_PARAXIAL_PHASE_ROUTE', 'FLR', False,
+       {'v5.31': False, 'v5.32': False, 'v5.32.1': False, 'v5.34': False},
+       note="2026-12-06, DEFAULT OFF (the flip, with its re-pins, is a separate "
+            "change): final_leg='auto' also routes EXACT when the paraxial "
+            "read-out's predicted field error exceeds "
+            "PARAXIAL_READOUT_FIELD_ERROR_TOL (hard-stopped beam, NA 0.063: "
+            'pupil defocus 0.018 -> 0.0005 wave, wing power outside 1.6 FWHM '
+            '0.85 -> 1.00 of full wave).  Precondition of the flip: decide on '
+            'the field LEAVING the last group'),
+    _f(_CM, 'PARAXIAL_READOUT_FIELD_ERROR_TOL', 'FLR', NOT_A_VALUE, (),
+       note='predicted relative field error (power-weighted rms of k z '
+            '(theta^4/8 + theta^6/16), piston removed) above which a paraxial '
+            'read-out warns; a beam at 0.01 wave at its support radius '
+            'measures 3.4e-3 to 8.7e-3'),
+    _f(_CM, '_SUPPORT_POWER_FRAC', 'FLR', NOT_A_VALUE, (),
+       note='reported support radius: all but this fraction of the power, '
+            'about the carrier axis'),
+    _f(_CM, '_PARAXIAL_MEASURE_MAX_SIDE', 'FLR', NOT_A_VALUE, (),
+       note='samples per side of the strided measurement (cost)'),
+    _f(_CM, '_PARAXIAL_DIR_SPAN_BEAM_FRAC', 'FLR', NOT_A_VALUE, (),
+       note="span (fraction of the beam radius, >= the stride) the "
+            "envelope's direction is averaged over"),
+    _f(_CM, '_PARAXIAL_WINDOW_POWER_MIN', 'FLR', NOT_A_VALUE, (),
+       note='power fraction landing in the tile below which the '
+            'prediction is flagged possibly low (warns)'),
+    _f(_CM, '_PARAXIAL_WINDOW_POWER_MEASURABLE', 'FLR', NOT_A_VALUE, (),
+       note="below it the prediction is 'not measurable' (NaN, warns)"),
+    _f(_CM, '_PARAXIAL_HARD_EDGE_STEP', 'FLR', NOT_A_VALUE, (),
+       note='amplitude step (fraction of peak, across two pixels) the hard-edge '
+            'flag looks at'),
+    _f(_CM, '_PARAXIAL_HARD_EDGE_RATIO', 'FLR', NOT_A_VALUE, (),
+       note='median single-pixel share of that step above which the edge is '
+            "'hard' and the prediction a lower bound (warns)"),
 )
 
 #: ``(module, name) -> _Flag``.

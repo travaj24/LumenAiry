@@ -29,7 +29,7 @@ from numpy.polynomial.legendre import leggauss
 
 import lumenairy
 
-_ROOT = os.path.normcase(os.path.abspath(r"C:\tmp\lum_curved"))
+_ROOT = os.path.normcase(os.path.abspath(r"<scratch>\lum_curved"))
 assert os.path.normcase(os.path.abspath(lumenairy.__file__)).startswith(_ROOT), (
     f"lumenairy imported from {lumenairy.__file__}, not the worktree {_ROOT}")
 

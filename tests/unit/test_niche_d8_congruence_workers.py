@@ -9,7 +9,7 @@ path and the recombined field is **FP-identical**.
 
 WHY PROCESSES.  A single congruence is serial by design on the shipped path
 (``apply_real_lens_traced``'s ``n_workers`` is a documented no-op for
-``newton_fit='polynomial'``).  MEASURED on design 121's post-DOE chain, 2
+``newton_fit='polynomial'``).  MEASURED on design willow's post-DOE chain, 2
 congruences at N=1024, paraxial leg: serial 318.8 s vs ``ThreadPoolExecutor(2)``
 254.3 s = 1.25x -- GIL-bound.  Hence a process pool.
 
@@ -338,7 +338,7 @@ def test_a_bigger_fine_grid_cap_costs_workers():
 #: they are only observable at k > 1.  Kept here so a future re-tune has to
 #: face them instead of re-deriving from a census.
 #:
-#: UNITS.  ``kladder_121.py`` reports its peaks in GiB under a field named
+#: UNITS.  ``kladder_willow.py`` reports its peaks in GiB under a field named
 #: ``peak_*_gb``; every byte value below is that number times 2**30.  Reading
 #: one of them as decimal GB is what made an independent verification report a
 #: 1.540x model/measured ratio at 4096 where the true ratio was 1.434
@@ -379,12 +379,12 @@ _MEASURED_PEAK_BYTES = (
 #: MEASURED peak of a PARAXIAL congruence worker -- ``(label, n_px, bytes)``.
 #: ``final_leg='paraxial'`` builds no fine grid, so nothing in
 #: ``_MEASURED_PEAK_BYTES`` constrains it, and until v5.33.3 it was priced with
-#: the exact leg's design-121-class floor anyway (VERIFY D5: 21 approved
-#: workers -> 1 on a 16 GB-free box).  Row 1 is the design-121 fan's own
+#: the exact leg's design-willow-class floor anyway (VERIFY D5: 21 approved
+#: workers -> 1 on a 16 GB-free box).  Row 1 is the design-willow fan's own
 #: paraxial worker with the shipped tiled readout; the rest are one-process-
 #: per-point stand-ins that separate the floor from the input-grid term.
 _MEASURED_PARAXIAL_PEAK_BYTES = (
-    ('design-121 fan, largest CHILD at k=2 (1.093 GiB)', 1024 * 1024, 1.174e9),
+    ('design-willow fan, largest CHILD at k=2 (1.093 GiB)', 1024 * 1024, 1.174e9),
     ('stand-in worker, 128^2 input', 128 * 128, 0.435e9),
     ('stand-in worker, 256^2 input', 256 * 256, 0.470e9),
     ('stand-in worker, 512^2 input', 512 * 512, 0.571e9),
@@ -416,14 +416,14 @@ def test_the_cost_model_bounds_a_paraxial_worker_too():
     bound is a hard requirement here: a floor over-prices a small worker by
     construction (2.3x at a 128^2 input), and that is the honest shape of a
     floor rather than a modelling error -- but it must still bound the real
-    design-121 paraxial worker tightly, which is what row 1 pins at 1.17x."""
+    design-willow paraxial worker tightly, which is what row 1 pins at 1.17x."""
     for label, n_px, meas in _MEASURED_PARAXIAL_PEAK_BYTES:
         model = _fine_grid_peak_bytes(0, n_px=n_px)
         assert model >= meas, (
             f"{label}: paraxial model {model / 1e9:.3f} GB UNDER the measured "
             f"{meas / 1e9:.3f} GB")
-    d121 = _MEASURED_PARAXIAL_PEAK_BYTES[0]
-    assert _fine_grid_peak_bytes(0, n_px=d121[1]) <= 1.5 * d121[2], (
+    d_willow = _MEASURED_PARAXIAL_PEAK_BYTES[0]
+    assert _fine_grid_peak_bytes(0, n_px=d_willow[1]) <= 1.5 * d_willow[2], (
         "the paraxial floor has drifted away from the worker it was measured "
         "on; re-measure it rather than widening this bound")
 
@@ -545,7 +545,7 @@ def test_unpicklable_glass_degrades_to_serial_and_says_so():
 # submission order re-creates map()'s head-of-line blocking: futs[0].exception()
 # waits on congruence 0 even when the rest finished long ago, so neither
 # progress NOR a failure is reported until the straggler ahead of them lands.
-# MEASURED on design 121's fan: the counter sat at 5/32 for over two hours
+# MEASURED on design willow's fan: the counter sat at 5/32 for over two hours
 # while a worker had already died of MemoryError.
 # --------------------------------------------------------------------------
 def test_futures_are_drained_by_completion_not_submission_order():

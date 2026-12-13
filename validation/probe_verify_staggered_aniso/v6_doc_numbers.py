@@ -20,7 +20,7 @@ import numpy as np  # noqa: E402
 
 import lumenairy  # noqa: E402
 
-_ROOT = os.path.abspath("C:/tmp/lum_aniso")
+_ROOT = os.path.abspath("<scratch>/lum_aniso")
 assert os.path.abspath(lumenairy.__file__).startswith(_ROOT), lumenairy.__file__
 
 sys.path.insert(0, os.path.join(_ROOT, "tests", "unit"))
@@ -118,7 +118,7 @@ for nm, host in (("lc", TT._LC), ("gyro", TT._GYRO)):
                                                + T.sum(axis=1) - 1.0)))
 OUT["T6_g6"] = t6
 
-fn = ("C:/tmp/lum_aniso/validation/probe_verify_staggered_aniso/"
+fn = ("<scratch>/lum_aniso/validation/probe_verify_staggered_aniso/"
       "out_v6_doc_numbers.json")
 json.dump(OUT, open(fn, "w"), indent=1, default=float)
 print(json.dumps(OUT, indent=1, default=float))

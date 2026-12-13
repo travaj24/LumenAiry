@@ -152,7 +152,7 @@
   }
  ],
  "spy_chirp_arms_calls": 0,
- "tree": "C:/tmp/vhyg2_arch/branch",
+ "tree": "<scratch>/vhyg2_arch/branch",
  "validation_order": {
   "b2d.listE_method_bogus": "ValueError: method must be one of ('auto', 'bluestein', 'separable', 'direct'), got 'bogus'",
   "b2d.listE_method_direct": "AttributeError: 'list' object has no attribute 'shape'",

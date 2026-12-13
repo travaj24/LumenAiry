@@ -1,12 +1,12 @@
 # BUILD -- curved cells for the pure staggered 2-D PMM, Phase B (transfinite maps, the corner quadrature, the circle / fillet / ellipse / sinusoid gates, oblique and conical incidence)
 
 Date: 2026-10-02.  Status: BUILT + gated, not pushed.
-Mount: worktree `C:/tmp/lum_curved_b`, branch `feat/pmm2d-curved-b`, built on
-`539ce4a3` (Phase A); Windows 11 (tesla-ryzen), CPython 3.14.6, numpy 2.4.4,
+Mount: worktree `<scratch>/lum_curved_b`, branch `feat/pmm2d-curved-b`, built on
+`539ce4a3` (Phase A); Windows 11 (box-a), CPython 3.14.6, numpy 2.4.4,
 scipy 1.17.1, `OMP_NUM_THREADS = OPENBLAS_NUM_THREADS = MKL_NUM_THREADS = 1`
 on the command line, `lumenairy.__file__` asserted under the worktree in every
 probe (`build_b/_common.py` derives the root from its own location).  PRE tree
-for byte identity: `git archive 539ce4a3` extracted to `C:/tmp/curved_pre_b/`.
+for byte identity: `git archive 539ce4a3` extracted to `<scratch>/curved_pre_b/`.
 The box was shared with two other agents' jobs and up to ~35 single-threaded
 processes on 24 logical cores for the whole build, so every WALL TIME below is
 an upper bound; no accuracy number depends on the load.
@@ -608,8 +608,8 @@ cell.
 ## 7. Reproduction
 
 ```
-cd /c/tmp/lum_curved_b/validation/probe_pmm2d_curved/build_b
-export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONPATH=C:/tmp/lum_curved_b
+cd <scratch>/lum_curved_b/validation/probe_pmm2d_curved/build_b
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONPATH=<scratch>/lum_curved_b
 python b0_validate.py                                  # F-B1
 python b1_quadrature.py demand 6                       # 2.1
 python b1_quadrature.py ladder c3 6                    # also: c3 8, c5 5
@@ -617,9 +617,9 @@ python b1_quadrature.py rules 6                        # also: 8
 python b1_quadrature.py reparam 6
 python b1_quadrature.py duffy c3 6                     # also: c3 8 8,12,16,20,24,32 ; c5 5
 python b1_quadrature.py summary ; python b1_quadrature.py cost
-# B1 bytes: the PRE tree is `git archive 539ce4a3` in C:/tmp/curved_pre_b
-(cd /c/tmp/curved_pre_b && PYTHONPATH=C:/tmp/curved_pre_b python C:/tmp/lum_curved_b/validation/probe_pmm2d_curved/build_b/b2_bytes.py C:/tmp/curved_pre_b pre)
-python b2_bytes.py C:/tmp/lum_curved_b post idmap ; python b2_compare.py
+# B1 bytes: the PRE tree is `git archive 539ce4a3` in <scratch>/curved_pre_b
+(cd <scratch>/curved_pre_b && PYTHONPATH=<scratch>/curved_pre_b python <scratch>/lum_curved_b/validation/probe_pmm2d_curved/build_b/b2_bytes.py <scratch>/curved_pre_b pre)
+python b2_bytes.py <scratch>/lum_curved_b post idmap ; python b2_compare.py
 python b2_identity.py
 python b3_film.py normal ; python b3_film.py nocof plain ; python b3_film.py oblique
 python b4_circle.py curved c3 <M>                      # M = 6 .. 12 ; c5: 4 .. 8
@@ -629,7 +629,7 @@ python b6_fillet.py fillet <r/side> <M> ; python b6_fillet.py square <M> ; pytho
 python b9_shapes.py curved ellipse <M> ; python b9_shapes.py rcwa sine <n> ; python b9_shapes.py stair ellipse <k> <M> ; python b9_shapes.py summary
 python b10_oblique.py rung c3 <M> <theta> <phi> [nocof] ; python b10_oblique.py rcwa 25 40 <n> ; python b10_oblique.py summary
 python b11_floor.py pert 6 3 ; python b11_floor.py pert 6 10 ; python b11_floor.py pert 6 3 layer c3 ; python b11_floor.py pert 6 3 homog id ; python b11_floor.py window 6
-cd /c/tmp/lum_curved_b && python -m pytest tests/unit/test_pmm2d_staggered_curved_b.py --capture=sys -p no:randomly
+cd <scratch>/lum_curved_b && python -m pytest tests/unit/test_pmm2d_staggered_curved_b.py --capture=sys -p no:randomly
 ```
 
 Test tails, both builds:
@@ -638,7 +638,7 @@ Test tails, both builds:
   `18 passed in 104.16s`; slowest 17.2 s (B6 efficiencies), 14.9 s (B4),
   14.8 s (B3); durations spliced into `.test_durations`.
 * WSL Ubuntu (CPython 3.12.3, numpy 2.4.6, scipy 1.17.1, BLAS pinned,
-  `lumenairy` from `/mnt/c/tmp/lum_curved_b`), together with Phase A's 13:
+  `lumenairy` from `<scratch>/lum_curved_b`), together with Phase A's 13:
   `31 passed in 482.77s` (box loaded; slowest 76 s).
 * Existing suites (44 files: every `test_*pmm2d*`, `*stack2d*`,
   `*stagger*` file incl. Phase A's, census, public-API, doc-consistency,

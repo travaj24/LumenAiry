@@ -25,7 +25,7 @@ What is pinned here
 
 The audit-class device
 ----------------------
-The exp21 coated-pillar out-coupler lives in a different repository, so the
+The study97 coated-pillar out-coupler lives in a different repository, so the
 device here is rebuilt from the parameters printed in
 AUDIT_PMM_OBLIQUE_INPLANE_UNION_GRID_2026_07_28 S4.4/S12: 700 nm pitch,
 1310 nm, 2.0 deg sidewall, 310 nm tapered region, 5.00 nm conformal coat.

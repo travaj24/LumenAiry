@@ -158,7 +158,7 @@ _GUARD_EXEMPTIONS = frozenset({
 
     # ---- propagators/carrier.py --------------------------------------------
     # v5.32 (niche D2, roadmap
-    # ROADMAP_DESIGN121_FULL_CONFIGURATION_2026_07_27 P1b):
+    # ROADMAP_DESIGN_WILLOW_FULL_CONFIGURATION_2026_07_27 P1b):
     # ``propagate_traced_carrier_chain_multi`` takes a SEQUENCE of
     # congruence specs (each a dict carrying its own ``field`` plus a
     # carrier / weight / name, or a bare ndarray), not a single 2-D

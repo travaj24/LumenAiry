@@ -1,7 +1,7 @@
 <!-- lumenairy-history-doc
 module: lumenairy/propagators/gbd.py
-ast_sha256: 5f233321abd71e9be009651baef00ac64081c2b24cce7945d545336c44a34093
-token_sha256: cd73a62eda27f2b6cdf434f911307f110915c5152f59bc397f6675c9d0dec3c5
+ast_sha256: 9556e95bfab672ea281f417dc4d6449dac3702bd25104d407b735649a70651ac
+token_sha256: 1c37a6dcf09cc1b01baf33c9c39ba4a7b698085000792eed1ff66818b77614d8
 pre_relocation_lines: 3845
 recorded_by: WP-A17 SWEEP-4 (audit AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11, finding P2-4 / sec. 14 V6)
 checker: tests/unit/test_audit2609_a17_history_relocation.py
@@ -14,6 +14,11 @@ re_recorded: 2026-09-19 -- VERIFY-WP-B12b D-5/D-4 round 2: the local branch of a
 re_recorded: 2026-09-19 -- VERIFY-WP-B12b D-5/D-4 round 2: the local branch of apply_prescription_persurface_to_beamlets refuses an immersed exit medium (through the shared fga._require_non_immersed_exit, one tolerance definition) and a mirror-terminated prescription (_require_forward_going_local_exit, with _last_optical_surface).  The mirror refusal's message quotes the round-2 re-measurement (validation/probe_wp_b12b_round2/probe_r5_mirror.py) rather than a single quadrature-dependent ratio.  No served prescription changes: shipped fields are byte-identical archive-to-archive.
 re_recorded: 2026-09-20 -- WP-C5 item 2 (ledger 1.8): DENSE_MEM_BUDGET_ACCOUNTING defaults to 'measured'; _DENSE_FIXED_CELL_BYTES = 48.0 and _dense_budget_floor_bytes(Ny, Nx) are added beside the two chunk constants (both derived by fitting the loop's tracemalloc peak against the chunk, fixed 48.551 B/cell and c 96.000 B/cell-col, worst deviation 5.8e-07 at N = 512); the dense path validates the mode instead of falling through to 'legacy', and warns with the floor and both mitigations where the budget cannot be met at all.  'legacy' stays byte-identical to 5.48.x (24 of 24 explicit-mode digests identical archive-to-archive on both builds)
 re_recorded: 2026-10-03 -- 5.50.0 removal: gbd_asm_gouy_phase, gbd_field_to_asm and asm_field_to_gbd (no-op converters deprecated in 5.46, audit S5; horizon 5.48 slipped once to 5.50) are deleted with the now-unused warn_deprecated_alias import; match_global_phase was never deprecated and is unchanged; converge_gbd_sampling's comment and docstring no longer describe the pre-S5 Gouy convention.  converge_gbd_sampling and match_global_phase outputs byte-identical before/after on both builds
+re_recorded: 2026-12-05 -- inherited drift: GBD Husimi launch-direction fix (fix/fastpath-field-curvature 2c24bd48) changed the module without re-recording; no code change in this commit
+re_recorded: 2026-12-05 -- Husimi launch direction from wrapping-safe phase increments (_local_wavevector) instead of Im(grad E / E)
+re_recorded: 2026-12-05 -- refactor 1b, conventions audit: field-kind guard on the two focus readouts (#4), odd-N refusal in the tangent-facet remap and one pixel-centre convention in the fga estimators (#11), dy honoured by the GBD sampling helpers (#16)
+re_recorded: 2026-12-05 -- refactor 1c: public entry point(s) record a numerics fingerprint with their internal resolutions (review F11); values unchanged
+re_recorded: 2026-12-05 -- merge of the integration head (numerics record 1c, config-block order, stationary-phase launch slope span and beam fit disc, GPU ring on host) into refactor 1b
 -->
 
 # Version history -- `lumenairy/propagators/gbd.py`

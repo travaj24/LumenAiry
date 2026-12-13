@@ -30,7 +30,7 @@ the profile-staleness self-report is confirmed).
 The commit's stated motivation:
 
 > "a multi-group chain calls `apply_real_lens_traced` once per group and only
-> the FIRST is cold, so at design-121's rs=4 (65 536 points/group) every group
+> the FIRST is cold, so at design-willow's rs=4 (65 536 points/group) every group
 > ran serial.  Hence `_POOL_MIN_PIXELS` (cold, 200 000) + `_POOL_MIN_PIXELS_WARM`
 > (8 000)."
 
@@ -310,7 +310,7 @@ new:  _chainA_{n}_{dx0*1e9:.0f}nm_rs{rs}_{final_leg}.npz
 
 This is not an appended field that a stale file could still match -- pre-fix
 caches cannot satisfy the new pattern. On disk,
-`validation/repro_traced_carrier_121/_chainA_1024_2000nm_rs4.npz` (Jul 30 14:53)
+`validation/repro_traced_carrier_willow/_chainA_1024_2000nm_rs4.npz` (Jul 30 14:53)
 and two siblings are now orphaned and will never be read again. Old caches ARE
 genuinely invalidated. CONFIRMED-GOOD.
 
@@ -572,7 +572,7 @@ exactly as the handoff states.
 * **Full-suite regression.** Deliberately not run (another agent is active in
   `lumenairy/elements/pmm/stack.py` and
   `tests/unit/test_v5_13_0_pmm_tapered.py`).
-* **The 121 chain-grid convergence study.** Correctly self-reported as not
+* **The willow chain-grid convergence study.** Correctly self-reported as not
   working; not re-attempted.
 * **`test_auto_resolves_to_exact_on_every_backend`** guards by searching the
   source text for the literal `"'exact' if xp is np else 'fresnel'"`. That

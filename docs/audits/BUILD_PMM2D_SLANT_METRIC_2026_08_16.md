@@ -1,7 +1,7 @@
 # BUILD -- a native 2-D slant metric for the 2-D PMM solver (PMM2D roadmap item 3)
 
 **Date:** 2026-08-16 - **Branch:** `feat/pmm2d-slant-metric` off `origin/main` @ `fc3ac52`
-(the 5.37.0 release commit; ancestry verified) - **Worktree:** `C:/tmp/lum_sl`
+(the 5.37.0 release commit; ancestry verified) - **Worktree:** `<scratch>/lum_sl`
 **Status:** PHASE A (derivation + prototype) **and PHASE B (production integration)**
 both COMPLETE.  Phase A's monkeypatch prototype is retired; the slant now ships as a
 first-class `slant=(t_x, t_y)` parameter of `pmm_jones_2d` and
@@ -61,7 +61,7 @@ untouched (S1.1).
 |---|---|
 | interpreter | CPython 3.14.6 |
 | numpy / scipy | 2.4.4 / 1.17.1 |
-| `lumenairy.__file__` | `C:\tmp\lum_sl\lumenairy\__init__.py` (asserted in every script) |
+| `lumenairy.__file__` | `<scratch>\lum_sl\lumenairy\__init__.py` (asserted in every script) |
 | version | 5.37.0 |
 | thread caps | `OMP_NUM_THREADS=OPENBLAS_NUM_THREADS=MKL_NUM_THREADS=4` set before python |
 

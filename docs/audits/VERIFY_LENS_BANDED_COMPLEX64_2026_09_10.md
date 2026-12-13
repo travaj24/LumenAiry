@@ -19,9 +19,9 @@ check a recorded constant.
 
 | arm | tree | `lumenairy.__file__` asserted | build |
 |---|---|---|---|
-| WITH | `C:/tmp/lum_vlens` @ `50824e9` (branch `verify/lens-banded-complex64`) | yes, every script | Windows 11, py 3.14.6, numpy 2.4.4, scipy 1.17.1 |
-| WITHOUT | `C:/tmp/lum_v5430` @ `v5.43.0` (`78e4091`, worktree, removed at the end) | yes | same |
-| SECOND BUILD | `\\wsl$` `~/lumvenv` on `/mnt/c/tmp/lum_vlens` | yes | WSL Ubuntu, py 3.12.3, numpy 2.4.6, scipy 1.17.1 |
+| WITH | `<scratch>/lum_vlens` @ `50824e9` (branch `verify/lens-banded-complex64`) | yes, every script | Windows 11, py 3.14.6, numpy 2.4.4, scipy 1.17.1 |
+| WITHOUT | `<scratch>/lum_v5430` @ `v5.43.0` (`78e4091`, worktree, removed at the end) | yes | same |
+| SECOND BUILD | `\\wsl$` `~/lumvenv` on `<scratch>/lum_vlens` | yes | WSL Ubuntu, py 3.12.3, numpy 2.4.6, scipy 1.17.1 |
 
 Thread caps `OMP/OPENBLAS/MKL_NUM_THREADS=1` on every measurement that could
 depend on them, except V3, where the thread count IS the measurement.  (V13 /
@@ -442,7 +442,7 @@ fixtures, on both builds (`V9`).
 Cross-build test run of the two new files on the SECOND build:
 
 ```
-wsl.exe -e bash -lc "cd /mnt/c/tmp/lum_vlens && OMP_NUM_THREADS=1 \
+wsl.exe -e bash -lc "cd <scratch>/lum_vlens && OMP_NUM_THREADS=1 \
   OPENBLAS_NUM_THREADS=1 ~/lumvenv/bin/python -m pytest \
   tests/unit/test_banded_ray_density_and_inverse_map.py \
   tests/unit/test_mixed_precision_carrier_helpers.py -q"
@@ -560,11 +560,11 @@ evaluator's answer and reproduces the recorded 2.19e-02 to five figures.
   byte-identical runs; 24 -> 1.2 and 30 -> 3.7 grids of assembly transient at
   N=4096; the six-leg 1.9e-07/leg) -- the prototypes are not in this
   repository.  Independent equivalents are measured above.
-* the audit's "one evaluation at 1.9 s on the 8192-square design-121 last
+* the audit's "one evaluation at 1.9 s on the 8192-square design-willow last
   group against a 96.9 s element" and the ~64 GB -> ~8 GB extrapolation to the
-  16384 fine leg -- both need the design-121 `.zmx`, which this worktree does
+  16384 fine leg -- both need the design-willow `.zmx`, which this worktree does
   not carry.  The N=4096 whole-call peaks are given instead.
-* accumulated error through the real design-121 chain at complex64 (the
+* accumulated error through the real design-willow chain at complex64 (the
   CHANGELOG explicitly does not claim it either).  A real two-group
   prescription at N=512 is measured instead (section 6c).
 * GPU (`use_gpu=True`) and JAX arms of either path -- out of scope for both

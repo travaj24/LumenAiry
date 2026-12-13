@@ -6,15 +6,15 @@ Independent adversarial verification of WP-B7c **round 3**: branch
 `fixes/WP-B7c_ROUND3_REPORT.md`, `tests/unit/test_wp_b7c_round3.py` and
 `validation/probe_wp_b7c_round3/`.
 
-Worktree `C:/tmp/lum_vmb3` (`verify/wp-b7c-round3`).  Three more trees, all
-`git archive` EXPORTS and not worktrees: `C:/tmp/lum_vmb3_pre` (`dcaa21f0`),
-`C:/tmp/lum_vmb3_post` (`bf0b358b`) for bit identity, and
-`C:/tmp/lum_vmb3_mut` / `C:/tmp/lum_vmb3_mutw` for the mutation matrix.
+Worktree `<scratch>/lum_vmb3` (`verify/wp-b7c-round3`).  Three more trees, all
+`git archive` EXPORTS and not worktrees: `<scratch>/lum_vmb3_pre` (`dcaa21f0`),
+`<scratch>/lum_vmb3_post` (`bf0b358b`) for bit identity, and
+`<scratch>/lum_vmb3_mut` / `<scratch>/lum_vmb3_mutw` for the mutation matrix.
 
 | build | interpreter | numpy | scipy | tree |
 |---|---|---|---|---|
-| **win** | Windows py3.14.6 | 2.4.4 | 1.17.1 | `C:/tmp/lum_vmb3` |
-| **wsl** | WSL py3.12.3 | 2.4.6 | 1.17.1 | `/mnt/c/tmp/lum_vmb3` |
+| **win** | Windows py3.14.6 | 2.4.4 | 1.17.1 | `<scratch>/lum_vmb3` |
+| **wsl** | WSL py3.12.3 | 2.4.6 | 1.17.1 | `<scratch>/lum_vmb3` |
 
 Probes and JSON: `validation/probe_verify_b7c_round3/`.  New decision tests:
 `tests/unit/test_verify_b7c_round3.py` (5 ids).
@@ -828,7 +828,7 @@ both call healthy has been measured at oracle fidelity 0.29.
 
 ## 14. Runs
 
-All from `cd /c/tmp/lum_vmb3`, with
+All from `cd <scratch>/lum_vmb3`, with
 `OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1` on the command
 line, `--capture=sys` and `-p no:randomly`; every probe prints
 `lumenairy.__file__` as its first line and `PYTHONPATH` pins the tree.
@@ -855,7 +855,7 @@ line, `--capture=sys` and `-p no:randomly`; every probe prints
 `test_installed_metadata_version_matches_source_version` fails because the
 editable install's distribution metadata reads 5.47.0 while
 `lumenairy.__version__` reads 5.47.1.  Run against the PRE archive
-(`C:/tmp/lum_vmb3_pre`, `dcaa21f0`, with none of round 3's changes) it fails
+(`<scratch>/lum_vmb3_pre`, `dcaa21f0`, with none of round 3's changes) it fails
 identically (`assert '5.47.0' == '5.47.1'`), which is exactly what round 3
 reports and what the test is for.
 
@@ -871,9 +871,9 @@ python -m pytest tests/ -q --capture=sys -p no:randomly -k census   # walker, di
 python -m pytest tests/unit/test_public_api.py \
   tests/unit/test_v4_16_2_dispatcher_pin_doc_consistency.py \
   tests/unit/test_audit_except_budget.py -q --capture=sys -p no:randomly
-MUT_TREE=C:/tmp/lum_vmb3_mut python validation/probe_verify_b7c_round3/v3mutate.py out.json
-python validation/probe_verify_b7c_round3/v3bitid.py C:/tmp/lum_vmb3_pre C:/tmp/lum_vmb3_post bitid_win.json
-wsl -e bash -lc 'cd /mnt/c/tmp/lum_vmb3 && ~/lumvenv/bin/ruff check lumenairy/ tests/ \
+MUT_TREE=<scratch>/lum_vmb3_mut python validation/probe_verify_b7c_round3/v3mutate.py out.json
+python validation/probe_verify_b7c_round3/v3bitid.py <scratch>/lum_vmb3_pre <scratch>/lum_vmb3_post bitid_win.json
+wsl -e bash -lc 'cd <scratch>/lum_vmb3 && ~/lumvenv/bin/ruff check lumenairy/ tests/ \
   validation/probe_verify_b7c_round3/ validation/oracles/'
 python scripts/record_history_fingerprints.py --check
 ```

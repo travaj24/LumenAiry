@@ -1,12 +1,12 @@
-# validation/pipeline/doe_rcwa.py -- the RIGOROUS design-121 DOE decomposer.
+# validation/pipeline/doe_rcwa.py -- the RIGOROUS design-willow DOE decomposer.
 #
-# One plug-in: ``design121_doe_rcwa``.  It is ``design121_doe`` with ONE thing
+# One plug-in: ``design_willow_doe_rcwa``.  It is ``design_willow_doe`` with ONE thing
 # changed -- where the 32 complex order amplitudes come from.  The scalar
 # decomposer takes them from the DFT of the Dammann cell's ideal complex
 # transmittance (the thin-element assumption: no material, no relief, no angle,
 # no polarization).  This one takes them from a cached ANGLE x POLARIZATION
 # RCWA sweep of the reconstructed etched cell, built by
-# ``validation/repro_traced_carrier_121/doe_rcwa_table.py``.
+# ``validation/repro_traced_carrier_willow/doe_rcwa_table.py``.
 #
 # Everything else -- the launch chain to the DOE plane, the order tilts, the
 # frame centres, the context handed to the chain runner -- is IDENTICAL and is
@@ -18,14 +18,14 @@
 # (``artifacts.pipeline_source_sha``), so a module that is EDITED during a
 # campaign orphans every checkpoint in every workdir.  The table builder is an
 # instrument under active development and its natural neighbour is the SCALAR
-# table it replaces -- ``_d121_common.order_table`` -- which lives in
-# ``validation/repro_traced_carrier_121/``.  It is therefore there, and this
+# table it replaces -- ``_d_willow_common.order_table`` -- which lives in
+# ``validation/repro_traced_carrier_willow/``.  It is therefore there, and this
 # module is the thin, stable adapter.  (This file's own existence re-keys the
 # package once, which is unavoidable for any new plug-in and is why it is
 # small.)
 #
 # cp1252-safe ASCII only.
-"""The rigorous (RCWA) design-121 DOE decomposer.
+"""The rigorous (RCWA) design-willow DOE decomposer.
 
 THE AVERAGING CHOICE -- READ THIS BEFORE USING THE WEIGHTS
 ==========================================================
@@ -57,7 +57,7 @@ Something has to collapse, and the collapse is a modelling decision:
   not a decomposer change.
 
 The beam angular weight defaults to the MEASURED angular content of design
-121's own field at the DOE plane (rotationally symmetric, RMS half-angle
+willow's own field at the DOE plane (rotationally symmetric, RMS half-angle
 4.75e-05 rad; see the build note).  It is a parameter.
 
 WHAT IS AND IS NOT INHERITED FROM THE SCALAR DECOMPOSER
@@ -79,27 +79,27 @@ import numpy as np
 from .sources import Beam, DecomposeResult, order_tag, register_decomposer
 from .spec import PipelineSpec, SpecError
 
-#: Measured RMS half-angle of design 121's angular spectrum at the DOE plane
+#: Measured RMS half-angle of design willow's angular spectrum at the DOE plane
 #: (both the envelope and the full field read 4.7e-05 rad; the DOE sits in
 #: near-collimated space, R = 703.6 m over a 13.7 mm support).
-D121_THETA_RMS = 4.75e-05
+D_WILLOW_THETA_RMS = 4.75e-05
 
 #: Default angular half-width of the sweep: 10x the RMS half-angle, which is
 #: 1.3x the measured 99.999 %-enclosed half-angle (3.75e-04 rad).
-D121_THETA_MAX = 5.0e-04
+D_WILLOW_THETA_MAX = 5.0e-04
 
 
 def _repro_dir():
     return os.path.abspath(os.path.join(
         os.path.dirname(os.path.abspath(__file__)), '..',
-        'repro_traced_carrier_121'))
+        'repro_traced_carrier_willow'))
 
 
 def _import_table():
     """The table builder ONLY.
 
-    Deliberately separate from :func:`_import_d121`: importing
-    ``_d121_common`` READS THE DESIGN-STUDY RUNNER AT IMPORT TIME (it parses
+    Deliberately separate from :func:`_import_d_willow`: importing
+    ``_d_willow_common`` READS THE DESIGN-STUDY RUNNER AT IMPORT TIME (it parses
     ``_NEW_GLASSES`` and registers the Sellmeier coefficients), so it raises
     ``FileNotFoundError`` on any machine without the LOCAL-ONLY design tree.
     ``rcwa_weights`` needs none of that -- it needs a structure and a period --
@@ -114,12 +114,12 @@ def _import_table():
     return DT
 
 
-def _import_d121():
-    """The design-121 module.  LOCAL-ONLY: needs the ``.zmx`` and the runner."""
+def _import_d_willow():
+    """The design-willow module.  LOCAL-ONLY: needs the ``.zmx`` and the runner."""
     repro = _repro_dir()
     if repro not in sys.path:
         sys.path.insert(0, repro)
-    import _d121_common as C  # noqa: E402
+    import _d_willow_common as C  # noqa: E402
     return C
 
 
@@ -135,7 +135,7 @@ def rcwa_weights(params, wavelength, period, *, log=None, structure=None):
     """
     DT = _import_table()
     p = dict(params or {})
-    struct = structure if structure is not None else DT.design121_structure(
+    struct = structure if structure is not None else DT.design_willow_structure(
         cell_pixels=int(p.get('cell_pixels', 128)),
         n_doe=float(p.get('n_doe', DT.N_FUSED_SILICA_1310)),
         relief_sign=int(p.get('relief_sign', 1)),
@@ -143,7 +143,7 @@ def rcwa_weights(params, wavelength, period, *, log=None, structure=None):
         cache_dir=_repro_dir())
     orders = DT.design_order_set(struct)
 
-    # DEFAULT 6 IS THE CEILING, NOT A CHOICE.  The design-121 cell is a
+    # DEFAULT 6 IS THE CEILING, NOT A CHOICE.  The design-willow cell is a
     # 113.76 um (86.8 wavelength) period with sub-wavelength features, and the
     # solver's own energy guard -- whose message names "very large period, low
     # index contrast" -- refuses every truncation from 7 upward on BOTH
@@ -168,19 +168,19 @@ def rcwa_weights(params, wavelength, period, *, log=None, structure=None):
     # truncations and reports 2.6 of apparent angular spread that is entirely
     # numerical.  One clean solve at the highest truncation beats a
     # contaminated average.  Raise n_theta / n_phi to reproduce the sweep.
-    theta_max = float(p.get('theta_max', D121_THETA_MAX))
+    theta_max = float(p.get('theta_max', D_WILLOW_THETA_MAX))
     n_theta = int(p.get('n_theta', 1))
     n_phi = int(p.get('n_phi', 1))
     formulation = str(p.get('formulation', 'laurent'))
     truncation = str(p.get('truncation', 'rectangular'))
     mount = str(p.get('mount', 'relief_first'))
-    theta_rms = float(p.get('beam_theta_rms', D121_THETA_RMS))
+    theta_rms = float(p.get('beam_theta_rms', D_WILLOW_THETA_RMS))
 
     mode = str(p.get('averaging', 'coherent'))
     if mode not in ('coherent', 'incoherent'):
         # validated BEFORE the sweep: a config typo must not cost an RCWA run
         raise SpecError(
-            f"decompose.design121_doe_rcwa: averaging must be 'coherent' or "
+            f"decompose.design_willow_doe_rcwa: averaging must be 'coherent' or "
             f"'incoherent', got {mode!r}.  See this module's docstring -- the "
             f"pipeline sums beams coherently, so 'coherent' is the default and "
             f"'incoherent' is the power-preserving control.")
@@ -193,7 +193,7 @@ def rcwa_weights(params, wavelength, period, *, log=None, structure=None):
         cell_upsample=p.get('cell_upsample'))[1], _repro_dir())
     if not os.path.exists(path) and not bool(p.get('build_if_missing', True)):
         raise SpecError(
-            f"decompose.design121_doe_rcwa: the RCWA order table "
+            f"decompose.design_willow_doe_rcwa: the RCWA order table "
             f"{os.path.basename(path)} has not been built and "
             f"build_if_missing is false.  Build it with\n"
             f"    python {os.path.join(_repro_dir(), 'doe_rcwa_table.py')} "
@@ -236,8 +236,8 @@ def rcwa_weights(params, wavelength, period, *, log=None, structure=None):
 # ===========================================================================
 # the decomposer
 # ===========================================================================
-def decompose_design121_doe_rcwa(params, spec: PipelineSpec) -> DecomposeResult:
-    """Design 121's DOE decomposition with RIGOROUS (RCWA) order amplitudes.
+def decompose_design_willow_doe_rcwa(params, spec: PipelineSpec) -> DecomposeResult:
+    """Design willow's DOE decomposition with RIGOROUS (RCWA) order amplitudes.
 
     params
     ------
@@ -254,7 +254,7 @@ def decompose_design121_doe_rcwa(params, spec: PipelineSpec) -> DecomposeResult:
         Pillars (+1, default) or pits (-1).
     n_orders : int
         RCWA truncation per side per axis.  DEFAULT 6, AND IT IS A CEILING
-        RATHER THAN A CHOICE: on the design-121 cell the solver's own energy
+        RATHER THAN A CHOICE: on the design-willow cell the solver's own energy
         guard refuses every truncation from 7 upward, on both mountings and in
         every formulation tried, so 6 is the highest rung that solves and it is
         NOT converged.  The ladder, and the rung-to-rung movement that is the
@@ -276,16 +276,16 @@ def decompose_design121_doe_rcwa(params, spec: PipelineSpec) -> DecomposeResult:
     build_if_missing
         Passed to the table builder.
     chain_a : dict
-        The launch chain to the DOE plane -- IDENTICAL to ``design121_doe``.
+        The launch chain to the DOE plane -- IDENTICAL to ``design_willow_doe``.
     """
-    C = _import_d121()
+    C = _import_d_willow()
     import lumenairy as la  # noqa: E402
     import lumenairy.propagators.carrier as CAR  # noqa: E402
 
     if abs(float(spec.wavelength) - C.LAM) > 1e-18:
         raise SpecError(
-            f"decompose.design121_doe_rcwa: the spec is at wavelength "
-            f"{spec.wavelength!r} m but design 121 is a {C.LAM!r} m design -- "
+            f"decompose.design_willow_doe_rcwa: the spec is at wavelength "
+            f"{spec.wavelength!r} m but design willow is a {C.LAM!r} m design -- "
             f"its prescription, Dammann period, glass table AND the RCWA relief "
             f"depth (which is lambda/(8 (n-1)) per level) are all evaluated "
             f"there.  Refusing to decompose one design at another wavelength.")
@@ -312,7 +312,7 @@ def decompose_design121_doe_rcwa(params, spec: PipelineSpec) -> DecomposeResult:
         miss = [o for o in wset if o not in have]
         if miss:
             raise SpecError(
-                f"decompose.design121_doe_rcwa: order(s) {miss} are not in the "
+                f"decompose.design_willow_doe_rcwa: order(s) {miss} are not in the "
                 f"design's own {len(table)}-order table "
                 f"{sorted((m, n) for m, n, _a, _d in table)}.")
         keep = set(wset)
@@ -320,7 +320,7 @@ def decompose_design121_doe_rcwa(params, spec: PipelineSpec) -> DecomposeResult:
 
     # Frame centres: the LIBRARY's own paraxial chief-ray predictor snapped to
     # the output lattice, with the independent exact skew trace recorded
-    # alongside -- VERBATIM from ``decompose_design121_doe``, deliberately, so
+    # alongside -- VERBATIM from ``decompose_design_willow_doe``, deliberately, so
     # an A/B between the two decomposers moves the WEIGHTS and nothing else.
     from lumenairy.raytrace import make_ray, trace  # noqa: E402
     surfs = C.post_surfaces(groups_post)
@@ -331,7 +331,7 @@ def decompose_design121_doe_rcwa(params, spec: PipelineSpec) -> DecomposeResult:
         M = float(n) * C.LAM / period
         car = la.TiltedCarrier(float(R_doe), L, M)
         x, y, _L, _M = CAR._chain_chief_ray_at_target(
-            groups_post, C.LAM, car, C.TRAILING, 'pipeline.design121_doe_rcwa')
+            groups_post, C.LAM, car, C.TRAILING, 'pipeline.design_willow_doe_rcwa')
         tr = trace(make_ray(0.0, 0.0, L, M, wavelength=C.LAM), surfs, C.LAM)
         beams.append(Beam(
             key=order_tag(m, n), index=i, weight=a,
@@ -341,6 +341,9 @@ def decompose_design121_doe_rcwa(params, spec: PipelineSpec) -> DecomposeResult:
                      'chief_pred': [float(x), float(y)],
                      'chief_exact': [float(tr.image_rays.x[0]),
                                      float(tr.image_rays.y[0])],
+                     # the plane frame_centre and chief_exact were computed
+                     # at; the driver refuses a leg.distance that differs
+                     'target_plane_distance': float(C.TRAILING),
                      'rcwa': {'digest': rec['digest'],
                               'n_orders': rec['n_orders'],
                               'averaging': rec['averaging'],
@@ -349,10 +352,10 @@ def decompose_design121_doe_rcwa(params, spec: PipelineSpec) -> DecomposeResult:
         'groups_post': groups_post, 'env_doe': env_doe,
         'dx_doe': float(dx_doe), 'R_doe': float(R_doe), 'P_in': float(P_in),
         'period': float(period), 'trailing': float(C.TRAILING),
-        'design': 'd121', 'doe_model': 'rcwa', 'rcwa': rec,
+        'design': 'd_willow', 'doe_model': 'rcwa', 'rcwa': rec,
         'chain_a': {'n': n_a, 'ray_subsample': rs, 'n_workers': nw,
                     'final_leg': leg_a}}
     return DecomposeResult(beams=beams, context=ctx)
 
 
-register_decomposer('design121_doe_rcwa', decompose_design121_doe_rcwa)
+register_decomposer('design_willow_doe_rcwa', decompose_design_willow_doe_rcwa)

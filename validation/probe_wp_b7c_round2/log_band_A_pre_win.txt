@@ -1,4 +1,4 @@
-lumenairy C:\tmp\lum_mb2_pre\lumenairy\__init__.py  arbiter=False  phi=debye
+lumenairy <scratch>\lum_mb2_pre\lumenairy\__init__.py  arbiter=False  phi=debye
 A      z=  2700.00 br=0.89939629 C=    None/    None nbr=None fid_uni=0.98792 pow_uni=0.986311 fid_wv=0.9984 fold_ring
 A      z=  2720.00 br=0.89866437 C=    None/    None nbr=None fid_uni=0.98887 pow_uni=0.983764 fid_wv=0.9984 fold_ring
 A      z=  2740.00 br=0.89299399 C=    None/    None nbr=None fid_uni=0.98904 pow_uni=0.984075 fid_wv=0.9984 fold_ring

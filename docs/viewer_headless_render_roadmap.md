@@ -7,7 +7,7 @@ without launching the Designer. Companion to `designer_guide.md`.
 ## 1. Motivation — the gap (hit in practice 2026-06-19)
 
 Generating a system-layout PNG headlessly today requires **hand-replicating** the GUI's
-render logic. Concretely, rendering the exp10 out-coupler chain
+render logic. Concretely, rendering the study95 out-coupler chain
 (`source -> Mirror(out-coupler) -> QWP -> PBS -> detector`) needed a ~60-line script that:
 
 1. set `QT_QPA_PLATFORM=offscreen`,
@@ -82,7 +82,7 @@ helper is the safe default for automated pipelines; 3-D is opt-in.
 ## 6. Explicitly NOT needed
 
 - **System-construction API.** `lumenairy.ui.model.{Element, SurfaceRow, SystemModel}` +
-  `insert_element` / `recompute_element_frames` already build chains cleanly (the exp10
+  `insert_element` / `recompute_element_frames` already build chains cleanly (the study95
   source/Mirror/Waveplate/PBS/Detector chain assembled with no friction). No change.
 - **A "polarization chain" convenience builder** (e.g. `optical_chain([...])` sugar over the
   `Element`/`SurfaceRow` boilerplate) is a nice-to-have, not part of this item.
@@ -103,5 +103,5 @@ helper is the safe default for automated pipelines; 3-D is opt-in.
 - `lumenairy/ui/model.py::{Element, SurfaceRow, SystemModel}` (construction API, unchanged).
 - `tests/unit/test_v5_14_5_viewer_polarization.py` (the headless-2-D render precedent + glyph
   item-count assertions to reuse).
-- Prototype: `Metasurface_QWP/experiments/exp10_sin_coat/exp10_optical_setup.py` — the ~60-line
+- Prototype: `Metasurface_QWP/experiments/study95_sin_coat/study95_optical_setup.py` — the ~60-line
   hand-rolled render this helper replaces (source -> out-coupler -> QWP -> PBS -> detector).

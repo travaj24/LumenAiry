@@ -82,7 +82,7 @@
  },
  "_meta": {
   "build": "WIN-py3.14",
-  "tree": "C:\\tmp\\lum_c3b",
+  "tree": "<scratch>\\lum_c3b",
   "window_mm": 10.24
  }
 }

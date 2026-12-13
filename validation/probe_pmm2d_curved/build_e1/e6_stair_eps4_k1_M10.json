@@ -228,9 +228,9 @@
   "python": "3.14.6",
   "numpy": "2.4.4",
   "scipy": "1.17.1",
-  "lumenairy": "C:\\tmp\\lum_curved_e1\\lumenairy\\__init__.py",
+  "lumenairy": "<scratch>\\lum_curved_e1\\lumenairy\\__init__.py",
   "tree": "post",
-  "machine": "Tesla_Ryzen",
+  "machine": "Box_A",
   "threads": {
    "OMP_NUM_THREADS": "1",
    "OPENBLAS_NUM_THREADS": "1",

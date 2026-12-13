@@ -5,7 +5,7 @@ Audit finding F2: with the correct explicit carrier a THICK, strongly-focusing
 group still left a SMOOTH exit-wavefront error -- an exit-CURVATURE (defocus)
 term dominating on triplets and steep input curvature, plus a genuine r^4
 residual at the steepest conjugate -- accumulating ~6.8 rad rms over the 8-group
-design-121 relay (Strehl ~ 0 -> the observed pedestal).  Two independent root
+design-willow relay (Strehl ~ 0 -> the observed pedestal).  Two independent root
 causes were fixed:
 
 * the GLOBAL tensor-Chebyshev fit of the entrance->exit map + OPL aliased the
@@ -20,7 +20,7 @@ causes were fixed:
 These tests are SELF-CONTAINED (no Zemax): a synthetic thick triplet with a
 steep spherical carrier, validated against an INLINE exact meridional
 raytrace + eikonal oracle (lumenairy-free), mirroring the repro oracle at
-``validation/repro_traced_carrier_121/traced_group_oracle.py``.  A flat window
+``validation/repro_traced_carrier_willow/traced_group_oracle.py``.  A flat window
 stays exact (the regression guard: windows were exact both before and after the
 fix, so any change there is a convention break).
 

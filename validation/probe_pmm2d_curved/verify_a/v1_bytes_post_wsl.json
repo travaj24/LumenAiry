@@ -190,7 +190,7 @@
   "numpy": "2.4.6",
   "scipy": "1.17.1",
   "platform": "Linux-4.4.0-26100-Microsoft-x86_64-with-glibc2.39",
-  "lumenairy": "/mnt/c/tmp/lum_vcurved_a/lumenairy/__init__.py",
+  "lumenairy": "<scratch>/lum_vcurved_a/lumenairy/__init__.py",
   "date": "2026-10-02 20:23"
  }
 }

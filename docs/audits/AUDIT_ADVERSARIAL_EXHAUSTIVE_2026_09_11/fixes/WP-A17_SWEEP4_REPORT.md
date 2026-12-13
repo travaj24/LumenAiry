@@ -381,7 +381,7 @@ The check was mechanical, in two passes:
   | `'used to read'` | `test_niche_audit_w9_dispatch2.py` | a conditional pin on `raytrace/propagate_through_system.__doc__`, not in this partition. |
   | `'decenter_x_m'` / `'decenter_y_m'` (16 sites) | 6 files | `coord_breaks` dict KEYS in test prescriptions.  They appeared in `_lens_real.py` only inside the 4.11.1 note recording that a 4.10.2 patch looked up the wrong key names. |
   | `'the resolver returned '`, `' of the on-beam peak'`, `'multi-process'`, `' from degree '`, `'     samples '` | 6 files | the tests' / probes' own f-string assertion messages and format strings. |
-  | two whole docstrings | `validation/repro_traced_carrier_121/_c14_pre_baseline_lens_traced.py` | a FROZEN COPY of the pre-C14 module kept in `validation/` as a byte-identity reference.  Not a pin on the live module, and not mine to touch. |
+  | two whole docstrings | `validation/repro_traced_carrier_willow/_c14_pre_baseline_lens_traced.py` | a FROZEN COPY of the pre-C14 module kept in `validation/` as a byte-identity reference.  Not a pin on the live module, and not mine to touch. |
   | four path strings naming `propagation.py` | `test_v4_16_1_dispatcher_pin_cache_registry_enrollment.py`, `test_v4_16_3_agent_b.py`, `test_v4_16_3_agent_d.py`, `test_v5_2_walker_pep562_forwarding.py` | `Path` constructions, not prose. |
 
 * **A source-reading sweep** over `tests/unit/*.py`: every file that calls

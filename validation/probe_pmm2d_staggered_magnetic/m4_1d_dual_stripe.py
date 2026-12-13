@@ -39,7 +39,7 @@ import numpy as np
 
 import lumenairy
 
-assert lumenairy.__file__.replace("\\", "/").startswith("C:/tmp/lum_mag"), \
+assert lumenairy.__file__.replace("\\", "/").startswith("<scratch>/lum_mag"), \
     lumenairy.__file__
 
 from lumenairy.elements.pmm import pmm_jones_1d  # noqa: E402

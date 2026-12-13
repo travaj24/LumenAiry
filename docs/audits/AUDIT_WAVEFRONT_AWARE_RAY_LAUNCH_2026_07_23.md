@@ -11,9 +11,9 @@ below for how the two are distinguished).
 
 ## 0. Why this audit exists
 
-R7 (commit `14d737e`) made every one of the 121's 8 groups individually exact against the ray
+R7 (commit `14d737e`) made every one of the willow's 8 groups individually exact against the ray
 oracle (< 0.023 rad rms). R9 (commit `91fb5ec`) made the final high-NA (0.46) leg exact against its
-own diffraction limit. Both are shipped and verified. And yet the end-to-end 121 chain still only
+own diffraction limit. Both are shipped and verified. And yet the end-to-end willow chain still only
 reaches **EE6 = 69.7%** against a **99% acceptance target** (`docs/roadmap_deferred_2026_07_21.md`
 E4). The R9 addendum isolated *why*: the field entering the high-NA tail already carries **~1.68
 rad RMS** of wavefront aberration that is not attributable to the final leg, the gap transport, or
@@ -57,7 +57,7 @@ else:                                        # (C) plane-wave launch (L=M=0)
 `_lens_traced.py:2460-2489` (flag `_F3_GUARD_TILTAWARE_EXPLICIT_CARRIER`, `:896`): when the caller
 passes **both** `tilt_aware_rays=True` **and** an explicit engaged `carrier=`, the per-pixel launch
 (A) is measured to be *five times worse* than the carrier-gradient launch (B) alone (1.72 rad vs
-0.008 rad rms on the 121's S5-S7 triplet — `AUDIT_TRACED_CARRIER_CHAIN_2026_07_21.md` F3). Today's
+0.008 rad rms on the willow's S5-S7 triplet — `AUDIT_TRACED_CARRIER_CHAIN_2026_07_21.md` F3). Today's
 fix is a **downgrade**: silently re-route to (B) and warn. This is correct as far as it goes — (B)
 alone is more accurate than (A) alone on a steep sphere — but it throws away exactly the
 information (A) was trying to supply: any part of the wavefront that is **not** the sphere.
@@ -70,7 +70,7 @@ information (A) was trying to supply: any part of the wavefront that is **not** 
 clean sphere* (R7's own oracle input). But inside the chain, the field entering group *k* is not a
 clean sphere — it is group *k−1*'s actual exit field, propagated through free space
 (`propagate_carrier_referenced`) and reconstructed
-(`carrier_referenced_reconstruct`) back to a full field. A **corrected relay** — the 121 is one —
+(`carrier_referenced_reconstruct`) back to a full field. A **corrected relay** — the willow is one —
 deliberately pre-shapes non-spherical aberration in an early group that a later group is designed
 to cancel. That non-spherical part is real, physical, and present in `E_in` at every group after
 the first. Branch (B) launches every ray along the sphere gradient regardless, so the pre-shaped
@@ -88,14 +88,14 @@ itself is an incomplete basis for a corrected relay's ray launch.
 
 ### 1.4 Relationship to F-B (dx-scaling audit — CLOSED 2026-07-24, see note at end of §2)
 
-`AUDIT_TRACED_CHAIN_DX_SCALING_2026_07_22.md` F-B observed that the 121's *absolute* focal metrics
+`AUDIT_TRACED_CHAIN_DX_SCALING_2026_07_22.md` F-B observed that the willow's *absolute* focal metrics
 (EE3/EE6/FWHM) do not converge with grid pitch — they drift by ~15 EE6 points per octave of `dx`,
 even at fixed `n_fine_cap`. F-B is a **numerical (resolution-dependent)** symptom; Part E is a
 **modeling (resolution-independent)** gap — the ~1.68 rad residual is present at any dx fine enough
 to resolve the front groups, because it comes from discarding real field content, not from
 under-sampling it. The two may interact (an under-resolved residual-gradient extraction would add a
 *further* numerical error on top of the modeling gap — see §3.3), but they are separate root causes
-and neither's fix subsumes the other. Both must be considered before the 121's absolute numbers are
+and neither's fix subsumes the other. Both must be considered before the willow's absolute numbers are
 fully trustworthy.
 
 ## 2. The fix — launch along the actual wavefront, not the sphere alone
@@ -177,7 +177,7 @@ M_resid)`, check the residual's own tilt magnitude against the *entrance* grid's
 auto-carrier fit) and warn (not silently degrade) if a non-trivial fraction of the bright support is
 at risk of aliasing in the residual extraction — mirroring the existing diagnostic idiom
 (`_lens_traced.py:3055`'s exit-sampling warning, R9's `_fine_trace_group_exit` Nyquist warning). If
-this fires on the real 121 chain, R9's fine-retrace pattern (resample onto a finer grid before
+this fires on the real willow chain, R9's fine-retrace pattern (resample onto a finer grid before
 extracting the residual) is the documented escalation path, **not** built speculatively in this
 pass — this keeps the change minimal and lets the acceptance run (§4) tell us whether it is needed
 in practice before adding complexity for a case that may not occur.
@@ -186,7 +186,7 @@ in practice before adding complexity for a case that may not occur.
 
 * **`carrier='auto'` and ndarray-carrier residual launch.** The mechanism (§2.1) generalizes
   directly (`_carrier_W` and `_carrier_grad` exist for all three `_compute_carrier` branches), but
-  the acceptance target (E4) is the scalar-conjugate chain the 121 actually uses. Wiring the other
+  the acceptance target (E4) is the scalar-conjugate chain the willow actually uses. Wiring the other
   two is low-risk follow-on, not blocking.
 * **F-B (dx-convergence).** ~~Left open per the dx-scaling audit's own conclusion; see §1.4.~~
   **SUPERSEDED (2026-07-27):** F-B was root-caused and closed the day AFTER this audit was
@@ -269,7 +269,7 @@ ray-launch effect at the single-group, arbitrarily-injected-residual scale.
 The mechanism this audit targets is the **chain-accumulated** residual from
 real upstream groups (R9's ~1.68 rad/rms measurement), not an arbitrary
 injected term — so acceptance evidence is a **multi-group** chain (synthetic
-corrected-relay, §4.1) and the **real 121** (§4.2), not a single-group probe.
+corrected-relay, §4.1) and the **real willow** (§4.2), not a single-group probe.
 
 ### 3.4 Incoherent / multi-mode fields
 
@@ -291,8 +291,8 @@ covers.
    / `tilt_aware_rays=False`) leaves the relay measurably aberrated (the fail-before), and (b) the
    NEW carrier-relative launch focuses it back toward the diffraction limit (the pass-after) to a
    quantified rms/Strehl/EE gate, analogous to R7's and R9's own oracle gates.
-2. **121 end-to-end (acceptance instance).** `propagate_traced_carrier_chain(..., wavefront_aware=True)`
-   on the real 121 (`validation/repro_traced_carrier_121/`) measurably improves EE6 over the
+2. **willow end-to-end (acceptance instance).** `propagate_traced_carrier_chain(..., wavefront_aware=True)`
+   on the real willow (`validation/repro_traced_carrier_willow/`) measurably improves EE6 over the
    `wavefront_aware=False` baseline (69.7% at full resolution per the R9 table). The roadmap's stated
    target is **EE6 ≥ 99% at ~2.9 µm**; this pass reports the actual number obtained, honestly,
    whether or not the target is fully reached — per §2.4, a residual-aliasing risk not anticipated
@@ -304,16 +304,16 @@ covers.
 ## 4b. RESULTS — the approach does NOT meet acceptance (2026-07-23)
 
 **Verdict: carrier-relative residual launch (E2 candidate 1) is implemented, safe, and
-byte-identical by default, but it does NOT close Part E — and on the real 121 it makes the result
+byte-identical by default, but it does NOT close Part E — and on the real willow it makes the result
 substantially WORSE. Part E remains OPEN.** All numbers below were executed, not estimated.
 
-### 4b.1 Byte-identical default — CONFIRMED (including on the real 121)
+### 4b.1 Byte-identical default — CONFIRMED (including on the real willow)
 
 - Full unit suite: 6332 passed; the 11 failures are pre-existing environment/flaky items
   (missing `filelock`, h5py metadata, cache-FIFO, FFT-infra global-state ordering, PMM/RCWA
   energy-closure) verified to reproduce on a clean `git stash` of this diff — none in the
   traced/carrier paths.
-- Real 121, `wavefront_aware=False`: EE3 32.0% / **EE6 50.0%** / EE12 53.3% / FWHM 5.35 µm /
+- Real willow, `wavefront_aware=False`: EE3 32.0% / **EE6 50.0%** / EE12 53.3% / FWHM 5.35 µm /
   window-total 58.2% at (N=2048, ray_subsample=4, n_fine_cap=2048, window_factor=2.0). This
   **reproduces the prior F-A/F-C/F-D campaign's number to the digit** (EE6 50.0%), proving the
   default path is unchanged on the real design.
@@ -328,7 +328,7 @@ substantially WORSE. Part E remains OPEN.** All numbers below were executed, not
    grid) — the mechanism is demonstrably **active** (group-2 exit field changes ~98% between the
    two launches) but produces **no focus improvement**. Encoded as a `strict=False` xfail
    (`test_e4_pass_after_reaches_diffraction_limit`) so a future fix XPASSes and surfaces.
-2. **121 end-to-end acceptance instance — REGRESSION.** `wavefront_aware=True` on the real 121:
+2. **willow end-to-end acceptance instance — REGRESSION.** `wavefront_aware=True` on the real willow:
    EE3 4.8% / **EE6 10.0%** / EE12 24.8% / FWHM 5.85 µm — i.e. EE6 **50.0% → 10.0%**, a large
    degradation, not the hoped-for improvement toward 99%. The E2 residual-aliasing diagnostic
    fired **0** times, so the coarse-grid residual extraction was not self-flagged as aliasing (a
@@ -358,7 +358,7 @@ H1 is the mechanism, H2 is disproved:**
   sphere-only degrades gracefully (**0.0006 → 0.021 → 0.33 rad**). The numerically-extracted
   residual gradient aliases as the residual approaches Nyquist and corrupts the launch; sphere-only
   is robust *precisely because* it never touches the field's numerical phase (clean analytic
-  gradient, carries a gentle residual "for free" via `E_analytic`). The real 121 sits squarely in
+  gradient, carries a gentle residual "for free" via `E_analytic`). The real willow sits squarely in
   the failure regime — steep per-group residual (R9-addendum a₄w⁴ ≈ +27…+44 rad) on a coarse
   dx≈16–26 µm grid — hence the EE6 50%→10% regression.
 
@@ -366,7 +366,7 @@ H1 is the mechanism, H2 is disproved:**
 *accurate when the residual is Nyquist-sampled* and *fails by aliasing when it is not*. The §2.4
 escalation (per-group fine-grid residual extraction, R9's `_fine_trace_group_exit` pattern applied
 at *every* group, deliberately scoped OUT of this pass) is therefore **required, not optional** to
-give the 121 a fair test — a reasonable minimal-first-pass omission the acceptance run showed to be
+give the willow a fair test — a reasonable minimal-first-pass omission the acceptance run showed to be
 load-bearing.
 
 **Caveat that tempers the upside (verified, same experiment):** even well-sampled, `wavefront_aware`
@@ -374,14 +374,14 @@ is *marginally worse* than sphere-only (0.0013 vs 0.0006 rad), because sphere-on
 gentle residual accurately via `E_analytic` (true `E_in`) and adds no launch noise. So it is **not
 established that a residual-aware launch beats sphere-only even in its good regime.** The R9-addendum
 premise that sphere-only "discards" the residual is only clearly true for *steep* residuals — which
-is exactly where extraction aliases — so whether fine-grid extraction yields a *net win* on the 121
+is exactly where extraction aliases — so whether fine-grid extraction yields a *net win* on the willow
 is genuinely open; the accumulated 1.68 rad may have a different origin (envelope/reconstruct
 hand-offs, paraxial gap transport) that a launch fix cannot touch. **The follow-on must re-verify
 the R9-addendum attribution, not assume it.**
 
 Diagnostic-warning note (review Item 6): the E2 residual-aliasing warning is a **weak lower-bound
 alarm**, not a guarantee — it fired correctly in the sweep at 0.30–0.81 of Nyquist but fired **0**
-times on the 121 despite the regression, because it is built on `_input_tilt_stats`'s *wrapped*
+times on the willow despite the regression, because it is built on `_input_tilt_stats`'s *wrapped*
 nearest-neighbour estimator (a residual steep enough to alias folds back to a small measured rms —
 "you cannot measure aliasing with the aliased gradient"). A robust version needs an unwrapped /
 multi-scale local-frequency estimate.
@@ -415,9 +415,9 @@ increasing effort:
   Greynolds SPIE 9293 (2014) & Ashcraft/Douglas arXiv:2310.20026 (2023) — Gaussian beamlet
   decomposition.* NB: lumenairy already has a GBD path, and the parent audit
   (`AUDIT_TRACED_CARRIER_CHAIN_2026_07_21.md`) records that GBD `reexpand='auto'` recovered only
-  ~2.4% chain power at 121 conditions — consistent with the literature's caveat that beamlets
+  ~2.4% chain power at willow conditions — consistent with the literature's caveat that beamlets
   decorrelate through a long relay and need costly intermediate re-decomposition. So GBD is the
-  right *architecture* but not turnkey at 121 conditions either.
+  right *architecture* but not turnkey at willow conditions either.
 - **(d) Extended-Nijboer–Zernike semi-analytic evaluation for the final high-NA focus** — compute
   the near-focus field from the exit-pupil field expressed in Zernikes, with no gridding of the
   steep focusing phase. A clean, aliasing-free endpoint regardless of how the intermediate
@@ -478,22 +478,22 @@ The E4 test's original `fail-before` assertion held for the wrong reason (apertu
 So on a *well-posed* corrected relay every route agrees at ~diffraction-limited, and the
 `wavefront_aware` launch is confirmed **not beneficial** (slightly harmful). Options 1 (SFT/PFT) and
 4 (ENZ) were **not built** — unwarranted, since the plain chain already meets the mark on well-posed
-relays and the true 121 cause is unknown (below).
+relays and the true willow cause is unknown (below).
 
-### 4c.3 The real 121 residual is NOT the aperture artifact, and NOT the launch
+### 4c.3 The real willow residual is NOT the aperture artifact, and NOT the launch
 
 - **Aperture clamp (aperture → 3× beam w per group, sphere-only):** EE6 **50.0% → 27.7%** (worse).
-  Window-total dropped 58→45%, i.e. the clamp vignettes real energy — the 121's corrected
+  Window-total dropped 58→45%, i.e. the clamp vignettes real energy — the willow's corrected
   multi-element groups have *gently*-aberrated marginal rays (unlike E4's raw singlet), so clamping
-  only clips power. The aperture artifact does **not** explain the 121.
+  only clips power. The aperture artifact does **not** explain the willow.
 - **Clean fit-disc test (`_CARRIER_FIT_RADIUS_FRAC` sweep 0.5→0.2, native apertures, NO
   vignetting):** EE6 **flat at 49.8–50.0%**, window-total unchanged at 58.2% throughout. Shrinking
   the Chebyshev fit disc toward the beam — with zero energy clipped — does nothing. This closes the
-  vignetting confound: the aperture-clamp harm above was purely vignetting, and the 121 residual is
+  vignetting confound: the aperture-clamp harm above was purely vignetting, and the willow residual is
   **definitively NOT** marginal-ray fit corruption.
-- **Wavefront-aware launch on the 121:** EE6 50% → 10% (worse, §4b.2).
+- **Wavefront-aware launch on the willow:** EE6 50% → 10% (worse, §4b.2).
 
-So for the 121 the two leading hypotheses — **ray launch** and **aperture/fit corruption** — are
+So for the willow the two leading hypotheses — **ray launch** and **aperture/fit corruption** — are
 **both eliminated**. The 50%→99% gap is a genuine, still-unidentified effect (remaining suspects per
 §4b.3: the high-NA tail readout, the envelope/reconstruct hand-offs, the paraxial gap transport, or
 a real accumulated aberration the R9-addendum attributed to the launch without independent proof).
@@ -506,7 +506,7 @@ a real accumulated aberration the R9-addendum attributed to the launch without i
   branch, the E2 diagnostic, the E2 unit-test file, and the residual-launch diagnostic script were
   all removed; the `test_niche_r8` F3 pins were restored to their pre-E2 form. **This audit is the
   full record** (all measured numbers are captured in §4b–§4c).
-- **Do NOT build options 1/4 yet** — diagnosing the 121's actual failure stage must come first;
+- **Do NOT build options 1/4 yet** — diagnosing the willow's actual failure stage must come first;
   building fix-methods against an unproven premise is exactly the trap that produced Part E.
 - **Aperture:beam cliff is a real, useful finding** — the traced element's OPL fit is corrupted when
   the physical aperture greatly exceeds the beam (marginal-ray aliasing into the low-order fit).
@@ -527,5 +527,5 @@ Matches the roadmap's own **L** estimate (multi-day). Sequencing for this implem
    built against the public API, suitable for a parallel work-stream.
 5. Full regression run (existing R6–R9 + dx-scaling suites + new tests).
 6. Independent adversarial review of the diff.
-7. Real-121 acceptance run (§4.2), reported honestly.
+7. Real-willow acceptance run (§4.2), reported honestly.
 8. `CHANGELOG.md` + `docs/roadmap_deferred_2026_07_21.md` Part E status update.

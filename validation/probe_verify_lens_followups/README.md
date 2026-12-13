@@ -24,35 +24,35 @@ another.
 
 | arm | tree | build |
 |---|---|---|
-| NEW | `C:/tmp/lum_vlens2` @ `verify/lens-followups` (= `wave2/pmm2d` merged) | Windows 11, py 3.14.6, numpy 2.4.4, scipy 1.17.1 |
-| v5.44.0 | `C:/tmp/lum_v5440c` @ `v5.44.0` (`9af9376`) | as NEW |
-| v5.43.0 | `C:/tmp/lum_v5430v` @ `v5.43.0` (`78e4091`) -- D6 attribution only | as NEW |
-| SECOND BUILD | WSL Ubuntu `~/lumvenv` on `/mnt/c/tmp/lum_vlens2` | py 3.12.3, numpy 2.4.6 |
+| NEW | `<scratch>/lum_vlens2` @ `verify/lens-followups` (= `wave2/pmm2d` merged) | Windows 11, py 3.14.6, numpy 2.4.4, scipy 1.17.1 |
+| v5.44.0 | `<scratch>/lum_v5440c` @ `v5.44.0` (`9af9376`) | as NEW |
+| v5.43.0 | `<scratch>/lum_v5430v` @ `v5.43.0` (`78e4091`) -- D6 attribution only | as NEW |
+| SECOND BUILD | WSL Ubuntu `~/lumvenv` on `<scratch>/lum_vlens2` | py 3.12.3, numpy 2.4.6 |
 
 Windows worktrees for v5.44.0 / v5.43.0 are read-only and removed at the end.
 
 ## Run
 
 ```
-cd /c/tmp/lum_vlens2
-PYTHONPATH=/c/tmp/lum_vlens2 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+cd <scratch>/lum_vlens2
+PYTHONPATH=<scratch>/lum_vlens2 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
   MKL_NUM_THREADS=1 python -P validation/probe_verify_lens_followups/<q>.py \
   validation/probe_verify_lens_followups/results/<out>.json \
-  --tree /c/tmp/lum_vlens2 --tag new
+  --tree <scratch>/lum_vlens2 --tag new
 ```
 
 `python -P` matters: without it `sys.path[0]` is the working directory and the
 `PYTHONPATH` arm is shadowed by the tree you are standing in.  Swap
-`PYTHONPATH` and `--tree` for `C:/tmp/lum_v5440c` to get the other arm; the
+`PYTHONPATH` and `--tree` for `<scratch>/lum_v5440c` to get the other arm; the
 banner refuses the mismatch.
 
 Second build:
 
 ```
-wsl.exe -e bash -lc "cd /mnt/c/tmp/lum_vlens2 && OMP_NUM_THREADS=1 \
-  OPENBLAS_NUM_THREADS=1 PYTHONPATH=/mnt/c/tmp/lum_vlens2 \
+wsl.exe -e bash -lc "cd <scratch>/lum_vlens2 && OMP_NUM_THREADS=1 \
+  OPENBLAS_NUM_THREADS=1 PYTHONPATH=<scratch>/lum_vlens2 \
   ~/lumvenv/bin/python -P validation/probe_verify_lens_followups/<q>.py \
-  <out.json> --tree /mnt/c/tmp/lum_vlens2 --tag wsl"
+  <out.json> --tree <scratch>/lum_vlens2 --tag wsl"
 ```
 
 ## Scripts

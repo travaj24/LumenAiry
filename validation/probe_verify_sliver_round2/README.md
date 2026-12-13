@@ -9,16 +9,16 @@ Every probe asserts which `lumenairy.__file__` it imported and pins one BLAS
 thread before numpy is imported.  Run with
 
 ```
-cd /c/tmp/lum_vsliver2
-PYTHONPATH=/c/tmp/lum_vsliver2 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+cd <scratch>/lum_vsliver2
+PYTHONPATH=<scratch>/lum_vsliver2 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
   MKL_NUM_THREADS=1 python validation/probe_verify_sliver_round2/<probe>.py
 ```
 
 and on the second build with
 
 ```
-wsl.exe -e bash -lc "cd /mnt/c/tmp/lum_vsliver2 && OMP_NUM_THREADS=1 \
-  OPENBLAS_NUM_THREADS=1 PYTHONPATH=/mnt/c/tmp/lum_vsliver2 \
+wsl.exe -e bash -lc "cd <scratch>/lum_vsliver2 && OMP_NUM_THREADS=1 \
+  OPENBLAS_NUM_THREADS=1 PYTHONPATH=<scratch>/lum_vsliver2 \
   ~/lumvenv/bin/python validation/probe_verify_sliver_round2/<probe>.py"
 ```
 
@@ -38,5 +38,5 @@ wsl.exe -e bash -lc "cd /mnt/c/tmp/lum_vsliver2 && OMP_NUM_THREADS=1 \
 | `w11_closure_absolute.py` | defect D-5's reproducer: a mount whose sliver-free truncation floor (3.73e-05) sits between the closure bar and the trigger, so a snap that removes a 5,181x super-unity is still read as `truncation` |
 
 The `_wsl` JSONs are the second build's.  `w1_bitid_tip*.json` are the
-pre-round-2 arm, produced from a read-only `git worktree add C:/tmp/lum_prer2
+pre-round-2 arm, produced from a read-only `git worktree add <scratch>/lum_prer2
 bb0527a`.

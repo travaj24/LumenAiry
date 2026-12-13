@@ -10,7 +10,7 @@ Also reported (two-sided, never asserted):
     the deficit for the lossy one.
 
 Run:
-  cd /c/tmp/lum_aniso_oop && PYTHONPATH=/c/tmp/lum_aniso_oop \
+  cd <scratch>/lum_aniso_oop && PYTHONPATH=<scratch>/lum_aniso_oop \
     OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
     python validation/probe_pmm2d_staggered_oop/m2_berreman.py
 """

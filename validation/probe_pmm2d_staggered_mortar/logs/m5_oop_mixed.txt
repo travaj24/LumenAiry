@@ -1,4 +1,4 @@
-lumenairy: c:\tmp\lum_mortarp\lumenairy\__init__.py
+lumenairy: <scratch>\lum_mortarp\lumenairy\__init__.py
 (a) uniform OOP slab split across grids vs berreman_jones_1d
   th= 0.0deg M=5 grids(2,2) dJones  2.34e-14  |R+T-1|  1.6e-14
   th= 0.0deg M=5 grids(2,3) dJones  1.49e-13  |R+T-1|  2.4e-14

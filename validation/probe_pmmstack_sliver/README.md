@@ -16,8 +16,8 @@ in `lumenairy/elements/pmm/stack.py` (`_cross_layer_sliver`,
 Windows:
 
 ```
-cd /c/tmp/lum_sliver
-PYTHONPATH=/c/tmp/lum_sliver:/c/tmp/lum_sliver/validation/probe_pmmstack_sliver \
+cd <scratch>/lum_sliver
+PYTHONPATH=<scratch>/lum_sliver:<scratch>/lum_sliver/validation/probe_pmmstack_sliver \
   OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
   python validation/probe_pmmstack_sliver/p1_repro.py
 ```
@@ -25,8 +25,8 @@ PYTHONPATH=/c/tmp/lum_sliver:/c/tmp/lum_sliver/validation/probe_pmmstack_sliver 
 WSL:
 
 ```
-wsl.exe -e bash -lc "cd /mnt/c/tmp/lum_sliver && \
-  PYTHONPATH=/mnt/c/tmp/lum_sliver:/mnt/c/tmp/lum_sliver/validation/probe_pmmstack_sliver \
+wsl.exe -e bash -lc "cd <scratch>/lum_sliver && \
+  PYTHONPATH=<scratch>/lum_sliver:<scratch>/lum_sliver/validation/probe_pmmstack_sliver \
   OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 ~/lumvenv/bin/python \
   validation/probe_pmmstack_sliver/p1_repro.py"
 ```

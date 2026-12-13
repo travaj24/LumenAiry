@@ -9,9 +9,9 @@ import pathlib
 import sys
 
 FILES = [
-    r"C:/tmp/lum_vbor/tests/unit/test_fix_bor_multilayer_guards.py",
-    r"C:/tmp/lum_vbor/tests/unit/test_fix_eme_branch_cut.py",
-    r"C:/tmp/lum_vbor/tests/unit/test_bor_solve.py",
+    r"<scratch>/lum_vbor/tests/unit/test_fix_bor_multilayer_guards.py",
+    r"<scratch>/lum_vbor/tests/unit/test_fix_eme_branch_cut.py",
+    r"<scratch>/lum_vbor/tests/unit/test_bor_solve.py",
 ]
 ONLY = sys.argv[1] if len(sys.argv) > 1 else None
 

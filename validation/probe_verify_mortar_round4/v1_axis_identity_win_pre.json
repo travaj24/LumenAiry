@@ -4,7 +4,7 @@
  "band_lo": 0.001,
  "env": {
   "lumenairy": "5.44.0",
-  "lumenairy_file": "C:\\tmp\\lum_vmortar4_pre\\lumenairy\\__init__.py",
+  "lumenairy_file": "<scratch>\\lum_vmortar4_pre\\lumenairy\\__init__.py",
   "numpy": "2.4.4",
   "platform": "Windows-11-10.0.26200-SP0",
   "python": "3.14.6",
@@ -1311,9 +1311,9 @@
    }
   }
  },
- "lumenairy_file": "C:\\tmp\\lum_vmortar4_pre\\lumenairy\\__init__.py",
+ "lumenairy_file": "<scratch>\\lum_vmortar4_pre\\lumenairy\\__init__.py",
  "tag": "win_pre",
- "tree": "C:\\tmp\\lum_vmortar4_pre",
+ "tree": "<scratch>\\lum_vmortar4_pre",
  "w": {
   "1": {
    "accepted": false,

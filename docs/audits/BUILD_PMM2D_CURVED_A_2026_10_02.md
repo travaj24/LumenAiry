@@ -1,12 +1,12 @@
 # BUILD -- curved cells for the pure staggered 2-D PMM, Phase A (the variable-coefficient assembly, the map protocol, the three traps, the cofactor far field)
 
 Date: 2026-10-02.  Status: BUILT + gated, not pushed.
-Mount: worktree `C:/tmp/lum_curved`, branch `feat/pmm2d-curved-cells`, built on
-`47c1c3a0` (the plan commit); Windows 11 (tesla-ryzen), CPython 3.14.6,
+Mount: worktree `<scratch>/lum_curved`, branch `feat/pmm2d-curved-cells`, built on
+`47c1c3a0` (the plan commit); Windows 11 (box-a), CPython 3.14.6,
 numpy 2.4.4, scipy 1.17.1, `OMP_NUM_THREADS = OPENBLAS_NUM_THREADS =
 MKL_NUM_THREADS = 1` on the command line, `lumenairy.__file__` asserted under
 the worktree in every probe.  PRE tree for byte identity: `git archive
-47c1c3a0` extracted to `C:/tmp/curved_pre_a/`, run from inside itself with the
+47c1c3a0` extracted to `<scratch>/curved_pre_a/`, run from inside itself with the
 same assertion.
 Plan: `docs/audits/PLAN_PMM2D_CURVED_CELLS_2026_09_26.md` section 4.1, approved
 as written (map owned by the STACK; the whitened eig NOT in this phase; no map
@@ -246,7 +246,7 @@ solver class), and the only maps are the identity and the separable stretch.
   (4.2).
 * The probe READINGS on a second build.  The unit gates themselves were run
   on a second build -- WSL Ubuntu, CPython 3.12, numpy 2.4.6, scipy 1.17.1,
-  BLAS pinned, `lumenairy` from `/mnt/c/tmp/lum_curved` -- and pass 13 / 13
+  BLAS pinned, `lumenairy` from `<scratch>/lum_curved` -- and pass 13 / 13
   (54 s); every bar is two-sided by 0.6-11 decades on deterministic
   discretisation numbers or round-off residuals.
 * Multilayer mapped stacks with more than one patterned layer (the cascade is
@@ -257,9 +257,9 @@ solver class), and the only maps are the identity and the separable stretch.
 ## 8. Reproduction
 
 ```
-cd /c/tmp/lum_curved
-export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONPATH=C:/tmp/lum_curved
-python validation/probe_pmm2d_curved/build_a/a1_bytes.py C:/tmp/lum_curved post idmap   # + the pre tree, see the file
+cd <scratch>/lum_curved
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONPATH=<scratch>/lum_curved
+python validation/probe_pmm2d_curved/build_a/a1_bytes.py <scratch>/lum_curved post idmap   # + the pre tree, see the file
 python validation/probe_pmm2d_curved/build_a/a1_compare.py
 python validation/probe_pmm2d_curved/build_a/a2_identity.py
 python validation/probe_pmm2d_curved/build_a/a2q_quadrature.py fixed_base fixed

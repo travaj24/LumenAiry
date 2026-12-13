@@ -1,7 +1,7 @@
 # BUILD -- the screen-obliquity correction, and its accuracy guard
 
 **2026-08-11.  Branch `feat/screen-obliquity`, cut from `main` @ `755ad99`
-= v5.34.0, in the worktree `C:/tmp/lum_obl`.  No commit, no push, no `gh`,
+= v5.34.0, in the worktree `<scratch>/lum_obl`.  No commit, no push, no `gh`,
 no `CHANGELOG`.**
 
 Builds route 1 of `BUILD_ANGLE_AWARE_LENS_2026_08_11` S6 -- the ONE angular
@@ -48,21 +48,21 @@ into an error estimator that warns.
 > ```
 >   N-BK7  R=+50 mm, 54.9 mrad     0.01345 w rms  ->  0.000018 w   (736x)
 >   N-SF11 R=+25 mm, 54.9 mrad     0.05290 w      ->  0.000341 w   (155x)
->   d121 group 2 (PK52A/SF57)      0.01680 w      ->  0.000552 w   ( 30x)
->   d121 group 3 (LAK8 singlet)    0.00991 w      ->  0.000020 w   (496x)
->   d121 group 5 (SK2/SF57), 54.9  0.25848 w      ->  0.090692 w   (2.9x)
+>   d_willow group 2 (PK52A/SF57)      0.01680 w      ->  0.000552 w   ( 30x)
+>   d_willow group 3 (LAK8 singlet)    0.00991 w      ->  0.000020 w   (496x)
+>   d_willow group 5 (SK2/SF57), 54.9  0.25848 w      ->  0.090692 w   (2.9x)
 > ```
 >
 > **4. AND THE SIZE THE REFUTATION PREDICTED IS CONFIRMED.**  S2.3 of the
 > refutation put the screen's own angular error at "the same order" as the
 > 0.2118-wave S7 residual column.  Measured directly here, against exact
-> rays at the exit plane, design 121 group 5 reads **0.25848 waves rms** and
+> rays at the exit plane, design willow group 5 reads **0.25848 waves rms** and
 > the 1/2/3 mm ladder reads **0.02459 / 0.10449 / 0.25848** against the
 > refutation's **0.0200 / 0.0849 / 0.2118** -- the same number to a constant
 > factor **1.227 +- 0.005 across all three radii.**  The refutation's scale
 > argument was right and its column IS this term.
 >
-> **5. THE d121 GROUP-5 FLOOR IS A DIFFERENT DEFECT, AND IT IS NAMED.**  A
+> **5. THE d_willow GROUP-5 FLOOR IS A DIFFERENT DEFECT, AND IT IS NAMED.**  A
 > tangent-facet arm (exact refraction at the local tangent plane on the vertex
 > plane + the translation identity) reproduces the exact rays on that group to
 > **0.000372 waves** -- 695x better than the shipped screen and 244x better
@@ -74,7 +74,7 @@ into an error estimator that warns.
 > `f(x, y) sag(x, y)` can carry it.**  Nothing here claims to.
 >
 > **6. THE REFERENCE-PLANE BAR IS CLEARED.**  On the refutation's own
-> `hmap_consumer2_121.py field` configuration and its own branch base
+> `hmap_consumer2_willow.py field` configuration and its own branch base
 > (`b67130a`), reproduced to every printed digit: blind **0.37447 w rms**,
 > naive (refuted) correction **0.40688**, this correction **0.37294**.  Below
 > the bar.  The arm is nearly blind to the feature exactly as S4.4 says
@@ -83,7 +83,7 @@ into an error estimator that warns.
 > reads **0.00448 -> 0.00157 w rms, 2.86x, i.e. the corrected arm sits ON the
 > floor.**
 >
-> **7. THE GUARD FIRES ON EXACTLY ONE OF DESIGN 121'S SIX GROUPS.**  Group 5
+> **7. THE GUARD FIRES ON EXACTLY ONE OF DESIGN WILLOW'S SIX GROUPS.**  Group 5
 > (estimate **0.23910 waves**, against the exact-ray truth 0.25848 -- 7.5 %
 > low); silent on the two plates, the two 51.5 mrad groups, the singlet, and
 > the 7.4 mrad group.  Silent for every carrier-free call by construction.
@@ -101,9 +101,9 @@ into an error estimator that warns.
 |---|---|
 | `lumenairy/elements/_lens_real.py` | the derivation comment, `_screen_obliquity_angle_field` / `_facet_axial_momenta` / `_screen_obliquity_delta` / `_screen_obliquity_pupil_radius` / `_screen_obliquity_rms_waves` / `_check_screen_obliquity_support`, three new `apply_real_lens` kwargs, the in-loop correction and the post-loop guard |
 | `tests/unit/test_screen_obliquity.py` | NEW.  28 tests: plate zero, both byte-nulls, the closed form against exact ray traces, the guard, the validators, the carrier vocabulary |
-| `validation/repro_traced_carrier_121/screen_obliquity_derive.py` | NEW.  `plate` / `sphere` / `d121` / `ablate` / `field` / `fieldb` / `guard` |
+| `validation/repro_traced_carrier_willow/screen_obliquity_derive.py` | NEW.  `plate` / `sphere` / `d_willow` / `ablate` / `field` / `fieldb` / `guard` |
 | `docs/audits/BUILD_SCREEN_OBLIQUITY_2026_08_11.md` | this note |
-| `validation/repro_traced_carrier_121/hmap_consumer2_121.py`, `hmap_screen_proto.py` | COPIED UNCHANGED from `feat/angle-aware-lens` @ `d8c4080` (they are committed there, not on `main`).  They are the refutation's own control instruments and `screen_obliquity_derive.py` imports `mode_field`'s helpers and `geometry()` from them, so its `field` arm IS that arm and not a re-implementation.  Not edited by a byte. |
+| `validation/repro_traced_carrier_willow/hmap_consumer2_willow.py`, `hmap_screen_proto.py` | COPIED UNCHANGED from `feat/angle-aware-lens` @ `d8c4080` (they are committed there, not on `main`).  They are the refutation's own control instruments and `screen_obliquity_derive.py` imports `mode_field`'s helpers and `geometry()` from them, so its `field` arm IS that arm and not a re-implementation.  Not edited by a byte. |
 
 Public surface, all three defaulting to the pre-5.35 behaviour:
 
@@ -225,7 +225,7 @@ gives `Phi(p) = sqrt(n2^2-p^2) - sqrt(n1^2-p^2)` and
 
 -- i.e. `(n-1) sag theta^2 / 2n` for a collimated air-side surface: the
 docstring's `sag * theta**2` with its exact prefactor (0.206 for `n = 1.7`).
-**The quadratic form alone is NOT enough**: on design 121 group 5 it makes the
+**The quadratic form alone is NOT enough**: on design willow group 5 it makes the
 error WORSE (0.25848 -> 0.29321 w) because the cross term `2 p0 . q` is 3.7x
 the pure `|q|^2` there and the facet slope reaches 0.22.  Only the full
 tilted-facet form (3) is safe (S3.2).
@@ -234,9 +234,9 @@ The exact residual of (4) has three named sources, in measured order:
 
 | # | term | scales as | measured |
 |---|---|---|---|
-| R1 | the screen's angle-blind DEFLECTION kick (S5) | gap thickness x `(n2-n1) sigma` x angle | 0.0907 w on d121 g5, 0.0006 w on a lone R=19.6 mm facet |
+| R1 | the screen's angle-blind DEFLECTION kick (S5) | gap thickness x `(n2-n1) sigma` x angle | 0.0907 w on d_willow g5, 0.0006 w on a lone R=19.6 mm facet |
 | R2 | `p0` taken at the field point rather than along the model ray | transverse walk x `d(grad sag)/dx` | < 1 % of R1 (measured by swapping in the true model momentum: 0.090692 vs 0.091586) |
-| R3 | facet curvature across the sag traverse | `s'' w^2 / 2`, `w ~ sag tan a2` | ~1e-9 m = 0.001 w at d121 g5 |
+| R3 | facet curvature across the sag traverse | `s'' w^2 / 2`, `w ~ sag tan a2` | ~1e-9 m = 0.001 w at d_willow g5 |
 
 An intermediate form was also derived and measured -- `Phi(|p|) sag(x + w)`
 with `w` the refracted ray's transverse walk across the sag height, which is
@@ -346,9 +346,9 @@ SLOPE, not of the propagation distance** -- which is the signature of R1 (the
 kick error is set at the facet; the gap only converts it into wavefront) and
 rules out any leftover gap-obliquity term, which would scale with `t`.
 
-### 3.3 (c) Design 121, all six post-DOE groups
+### 3.3 (c) Design willow, all six post-DOE groups
 
-`screen_obliquity_derive.py d121`, each group at its own extreme-order
+`screen_obliquity_derive.py d_willow`, each group at its own extreme-order
 carrier, waves rms:
 
 | group | prescription | tilt | pupil | SHIPPED | corrected (3) | quadratic | gain |
@@ -457,7 +457,7 @@ under-sampled at `dx = 12 um` (NA_exit 0.73 needs 0.9 um).
 `screen_obliquity_derive.py fieldb`.  Identical common-mode control, on a
 NYQUIST-SAMPLED fast singlet (R = 19.6 mm N-SSK2, 4 mm of glass, 3 mm
 aperture, N = 1536, `dx = 4 um`, 0.7 mm probe disc).  Model-vs-model floor at
-normal incidence: **0.00159 waves rms**, 180x lower than d121's.
+normal incidence: **0.00159 waves rms**, 180x lower than d_willow's.
 
 | tilt | blind | corrected | recovery |
 |---|---|---|---|
@@ -494,7 +494,7 @@ coordinates, so the estimator costs three grid reductions, not a dense solve.
   every element measured in this campaign.
 * With the correction APPLIED the guard scores **40 %** of the estimate
   (`_SCREEN_OBLIQUITY_RESIDUAL_FRAC`), the budgeted R1 leftover.  The worst
-  measured ratio (residual / uncorrected) in the campaign is **0.351** on d121
+  measured ratio (residual / uncorrected) in the campaign is **0.351** on d_willow
   group 5; the other powered groups are 0.002 (g3) and 0.033 (g2), the single
   facets 0.001-0.007, and g4 reads 0.18 on a 0.0005-wave error so small the
   ratio is not meaningful.  Rounded UP from the worst, not fitted to the set.
@@ -505,7 +505,7 @@ coordinates, so the estimator costs three grid reductions, not a dense solve.
 * **Carrier-free calls never reach it.**  There is no angle to estimate
   against, and the estimator would be identically zero.
 
-Measured on design 121's own six groups (`screen_obliquity_derive.py guard`,
+Measured on design willow's own six groups (`screen_obliquity_derive.py guard`,
 6 mm pupil, N = 512, `dx = 12 um`):
 
 | group | tilt | estimate | fires, correction OFF | fires, correction ON |
@@ -533,7 +533,7 @@ improvement AND the carrier-free byte-null holds.
 |---|---|---|
 | exit-plane common-mode improvement | S3.5: 0.37447 -> 0.37294 on the refutation's own base and configuration; 0.38420 -> 0.37743 on `main`; 0.00448 -> 0.00157 (2.86x) on the resolvable arm of S3.6 | **MET** |
 | carrier-free byte-null | `np.array_equal` on the returned complex arrays for `carrier=None`, `screen_obliquity=False`, `on_screen_obliquity='error'` and a ZERO-ANGLE carrier (`test_carrier_free_call_is_byte_identical`, `test_zero_angle_carrier_is_byte_identical`), AND cross-tree against a pristine v5.34.0 checkout on 10/10 shipped option combinations (S7) | **MET, and stronger** |
-| the closed form is right | S2 identity + S3.1-S3.3: exactly zero on a plate, 154-891x on single facets, 30-496x on three of design 121's four powered groups | **MET** |
+| the closed form is right | S2 identity + S3.1-S3.3: exactly zero on a plate, 154-891x on single facets, 30-496x on three of design willow's four powered groups | **MET** |
 
 **DEFAULT: ON when a `carrier` is supplied** (`screen_obliquity='auto'`), OFF
 otherwise.  Since `carrier=` is a NEW keyword, "default on" cannot change any
@@ -543,7 +543,7 @@ anyway.
 
 Two honesty notes attached to that decision:
 
-* the field-arm improvement on d121 is 1.004-1.018x, which alone would not
+* the field-arm improvement on d_willow is 1.004-1.018x, which alone would not
   justify anything.  What justifies it is the exact-ray arm, where the term is
   resolvable and the correction removes 65-99.9 % of it;
 * on the fastest elements the corrected screen is still 0.09 waves from truth
@@ -587,7 +587,7 @@ Two honesty notes attached to that decision:
 | item | status | evidence |
 |---|---|---|
 | carrier-free byte-null | **HELD**, four ways IN-TREE | `test_carrier_free_call_is_byte_identical` (`carrier=None`, `screen_obliquity=False`, `on_screen_obliquity='error'`, defaults), `np.array_equal` on the complex arrays |
-| carrier-free byte-null CROSS-TREE vs a pristine v5.34.0 checkout | **HELD on 10/10 option combinations** | a conic+asphere singlet (both faces powered, both aspheric) run in `C:/tmp/lum_base` (detached @ `755ad99`) and in the feature worktree, `np.array_equal` on `.view(np.uint8)`: `default`, `slant_correction`, `fresnel`, both, `sag_chunk_rows=32`, `seidel_correction`, `surface_model='displaced'`, `displaced`+`conjugate=0.5`, complex64 input, `sag_dtype=float32` |
+| carrier-free byte-null CROSS-TREE vs a pristine v5.34.0 checkout | **HELD on 10/10 option combinations** | a conic+asphere singlet (both faces powered, both aspheric) run in `<scratch>/lum_base` (detached @ `755ad99`) and in the feature worktree, `np.array_equal` on `.view(np.uint8)`: `default`, `slant_correction`, `fresnel`, both, `sag_chunk_rows=32`, `seidel_correction`, `surface_model='displaced'`, `displaced`+`conjugate=0.5`, complex64 input, `sag_dtype=float32` |
 | zero-angle-carrier byte-null | **HELD** | `test_zero_angle_carrier_is_byte_identical` |
 | plane-plate byte-null WITH a carrier | **HELD at 5 tilts to 100 mrad** | `test_plane_plate_correction_is_exactly_zero` |
 | moved test pins | **ZERO** | the feature is reachable only through a keyword that did not exist in v5.34.0; no pre-existing call site can reach it |
@@ -595,7 +595,7 @@ Two honesty notes attached to that decision:
 | `xfail` / `skip` added | **ZERO** | -- |
 | `on_noncollimated='delegate'` (E-L22) | **UNTOUCHED** | no edit to `_lens_traced.py` |
 | `prepare_real_lens` / `PreparedAnalyticLens` | **UNTOUCHED** | no new kwarg; the prepared path is input-independent by construction and a carrier is not |
-| design-121 acceptance banner | **CANNOT HAVE MOVED** | every d121 consumer call is carrier-free |
+| design-willow acceptance banner | **CANNOT HAVE MOVED** | every d_willow consumer call is carrier-free |
 | `CHANGELOG` | **NOT TOUCHED** | as instructed |
 
 ---
@@ -604,7 +604,7 @@ Two honesty notes attached to that decision:
 
 ```
 Windows 11 Pro 10.0.26200        AMD Ryzen 9 5950X, 24 logical CPUs
-python 3.14.6   numpy 2.4.4      lumenairy 5.34.0 (worktree C:/tmp/lum_obl,
+python 3.14.6   numpy 2.4.4      lumenairy 5.34.0 (worktree <scratch>/lum_obl,
                                  branch feat/screen-obliquity off main 755ad99)
 ```
 
@@ -630,22 +630,22 @@ Reproducing the study:
 ```
 python screen_obliquity_derive.py plate    # S3.1, the plate zero
 python screen_obliquity_derive.py sphere   # S3.2, the closed-form table
-python screen_obliquity_derive.py d121     # S3.3, all six groups
+python screen_obliquity_derive.py d_willow     # S3.3, all six groups
 python screen_obliquity_derive.py ablate   # S3.4, per-surface + tangent facet
 python screen_obliquity_derive.py field    # S3.5, the refutation's own arm
 python screen_obliquity_derive.py fieldb   # S3.6, the resolvable arm
-python screen_obliquity_derive.py guard    # S4, the estimator on d121
+python screen_obliquity_derive.py guard    # S4, the estimator on d_willow
 ```
 
 The S3.5 bar was measured on the refutation's OWN base, which is a
 throwaway worktree plus two file copies:
 
 ```
-git worktree add --detach C:/tmp/lum_obl_b b67130a
-cp <feature>/lumenairy/elements/_lens_real.py            C:/tmp/lum_obl_b/lumenairy/elements/
-cp <feature>/validation/.../screen_obliquity_derive.py   C:/tmp/lum_obl_b/validation/repro_traced_carrier_121/
-cp <d8c4080>/validation/.../hmap_consumer2_121.py hmap_screen_proto.py  (same dir)
-cd C:/tmp/lum_obl_b/validation/repro_traced_carrier_121
+git worktree add --detach <scratch>/lum_obl_b b67130a
+cp <feature>/lumenairy/elements/_lens_real.py            <scratch>/lum_obl_b/lumenairy/elements/
+cp <feature>/validation/.../screen_obliquity_derive.py   <scratch>/lum_obl_b/validation/repro_traced_carrier_willow/
+cp <d8c4080>/validation/.../hmap_consumer2_willow.py hmap_screen_proto.py  (same dir)
+cd <scratch>/lum_obl_b/validation/repro_traced_carrier_willow
 python -c "import screen_obliquity_derive as S; S.mode_field(select='refutation')"
 ```
 
@@ -663,7 +663,7 @@ the whole study is under two minutes.
 ## 9. WHAT IS NOT CLAIMED
 
 * **The deflection defect R1 is not fixed, and cannot be by this object.**
-  It is 0.09 waves on design 121's group 5 -- 35 % of that element's angular
+  It is 0.09 waves on design willow's group 5 -- 35 % of that element's angular
   error -- and it is the reason the corrected screen is 2.9x rather than 700x
   there.  S3.4 measures it, names it, and shows a tangent-facet model that
   does remove it; building that is the `surface_model='displaced'` axis, not
@@ -672,12 +672,12 @@ the whole study is under two minutes.
   against the exact-ray truth on the one case where both were measured, and
   its pupil is the declared aperture, so it over-reads when the beam
   underfills.
-* **The field arm on design 121 cannot resolve the feature** and is reported
+* **The field arm on design willow cannot resolve the feature** and is reported
   only because it is the specified bar.  S4.4 of the refutation is right; the
   decisive controls here are the exact-ray eikonal arms and the plate.
 * **Nothing is measured on the GPU path.**  The code is `xp`-generic and
   `cupy` has `gradient`, but no CuPy run was made.
-* **The `p0` grid-local approximation (R2) is measured on d121 group 5 only**
+* **The `p0` grid-local approximation (R2) is measured on d_willow group 5 only**
   (0.090692 vs 0.091586 against the true model momentum, < 1 %).  It is not
   measured on a strongly walking element.
 * **Only ROTATIONALLY SYMMETRIC surfaces were measured.**  The correction

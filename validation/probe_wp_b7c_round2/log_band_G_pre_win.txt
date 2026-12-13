@@ -1,4 +1,4 @@
-lumenairy C:\tmp\lum_mb2_pre\lumenairy\__init__.py  arbiter=False  phi=exact
+lumenairy <scratch>\lum_mb2_pre\lumenairy\__init__.py  arbiter=False  phi=exact
 G      z=   860.00 br=0.99609682 C=    None/    None nbr=None fid_uni=0.99820 pow_uni=1.004968 fid_wv=0.9992 fold_ring
 G      z=   890.00 br=0.99167226 C=    None/    None nbr=None fid_uni=0.99842 pow_uni=1.003300 fid_wv=0.9991 fold_ring
 G      z=   920.00 br=0.98614844 C=    None/    None nbr=None fid_uni=0.99831 pow_uni=1.001340 fid_wv=0.9992 fold_ring

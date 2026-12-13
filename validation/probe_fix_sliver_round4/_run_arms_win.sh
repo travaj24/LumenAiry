@@ -1,7 +1,7 @@
 #!/bin/sh
 # ROUND 4 -- run the decision table on one build's kernels, in order.
 # Usage: sh _run_arms_win.sh HASWELL PRESCOTT ...
-cd /c/tmp/lum_sliver4 || exit 1
+cd <scratch>/lum_sliver4 || exit 1
 for k in "$@"; do
   echo "=== win $k ==="
   OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \

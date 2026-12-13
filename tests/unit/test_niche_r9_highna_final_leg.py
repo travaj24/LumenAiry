@@ -17,7 +17,7 @@ with the EXISTING exact band-limited angular-spectrum Bluestein zoom
 
 These tests are SELF-CONTAINED (no Zemax): a clean converging EXACT-sphere
 Gaussian at NA 0.30-0.46 is built on a COARSE grid that UNDER-samples the exit
-sphere (reproducing the design-121 co-moving-grid condition), then focused
+sphere (reproducing the design-willow co-moving-grid condition), then focused
 
   * FAIL-BEFORE via the paraxial carrier path
     (:func:`carrier_referenced_focus_readout`) -> only a few % EE,
@@ -102,7 +102,7 @@ def _ee_within(E, dxo, radius):
 # ===========================================================================
 @pytest.mark.parametrize('w, R', [
     (0.30e-3, -1.00e-3),     # NA = 0.30
-    (0.35e-3, -0.77e-3),     # NA = 0.455 (the design-121 f/1.1 image leg)
+    (0.35e-3, -0.77e-3),     # NA = 0.455 (the design-willow f/1.1 image leg)
 ])
 def test_r9_exact_leg_focuses_highna_sphere(w, R):
     """PASS-AFTER: the exact leg focuses an NA 0.3-0.46 converging sphere to the
@@ -112,7 +112,7 @@ def test_r9_exact_leg_focuses_highna_sphere(w, R):
     N, dx = 512, 3.0e-6
     zf = -R
     E = _converging_exact_sphere(N, dx, w, R)
-    # the coarse grid UNDER-samples the exact exit sphere (the 121 condition)
+    # the coarse grid UNDER-samples the exact exit sphere (the willow condition)
     grad_px = _K0 * (w / np.sqrt(w * w + R * R)) * dx
     assert grad_px > np.pi, f'test setup must alias the exit sphere ({grad_px:.2f} rad/px)'
 

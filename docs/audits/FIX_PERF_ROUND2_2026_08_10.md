@@ -1,6 +1,6 @@
 # FIX -- post-`_poly` RE-PROFILE and the round-2 speed items
 
-**2026-08-10.  Branch `perf/traced-hotpath`.  Re-profiles the design-121 fan
+**2026-08-10.  Branch `perf/traced-hotpath`.  Re-profiles the design-willow fan
 order on TODAY's tree -- the 2026-08-09 profile in
 `AUDIT_TRACED_SPEED_2026_08_09.md` is obsolete, because the site it measured at
 57.8 % (`_ResidualEikonal._poly`) has since been made 3.78x faster
@@ -18,7 +18,7 @@ instruction and untouched: the MFT propagators' `_bluestein_separable` default,
 ## 0. HEADLINE
 
 > **The profile has changed shape, and the audit's ranking with it.**  On
-> today's tree one design-121 fan order at `n_fine_cap=8192` spends **23.5 %**
+> today's tree one design-willow fan order at `n_fine_cap=8192` spends **23.5 %**
 > in `_poly` (was 57.8 %) and **9.9 % in `scipy.ndimage.map_coordinates`, which
 > is now the #2 site** -- 1.7x the share the audit measured, purely because the
 > denominator shrank.  The two RAW-`np.fft` sites the audit found are together
@@ -42,7 +42,7 @@ instruction and untouched: the MFT propagators' `_bluestein_separable` default,
 >
 > **The audit's one open question about item 6 is answered, and the answer is
 > NO.**  It could not say whether the NaN-mask guard would ever fire on design
-> 121 (its sec 11 item 5).  A `map_coordinates` census over a whole order says
+> willow (its sec 11 item 5).  A `map_coordinates` census over a whole order says
 > the coarse OPL and the coarse ray-density amplitude carry NaN at **every one
 > of the eight sites that consult them -- all seven coarse groups and the fine
 > retrace**.  The guard is correct, bit-identical and worth a measured
@@ -72,7 +72,7 @@ python 3.14.6   numpy 2.4.4   scipy 1.17.1   pyfftw 0.15.1   py-spy 0.4.2
 lumenairy 5.33.1, branch perf/traced-hotpath at ebc248f (working tree)
 ```
 
-Workload: `validation/repro_traced_carrier_121/fan_multi_121.py` run UNMODIFIED
+Workload: `validation/repro_traced_carrier_willow/fan_multi_willow.py` run UNMODIFIED
 through `runpy` by `scratchpad/perf_round2/prof2.py`, `KEEP="-4,-2"` (the
 historical worst-case order, and the one both the capstone and the audit
 timed), `NW=1`, everything else at the runner's own defaults -- `RN=1024 RS=4
@@ -111,7 +111,7 @@ Python call site that entered it.
 | 4 | 6.52 | `carrier.py:_tilt_exactness_phase` | complex `exp` over n_fine^2 |
 | **5** | **4.07** | `numpy/fft/_pocketfft.py:_raw_fft` | the RAW `np.fft` calls -- **items 1 + 4a** |
 | 6 | 3.90 | `_lens_traced.py:_pip_residual_ri` | the de-chirp + unit-phasor build |
-| 7 | 3.54 | `fan_multi_121.py:<module>` | the runner's own recombination |
+| 7 | 3.54 | `fan_multi_willow.py:<module>` | the runner's own recombination |
 | 8 | 2.85 | `carrier.py:_tilt_ramp` | complex `exp` over n_fine^2 |
 | 9 | 2.66 | `_lens_traced.py:_carrier_residual_rms` | the F1 collimation guard |
 | 10 | 2.55 | `lenses.py:surface_sag_general` | ray-trace sag |
@@ -123,7 +123,7 @@ By phase: **fine retrace 69.05 %**, exact readout 12.18 %, everything else
 
 ### 1.3 The 16384 arm: REFUSED by this branch's own guard
 
-`n_fine_cap=16384` is still `fan_multi_121.py`'s default, and on this box the
+`n_fine_cap=16384` is still `fan_multi_willow.py`'s default, and on this box the
 branch's `_grid_intent.preflight` now refuses it:
 
 ```
@@ -137,7 +137,7 @@ With `RAMB=inf` the *clamp* is disabled but the *box* check still refuses, and
 no `RAMRES` value can satisfy it (97.5 > 94.4 for any reserve >= 0).  That is
 the re-priced, MEASURED model of `FIX_PERF_PARALLEL_2026_08_10` sec 3 doing
 exactly what it was built to do -- but it means **the fan's shipped default is
-not runnable on tesla-ryzen**, which is a finding this document records and
+not runnable on box-a**, which is a finding this document records and
 does not resolve.
 
 > **RESOLVED 2026-08-10 by `FIX_CLAMP_RECAL_OVERRIDE_2026_08_10.md`**, in both
@@ -287,7 +287,7 @@ the no-transform branch still returns the input dtype.
 ### 3.1 THE CENSUS -- which sites, and does the NaN guard apply at all?
 
 The audit could not say whether the NaN-mask guard would ever fire on design
-121: "whether the NaN-pass guard applies on design 121 was not measured"
+willow: "whether the NaN-pass guard applies on design willow was not measured"
 (its sec 11 item 5).  A `map_coordinates` census over a whole order, taken by
 patching `scipy.ndimage` in the driver (`prof3.py`), settles it -- **and the
 answer is NO.**
@@ -314,7 +314,7 @@ line numbers are the post-edit ones):
 | `:10084` OPL upsample (not a mask) | 8 calls | 3 | 1.2e-3 .. 7.3e-5 | -- |
 | `:10168` ray-density amplitude (not a mask) | 8 calls | 1 | 0.033 .. 0.177 | -- |
 
-So `opl_coarse` and `ard_coarse` DO carry NaN on design 121 -- from
+So `opl_coarse` and `ard_coarse` DO carry NaN on design willow -- from
 `_invert_newton`'s own out-of-domain policy (`np.where(out_of_domain, np.nan,
 ...)`), which on the fine retrace fires on part of a 95^2 lattice whose Newton
 solve the run itself reports as 21.6 % non-converged.
@@ -344,7 +344,7 @@ element-identical to each other as well as to their pre-guard selves).
 
 MEASURED on the site, at the REAL shapes the census reports (min of 3).  This
 is what the guard is worth WHERE IT APPLIES -- which, per sec 3.1, is not
-design 121:
+design willow:
 
 | coarse -> fine | WITH the NaN pass | WITHOUT | ratio | byte-identical |
 |---|---|---|---|---|
@@ -384,7 +384,7 @@ drove it.
 ### 3.3 The identity, asserted at the element
 
 `test_nan_pass_guard_is_byte_identical_and_actually_fires` runs the whole
-element on a design-121-like fixture (N = 1024, carrier sphere, ray-density,
+element on a design-willow-like fixture (N = 1024, carrier sphere, ray-density,
 `preserve_input_phase='remap'`, `remap_sampling='full'`, sub 4) TWICE: once as
 shipped, once with the guard DEFEATED by a shim whose `isnan` result reports
 `.any() == True` while its VALUES stay all-False -- i.e. exactly the
@@ -465,7 +465,7 @@ Read honestly:
   is left in deliberately: removing it would require trusting that the payload
   has not changed since the last dispatch, which is the assumption sec 4.2
   item 3 refuses to make.
-* **This is worth ZERO on design 121**, and the audit already said so: the fan
+* **This is worth ZERO on design willow**, and the audit already said so: the fan
   dispatches the pool **never** (65 536 pts/group is below the 200k cold bar
   and the default polynomial path's 0.048 s step is below the 0.35 s promote
   bar; the fine retrace inverts 9 025 points).  It is shipped for the LIBRARY
@@ -564,7 +564,7 @@ deselected by this change.
 | suite | where | result |
 |---|---|---|
 | **`test_niche_perf_round2_2026_08_10.py`** (new: 26 tests) + `test_niche_perf_poly_locals.py` + both Newton-pool modules + `test_perf_v4_12_0_fft_infra.py` + `test_audit_w2_fft_state.py` + `test_niche_k3_perf.py` + `test_verify_perf_fixes_2026_08_10.py` + **`test_niche_tight_focus_readout.py`, `test_carrier_referenced.py`, `test_niche_d2_chain_multi.py`, `test_niche_d6_exact_tilted_leg.py`** | Windows, py 3.14.6 / numpy 2.4.4 | **276 passed**, 12:07 |
-| the same set minus the four heavy traced modules | **WSL**, `/home/travaj/lumen_venv`, py 3.12.3 / **numpy 2.4.6** (plus `test_carrier_referenced.py`) | **179 passed**, 2:32 |
+| the same set minus the four heavy traced modules | **WSL**, `<home>/lumen_venv`, py 3.12.3 / **numpy 2.4.6** (plus `test_carrier_referenced.py`) | **179 passed**, 2:32 |
 | `ruff check` on both changed library files and both test files | Windows | All checks passed |
 
 Two intermediate greens are recorded because they bound WHICH change each one
@@ -711,7 +711,7 @@ Two things to state plainly rather than bury:
 3. **The fan's shipped default is not runnable on this box.**  Recorded in sec
    1.3; not resolved here, and it interacts with
    `ADJUDICATION_NFC_8192_2026_08_10`'s "16384 stays the record default".
-4. **Item 3 is worth zero on design 121** and is measured on a transport
+4. **Item 3 is worth zero on design willow** and is measured on a transport
    probe, not on a real Newton dispatch -- because the fan makes none (sec
    4.3).  Its bit-identity rests on the repo's existing pool==serial pins,
    which are green, not on a new end-to-end comparison.
@@ -740,7 +740,7 @@ All under the session scratchpad `scratchpad/perf_round2/`.
 
 | file | what |
 |---|---|
-| `prof2.py` | the driver: runs `fan_multi_121.py` UNMODIFIED via `runpy` under an import-safe `__main__`, with a 1 Hz RSS sampler, a 100 Hz stack sampler, an `ARM=base` package switch and an end-of-run cache census |
+| `prof2.py` | the driver: runs `fan_multi_willow.py` UNMODIFIED via `runpy` under an import-safe `__main__`, with a 1 Hz RSS sampler, a 100 Hz stack sampler, an `ARM=base` package switch and an end-of-run cache census |
 | `prof3.py` | `prof2.py` + the `map_coordinates` census of sec 3.1 |
 | `ana2.py`, `ana3.py` | fold a profile into phase / self-time / leaf tables; attribute a named leaf to its library call sites |
 | `probe_items.py` | the `_fourier_upsample_crop` / `_shift_envelope` A/B and bound, the NaN-pass site, the coords build |

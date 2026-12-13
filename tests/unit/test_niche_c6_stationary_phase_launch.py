@@ -31,7 +31,7 @@ what make this a MECHANISM rather than a correlation:
 Everything is scored against an EXACT-RAY ORACLE built in this file: rays
 launched along the analytic ``grad(W + a)`` of a KNOWN residual, traced by
 ``lumenairy.raytrace``, exit-vertex corrected, and Newton-inverted onto the
-element's own exit nodes with the exact trace as the residual.  No design-121
+element's own exit nodes with the exact trace as the residual.  No design-willow
 asset, no Zemax, no FFT derivative and no phase unwrap is involved -- the
 comparison is pointwise and its sampling adequacy is asserted as the
 power-weighted p99 of the wrapped nearest-neighbour step against pi (test 0),
@@ -62,7 +62,7 @@ from lumenairy.raytrace.trace import _make_bundle, surfaces_from_prescription
 # It also rules out a fixture that cannot see the effect at all: a short
 # singlet measured AT ITS EXIT VERTEX has ``H^-1`` of order a millimetre, and
 # the same 2 mrad residual slope then costs 4e-4 waves -- below this study's
-# own noise.  Design 121's failing group has ``H^-1 ~ 32 mm``, which is the
+# own noise.  Design willow's failing group has ``H^-1 ~ 32 mm``, which is the
 # regime reproduced here.
 _WL = 1.31e-6
 _K0 = 2.0 * np.pi / _WL
@@ -337,8 +337,12 @@ def test_inert_without_an_engaged_carrier(_warm):
     input's whole phase.  The launch stays the shipped one there."""
     E, _X, _Y = _field()
     out_off, out_on = {}, {}
-    a = _run(E, False, carrier=None, out=out_off)
-    b = _run(E, True, carrier=None, out=out_on)
+    # on_input_sampling='ignore' (refactor 1b): without its carrier the input
+    # is the converging sphere itself, which this grid aliases (28 % of the
+    # power at advances >= 0.5 pi rad/px); the subject is the launch's
+    # inertness on exactly that call.
+    a = _run(E, False, carrier=None, out=out_off, on_input_sampling='ignore')
+    b = _run(E, True, carrier=None, out=out_on, on_input_sampling='ignore')
     assert out_on['engaged'] is False
     assert np.array_equal(a, b), float(np.abs(a - b).max())
 

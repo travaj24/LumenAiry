@@ -191,11 +191,15 @@ def test_exit_na_statistics_match_an_independent_snell_trace(
     sink = {}
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
+        # on_poly_fit_residual='ignore' (refactor 1b poly-fit guard): a
+        # uniform field over a grid wider than the aperture leaves illuminated
+        # launch nodes vignetted (4916 on the thick fixture, fit residual 84
+        # waves), so 'auto' rightly refuses; the subject is the NA statistics.
         apply_real_lens_traced(
             np.ones((N, N), dtype=np.complex128), prescription=presc,
             wavelength=_WL, dx=dx, ray_subsample=sub,
             min_coarse_samples_per_aperture=0, on_undersample='silent',
-            _exit_na_out=sink)
+            _exit_na_out=sink, on_poly_fit_residual='ignore')
     na_in, na_out = _oracle_na(presc, dx, sub)
 
     assert sink['na_exit'] == pytest.approx(na_in, rel=0.01), (
@@ -234,10 +238,14 @@ def test_the_undersample_guard_is_not_understated_on_a_thick_fast_element():
     sink = {}
     with warnings.catch_warnings(record=True) as rec:
         warnings.simplefilter('always')
+        # on_poly_fit_residual='ignore' (refactor 1b poly-fit guard): 4916
+        # illuminated launch nodes vignetted, fit residual 84 waves, so 'auto'
+        # rightly refuses; the subject is the undersample guard's NA.
         apply_real_lens_traced(
             np.ones((N, N), dtype=np.complex128), prescription=presc,
             wavelength=_WL, dx=dx, ray_subsample=sub,
-            min_coarse_samples_per_aperture=0, _exit_na_out=sink)
+            min_coarse_samples_per_aperture=0, _exit_na_out=sink,
+            on_poly_fit_residual='ignore')
     na_in, na_out = _oracle_na(presc, dx, sub)
 
     # the fixture really does separate the two discs (else the test is vacuous)
@@ -627,10 +635,15 @@ def test_the_exit_na_guard_is_priced_on_the_in_medium_numerical_aperture():
         sink = {}
         with warnings.catch_warnings(record=True) as rec:
             warnings.simplefilter('always')
+            # on_poly_fit_residual='ignore' (refactor 1b poly-fit guard): a
+            # uniform field past the aperture leaves illuminated launch nodes
+            # vignetted (fit residual 48 waves), so 'auto' rightly refuses;
+            # the subject is the in-medium NA pricing.
             apply_real_lens_traced(
                 np.ones((N, N), dtype=np.complex128), prescription=presc,
                 wavelength=_WL, dx=dx, ray_subsample=4,
-                min_coarse_samples_per_aperture=0, _exit_na_out=sink)
+                min_coarse_samples_per_aperture=0, _exit_na_out=sink,
+                on_poly_fit_residual='ignore')
         n_exit = sink['n_exit']
         bare = max(sink['na_exit_entrance_disc'], sink['na_exit_output_disc'])
         assert sink['na_exit_guard'] == pytest.approx(n_exit * bare, rel=1e-9)

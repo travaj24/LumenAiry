@@ -11,7 +11,7 @@ import time
 import warnings
 
 ROOT = os.path.normcase(os.path.abspath(
-    os.environ.get("LUM_TREE", "C:/tmp/lum_vcurved_e3")))
+    os.environ.get("LUM_TREE", "<scratch>/lum_vcurved_e3")))
 import numpy as np  # noqa: E402
 
 import lumenairy  # noqa: E402

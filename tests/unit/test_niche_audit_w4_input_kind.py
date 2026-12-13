@@ -62,6 +62,12 @@ on the slipped 5.50 horizon) took their ``'field'`` guards with them, so
 the inventory is 68 of 68, 63 of them ``'field'``.  ``match_global_phase``,
 never deprecated, keeps its row.
 
+Refactor D8 (LaunchedBeam) changed the guarded argument at two sites, not
+the count: ``apply_real_lens_traced`` and ``propagate_traced_carrier_chain``
+now guard ``field_array_of(E_in)`` (a LaunchedBeam's envelope, or the bare
+array), still ``'field'``.  The launch merge landed without updating these
+rows; the completeness pin caught it.
+
 **One recorded intent was wrong and is corrected here.**  The ce0a265
 handoff table recorded ``shack_hartmann`` as ``'pupil'``, taken from
 that function's own in-source comment ("Input kind: 'pupil' (the SH-WFS
@@ -139,8 +145,12 @@ _WIRED_SITES = (
      'field'),
     ('lumenairy/elements/_lens_thin.py', 'E_in', 'apply_grin_lens', 'field'),
     ('lumenairy/elements/_lens_thin.py', 'E_in', 'apply_axicon', 'field'),
-    ('lumenairy/elements/_lens_traced.py', 'E_in', 'apply_real_lens_traced',
-     'field'),
+    # Refactor D8 (LaunchedBeam): this entry point and
+    # ``propagate_traced_carrier_chain`` accept a LaunchedBeam as ``E_in``, so
+    # the guard inspects ``field_array_of(E_in)`` -- the beam's envelope, or
+    # ``E_in`` itself for a bare array.  Either is a complex field: 'field'.
+    ('lumenairy/elements/_lens_traced.py', 'field_array_of(E_in)',
+     'apply_real_lens_traced', 'field'),
     ('lumenairy/elements/_lens_traced.py', 'E_in',
      'apply_real_lens_traced_segmented', 'field'),
     ('lumenairy/elements/_lens_traced_multibranch.py', 'E_in',
@@ -174,7 +184,9 @@ _WIRED_SITES = (
      'carrier_referenced_focus_readout', 'field'),
     ('lumenairy/propagators/carrier.py', 'E_full',
      'carrier_referenced_exact_focus_readout', 'field'),
-    ('lumenairy/propagators/carrier.py', 'E_in',
+    # Refactor D8: a LaunchedBeam's envelope or the bare array (see the
+    # ``apply_real_lens_traced`` row).
+    ('lumenairy/propagators/carrier.py', 'field_array_of(E_in)',
      'propagate_traced_carrier_chain', 'field'),
     # v5.32 (niche D2): the ONLY site whose ``fn_name`` is not a string
     # literal -- ``_normalise_congruence`` guards each member field of

@@ -4,7 +4,7 @@
   "n_prescriptions": 3,
   "n_way_back_identical": 3,
   "post": {
-    "lumenairy_file": "/mnt/c/tmp/lum_c2c/lumenairy/__init__.py",
+    "lumenairy_file": "<scratch>/lum_c2c/lumenairy/__init__.py",
     "numpy": "2.4.6",
     "python": "3.12.3",
     "signature_defaults": {
@@ -13,7 +13,7 @@
     }
   },
   "pre": {
-    "lumenairy_file": "/mnt/c/tmp/lum_c2c_pre49/lumenairy/__init__.py",
+    "lumenairy_file": "<scratch>/lum_c2c_pre49/lumenairy/__init__.py",
     "numpy": "2.4.6",
     "python": "3.12.3"
   },

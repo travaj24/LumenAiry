@@ -20,18 +20,18 @@ and exits 0.
 
 ```sh
 # Windows (py3.14, OpenBLAS Haswell)
-cd /c/tmp/lum_mortar4 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+cd <scratch>/lum_mortar4 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
   MKL_NUM_THREADS=1 python validation/probe_fix_mortar_round4/p1_axis_band.py \
   --tag win --parts abcd
-cd /c/tmp/lum_mortar4 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+cd <scratch>/lum_mortar4 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
   MKL_NUM_THREADS=1 python validation/probe_fix_mortar_round4/p2_durability.py \
   --tag win --parts p
-cd /c/tmp/lum_mortar4 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+cd <scratch>/lum_mortar4 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
   MKL_NUM_THREADS=1 python validation/probe_fix_mortar_round4/p2_durability.py \
   --tag win_ladder --parts l --ladder-M 5,6,7,8
 
 # WSL (py3.12, OpenBLAS SkylakeX) -- same, through the venv
-wsl -e bash -lc 'cd /mnt/c/tmp/lum_mortar4 && OMP_NUM_THREADS=1 \
+wsl -e bash -lc 'cd <scratch>/lum_mortar4 && OMP_NUM_THREADS=1 \
   OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 ~/lumvenv/bin/python \
   validation/probe_fix_mortar_round4/p1_axis_band.py --tag wsl --parts abcd'
 ```
