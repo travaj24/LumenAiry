@@ -63,6 +63,16 @@ chain's, and memory is released only when the pool closes.
   (about ten times the measured values), and that its error grows with
   `ray_subsample`.
 
+### Tests -- a record comparison that depended on test order
+
+The landing-frame test helper compared the whole recorded environment of two
+runs in one process, including resource-tier module constants that are filled
+on first use (here a regex compiled the first time a guard is named).  Whether
+the two records agreed depended on which tests of the same module had run
+earlier in the process, and so on how the suite was split into shards.  The
+helper leaves resource-tier constants out of the comparison, and the affected
+test resets the latch so that it meets it unset every time.
+
 ### Changed -- the traced-carrier chain refuses gap legs its co-moving step gets wrong
 
 CHANGED BEHAVIOUR (refusals).  `propagate_traced_carrier_chain` (and

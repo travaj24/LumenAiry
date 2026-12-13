@@ -545,12 +545,41 @@ def _drop_gate_flag(obj):
     return obj
 
 
+def _drop_resource_flags(obj):
+    """``obj`` with every recorded environment reduced to the module
+    constants that can change a returned bit.  Constants of the
+    ``'resources'`` tier (:func:`lumenairy._fingerprint.flag_tier`: thread
+    counts, caches, and latches that start as ``None`` and are filled on
+    first use, such as a regex compiled the first time a guard is named) are
+    recorded but never keyed, and their value depends on what ran before.
+    Comparing them between two runs made the comparison depend on test
+    order."""
+    from lumenairy import _fingerprint as F
+    if isinstance(obj, list):
+        return [_drop_resource_flags(v) for v in obj]
+    if not isinstance(obj, dict):
+        return obj
+    out = {}
+    for k, v in obj.items():
+        if k == 'environment' and isinstance(v, dict):
+            v = dict(v)
+            for sec in ('flags', 'snapshot_skipped'):
+                if isinstance(v.get(sec), dict):
+                    v[sec] = {q: x for q, x in v[sec].items()
+                              if F.flag_tier(q.rsplit('.', 1)[-1])
+                              != 'resources'}
+        out[k] = _drop_resource_flags(v)
+    return out
+
+
 def _strip_landing(fp, extra_guards=()):
     """A numerics record without what the landing frame itself writes: the
     ``landing_frame*`` keys of the leg records, its own warnings, the guard
     notes named in ``extra_guards`` (a memory fallback's on_ram_cap), and the
-    gate constant's own entry in the recorded environment."""
-    fp = _drop_gate_flag(dict(fp))
+    gate constant's own entry in the recorded environment.  Resource-tier
+    module constants are left out of the recorded environment as well
+    (:func:`_drop_resource_flags`)."""
+    fp = _drop_resource_flags(_drop_gate_flag(dict(fp)))
     res = dict(fp.get('resolved', {}))
     if 'gap_legs' in res:
         res['gap_legs'] = [{k: v for k, v in r.items()
@@ -989,7 +1018,12 @@ def test_a_refusal_in_the_second_run_keeps_the_base_output(monkeypatch):
     refusing the paraxial kernel) does not reach the caller of a leg the
     base run accepted: the leg keeps the base output (bitwise the
     conversion-off output), records 'not applied: second run refused
-    (<guard>)', and warns as any leg kept on the real-space conversion."""
+    (<guard>)', and warns as any leg kept on the real-space conversion.
+
+    The refusal is the first thing in this test to name a guard, which
+    compiles ``carrier._GUARD_NAME_RE``.  The latch is reset here so that
+    the comparison meets it unset whatever ran earlier in the process."""
+    monkeypatch.setattr(C, '_GUARD_NAME_RE', None)
     E0, G, kw = _r100_land(128.5)
     orig = C._collins_carrier_leg
 
