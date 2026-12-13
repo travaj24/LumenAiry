@@ -532,14 +532,39 @@ class TestEL1EL2EL3WorkerPool:
         assert '_PERSISTENT_POOL_LOCK = threading.Lock()' not in getter, (
             'the lock is still built lazily inside the getter')
 
-    def test_el3_a_worker_valueerror_is_not_swallowed(self):
+    @staticmethod
+    def _force_the_pool_route(monkeypatch):
+        """Make the call below reach the pool dispatch on ANY host.
+
+        Whether ``apply_real_lens_traced`` dispatches to the pool at all is
+        decided before the executor is asked for: ``_newton_resolve_workers``
+        clamps the worker count to the memory this host has free (at
+        ``_NEWTON_POOL_RAM_FRAC`` of it less a ``_NEWTON_POOL_MIN_FREE_GB``
+        reserve, ~1.9 GB per worker here, so two workers need ~11.6 GB
+        available), and one worker means the serial path.  A Linux CI runner
+        had 10.8-11.5 GB available around this point of its shard (the
+        clamp's own notices from neighbouring test files ran on 1 worker),
+        so the fake
+        executor these tests install was never asked for and the ValueError
+        test failed with DID NOT RAISE.
+        The clamp is a resource decision with its own tests; here the count
+        is pinned to the request, and the worker-backend latch (an earlier
+        test's state) is cleared, so the dispatch is what is tested."""
+        monkeypatch.setattr(
+            _lens_traced, '_newton_resolve_workers',
+            lambda requested, n_total, fit_points, **kw: int(requested))
+        monkeypatch.setattr(_lens_traced, '_POOL_BACKEND_REFUSED', False)
+
+    def test_el3_a_worker_valueerror_is_not_swallowed(self, monkeypatch):
         """A ValueError raised by ``fut.result()`` is a REAL worker fault; the
         old catch swallowed it and silently re-ran the identical work
         serially."""
         from concurrent.futures import Future
+        submitted = []
 
         class _Ex:
             def submit(self, fn, a):
+                submitted.append(fn)
                 f = Future()
                 f.set_exception(ValueError('worker blew up'))
                 return f
@@ -547,29 +572,32 @@ class TestEL1EL2EL3WorkerPool:
         N, ap = 512, 3e-3
         dx = 2.2 * ap / N
         E0, _X, _Y = _gauss(N, dx, 1.2e-3)
-        orig = _lens_traced._get_persistent_worker_pool
-        _lens_traced._get_persistent_worker_pool = lambda nw: _Ex()
-        try:
-            with pytest.raises(ValueError, match='worker blew up'):
-                with warnings.catch_warnings():
-                    warnings.simplefilter('ignore')
-                    la.apply_real_lens_traced(
-                        E0, prescription=_fast_singlet(ap), wavelength=_WL,
-                        dx=dx, ray_subsample=1, newton_fit='spline',
-                        n_workers=4, parallel_amp=False,
-                        newton_amp_mask_rel=0.0, on_undersample='silent',
-                        on_aperture_beam='silent')
-        finally:
-            _lens_traced._get_persistent_worker_pool = orig
+        self._force_the_pool_route(monkeypatch)
+        monkeypatch.setattr(_lens_traced, '_get_persistent_worker_pool',
+                            lambda nw: _Ex())
+        with pytest.raises(ValueError, match='worker blew up'):
+            with warnings.catch_warnings():
+                warnings.simplefilter('ignore')
+                la.apply_real_lens_traced(
+                    E0, prescription=_fast_singlet(ap), wavelength=_WL,
+                    dx=dx, ray_subsample=1, newton_fit='spline',
+                    n_workers=4, parallel_amp=False,
+                    newton_amp_mask_rel=0.0, on_undersample='silent',
+                    on_aperture_beam='silent')
+        # The error came from the POOL: one chunk per requested worker.
+        assert len(submitted) == 4, submitted
 
-    def test_el3_broken_pool_falls_back_and_resets_the_cached_pool(self):
+    def test_el3_broken_pool_falls_back_and_resets_the_cached_pool(
+            self, monkeypatch):
         """A genuine pool-infrastructure failure still falls back serially --
         and now DROPS the broken executor instead of caching it."""
         from concurrent.futures import Future
         from concurrent.futures.process import BrokenProcessPool
+        submitted = []
 
         class _Ex:
             def submit(self, fn, a):
+                submitted.append(fn)
                 f = Future()
                 f.set_exception(BrokenProcessPool('spawn blocked'))
                 return f
@@ -578,21 +606,19 @@ class TestEL1EL2EL3WorkerPool:
         dx = 2.2 * ap / N
         E0, _X, _Y = _gauss(N, dx, 1.2e-3)
         closed = []
-        o1 = _lens_traced._get_persistent_worker_pool
-        o2 = _lens_traced.close_worker_pool
-        _lens_traced._get_persistent_worker_pool = lambda nw: _Ex()
-        _lens_traced.close_worker_pool = lambda: closed.append(1)
-        try:
-            with warnings.catch_warnings():
-                warnings.simplefilter('ignore')
-                out = la.apply_real_lens_traced(
-                    E0, prescription=_fast_singlet(ap), wavelength=_WL, dx=dx,
-                    ray_subsample=1, newton_fit='spline', n_workers=4,
-                    parallel_amp=False, newton_amp_mask_rel=0.0,
-                    on_undersample='silent', on_aperture_beam='silent')
-        finally:
-            _lens_traced._get_persistent_worker_pool = o1
-            _lens_traced.close_worker_pool = o2
+        self._force_the_pool_route(monkeypatch)
+        monkeypatch.setattr(_lens_traced, '_get_persistent_worker_pool',
+                            lambda nw: _Ex())
+        monkeypatch.setattr(_lens_traced, 'close_worker_pool',
+                            lambda: closed.append(1))
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore')
+            out = la.apply_real_lens_traced(
+                E0, prescription=_fast_singlet(ap), wavelength=_WL, dx=dx,
+                ray_subsample=1, newton_fit='spline', n_workers=4,
+                parallel_amp=False, newton_amp_mask_rel=0.0,
+                on_undersample='silent', on_aperture_beam='silent')
+        assert submitted, 'the pool was never asked for: nothing was tested'
         assert out.shape == (N, N)
         assert closed, (
             'a failed pool must be dropped from the module cache, otherwise '

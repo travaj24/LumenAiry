@@ -67,10 +67,16 @@ WHY.  numba's default writes the compiled kernels into the source tree.  A
 tree that a file-sync tool mirrors between machines (Resilio, Dropbox, a
 network share) then shares the compiled kernels too, and numba trusts them:
 
-1. the index is stamped with the source file's modification time; a sync tool
-   that truncates sub-second times makes each machine read the other's index
-   as stale, and it then rewrites the shared payload file -- same file name --
-   with a kernel built for ITS CPU;
+1. in numba 0.65 and earlier (0.66 and 0.67 were not examined) the index is
+   stamped with the source file's modification
+   time; a sync tool that truncates sub-second times makes each machine read
+   the other's index as stale, and it then rewrites the shared payload file
+   -- same file name -- with a kernel built for ITS CPU.  numba 0.68 stamps
+   the index with a hash of the source contents instead, which a sync tool
+   does not change, so this trigger is gone there; the shared files can still
+   be rewritten by the other machine (after an edit of the source, or when the
+   sync tool keeps one of two indexes written at the same time), so item 2
+   still applies;
 2. numba selects the payload through the index (the index key holds the CPU
    name and feature set, so a foreign key is a miss), but it does not check the
    payload against the key: a payload replaced under a matching index entry is

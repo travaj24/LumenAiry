@@ -1,7 +1,7 @@
 <!-- lumenairy-history-doc
 module: lumenairy/propagators/carrier.py
-ast_sha256: e8b85579d5741734f16108236850aa532d661484bc12b764bcc7b27dfa0c6ce0
-token_sha256: 2eae147c48a1256c592b7e9caebab7fc8a0dc377991fe6808dc12dbd28008a9c
+ast_sha256: 33353d428cc2a6d5f07eb3f27f0dd2c3bf094695cf4057738e9a5139a1509c28
+token_sha256: 5ca6fc16782bdcdde910e6fe73659459e0b49bc6274c06b0b7f748e162aecee7
 pre_relocation_lines: 11602
 recorded_by: WP-A17 (audit AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11, finding P2-4 / sec. 14 V6)
 checker: tests/unit/test_audit2609_a17_history_relocation.py
@@ -104,6 +104,7 @@ re_recorded: 2026-12-12 -- merge of the hygiene head bea3c8be into the landing-f
 re_recorded: 2026-12-12 -- landing frame: memory fallback through on_ram_cap, second run excluded from the record per thread, second-run refusals and declined hand-offs keep the base output, error estimate (not a bound), focal-field wrap check
 re_recorded: 2026-12-12 -- landing frame: one chain call site in the multi orchestrator's run helper (probe quieting as a context)
 re_recorded: 2026-12-13 -- project-wide name change: identifiers and string literals renamed, no logic change
+re_recorded: 2026-12-13 -- new helper _mul_into_temp (np.multiply(a, tmp, out=tmp), fixed operand order); the two de-chirp products of the exact focus readout go through it so that a whole-grid and a row-band evaluation round alike on builds where NumPy elides temporaries; no other statement changed
 -->
 
 # Version history -- `lumenairy/propagators/carrier.py`

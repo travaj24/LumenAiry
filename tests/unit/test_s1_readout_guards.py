@@ -1553,11 +1553,26 @@ def _e34_wrap_risk(E, st, frac):
 
 @pytest.mark.parametrize('case', ['random300x260', 'two_beams', 'tilt_0p5',
                                   'odd255'])
-def test_the_wrap_risk_reads_bitwise_what_it_read_before_the_kernel(case):
+def test_the_wrap_risk_reads_what_it_read_before_the_kernel(case):
     """Review F6 (r4): the paraxial estimate's wrap risk goes through the
-    kernel's 'min_power' weight and reads, BITWISE, the e34e9dda formula (the
-    weight its 1 % bar was calibrated under).  6a5b5180 read it under the
-    product weight (random300x260 0.5032 against 0.5013 here)."""
+    kernel's 'min_power' weight and reads the e34e9dda formula (the weight
+    its 1 % bar was calibrated under) to within summation rounding.
+    6a5b5180 read it under the product weight, which moves the reading by
+    4e-4 relative (random300x260: 0.49769 against 0.49750).
+
+    WHY NOT BITWISE.  Both sides form the same per-pair weights and
+    increments bit for bit, but each sums them with a NumPy reduction, and
+    NumPy does not fix the summation order of a reduction: the kernel sums
+    the y pairs on a transposed (F-ordered) view, the formula on a
+    C-ordered copy, and the two orders agree bitwise on NumPy 2.4 / 2.5 and
+    differ by 2 ulp on NumPy 2.2 (random300x260, y-axis denominator).  For
+    n non-negative summands any order is within (n - 1) * u of the exact
+    sum (u = eps / 2), so each ratio is within 2 (n - 1) u + u of the exact
+    ratio and the two readings within twice that of each other; the max
+    over the two axes is 1-Lipschitz and keeps the bound.  That bound is
+    ~2e-11 relative at these sizes, seven decades under the product-weight
+    change it exists to catch.  The two library consumers of the reading
+    run the SAME kernel on the same input and stay bitwise equal."""
     rng = np.random.default_rng(7)
     if case == 'random300x260':
         E = (rng.standard_normal((300, 260))
@@ -1573,9 +1588,15 @@ def test_the_wrap_risk_reads_bitwise_what_it_read_before_the_kernel(case):
     st = int(max(1, int(np.ceil(max(E.shape)
                                 / float(CA._PARAXIAL_MEASURE_MAX_SIDE)))))
     want = _e34_wrap_risk(E, st, CA._GAP_ENV_NYQUIST_FRAC)
-    assert CA._wrap_risk_frac(E, st) == want
+    ny, nx = E.shape
+    n_pairs = max(len(range(0, ny, st)) * (nx - 1),
+                  len(range(0, nx, st)) * (ny - 1))
+    u = np.finfo(np.float64).eps / 2.0
+    rel = 2.0 * (2.0 * (n_pairs - 1) * u + u)
+    got = CA._wrap_risk_frac(E, st)
+    assert got == pytest.approx(want, rel=rel, abs=0.0), (got, want, rel)
     m = CA._paraxial_readout_measure(E, R_CONV, 40e-3, WL, DX, DX)
-    assert m['wrap_risk_frac'] == want
+    assert m['wrap_risk_frac'] == got
 
 
 # ===========================================================================

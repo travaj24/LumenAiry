@@ -1034,16 +1034,155 @@ def test_r7_layout_module_states_it_holds_no_layout_geometry():
     assert not hasattr(layout, 'plot_layout')
 
 
+#: Unit roundoff of IEEE double (round to nearest).
+_U64 = 2.0 ** -53
+
+
+class _RoundoffBoundDual:
+    """Forward-mode dual that carries, beside the value ``v`` and the tangent
+    ``d`` ``(N, 4)``, first-order bounds ``ev`` / ``ed`` on the ROUNDING
+    ERROR a float64 evaluation of the same expression can have in them
+    (running error analysis: every elementary operation adds ``u |result|``
+    per rounding and propagates its operands' bounds through its partial
+    derivatives).  Fed through ``differential._adrt_step``, ``ed`` bounds how
+    far ANY float64 evaluation of the analytic ray-transfer Jacobian may sit
+    from the exact one, given the same float64 inputs and constants.
+
+    Rounding counts are the larger of the two backends' rules: a product's
+    tangent ``a db + b da`` (two products, one sum); a quotient's tangent
+    rounds each of its two terms up to five times (the dual's ``(da b -
+    a db) * (iv * iv)`` and JAX's ``g / y - g_y x y^-2`` alike) plus the sum,
+    and its value twice (``a * (1 / b)``); a square root's tangent twice
+    (JAX's ``g * (0.5 / ans)``).  A fused multiply-add rounds once where this
+    counts two, so it stays inside the bound."""
+
+    __slots__ = ('v', 'd', 'ev', 'ed')
+    __array_ufunc__ = None
+
+    def __init__(self, v, d, ev, ed):
+        self.v, self.d, self.ev, self.ed = v, d, ev, ed
+
+    @classmethod
+    def const(cls, o, ref):
+        if isinstance(o, cls):
+            return o
+        n = ref.v.shape[0]
+        return cls(np.broadcast_to(np.asarray(o, np.float64), (n,)).copy(),
+                   np.zeros((n, 4)), np.zeros(n), np.zeros((n, 4)))
+
+    def __add__(s, o):
+        o = s.const(o, s)
+        v, d = s.v + o.v, s.d + o.d
+        return type(s)(v, d, s.ev + o.ev + _U64 * np.abs(v),
+                       s.ed + o.ed + _U64 * np.abs(d))
+    __radd__ = __add__
+
+    def __neg__(s):
+        return type(s)(-s.v, -s.d, s.ev, s.ed)
+
+    def __sub__(s, o):
+        return s + (-s.const(o, s))
+
+    def __rsub__(s, o):
+        return s.const(o, s) + (-s)
+
+    def __mul__(s, o):
+        o = s.const(o, s)
+        a, b, da, db = s.v, o.v, s.d, o.d
+        v = a * b
+        t1, t2 = a[:, None] * db, b[:, None] * da
+        d = t1 + t2
+        ev = np.abs(b) * s.ev + np.abs(a) * o.ev + _U64 * np.abs(v)
+        ed = (np.abs(a)[:, None] * o.ed + np.abs(db) * s.ev[:, None]
+              + np.abs(b)[:, None] * s.ed + np.abs(da) * o.ev[:, None]
+              + _U64 * (np.abs(t1) + np.abs(t2) + np.abs(d)))
+        return type(s)(v, d, ev, ed)
+    __rmul__ = __mul__
+
+    def __truediv__(s, o):
+        o = s.const(o, s)
+        a, b, da, db = s.v, o.v, s.d, o.d
+        v, ab, b2 = a / b, np.abs(b), b * b
+        t1, t2 = da / b[:, None], (a / b2)[:, None] * db
+        d = t1 - t2
+        ev = (s.ev + np.abs(v) * o.ev) / ab + 2.0 * _U64 * np.abs(v)
+        ed = (s.ed / ab[:, None] + (np.abs(a) / b2)[:, None] * o.ed
+              + (np.abs(db) / b2[:, None]) * s.ev[:, None]
+              + ((np.abs(da) * ab[:, None]
+                  + 2.0 * np.abs(a)[:, None] * np.abs(db))
+                 / (ab ** 3)[:, None]) * o.ev[:, None]
+              + 5.0 * _U64 * (np.abs(t1) + np.abs(t2)) + _U64 * np.abs(d))
+        return type(s)(v, d, ev, ed)
+
+    def __rtruediv__(s, o):
+        return s.const(o, s).__truediv__(s)
+
+
+def _roundoff_sqrt(a):
+    v = np.sqrt(np.maximum(a.v, 0.0))
+    ev = a.ev / (2.0 * v) + _U64 * v
+    d = a.d / (2.0 * v)[:, None]
+    ed = (a.ed / (2.0 * v)[:, None]
+          + (np.abs(a.d) / (2.0 * v * v)[:, None]) * ev[:, None]
+          + 2.0 * _U64 * np.abs(d))
+    return _RoundoffBoundDual(v, d, ev, ed)
+
+
+def _roundoff_where(m, a, b):
+    ref = a if isinstance(a, _RoundoffBoundDual) else b
+    a, b = ref.const(a, ref), ref.const(b, ref)
+    return _RoundoffBoundDual(
+        np.where(m, a.v, b.v), np.where(m[:, None], a.d, b.d),
+        np.where(m, a.ev, b.ev), np.where(m[:, None], a.ed, b.ed))
+
+
+def _adrt_jacobian_roundoff_bound(x, y, ux, uy, surfaces, wavelength):
+    """``(N, 4, 4)`` first-order bound on the rounding error of a float64
+    evaluation of the composite analytic ray-transfer Jacobian."""
+    from lumenairy.raytrace import differential as _D
+    ops = {'sqrt': _roundoff_sqrt, 'val': lambda q: q.v,
+           'pwhere': np.where, 'dwhere': _roundoff_where}
+    n = len(x)
+    eye = np.eye(4)
+    st = [_RoundoffBoundDual(np.asarray(v, np.float64).copy(),
+                             np.tile(eye[i], (n, 1)), np.zeros(n),
+                             np.zeros((n, 4)))
+          for i, v in enumerate((x, y, ux, uy))]
+    with np.errstate(divide='ignore', invalid='ignore'):
+        for si, s in enumerate(surfaces):
+            *st, _opd, _dead = _D._adrt_step(*st, s, wavelength,
+                                             si < len(surfaces) - 1, ops)
+    return np.stack([q.ed for q in st], axis=1)
+
+
 @pytest.mark.skipif(not _jax_ok(), reason='jax not installed')
 def test_r7_adrt_jax_single_pass_matches_the_numpy_dual_path():
     """``_adrt_jax`` now uses ``jacfwd(..., has_aux=True)``: one pass.
 
     Pre-fix it walked the whole prescription TWICE (``jacfwd(_state)``
-    then ``vmap(_full)``) -- a free ~2x.  BAR: Jacobian 1e-15 absolute,
-    OPL / position bit-identical to the NumPy dual backend.  Derivation --
-    the two backends evaluate the same closed form in different float
-    orders, so ~1e-16 relative on Jacobian entries of order 1 is the
-    floor; measured 3.3e-16 (Jacobian), 0.0 (opd, x), 1.4e-17 (ux).
+    then ``vmap(_full)``) -- a free ~2x.  BAR: OPL / position bit-identical
+    to the NumPy dual backend; the Jacobian within the sum of the two
+    backends' rounding-error bounds, entry by entry.
+
+    The Jacobian is NOT expected to be bit-identical: the two backends
+    evaluate the same derivative through different, algebraically equal
+    tangent rules (a quotient's tangent is ``(da b - a db) / b^2`` in the
+    dual, ``da / b - db a b^-2`` in JAX; a square root's ``d / (2 v)`` versus
+    ``d * (0.5 / v)``), and XLA may fuse a multiply-add.  Each result is
+    within its own rounding error of the exact Jacobian, so the two agree
+    within the SUM of those errors.  A fixed absolute bar cannot express
+    that: the entries span 1e-6 (cross terms) to ~19 (``d ux / d x``, i.e.
+    1/f in 1/m), and 1e-15 is below one unit in the last place of an entry
+    of 16 or more (2^-48 = 3.55e-15) -- which is exactly what a Linux CI
+    runner measured (3.55e-15, one ulp of the 18.2 entry; 3.3e-16 on the
+    Windows host that set the old bar).  The bound used instead is
+    :func:`_adrt_jacobian_roundoff_bound` (first-order running error
+    analysis through the same ``_adrt_step``), applied to each backend:
+    ``|J_jax - J_numpy| <= 2 * bound``.  Measured on Linux against an
+    80-bit long-double evaluation of the same trace: each backend's error
+    stays under 0.29 of the bound over these rays and 400 random rays, the
+    difference under 0.18 of ``2 * bound``; the bound itself is 2e-14 of the
+    largest entry (~200 ulps), so a genuinely different Jacobian still fails.
     """
     import jax
     jax.config.update('jax_enable_x64', True)
@@ -1062,6 +1201,15 @@ def test_r7_adrt_jax_single_pass_matches_the_numpy_dual_path():
     j = ray_transfer_jacobian_analytic(jnp.asarray(x), jnp.asarray(y),
                                        jnp.asarray(ux), jnp.asarray(uy),
                                        surfs, WL_IR)
-    assert np.max(np.abs(np.asarray(j.jacobian) - a.jacobian)) < 1e-15
+    bound = _adrt_jacobian_roundoff_bound(x, y, ux, uy, surfs, WL_IR)
+    diff = np.abs(np.asarray(j.jacobian) - a.jacobian)
+    assert np.all(np.isfinite(bound)) and np.all(bound >= 0.0)
+    # the bound is a real one: far below the entries it bounds
+    assert np.max(bound) < 1e-12 * np.max(np.abs(a.jacobian)), np.max(bound)
+    worst = np.unravel_index(np.argmax(diff - 2.0 * bound), diff.shape)
+    assert np.all(diff <= 2.0 * bound), (
+        f'JAX and NumPy Jacobians differ by {diff[worst]:.3e} at {worst} '
+        f'(entry {a.jacobian[worst]:.6e}), beyond the two backends\' '
+        f'summed rounding-error bound {2.0 * bound[worst]:.3e}')
     assert np.max(np.abs(np.asarray(j.opd) - a.opd)) < 1e-18
     assert np.max(np.abs(np.asarray(j.x) - a.x)) < 1e-18

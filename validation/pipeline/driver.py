@@ -595,12 +595,27 @@ def _run_chains_concurrently(state, todo, nw, ctx_digest):
             os.environ[v] = _conf[v]
         else:
             os.environ.pop(v, None)
+    # ONE CHAIN PER WORKER PROCESS where the interpreter can do it: each chain
+    # then starts from a fresh process, so the memory one chain leaves behind
+    # (allocator caches, plan / kernel caches) is returned to the OS before
+    # the next chain starts, and the peak working set a chain records is its
+    # own rather than the worker's high-water mark over every chain it ran.
+    # ``max_tasks_per_child`` is Python 3.11+ (concurrent.futures; 3.10
+    # raises TypeError on the keyword).  On 3.10 the workers are REUSED
+    # across chains: the results are the same (each chain is computed by
+    # ``compute_one_chain`` from its own inputs, exactly as the serial path
+    # computes every chain in ONE process, and a worker keeps only the
+    # decomposition context, which every chain of a run shares), but a
+    # chain's recorded peak may include an earlier chain's, and the memory an
+    # earlier chain left resident is not released until the pool closes.
+    pool_kw = ({'max_tasks_per_child': 1}
+               if _sys.version_info >= (3, 11) else {})
     try:
         with ProcessPoolExecutor(max_workers=nw, mp_context=ctx,
                                  initializer=_chain_worker_init,
                                  initargs=(lib_file, pipe_file, mods,
                                            ctx_digest),
-                                 max_tasks_per_child=1) as ex:
+                                 **pool_kw) as ex:
             futs = {}
             for beam, key, _digest in todo:
                 state.log(f"  [chains] {beam.label} ({beam.key}) -> worker")

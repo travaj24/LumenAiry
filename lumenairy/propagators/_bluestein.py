@@ -1278,10 +1278,12 @@ def _bluestein_centred_2d(
     # Modulate input by pre-chirp and call the Bluestein primitive.
     if xp is np and E.ndim == 2:
         # perf/traced-pipeline: row bands on a thread pool, bit-identical
-        # (the outer product and the multiply are elementwise per row).
-        from .carrier import _rows_eval
-        E_mod = _rows_eval(E.shape, lambda r0, r1: (
-            E[r0:r1] * (pre_y[r0:r1, None] * pre_x[None, :])))
+        # (the outer product and the multiply are elementwise per row; the
+        # product with the temporary goes through carrier._mul_into_temp so
+        # NumPy's size-dependent temporary elision cannot swap its operands).
+        from .carrier import _mul_into_temp, _rows_eval
+        E_mod = _rows_eval(E.shape, lambda r0, r1: _mul_into_temp(
+            E[r0:r1], pre_y[r0:r1, None] * pre_x[None, :]))
     else:
         E_mod = E * (pre_y[:, None] * pre_x[None, :])
     F_core = _bluestein_2d(
@@ -1290,9 +1292,10 @@ def _bluestein_centred_2d(
         target_cdtype=target_cdtype, separable=separable, method=method,
     )
     if xp is np and getattr(F_core, 'ndim', 0) == 2:
-        from .carrier import _rows_eval
+        from .carrier import _mul_into_temp, _rows_eval
         F = _rows_eval(F_core.shape, lambda r0, r1: (
-            F_core[r0:r1] * (post_y[r0:r1, None] * post_x[None, :])
+            _mul_into_temp(F_core[r0:r1],
+                           post_y[r0:r1, None] * post_x[None, :])
             * const_c))
     else:
         F = F_core * (post_y[:, None] * post_x[None, :]) * const_c

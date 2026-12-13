@@ -4,6 +4,65 @@ All notable changes to the core library are documented here.
 
 ## [Unreleased]
 
+### Fixed -- row-band evaluation could follow the thread count on Linux
+
+In the exact focus readout and the centred chirp-Z transform, a whole-grid
+evaluation and the same evaluation in row bands could differ by one unit in
+the last place of an imaginary part, so the result followed `ROW_THREADS`
+(default: the CPU count).  Cause: NumPy's complex multiply is not bitwise
+commutative (it uses a fused multiply-add), and on builds with `backtrace()`
+(Linux, macOS; not Windows) NumPy rewrites
+`a * temporary` as an in-place product with the operands swapped once the
+temporary reaches 256 KiB; a whole grid is above that size and a row band is
+below it.  These products now go through one helper,
+`carrier._mul_into_temp`, with a fixed operand order.  Results are unchanged
+on Windows.  On an eliding build, for grids of 256 KiB and more, each of these
+four products moves by at most one unit in the last place and now rounds as
+it does on Windows; the outputs computed from them move by a few units in the
+last place.  Measured before the fix (Linux, NumPy 2.5), output with one
+thread against six or eight: up to 1.6e-14 absolute, 6.3e-16 relative.
+Whole-grid complex products that are never evaluated in row bands are not
+changed: they still follow the build's elision, and are deterministic.
+
+### Fixed -- the staged pipeline's concurrent chains run on Python 3.10
+
+`ProcessPoolExecutor(max_tasks_per_child=...)` exists from Python 3.11; on
+3.10 the concurrent chain stage raised `TypeError`.  The keyword is now passed
+only where it exists.  On 3.10 the workers are reused across chains: results
+are unchanged, but a chain's recorded peak memory can include an earlier
+chain's, and memory is released only when the pool closes.
+
+### Tests and validation -- expectations that held on one platform only
+
+- **numba 0.68 index stamp.**  numba 0.68 stamps its cache index with a hash
+  of the source contents, earlier versions with the source's modification time
+  and size.  The stale-index test handles both layouts and forces a recompile
+  with a stale stamp in each; a new test pins what a truncated modification
+  time alone does (recompile before 0.68, cache hit from 0.68).
+- **Newton worker-pool tests no longer depend on free memory.**  With less
+  than about 11.6 GB available the worker count resolved to one and the pool
+  under test was never reached.  The worker count is pinned and the tests
+  check that the pool was used.
+- **JAX / NumPy ray-transfer Jacobian.**  The two backends use different,
+  algebraically equal tangent rules and are not bitwise equal.  The fixed
+  1e-15 absolute bar (below one unit in the last place of entries of 16 or
+  more) is replaced by an entry-by-entry rounding-error bound carried through
+  the same trace.
+- **Wrap-risk reading.**  The test compared the reading bitwise with the
+  formula it was calibrated under, but NumPy does not fix a reduction's
+  summation order (2 units in the last place apart on NumPy 2.2).  It now
+  asserts the summation-error bound for non-negative sums; the two library
+  consumers of the reading stay bitwise equal.  Renamed to
+  `test_the_wrap_risk_reads_what_it_read_before_the_kernel`.
+- **Validation `test_subsample.py`.**  Its 10-600 nm bands described the
+  former bilinear OPL upsample.  With the cubic upsample the subsampled trace
+  measures 0.0004 / 0.0009 / 0.029 nm RMS at `ray_subsample` 4 / 8 / 16
+  against the full-resolution trace (was 21 / 87 / 349 nm).  The checks now
+  assert that the coarse path ran and lit the same pixels as the
+  full-resolution trace, that it holds the phase to 0.005 / 0.01 / 0.3 nm
+  (about ten times the measured values), and that its error grows with
+  `ray_subsample`.
+
 ### Changed -- the traced-carrier chain refuses gap legs its co-moving step gets wrong
 
 CHANGED BEHAVIOUR (refusals).  `propagate_traced_carrier_chain` (and
@@ -13318,7 +13377,7 @@ fixture, so its levels belong in a slow lane.
 
 ### Changed -- the Collins one-step readout's applicability window is on the public docstring
 
-`propagators/carrier.py:1464`.  The K1 condition
+`propagators/carrier.py:1499`.  The K1 condition
 `2 dx (|A| r/|B| + theta)/lambda` on the CHAIN'S OWN exit pitch was derived at
 length in `_collins_readout`'s docstring but nowhere a caller choosing
 `transport=` would read it.  The `transport` parameter now carries the window

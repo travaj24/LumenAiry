@@ -1134,6 +1134,9 @@ _PHASOR_BAND_BYTES = 32e6
 #: of every other, so evaluating the same expression on row slices of the
 #: same float64 operands in several threads gives the SAME BITS as the
 #: whole-grid expression -- there is no reduction whose order could move.
+#: The one exception is NumPy's size-dependent temporary elision, which swaps
+#: the operands of ``a * temporary`` on Linux builds; complex products in a
+#: builder are therefore written through :func:`_mul_into_temp`.
 #: Pinned by tests/unit/test_perf_traced_rows_eval.py.  ``None`` = resolve to
 #: ``min(8, available cpus)`` on first use; 1 restores the whole-grid
 #: expression exactly as shipped (one call, no thread pool).
@@ -1165,6 +1168,10 @@ def _rows_eval(shape, fn):
     from row slices of the same operands the whole-grid expression uses.
     Then every element is produced by the same ufunc sequence on the same
     inputs either way, and the result is bit-identical to ``fn(0, ny)``.
+    ONE THING A BUILDER MUST NOT WRITE: ``a * tmp`` with a fresh complex
+    temporary ``tmp``.  On builds where NumPy elides temporaries that is not
+    the same ufunc call at every array size; use :func:`_mul_into_temp`
+    ``(a, tmp)`` (see there).
     Below :data:`ROW_THREADS_MIN_ELEMS` or with :data:`ROW_THREADS` = 1 it
     simply returns ``fn(0, ny)`` (the shipped whole-grid evaluation)."""
     global _ROW_POOL, _ROW_POOL_N
@@ -1224,6 +1231,34 @@ def _rows_map(fn, starts, max_threads=None):
                             thread_name_prefix='lum_rowmap') as ex:
         for f in [ex.submit(fn, r0) for r0 in starts]:
             f.result()
+
+
+def _mul_into_temp(a, tmp):
+    """``a * tmp`` for a FRESH temporary ``tmp``, with the operands in the
+    order written, at every array size; stored into ``tmp`` when the result
+    type allows it.
+
+    WHY THE ``*`` OPERATOR IS NOT ENOUGH IN A ROW-BAND BUILDER.  NumPy's
+    temporary elision (builds that have ``backtrace()``: Linux and macOS;
+    not Windows) rewrites ``a * tmp`` as ``multiply(tmp, a, out=tmp)`` when
+    ``tmp`` is a temporary of at least 256 KiB -- it SWAPS the operands of a
+    commutative ufunc.  NumPy's complex multiply is not bitwise commutative:
+    it rounds ``re = fma(xr, yr, -(xi*yi))`` and ``im = fma(xr, yi, xi*yr)``,
+    so the first operand's real part enters the imaginary part unrounded and
+    ``a*b`` and ``b*a`` differ by one ulp in about one imaginary part in
+    three (measured on random operands, NumPy 2.4 / 2.5, both builds).  A
+    whole grid is above the elision threshold and a row band may be below
+    it, so the banded and the whole-grid evaluation of ``a * tmp`` took
+    DIFFERENT roundings on an eliding build
+    -- and the band size follows ``ROW_THREADS``, whose default follows the
+    machine's CPU count.  ``np.multiply`` called as a function is never
+    elided; ``out=tmp`` keeps the memory the elision saved.  The order
+    ``(a, tmp)`` is the one a non-eliding build (Windows) has always used."""
+    if (isinstance(tmp, np.ndarray) and tmp.flags.writeable
+            and tmp.dtype == np.result_type(a, tmp)
+            and tmp.shape == np.broadcast_shapes(np.shape(a), tmp.shape)):
+        return np.multiply(a, tmp, out=tmp)
+    return np.multiply(a, tmp)
 
 
 def _phasor_c64(dtype):
@@ -4732,9 +4767,12 @@ def _phase_increment_sums(E, stats, *, weight='product', line_stride=1,
 
     ``weight``: ``'product'`` -- ``|E[i+1] conj(E[i])|``, the power-like
     weight ``|E[i+1]| |E[i]|``; ``'min_power'`` -- ``min(|E[i+1]|,
-    |E[i]|)**2`` over every pair, with the y sums taken column by column
-    (the order the paraxial estimate's wrap-risk reading was calibrated in,
-    so it reads bitwise what it read when it carried its own loop).  The
+    |E[i]|)**2`` over every pair, with the y sums read on the transposed
+    (column-by-column) view, the layout the paraxial estimate's wrap-risk
+    reading was calibrated in.  NumPy does not fix the summation order of a
+    reduction, so that reading agrees with its former own loop to summation
+    rounding and not always bitwise (equal on NumPy 2.4 / 2.5, 2 ulp apart
+    on NumPy 2.2 on a 300 x 260 random field).  The
     increment is taken after ``rot[axis]`` (a unit phasor that removes a
     global tilt)."""
     acc = {a: {k: (0.0 + 0.0j if k == 'sum_p' else 0.0) for k in stats}
@@ -4750,7 +4788,8 @@ def _phase_increment_sums(E, stats, *, weight='product', line_stride=1,
             inc = np.angle(p)
             if rots[a == 'y'] is not None:
                 inc = np.angle(p * rots[a == 'y'])
-            # every pair, y column by column (transposed)
+            # every pair, y on the transposed view (NumPy still chooses the
+            # summation order of each reduction; see the docstring)
             ww, isel = ((w_full.T, inc.T) if a == 'y' else (w_full, inc))
             if 'w_inc' in tgt:
                 tgt['w_inc'] += float((ww * isel).sum())
@@ -9688,9 +9727,10 @@ def carrier_referenced_exact_focus_readout(
             env = E * _phasor_rows(lambda r0, r1: -1j * k * S[r0:r1],
                                    S.shape, np.complex64)
         else:
-            # perf/traced-pipeline: row bands in threads (bit-identical).
-            env = _rows_eval(E.shape, lambda r0, r1: (
-                E[r0:r1] * np.exp(-1j * k * S[r0:r1])))
+            # perf/traced-pipeline: row bands in threads (bit-identical; the
+            # complex product goes through _mul_into_temp, see there).
+            env = _rows_eval(E.shape, lambda r0, r1: _mul_into_temp(
+                E[r0:r1], np.exp(-1j * k * S[r0:r1])))
     else:
         env = E
     _env_dt = np.asarray(env).dtype
@@ -9872,9 +9912,10 @@ def carrier_referenced_exact_focus_readout(
             E_fine = env_f * _phasor_rows(lambda r0, r1: 1j * k * S_f[r0:r1],
                                           S_f.shape, np.complex64)
         else:
-            # perf/traced-pipeline: row bands in threads (bit-identical).
-            E_fine = _rows_eval(S_f.shape, lambda r0, r1: (
-                env_f[r0:r1] * np.exp(1j * k * S_f[r0:r1])).astype(
+            # perf/traced-pipeline: row bands in threads (bit-identical; the
+            # complex product goes through _mul_into_temp, see there).
+            E_fine = _rows_eval(S_f.shape, lambda r0, r1: _mul_into_temp(
+                env_f[r0:r1], np.exp(1j * k * S_f[r0:r1])).astype(
                     np.complex128))
     else:
         E_fine = np.asarray(env_f, dtype=_fine_dt)

@@ -13885,10 +13885,10 @@
     "tests/unit/test_s1_readout_guards.py::test_the_two_routes_agree_by_profile_either_side_of_k1_one[1.3e-05]": 0.19264030014164746,
     "tests/unit/test_s1_readout_guards.py::test_the_window_note_says_it_is_an_estimate": 0.008093300042673945,
     "tests/unit/test_s1_readout_guards.py::test_the_worker_path_records_an_empty_congruence_like_the_serial_path": 18.300392700359225,
-    "tests/unit/test_s1_readout_guards.py::test_the_wrap_risk_reads_bitwise_what_it_read_before_the_kernel[odd255]": 0.00997580005787313,
-    "tests/unit/test_s1_readout_guards.py::test_the_wrap_risk_reads_bitwise_what_it_read_before_the_kernel[random300x260]": 0.008781899930909276,
-    "tests/unit/test_s1_readout_guards.py::test_the_wrap_risk_reads_bitwise_what_it_read_before_the_kernel[tilt_0p5]": 0.009976299945265055,
-    "tests/unit/test_s1_readout_guards.py::test_the_wrap_risk_reads_bitwise_what_it_read_before_the_kernel[two_beams]": 0.018086600117385387,
+    "tests/unit/test_s1_readout_guards.py::test_the_wrap_risk_reads_what_it_read_before_the_kernel[odd255]": 0.00997580005787313,
+    "tests/unit/test_s1_readout_guards.py::test_the_wrap_risk_reads_what_it_read_before_the_kernel[random300x260]": 0.008781899930909276,
+    "tests/unit/test_s1_readout_guards.py::test_the_wrap_risk_reads_what_it_read_before_the_kernel[tilt_0p5]": 0.009976299945265055,
+    "tests/unit/test_s1_readout_guards.py::test_the_wrap_risk_reads_what_it_read_before_the_kernel[two_beams]": 0.018086600117385387,
     "tests/unit/test_s1_readout_guards.py::test_under_ignore_the_witness_is_taken_and_vouches_for_the_containment[0.03]": 0.2274571000598371,
     "tests/unit/test_s1_readout_guards.py::test_under_ignore_the_witness_is_taken_and_vouches_for_the_containment[0.0]": 0.2155576003715396,
     "tests/unit/test_s3_10_conic_core_shared.py::test_bit_identical_differential_refract[kw0]": 0.0011327999527566135,
@@ -19555,5 +19555,8 @@
     "tests/unit/test_landing_frame.py::test_the_switch_jumps_by_the_old_conversion_error[sampling switch]": 1.0139458000194281,
     "tests/unit/test_landing_frame.py::test_tilted_air_plate_landing_runs_silently": 0.624460400082171,
     "tests/unit/test_landing_frame.py::test_tilted_landing_near_the_focus_is_refused_by_default[0.02]": 0.8837226999457926,
-    "tests/unit/test_landing_frame.py::test_tilted_landing_near_the_focus_is_refused_by_default[1e-06]": 0.7342367002274841
+    "tests/unit/test_landing_frame.py::test_tilted_landing_near_the_focus_is_refused_by_default[1e-06]": 0.7342367002274841,
+    "tests/unit/test_numba_cache_location.py::test_a_synced_source_mtime_alone_is_handled_by_the_stamp_layout": 4.344,
+    "tests/unit/test_perf_traced_rows_eval.py::test_mul_into_temp_keeps_the_written_operand_order[1000]": 0.004,
+    "tests/unit/test_perf_traced_rows_eval.py::test_mul_into_temp_keeps_the_written_operand_order[65536]": 0.01
 }

@@ -9,11 +9,16 @@ What is pinned here, each in a CHILD process with a clean environment (no
 * a caller's ``NUMBA_CACHE_DIR`` and ``numba.config.CACHE_DIR`` are never
   overridden; ``LUMENAIRY_NUMBA_CACHE=package`` keeps numba's default;
 * the default is keyed by the package path (two trees, two directories);
-* FOREIGN KERNELS: an index entry written for another CPU (or a stale index,
-  the file-sync mtime case) makes numba RECOMPILE -- exit 0, right answer --
-  never load the planted payload.  numba does NOT check a payload against its
-  index entry (premise test below: a payload swapped under a matching entry
-  is loaded as is; with a payload built for an instruction set the CPU lacks
+* FOREIGN KERNELS: an index entry written for another CPU (or a stale index)
+  makes numba RECOMPILE -- exit 0, right answer -- never load the planted
+  payload.  What makes an index stale depends on numba's source-stamp layout
+  (``_STAMP_LAYOUTS``: the source mtime and size up to numba 0.65, a hash of
+  the source contents in numba 0.68), so the file-sync case -- a source mtime
+  truncated to whole seconds -- recompiles under the first and is a correct
+  cache hit under the second; both are pinned.  numba does NOT check a
+  payload against its index entry (premise test below: a payload swapped
+  under a matching entry is loaded as is; with a payload built for an
+  instruction set the CPU lacks
   that is an illegal-instruction crash, reproduced by hand on a znver3 box
   with an AVX-512 build, exit 0xC000001D).  That is why the protection is the
   location: two machines ("boxes") with their own cache roots never see each
@@ -640,24 +645,112 @@ def test_a_foreign_cpu_index_and_payload_are_recompiled(tmp_path, kernel,
     assert (out['hits'], out['misses']) == (1, 0)
 
 
-def test_a_stale_index_is_recompiled(tmp_path, kernel):
-    """The file-sync case: the index stamp carries a TRUNCATED source mtime
-    (what a sync tool that drops sub-second times produces), so numba reads
-    the index as stale and recompiles."""
-    d = tmp_path / 'cache'
-    _kernel_run(kernel, d, tmp_path)
-    (idx,) = [p for p in _files(d) if p.endswith('.nbi')]
+#: The two source-stamp layouts numba has written into its ``.nbi`` index.
+#: The index is ``pickle(numba version)`` followed by ``pickle((stamp,
+#: overloads))``; the STAMP is what changed:
+#:
+#: * ``'mtime-size'`` (numba 0.65 and earlier): ``(st_mtime, st_size)`` of the
+#:   source file, so a changed modification time alone makes the index stale;
+#: * ``'content-hash'`` (numba 0.68): the SHA-256 digest (32 raw bytes) of the
+#:   source file's contents, so only a change of contents does.
+_STAMP_LAYOUTS = ('mtime-size', 'content-hash')
+
+
+def _read_index(idx):
+    """``(numba version, stamp, overloads)`` of a ``.nbi`` index file."""
     with open(idx, 'rb') as f:
         version = pickle.load(f)
-        (mtime, size), overloads = pickle.loads(f.read())
-    truncated = float(int(mtime))
-    if truncated == mtime:          # a filesystem with whole-second times
-        truncated -= 1.0
+        stamp, overloads = pickle.loads(f.read())
+    return version, stamp, overloads
+
+
+def _write_index(idx, version, stamp, overloads):
+    """Write an index the way numba does (``IndexDataCacheFile._save_index``).
+    """
     with open(idx, 'wb') as f:
         pickle.dump(version, f, protocol=-1)
-        f.write(pickle.dumps(((truncated, size), overloads), protocol=-1))
+        f.write(pickle.dumps((stamp, overloads), protocol=-1))
+
+
+def _stamp_layout(stamp, source):
+    """Which layout ``stamp`` is, CHECKED against the source file it was
+    written for: an unknown layout fails here, by name, instead of letting a
+    test edit something it does not understand."""
+    import hashlib
+    if isinstance(stamp, tuple) and len(stamp) == 2:
+        st = os.stat(source)
+        assert stamp == (st.st_mtime, st.st_size), (stamp, st)
+        return 'mtime-size'
+    if isinstance(stamp, bytes):
+        assert stamp == hashlib.sha256(_read(source)).digest(), stamp
+        return 'content-hash'
+    import numba
+    pytest.fail(f'numba {numba.__version__} writes an index stamp of a layout '
+                f'this test does not know ({type(stamp).__name__}: '
+                f'{stamp!r}); see _STAMP_LAYOUTS.')
+
+
+def _compiled_index(kernel, d, tmp_path):
+    """Compile the kernel into cache ``d``; return its index path, contents
+    and stamp layout."""
     out = _kernel_run(kernel, d, tmp_path)
-    assert (out['hits'], out['misses']) == (0, 1)
+    assert out['misses'] == 1 and out['result'] == EXPECTED
+    (idx,) = [p for p in _files(d) if p.endswith('.nbi')]
+    version, stamp, overloads = _read_index(idx)
+    layout = _stamp_layout(stamp, kernel[0] / 'nbk_mod.py')
+    return idx, version, stamp, overloads, layout
+
+
+def test_a_stale_index_is_recompiled(tmp_path, kernel):
+    """An index whose source stamp does not match the source file is read as
+    stale: numba recompiles (and answers correctly) instead of loading the
+    payload the index points at.  The stale stamp is written in the layout
+    this numba uses: a TRUNCATED source mtime for the mtime-size layout (what
+    a sync tool that drops sub-second times produced there), the digest of
+    DIFFERENT source contents for the content-hash layout (an index written
+    for another version of the file)."""
+    import hashlib
+    d = tmp_path / 'cache'
+    idx, version, stamp, overloads, layout = _compiled_index(kernel, d,
+                                                             tmp_path)
+    if layout == 'mtime-size':
+        mtime, size = stamp
+        truncated = float(int(mtime))
+        if truncated == mtime:      # a filesystem with whole-second times
+            truncated -= 1.0
+        stale = (truncated, size)
+    else:
+        src = _read(kernel[0] / 'nbk_mod.py')
+        stale = hashlib.sha256(src + b'\n# an earlier version\n').digest()
+    assert stale != stamp
+    _write_index(idx, version, stale, overloads)
+    out = _kernel_run(kernel, d, tmp_path)
+    assert (out['hits'], out['misses']) == (0, 1), (layout, out)
+    assert out['result'] == EXPECTED
+
+
+def test_a_synced_source_mtime_alone_is_handled_by_the_stamp_layout(
+        tmp_path, kernel):
+    """The file-sync case itself, on the SOURCE file: its modification time
+    truncated to whole seconds (what a sync tool that drops sub-second times
+    writes), its contents unchanged.  Under the mtime-size layout numba reads
+    the index as stale and recompiles; under the content-hash layout the
+    index still matches and the payload -- built from these very contents on
+    this machine -- is loaded.  Either way the answer is right; which of the
+    two happens is pinned per layout, so a numba that changes it again fails
+    here by name."""
+    d = tmp_path / 'cache'
+    _idx, _v, _s, _o, layout = _compiled_index(kernel, d, tmp_path)
+    src = kernel[0] / 'nbk_mod.py'
+    st = os.stat(src)
+    truncated_ns = (st.st_mtime_ns // 10 ** 9) * 10 ** 9
+    if truncated_ns == st.st_mtime_ns:  # a filesystem with whole-second times
+        truncated_ns -= 10 ** 9
+    os.utime(src, ns=(st.st_atime_ns, truncated_ns))
+    assert os.stat(src).st_mtime_ns != st.st_mtime_ns
+    out = _kernel_run(kernel, d, tmp_path)
+    want = (0, 1) if layout == 'mtime-size' else (1, 0)
+    assert (out['hits'], out['misses']) == want, (layout, out)
     assert out['result'] == EXPECTED
 
 

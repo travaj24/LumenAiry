@@ -49,13 +49,15 @@ def _install():
     _tb = cfp._ExecutorManagerThread._terminate_broken
 
     def init(self, max_workers=None, mp_context=None, initializer=None,
-             initargs=(), *, max_tasks_per_child=None):
+             initargs=(), **kw):
+        # ``**kw`` passes on only what the caller gave: forwarding
+        # ``max_tasks_per_child=None`` explicitly would be a TypeError on
+        # Python 3.10, whose ProcessPoolExecutor has no such keyword.
         emit('ppe_init', max_workers=max_workers,
              ctx=type(mp_context).__name__ if mp_context else None,
              stack=_stack())
         return _init(self, max_workers=max_workers, mp_context=mp_context,
-                     initializer=initializer, initargs=initargs,
-                     max_tasks_per_child=max_tasks_per_child)
+                     initializer=initializer, initargs=initargs, **kw)
 
     def submit(self, fn, /, *a, **kw):
         fut = _submit(self, fn, *a, **kw)

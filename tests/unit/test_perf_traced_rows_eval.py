@@ -8,6 +8,13 @@ for ``np.array_equal`` on the byte view at grid sizes above the threading
 threshold, with band counts that do NOT divide the grid (ragged last band),
 for each builder that was switched over, and for the in-place band loop of
 the residual-eikonal de-chirp (``carrier._rows_map``).
+
+The readout and MFT cases failed on Linux CI only: NumPy's temporary
+elision (glibc builds) swapped the operands of ``a * temporary`` for the
+whole grid but not for a band under 256 KiB, and NumPy's complex multiply is
+not bitwise commutative (``carrier._mul_into_temp`` documents both).  They
+are the regression gate for that, and it is only visible on a build that
+elides.
 """
 from __future__ import annotations
 
@@ -103,6 +110,22 @@ def test_rows_map_in_place_band_loop(threads):
         CAR._rows_map(band, range(0, 997, bd), max_threads=4)
         return r
     assert _same(run(1), run(4))
+
+
+@pytest.mark.parametrize('n', [1000, 1 << 16])
+def test_mul_into_temp_keeps_the_written_operand_order(n):
+    """``a * tmp`` through the helper is ``np.multiply(a, tmp)`` bit for bit
+    below (16 kB) and above (1 MiB) NumPy's 256 KiB elision threshold, and
+    lands in ``tmp``.  On the NumPy builds measured (2.4 / 2.5, Linux and
+    Windows) ``b * a`` differs from ``a * b`` in about one imaginary part in
+    three, which is why the order matters."""
+    rng = np.random.default_rng(3)
+    a = rng.standard_normal(n) + 1j * rng.standard_normal(n)
+    b = rng.standard_normal(n) + 1j * rng.standard_normal(n)
+    want = np.multiply(a, b)
+    tmp = b * 1.0
+    got = CAR._mul_into_temp(a, tmp)
+    assert got is tmp and _same(want, got)
 
 
 @pytest.mark.parametrize('sep', [True, False])
