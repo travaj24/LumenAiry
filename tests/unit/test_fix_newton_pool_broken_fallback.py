@@ -316,6 +316,11 @@ def test_close_worker_pool_is_bounded_even_on_a_pool_it_may_join(monkeypatch):
         'the bounded wait expired but the module did not record it, so a '
         'wedge would be invisible to anyone reading the process state')
     assert LT._PERSISTENT_POOL is None
+    # The helper thread drops the census entry some time after ``release``.
+    # Wait for it here, so the teardown this test started is not still
+    # pending when the next test begins.
+    assert _settle(lambda: pool not in LT._ABANDONED_POOLS), (
+        'the released teardown never left the census')
 
 
 # ===========================================================================
@@ -1074,6 +1079,31 @@ def _settle(pred, seconds=15.0):
     return pred()
 
 
+def _pending(*pools):
+    """How many census entries are one of ``pools`` (compared by identity).
+
+    The census is process-wide, so its LENGTH also counts a teardown that an
+    earlier test left pending, and that one drains whenever its helper thread
+    is next scheduled.  A length read before and after a test therefore
+    depends on what ran just before it: one CI shard read 1 at the start and
+    0 at the end.  Counting only the executors this test made does not.
+    """
+    return sum(1 for q in list(LT._ABANDONED_POOLS)
+               if any(q is p for p in pools))
+
+
+def _arrived(before):
+    """Census entries that are not in ``before``, a copy of the census taken
+    when the test started (compared by identity).
+
+    An entry an earlier test left pending may LEAVE while this test runs, so
+    the length is not comparable; but nothing may be left that was not there
+    at the start, whether one of this test's executors or anything else.
+    """
+    return [q for q in list(LT._ABANDONED_POOLS)
+            if not any(q is p for p in before)]
+
+
 def test_an_expired_bounded_teardown_releases_its_executor_when_it_finishes():
     """``_ABANDONED_POOLS`` is a census of PENDING teardowns, not a ledger.
 
@@ -1091,7 +1121,7 @@ def test_an_expired_bounded_teardown_releases_its_executor_when_it_finishes():
     expiries that happened is carried by ``_POOL_SHUTDOWN_TIMEOUTS``, which
     is monotone and is asserted to stay so.
     """
-    before_len = len(LT._ABANDONED_POOLS)
+    before = list(LT._ABANDONED_POOLS)
     before_timeouts = LT._POOL_SHUTDOWN_TIMEOUTS
     pool = _WedgedBrokenPool(broken=False)
     try:
@@ -1099,19 +1129,18 @@ def test_an_expired_bounded_teardown_releases_its_executor_when_it_finishes():
         assert ok is False, (
             'a shutdown that never returns must report the expiry')
         assert LT._POOL_SHUTDOWN_TIMEOUTS == before_timeouts + 1
-        assert len(LT._ABANDONED_POOLS) == before_len + 1, (
-            'an outstanding teardown is not in the census, so nothing can '
-            'see that this process is holding a dead executor')
-        assert pool in LT._ABANDONED_POOLS
+        assert _pending(pool) == 1, (
+            'an outstanding teardown is not in the census exactly once, so '
+            'nothing can see that this process is holding a dead executor')
     finally:
         pool.release()
     assert _settle(lambda: pool not in LT._ABANDONED_POOLS), (
         'the teardown completed and the executor is STILL in '
         '_ABANDONED_POOLS; the list grows by one per expiry and pins every '
         'dead executor for the life of the process (D2)')
-    assert len(LT._ABANDONED_POOLS) == before_len, (
-        f'the census did not return to its prior length: '
-        f'{len(LT._ABANDONED_POOLS)} vs {before_len}')
+    assert not _arrived(before), (
+        f'the census holds {len(_arrived(before))} entries that were not '
+        f'there when the test started')
     assert LT._POOL_SHUTDOWN_TIMEOUTS == before_timeouts + 1, (
         'the count of expiries must stay monotone -- it is the diagnostic '
         'the census is NOT')
@@ -1124,7 +1153,7 @@ def test_repeated_expiries_do_not_grow_the_census():
     grows by three; the census ends where it started.  Under the shipped
     behaviour the census ends three longer, which is the fail-before.
     """
-    before_len = len(LT._ABANDONED_POOLS)
+    before = list(LT._ABANDONED_POOLS)
     before_timeouts = LT._POOL_SHUTDOWN_TIMEOUTS
     pools = []
     try:
@@ -1132,12 +1161,12 @@ def test_repeated_expiries_do_not_grow_the_census():
             p = _WedgedBrokenPool(broken=False)
             pools.append(p)
             assert LT._shutdown_pool_bounded(p, 0.1) is False
-        assert len(LT._ABANDONED_POOLS) == before_len + 3
+        assert _pending(*pools) == 3
     finally:
         for p in pools:
             p.release()
-    assert _settle(lambda: len(LT._ABANDONED_POOLS) == before_len), (
-        f'three expiries left {len(LT._ABANDONED_POOLS) - before_len} '
+    assert _settle(lambda: not _arrived(before)), (
+        f'three expiries left {len(_arrived(before))} '
         f'executors pinned after every one of them had completed')
     assert LT._POOL_SHUTDOWN_TIMEOUTS == before_timeouts + 3
 
@@ -1154,7 +1183,7 @@ def test_a_teardown_landing_exactly_on_the_expiry_leaves_nothing_behind():
     the helper are queued on it and either may win.  Both orders are legal;
     the decision asserted is that both end with the census where it started.
     """
-    before_len = len(LT._ABANDONED_POOLS)
+    before = list(LT._ABANDONED_POOLS)
     orders = []
     for _ in range(8):
         pool = _WedgedBrokenPool(broken=False)
@@ -1176,9 +1205,9 @@ def test_a_teardown_landing_exactly_on_the_expiry_leaves_nothing_behind():
             'a teardown that completed on the expiry boundary stayed in the '
             'census -- the race the ordering note in _shutdown_pool_bounded '
             'is about')
-    assert len(LT._ABANDONED_POOLS) == before_len, (
-        f'eight boundary races left {len(LT._ABANDONED_POOLS) - before_len} '
-        f'executors pinned')
+    assert not _arrived(before), (
+        f'eight boundary races left {len(_arrived(before))} executors '
+        f'pinned')
     assert set(orders) <= {True, False}, orders
 
 
@@ -1191,15 +1220,27 @@ class _HelperFirstLock:
     immediately, and any other thread waits until that helper has finished its
     critical section.  It is installed through the module attribute, which is
     the same substitution point the library's own tests use.
+
+    Only a helper STARTED AFTER this lock was built counts.  A helper thread
+    that already exists belongs to a teardown some earlier test left pending;
+    if it were let through first it would take the turn meant for this test's
+    helper, and the caller would then append -- the opposite of the order
+    this lock is here to produce.
     """
+
+    _HELPER_NAME = 'lumenairy-newton-pool-close'
 
     def __init__(self, real):
         self._real = real
         self._helper_done = threading.Event()
+        # The Thread objects themselves, not their idents: an ident can be
+        # handed to a new thread once its first owner has exited.
+        self._earlier = {t for t in threading.enumerate()
+                         if t.name == self._HELPER_NAME}
 
-    @staticmethod
-    def _is_helper():
-        return threading.current_thread().name == 'lumenairy-newton-pool-close'
+    def _is_helper(self):
+        t = threading.current_thread()
+        return t.name == self._HELPER_NAME and t not in self._earlier
 
     def acquire(self, *a, **kw):
         if not self._is_helper():
@@ -1239,7 +1280,7 @@ def test_the_census_survives_the_helper_first_lock_order(monkeypatch):
     3.12.3): this test passes as shipped and fails with the one-line form
     injected (``FU_INJECT=d2one``, ``validation/probe_wp_b13_followups/``).
     """
-    before_len = len(LT._ABANDONED_POOLS)
+    before = list(LT._ABANDONED_POOLS)
     before_timeouts = LT._POOL_SHUTDOWN_TIMEOUTS
     monkeypatch.setattr(LT, '_ABANDONED_POOLS_LOCK',
                         _HelperFirstLock(threading.Lock()))
@@ -1259,8 +1300,9 @@ def test_the_census_survives_the_helper_first_lock_order(monkeypatch):
     assert _settle(lambda: pool not in LT._ABANDONED_POOLS), (
         'the executor is pinned in the census under the helper-first arrival '
         'order: the helper removed nothing and the caller then added it')
-    assert len(LT._ABANDONED_POOLS) == before_len, (
-        f'census length {len(LT._ABANDONED_POOLS)}, was {before_len}')
+    assert not _arrived(before), (
+        f'the census holds {len(_arrived(before))} entries that were not '
+        f'there when the test started')
     # The teardown DID complete, so this is not an expiry and must not be
     # counted as one -- the counter is the durable diagnostic.
     assert box['ret'] is True, (

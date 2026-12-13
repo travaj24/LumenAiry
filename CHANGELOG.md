@@ -73,6 +73,20 @@ earlier in the process, and so on how the suite was split into shards.  The
 helper leaves resource-tier constants out of the comparison, and the affected
 test resets the latch so that it meets it unset every time.
 
+### Tests -- pool-teardown counts that depended on the test before
+
+Six tests of the bounded worker-pool shutdown compared the LENGTH of the
+process-wide list of pending teardowns before and after the test.  One earlier
+test returned while the teardown it had started was still pending, so a later
+test (in one CI shard, the next one) could read a starting length of 1 and end
+at 0, depending on when the helper thread was scheduled.  The six tests now
+follow their own executors by identity and require that nothing is left in the
+list that was not there at the start; an entry left by an earlier test may
+leave while they run.  The earlier test waits for its own teardown before it
+returns.  The test lock that lets the helper thread go first now treats helper
+threads left over from earlier tests like any other thread; before, one of
+them could take that turn.  The library is unchanged.
+
 ### Changed -- the traced-carrier chain refuses gap legs its co-moving step gets wrong
 
 CHANGED BEHAVIOUR (refusals).  `propagate_traced_carrier_chain` (and

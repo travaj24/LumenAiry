@@ -280,6 +280,31 @@ def _settle(pred, seconds=15.0):
     return pred()
 
 
+def _pending(*pools):
+    """How many census entries are one of ``pools`` (compared by identity).
+
+    The census is process-wide, so its LENGTH also counts a teardown that an
+    earlier test left pending, and that one drains whenever its helper thread
+    is next scheduled.  A length read before and after a test therefore
+    depends on what ran just before it: one CI shard read 1 at the start and
+    0 at the end.  Counting only the executors this test made does not.
+    """
+    return sum(1 for q in list(LT._ABANDONED_POOLS)
+               if any(q is p for p in pools))
+
+
+def _arrived(before):
+    """Census entries that are not in ``before``, a copy of the census taken
+    when the test started (compared by identity).
+
+    An entry an earlier test left pending may LEAVE while this test runs, so
+    the length is not comparable; but nothing may be left that was not there
+    at the start, whether one of this test's executors or anything else.
+    """
+    return [q for q in list(LT._ABANDONED_POOLS)
+            if not any(q is p for p in before)]
+
+
 def test_the_census_survives_the_caller_first_lock_order(monkeypatch):
     """The OTHER arrival order, which the branch's pin does not cover.
 
@@ -292,7 +317,7 @@ def test_the_census_survives_the_caller_first_lock_order(monkeypatch):
     helper-first the caller returns True and never appends -- so pinning one
     says nothing about the other.
     """
-    before_len = len(LT._ABANDONED_POOLS)
+    before = list(LT._ABANDONED_POOLS)
     before_timeouts = LT._POOL_SHUTDOWN_TIMEOUTS
     monkeypatch.setattr(LT, '_ABANDONED_POOLS_LOCK',
                         _CallerFirstLock(threading.Lock()))
@@ -319,8 +344,9 @@ def test_the_census_survives_the_caller_first_lock_order(monkeypatch):
         'the helper did not remove its own entry under the caller-first '
         'arrival order: the census pins the dead executor for the life of '
         'the process, which is defect D2 in its original form')
-    assert len(LT._ABANDONED_POOLS) == before_len, (
-        f'census length {len(LT._ABANDONED_POOLS)}, was {before_len}')
+    assert not _arrived(before), (
+        f'the census holds {len(_arrived(before))} entries that were not '
+        f'there when the test started')
     assert LT._POOL_SHUTDOWN_TIMEOUTS == before_timeouts + 1, (
         'a real expiry must still be counted -- the monotone counter is the '
         'diagnostic the census deliberately is not')
@@ -344,20 +370,20 @@ def test_a_helper_that_raises_an_uncaught_class_still_publishes_and_clears(
     """
     cls = MemoryError if raiser == 'MemoryError' else type(
         '_VB13Uncaught', (BaseException,), {})
-    before_len = len(LT._ABANDONED_POOLS)
+    before = list(LT._ABANDONED_POOLS)
     pool = _JoiningStub(raise_cls=cls)
     try:
         ok = LT._shutdown_pool_bounded(pool, 0.2)
         assert ok is False, 'the expiry was not reported'
-        assert pool in LT._ABANDONED_POOLS, (
-            'the outstanding teardown is not in the census')
+        assert _pending(pool) == 1, (
+            'the outstanding teardown is not in the census exactly once')
     finally:
         pool.release()
     assert _settle(lambda: pool not in LT._ABANDONED_POOLS), (
         f'the helper raised {cls.__name__}, which it does not catch, and the '
         f'executor stayed in the census -- the removal is not on the '
         f'``finally`` path')
-    assert len(LT._ABANDONED_POOLS) == before_len
+    assert not _arrived(before)
 
 
 def test_one_executor_never_reaches_both_teardown_mechanisms():
