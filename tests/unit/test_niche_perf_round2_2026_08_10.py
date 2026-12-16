@@ -398,6 +398,17 @@ def test_nan_pass_guard_is_byte_identical_and_actually_fires():
     upsample chain back behind the model, this test says so rather than
     quietly re-covering it."""
     E = _field()
+    # WARM-UP, uncounted.  The two counted runs below are compared call for
+    # call, so nothing but the guard may differ between them.  The shared
+    # field resampler builds small field-independent tables ONCE per process
+    # (its cached edge-response table is one ``map_coordinates`` call).  In a
+    # fresh process that build landed in the FIRST counted run only and
+    # cancelled the one call the guard saves: 71 calls against 71, measured,
+    # with the guarded site itself at 0 calls against 1 and the fields
+    # byte-identical.  The test passed whenever an earlier test had built
+    # the tables and failed when it ran first in its process.  One discarded
+    # call builds every such table before counting starts.
+    _run_traced(E, inverse_map=False)
     with _CountingMapCoordinates() as cnt_on:
         got = _run_traced(E, inverse_map=False)
     shim = _ForceNaNPass(np)
