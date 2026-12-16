@@ -601,7 +601,8 @@ def evaluate_lg_mode(p: int, ell: int, w: float,
     ry = y - cy
     polynomial = _evaluate_poly2d(poly, rx, ry)
     envelope = np.exp(-(rx * rx + ry * ry) / (w * w))
-    return polynomial * envelope
+    mode: np.ndarray = polynomial * envelope
+    return mode
 
 
 def evaluate_hg_mode(m: int, n: int, wx: float, wy: Optional[float],
@@ -615,7 +616,8 @@ def evaluate_hg_mode(m: int, n: int, wx: float, wy: Optional[float],
     ry = y - cy
     polynomial = _evaluate_poly2d(poly, rx, ry)
     envelope = np.exp(-(rx * rx) / (wx * wx) - (ry * ry) / (wy * wy))
-    return polynomial * envelope
+    mode: np.ndarray = polynomial * envelope
+    return mode
 
 
 def lg_seidel_label(p: int, ell: int) -> str:
