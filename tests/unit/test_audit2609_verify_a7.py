@@ -619,6 +619,19 @@ def test_gs_jax_default_precision_follows_x64():
         f'jax {err_d!r} vs numpy {err_np!r}')
     # ... and an explicit float32 request still pins the historical path.
     assert np.asarray(phase_32).dtype == np.float32
-    assert abs(err_32 - err_np) / err_np > 1e-7, (
-        'float32 is expected to differ from the NumPy reference; if it no '
-        'longer does, this test no longer discriminates the two precisions')
+    # The float32 run returns a float32 number and the float64 run does not:
+    # that is what tells the two precisions apart on every machine.  An
+    # earlier form required the float32 error to DIFFER from the NumPy one
+    # by more than 1e-7 relative, which depends on how float32 rounding
+    # happens to accumulate: with identical packages it read 2e-5 on one
+    # machine and 1.7e-8 on another (there the correctly rounded float32 of
+    # the float64 value, half an ulp being 5e-8 relative).
+    assert float(np.float32(err_32)) == err_32, (
+        f'the float32 run must return a float32 value, got {err_32!r}')
+    assert float(np.float32(err_d)) != err_d, (
+        f'the float64 run returned a float32 value, {err_d!r}')
+    # ... and it still solves the same problem.  Bar: float32 accumulation
+    # over the run, N_pix * eps32 * n_iter = 1024 * 6e-8 * 10 = 6e-4
+    # relative; 1e-3 is that bound rounded up.
+    assert err_32 == pytest.approx(err_np, rel=1e-3), (
+        f'float32 {err_32!r} vs numpy {err_np!r}')
