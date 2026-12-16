@@ -1,0 +1,10 @@
+aperture refit: carrier_referenced_aperture(E, R_given, refit_carrier=True, radius 1 m).R
+  pair +-0.05, R -5 mm, given -6 mm        R -5.000000e-03 m  (R / truth - 1 = +0.00e+00)
+  aberrated R -3 mm c 5e9, given -3 mm     R +1.232169e-02 m  (1/R +81.1577 /m)
+field-kind guard (expect the FULL field, carrier given = the field's own R): fitted 1/R and the decision
+  pair +-0.05, R -5 mm                     1/R_fit -200.0000 /m (carrier -200.0)  accepted as a full field
+  pair +-0.05, R -50 mm                    1/R_fit -20.0000 /m (carrier -20.0)  accepted as a full field
+  aberrated R -3 mm c 5e9                  1/R_fit +103.0541 /m (carrier -333.3)  accepted as a full field
+focus readout envelope curvature (centroid, diagnostic stride), 1/R in /m
+  envelope = pair +-0.05 x R -50 mm        1/R_env -20.000000  (truth -20.0)
+  envelope = aberrated R -3 mm c 5e9       1/R_env +103.054134

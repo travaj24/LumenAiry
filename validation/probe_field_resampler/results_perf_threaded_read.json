@@ -1,0 +1,34 @@
+{
+ "N": 4096,
+ "targets": 16777216,
+ "runs": [
+  {
+   "threads": 1,
+   "seconds": 31.166742799978238,
+   "peak_MB": 939.667384,
+   "bitwise_equal": true
+  },
+  {
+   "threads": 2,
+   "seconds": 17.066273199976422,
+   "peak_MB": 738.347163,
+   "bitwise_equal": true
+  },
+  {
+   "threads": 4,
+   "seconds": 9.508410700014792,
+   "peak_MB": 709.001899,
+   "bitwise_equal": true
+  },
+  {
+   "threads": 8,
+   "seconds": 5.449512000021059,
+   "peak_MB": 587.393613,
+   "bitwise_equal": true
+  }
+ ],
+ "single": {
+  "seconds": 30.39595219999319,
+  "peak_MB": 939.656708
+ }
+}

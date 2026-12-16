@@ -785,3 +785,30 @@ def test_v18_5_a_moved_blank_line_is_not_read_as_unchanged():
         f'neighbours are not the base neighbours.')
     # Its own neighbours unchanged, a blank keeps the identity rule.
     assert module.locate('', ctx, base_src + [''], prefer=6) == (6, 'unchanged')
+
+
+def test_v18_5_a_bare_range_sibling_is_read_and_re_anchored(monkeypatch):
+    """A bare ``:N-M`` sibling is a citation, and both its endpoints move.
+
+    The tool accepted a bare sibling only as a single line (``:N``), so a line
+    such as ``_lens_real.py:3485-3556``, ``:2882-2895`` had its first range
+    re-anchored while the bare range kept its base numbers -- which then
+    landed inside an unrelated function.  Here the anchoring itself is stubbed
+    (base line -> current line), so what is tested is only that the bare range
+    is recognised as ONE token and that both of its endpoints are re-pointed.
+    """
+    if not _REANCHOR.is_file():
+        pytest.fail('scripts/reanchor_citations.py is missing')
+    module = _load_reanchor_module('_reanchor_v18_5e')
+    line = 'Files: `pkg/mod.py:3485-3556`, `:2882-2895`.'
+    toks = module.CITE_RE.findall(line)
+    assert toks == ['pkg/mod.py:3485-3556', '`:2882-2895`'], (
+        f'the bare range sibling was not read as one citation: {toks!r}')
+    assert module.skeleton(line) == 'Files: `pkg/mod.py:#-#`, `:#-#`.'
+    moved = {2882: 3424, 2895: 3436}
+    monkeypatch.setattr(module, 'anchor_one',
+                        lambda path, n, base, target=None: (moved[n], 'unique'))
+    rep, how = module._new_number('`:2882-2895`', 'pkg/mod.py', [], 'base')
+    assert (rep, how) == ('`:3424-3436`', 'unique'), (
+        f'a bare range sibling was re-anchored to {rep!r} ({how}); expected '
+        f'both endpoints moved, "`:3424-3436`".')

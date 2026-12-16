@@ -36,6 +36,7 @@ seam ``lenses_maslov._S6_INPUT_WAVEVECTOR_SADDLE`` holding the two saddles
 side by side on one build (``False`` = the 5.46.0 saddle), so nothing here
 pins a prior release's numbers.
 """
+import re
 import warnings
 
 import numpy as np
@@ -295,6 +296,16 @@ def _maslov(E, method, centre=(0.0, 0.0), seam='auto', **kw):
     finally:
         LM._S6_INPUT_WAVEVECTOR_SADDLE = old
     return out, [str(c.message) for c in caught]
+
+
+# The complex resampler's verdict at the Maslov input read: site and cause.
+_READ = r'^apply_real_lens_maslov \(input read\): the complex residual is under-resolved'
+_ALIASED = _READ + r'(?s:.*)Most of it is content above(?s:.*)in the SAMPLES themselves'
+_INTERP = _READ + r'(?s:.*)Most of it is lost by the INTERPOLATOR'
+
+
+def _resample_warned(msgs, pattern):
+    return any(re.search(pattern, m) for m in msgs)
 
 
 def _s6_warnings(msgs):
@@ -966,7 +977,9 @@ def test_b1_the_fallback_criterion_separates_the_measured_families():
         assert eng, f'{tag}: a chart-representable wavefront must engage'
         assert not _s6_warnings(msgs), f'{tag} must not warn; got {msgs}'
     for tag, E in rough:
-        na_r, res, eng, msgs = _k1_fit_report(E)
+        # the speckled / white-noise phase IS the rough family; the resampler warns on its aliased samples
+        na_r, res, eng, msgs = _k1_fit_report(E, on_resample='warn')
+        assert _resample_warned(msgs, _ALIASED), tag
         rough_res.append(res)
         assert not eng, (
             f'{tag}: residual {res:.3e} was accepted; the fit does not '
@@ -988,15 +1001,17 @@ def test_b1_the_fallback_really_is_the_opd_only_saddle(method):
     """When the criterion refuses, the answer must be EXACTLY what 5.46
     returned -- not a third thing.  Byte-identity against the seam."""
     E = _field(tilt_x=_na_in_cached(), speckle=0.3)
-    a, ma = _maslov(E, method, seam=False)
-    b, mb = _maslov(E, method, seam='auto')
+    # the speckled input IS the subject (the fallback regime); the resampler warns on its aliased samples
+    a, ma = _maslov(E, method, seam=False, on_resample='warn')
+    b, mb = _maslov(E, method, seam='auto', on_resample='warn')
+    assert _resample_warned(ma, _ALIASED) and _resample_warned(mb, _ALIASED)
     assert np.array_equal(a, b), (
         f'{method}: the refused path is not the OPD-only saddle; max |diff| '
         f'= {np.max(np.abs(a - b)):.3e}')
     assert _s6_warnings(mb), 'the refused path must warn'
     # and forcing it through does change the answer, so the gate is not
     # silently inert
-    c, _ = _maslov(E, method, seam=True)
+    c, _ = _maslov(E, method, seam=True, on_resample='warn')
     assert not np.array_equal(a, c), (
         'the fallback gate is vacuous: forcing the fit changed nothing')
 
@@ -1013,12 +1028,14 @@ def test_b1_the_s6_warning_is_gone_exactly_where_the_fix_applies():
                          (loud, True, 'a speckled input, fit refused')):
         assert LM._wavefront_na(E, _DX, _DX, _LAM) > LM._SADDLE_FLAT_INPUT_NA
         for method in ('stationary_phase', 'local_quadrature'):
-            _, msgs = _maslov(E, method)
+            # the subject is the S6 warning; the resampler warns on the speckled input's aliased samples only
+            _, msgs = _maslov(E, method, on_resample='warn')
+            assert _resample_warned(msgs, _ALIASED) is want, (tag, method)
             got = bool(_s6_warnings(msgs))
             assert got is want, (
                 f'{tag} ({method}): S6 warning fired={got}, want {want}')
             # 5.46 warned on BOTH, which is what makes this a restatement
-            _, old = _maslov(E, method, seam=False)
+            _, old = _maslov(E, method, seam=False, on_resample='warn')
             assert _s6_warnings(old), (
                 f'premise: 5.46 warned on {tag} ({method})')
 
@@ -1216,9 +1233,11 @@ def test_verify_b1_the_gate_refuses_a_chart_that_cannot_carry_ds1_dv2(method):
     # OPD-only saddle puts the spot outside the window on the input's own
     # landing and the forced saddle does not converge, so both can be the
     # all-zero patch.  What must differ is the DECISION.)
+    # the subject is the override; the resampler's interpolator loss on the forced read only warns
     _, _, _, _, eng_forced, m_forced = _s6_report(
         bad, method, centre=_window_on(bad), input_na=_BAD_NA,
-        input_wavevector_saddle=True)
+        input_wavevector_saddle=True, on_resample='warn')
+    assert _resample_warned(m_forced, _INTERP) is (method == 'local_quadrature')
     assert eng_forced and not _s6_warnings(m_forced), (
         'input_wavevector_saddle=True must override the chart gate')
 
@@ -1280,11 +1299,24 @@ def test_verify_b1_the_k1_fit_residual_is_the_statistic_it_claims_to_be():
     noise of ``sigma`` radians on a uniform tilt ``theta`` the residual is
     predictable with no free parameter:
 
-        residual ~ sigma * sqrt(2) / (k0 dx theta)
+        residual ~ sigma / sqrt(2) / (k0 dx theta)
 
-    (the two axes' forward differences are independent, and a degree-4 chart
-    can fit none of the noise).  Pinned to a factor of 2 either side, which is
-    what separates a calibration drift from the estimator changing meaning.
+    (the node reading is the mean of the two steps either side of a pixel,
+    i.e. (phi[i+1] - phi[i-1]) / 2, whose white-noise rms is sigma / sqrt(2);
+    the two axes are independent, and a degree-4 chart can fit none of the
+    noise).  Pinned to a factor of 2 either side, which is what separates a
+    calibration drift from the estimator changing meaning.
+
+    RE-RECORDED (refactor stage 2, one local-direction estimator): the
+    driver's direction cosines were a forward difference stored at the lower
+    pixel (noise rms sigma * sqrt(2), and every reading half a pixel off its
+    position: 2.7 % rms error on a spherical wave); they are now the node
+    reading of the shared estimator, whose white-noise rms is HALF that, so
+    the prediction is divided by 2.  Measured at sigma 0.002 rad: residual
+    2.59e-03 against 5.63e-03 before (the old prediction) -- 0.92 of the new
+    prediction 2.81e-03.  The 0.5 bar (_K1_FIT_RESIDUAL_MAX) itself is NOT
+    recalibrated here: on white phase noise it now admits about twice the
+    noise it did (reported with the change).
 
     MEASURED 2026-09-13 on this fixture at tilt 0.5x the lens NA:
     sigma = 0.002 / 0.01 / 0.05 rad rms -> 4.7e-03 / 2.3e-02 / 1.1e-01,
@@ -1299,7 +1331,7 @@ def test_verify_b1_the_k1_fit_residual_is_the_statistic_it_claims_to_be():
     for sigma in (0.002, 0.01, 0.05):
         E = _field(tilt_x=theta, speckle=sigma)
         _, _, _, res, eng, msgs = _s6_report(E, centre=_window_on(E))
-        pred = sigma * np.sqrt(2.0) / (_K0 * _DX * theta)
+        pred = sigma / np.sqrt(2.0) / (_K0 * _DX * theta)
         assert 0.5 * pred <= res <= 2.0 * pred, (
             f'speckle {sigma} rad rms: the driver reports residual '
             f'{res:.3e}, against {pred:.3e} predicted -- the k1 fit residual '

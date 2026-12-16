@@ -616,6 +616,10 @@ from .._math.chebyshev import (
     chebyshev_derivative_vandermonde as _chebyshev_derivative_vandermonde,
     chebyshev_vandermonde as _chebyshev_vandermonde,
 )
+
+# its reads of one prepared field (row bands, integral chunks) are judged
+# as ONE read (lumenairy._math.field_resample.one_logical_read)
+from .._math.field_resample import judged_as_one_read as _judged_as_one_read
 from ..glass import get_glass_index
 from ..progress import ProgressScaler, call_progress
 
@@ -5546,7 +5550,7 @@ def _input_beam_amp_radius(E_in, dx, dy=None, centre=None,
     return float(np.sqrt(2.0 * r2))
 
 
-def _carrier_residual_rms(E_in, W_full, wavelength, dx, dy=None):
+def _carrier_residual_rms(E_in, W_full, wavelength, dx, dy):
     """RMS transverse angular spread (radians) of ``E_in`` AFTER removing
     the carrier wavefront ``W_full`` (length units; ``None`` -> no carrier).
 
@@ -5569,21 +5573,19 @@ def _carrier_residual_rms(E_in, W_full, wavelength, dx, dy=None):
     del mag
     if not mask.any():
         return 0.0
-    gx = E[:, 1:] * np.conj(E[:, :-1])
-    lx = (np.angle(gx) / (k0 * dx))[mask[:, 1:] & mask[:, :-1]]
-    del gx
-    gy = E[1:, :] * np.conj(E[:-1, :])
+    # the library's one local-direction estimator, one axis at a time (one
+    # full-grid temporary at a time, as before)
+    from .._math.local_direction import phase_steps
+    lx = (phase_steps(E, -1, xp=np) / (k0 * dx))[mask[:, 1:] & mask[:, :-1]]
     # refactor 1b audit: the y increments are per ``dy``, not ``dx`` (the
     # two differ after an anamorphic chain leg).
-    my = (np.angle(gy) / (k0 * (dx if dy is None else dy)))[
-        mask[1:, :] & mask[:-1, :]]
-    del gy
+    my = (phase_steps(E, -2, xp=np) / (k0 * dy))[mask[1:, :] & mask[:-1, :]]
     if lx.size == 0 or my.size == 0:
         return 0.0
     return float(np.sqrt(np.mean(lx ** 2) + np.mean(my ** 2)))
 
 
-def _input_tilt_stats(E_in, wavelength, dx):
+def _input_tilt_stats(E_in, wavelength, dx, *, dy):
     """Wrapping-safe transverse tilt statistics of ``E_in`` over its bright
     support: ``(tilt_rms, coherence_ratio)`` (radians / dimensionless), or
     ``None`` when they cannot be formed (empty / degenerate field).
@@ -5596,7 +5598,13 @@ def _input_tilt_stats(E_in, wavelength, dx):
     ``np.angle`` computation that ran twice per call (~9.5% of the runtime at
     N=4096).  The arithmetic is byte-identical to both original sites (same
     ``0.05*max`` bright mask, same nearest-neighbour phase increments, same
-    ``sqrt(mean(lx^2)+mean(my^2))`` / ``hypot(mean(lx),mean(my))/tilt_rms``)."""
+    ``sqrt(mean(lx^2)+mean(my^2))`` / ``hypot(mean(lx),mean(my))/tilt_rms``).
+
+    The increments come from the library's one local-direction estimator,
+    each axis on its own pitch (``dy`` is required; the y increments used to
+    be divided by ``dx`` whatever the grid -- 17.7 % wrong at
+    dy = 1.5 dx.  Unreachable through :func:`apply_real_lens_traced`, which
+    refuses ``dy != dx``)."""
     k0 = 2.0 * np.pi / wavelength
     E = np.asarray(E_in)
     mag = np.abs(E)
@@ -5607,12 +5615,9 @@ def _input_tilt_stats(E_in, wavelength, dx):
     del mag
     if not mask.any():
         return None
-    gx = E[:, 1:] * np.conj(E[:, :-1])
-    lx = (np.angle(gx) / (k0 * dx))[mask[:, 1:] & mask[:, :-1]]
-    del gx
-    gy = E[1:, :] * np.conj(E[:-1, :])
-    my = (np.angle(gy) / (k0 * dx))[mask[1:, :] & mask[:-1, :]]
-    del gy
+    from .._math.local_direction import phase_steps
+    lx = (phase_steps(E, -1, xp=np) / (k0 * dx))[mask[:, 1:] & mask[:, :-1]]
+    my = (phase_steps(E, -2, xp=np) / (k0 * dy))[mask[1:, :] & mask[:-1, :]]
     if lx.size == 0 or my.size == 0:
         return None
     tilt_rms = float(np.sqrt(np.mean(lx ** 2) + np.mean(my ** 2)))
@@ -5949,12 +5954,16 @@ def _compute_carrier(carrier, E_in, wavelength, dx, X, Y, auto_degree=2,
         E = np.asarray(E_in)
         mag = np.abs(E)
         mask = mag > 0.05 * mag.max()
-        gx = E[:, 1:] * np.conj(E[:, :-1])
-        Lx = np.angle(gx) / (k0 * dx)
-        del gx
-        gy = E[1:, :] * np.conj(E[:-1, :])
-        My = np.angle(gy) / (k0 * dx)
-        del gy
+        # The library's one local-direction estimator, MIDPOINT form, each
+        # axis on its own pitch.  ``dy is None`` = square pixels.  The y
+        # reading and the y sample positions used to take the x pitch, so
+        # ``apply_real_lens(carrier='auto' / conjugate='auto', dy != dx)``
+        # fitted a y tilt and y curvature wrong by dy/dx (measured 27.7 % at
+        # dy = 1.5 dx).
+        from .._math.local_direction import phase_steps
+        _dy = float(dx) if dy is None else float(dy)
+        Lx = phase_steps(E, -1, xp=np) / (k0 * dx)
+        My = phase_steps(E, -2, xp=np) / (k0 * _dy)
         # R6 / audit F1: build the CONNECTED un-aliased core mask so the
         # gradient fit sees only samples whose local tilt reading is below the
         # grid Nyquist tilt (i.e. NOT wrapped).  The per-pixel tilt magnitude is
@@ -5974,8 +5983,13 @@ def _compute_carrier(carrier, E_in, wavelength, dx, X, Y, auto_degree=2,
         # disconnected multi-emitter field is NOT collapsed onto one beamlet.
         core = mask
         if mask.any():
-            _gphx = np.angle(np.roll(E, -1, axis=1) * np.conj(E)) / (k0 * dx)
-            _gphy = np.angle(np.roll(E, -1, axis=0) * np.conj(E)) / (k0 * dx)
+            # Per-pixel FORWARD step, from the midpoint readings above; the
+            # last column / row repeats its neighbour (it used to be read
+            # against column / row 0 through a periodic roll).  The y step is
+            # scaled to the x Nyquist so one threshold serves both axes
+            # (a factor 1.0, i.e. no change, on a square grid).
+            _gphx = np.concatenate([Lx, Lx[:, -1:]], axis=1)
+            _gphy = np.concatenate([My, My[-1:, :]], axis=0) * (_dy / dx)
             _gmag = np.hypot(_gphx, _gphy)
             del _gphx, _gphy
             _nyq_tilt = wavelength / (2.0 * dx)
@@ -6002,9 +6016,9 @@ def _compute_carrier(carrier, E_in, wavelength, dx, X, Y, auto_degree=2,
         # shared-vector structure, not merely the offset); ``yax is xax`` on
         # axis, so the meshgrid call is byte-identical there.
         xax = (np.arange(N) - N / 2.0) * dx
-        yax = xax
+        yax = xax if _dy == float(dx) else (np.arange(N) - N / 2.0) * _dy
         if _org_x or _org_y:
-            yax = xax + _org_y
+            yax = yax + _org_y
             xax = xax + _org_x
         # v5.40: the sample coordinates are SEPARABLE, and materialising them
         # was the fit's largest fixed cost.  ``np.meshgrid`` built two full
@@ -8006,7 +8020,8 @@ def _fit_residual_eikonal(E_in, W_grid, wavelength, dx, dy, centre, w_beam,
 
 def _sample_local_tilts(E_in, wavelength, dx, entrance_x, entrance_y,
                          max_sin=0.5, smooth_sigma_px=4.0,
-                         multimode_diagnostic=None, origin=(0.0, 0.0)):
+                         multimode_diagnostic=None, origin=(0.0, 0.0), *,
+                         dy):
     """Extract ``(L, M)`` direction cosines for each entrance ray from
     the local phase gradient of ``E_in``.
 
@@ -8138,11 +8153,19 @@ def _sample_local_tilts(E_in, wavelength, dx, entrance_x, entrance_y,
     #   the midpoint-referenced value exact to 9.1e-21.  The two lattices are
     #   therefore sampled at their own midpoints below, per axis: L is
     #   midpointed in x only and M in y only.
+    #
+    # The midpoint readings are the library's one local-direction estimator,
+    # each axis on its own pitch (``dy`` is required).  The y reading
+    # and the y launch index used to take the x pitch (60.6 % wrong at
+    # dy = 1.5 dx; unreachable through apply_real_lens_traced, which refuses
+    # dy != dx).
+    from .._math.local_direction import phase_steps
+    _dy = float(dy)
     amp = np.abs(E_in)
     amp_thresh = 1e-3 * float(amp.max()) if amp.size else 0.0
 
-    L_grid = np.angle(E_in[:, 1:] * np.conj(E_in[:, :-1])) / (dx * k0)
-    M_grid = np.angle(E_in[1:, :] * np.conj(E_in[:-1, :])) / (dx * k0)
+    L_grid = phase_steps(E_in, -1, xp=np) / (dx * k0)
+    M_grid = phase_steps(E_in, -2, xp=np) / (_dy * k0)
     # Amplitude at the same midpoints as the estimate it gates.
     amp_L = 0.5 * (amp[:, 1:] + amp[:, :-1])
     amp_M = 0.5 * (amp[1:, :] + amp[:-1, :])
@@ -8227,7 +8250,7 @@ def _sample_local_tilts(E_in, wavelength, dx, entrance_x, entrance_y,
     #    An ordinary well-sampled tilt sits far below: the same fixture
     #    at 0.03 reads 0.183 of Nyquist and at 0.10 reads 0.611, both
     #    silent under the 0.8 bar.
-    _sin_nyq = float(wavelength) / (2.0 * float(dx))
+    _sin_nyq = float(wavelength) / (2.0 * max(float(dx), _dy))
     _sat = min(float(max_sin), _sin_nyq)
     _raw_max = 0.0
     _clip_frac = 0.0
@@ -8278,7 +8301,7 @@ def _sample_local_tilts(E_in, wavelength, dx, entrance_x, entrance_y,
     # niche D9: ``entrance_x/y`` are ABSOLUTE launch heights while the pixel
     # index is grid-relative, so the grid's centre position is removed first.
     pix_x = (entrance_x - float(origin[0])) / dx + N_x / 2.0
-    pix_y = (entrance_y - float(origin[1])) / dx + N_y / 2.0
+    pix_y = (entrance_y - float(origin[1])) / _dy + N_y / 2.0
     # ``L_grid`` sample j sits at the MIDPOINT between pixels j and j+1, i.e.
     # at pixel coordinate j + 1/2 -- so the lookup index is half a pixel LOWER
     # than the pixel-centre coordinate.  Applied per axis, because L is
@@ -9116,7 +9139,7 @@ def _opl_by_backward_trace(E_analytic, lens_prescription, wavelength, dx,
     # of E_analytic, smoothed per the 3.1.3 multi-mode fix.
     L_out, M_out = _sample_local_tilts(
         E_analytic, wavelength, dx, Xc, Yc,
-        smooth_sigma_px=tilt_smooth_sigma_px)
+        smooth_sigma_px=tilt_smooth_sigma_px, dy=dx)   # square N x N grid
 
     # Build the reversed prescription + its surface list.  Note:
     # surfaces_from_prescription uses the per-element semi-diameter
@@ -9326,7 +9349,7 @@ REMAP_FORWARD_RING_FILL = True
 REMAP_LATTICE_AS_FULL = True
 
 #: 2026-12-05 (audit D4).  True (default): the transported residual field is
-#: resampled with the shared QUINTIC B-spline (lumenairy._math.complex_resample
+#: resampled with the shared QUINTIC B-spline (lumenairy._math.field_resample
 #: .SPLINE_ORDER) instead of the cubic -- a fixed, field-independent choice, so
 #: the transport stays exactly linear.  The cubic's near-Nyquist attenuation
 #: cost 0.16-1.6 % of power and a profile error above the legacy phasor's at
@@ -9531,6 +9554,7 @@ def _fill_dead_launch_nodes(x_out_grid, y_out_grid, opl_grid, alive_grid):
 
 
 @_fpr.records_numerics
+@_judged_as_one_read
 def apply_real_lens_traced(
     E_in: np.ndarray,
     *,
@@ -9547,6 +9571,7 @@ def apply_real_lens_traced(
     preserve_input_phase: Union[bool, str] = True,
     remap_sampling: str = 'lattice',
     remap_interp: str = 'field',
+    on_resample: Optional[str] = None,
     stationary_phase_launch: Optional[bool] = None,
     on_multi_congruence: str = 'error',
     on_poly_fit_residual: str = 'auto',
@@ -10413,6 +10438,16 @@ def apply_real_lens_traced(
         dominates) or when pool spawn fails.  Measured speedup on
         large grids: ~8x on 16 cores.
 
+    on_resample : {None, 'error', 'warn', 'ignore'}, default None
+        What to do when the transported residual (``remap_interp='field'``)
+        is predicted by the library's complex-field resampler
+        (lumenairy._math.field_resample), from the spectrum of what it
+        interpolates and its targets, to change the power (a loss or a
+        gain) by more than its bar (5e-4; the relative L2 error is recorded
+        with it).
+        ``None`` = the resampler's default, ``'error'`` (refuse);
+        ``'warn'``; ``'ignore'`` (recorded only).  Recorded with the guard
+        ``resample:residual_step``.
     remap_interp : {'field', 'phasor'}, default 'field'
         WHAT ``preserve_input_phase='remap'`` transports, and how it is
         interpolated at the entrance pullback points.  Ignored unless
@@ -11193,6 +11228,14 @@ def apply_real_lens_traced(
     # S12: sample the transported residual PHASOR at full wave-grid resolution
     # (upsample the SMOOTH entrance pullback, not the fast phasor).  Only
     # meaningful when there is a coarse ray lattice to begin with.
+    if on_resample is not None:
+        from .._guards import guard_policy as _gp_rs
+        on_resample = _gp_rs('on_resample', on_resample,
+                             'apply_real_lens_traced')
+    # the resampler policy the element's own amplitude legs run under: the
+    # caller's keyword, else the policy_scope the call was made in
+    from .._math.field_resample import scoped_policy as _scoped_policy
+    _amp_policy = on_resample if on_resample is not None else _scoped_policy()
     if remap_interp not in ('field', 'phasor'):
         raise ValueError(
             "apply_real_lens_traced: remap_interp must be 'field' or "
@@ -12088,9 +12131,15 @@ def apply_real_lens_traced(
                 # order -- nothing here reads the field, so the transport is
                 # exactly linear), whose near-Nyquist attenuation is ~10x
                 # below the cubic's.
-                from .._math import complex_resample as _CR
-                _pip_res_ri[0] = _CR.complex_spline_coeffs(
-                    _r, None if REMAP_RESIDUAL_QUINTIC else 3)
+                # Stage 2: the ONE kernel (lumenairy._math.field_resample),
+                # which also scores the residual it interpolates (guard
+                # resample:residual_step, recorded on every call).
+                from .._math.field_resample import prepare_field_spline
+                _pip_res_ri[0] = prepare_field_spline(
+                    _r, dx=dx, dy=dy,
+                    order=None if REMAP_RESIDUAL_QUINTIC else 3,
+                    on_undersampled=on_resample,
+                    where='apply_real_lens_traced')
                 del _r
                 return _pip_res_ri[0]
             _a = np.abs(_r)
@@ -12113,8 +12162,8 @@ def apply_real_lens_traced(
         _co = _pip_residual_ri()
         _c = np.vstack([np.asarray(row).ravel(), np.asarray(col).ravel()])
         if _remap_field:
-            from .._math.complex_resample import complex_spline_sample
-            _z = complex_spline_sample(_co, _c[0], _c[1])
+            from .._math.field_resample import sample_field_spline_index
+            _z = sample_field_spline_index(_co, _c[0], _c[1])
             return _z if sh is None else _z.reshape(sh)
         _rr, _ri = _co[0], _co[1]
         _sr = _mc_r(_rr, _c, order=1, mode='constant', cval=1.0)
@@ -12144,10 +12193,11 @@ def apply_real_lens_traced(
     else:
         try:
             if _carrier_W is None:
-                _input_tilt = _input_tilt_stats(E_in, wavelength, dx)
+                _input_tilt = _input_tilt_stats(E_in, wavelength, dx, dy=dy)
                 _resid = _input_tilt[0] if _input_tilt is not None else 0.0
             else:
-                _resid = _carrier_residual_rms(E_in, _carrier_W, wavelength, dx)
+                _resid = _carrier_residual_rms(E_in, _carrier_W, wavelength,
+                                               dx, dy)
         except (ValueError, RuntimeError, FloatingPointError):
             _resid = 0.0
         _fpr.note_guard('traced:noncollimated',
@@ -12182,7 +12232,7 @@ def apply_real_lens_traced(
                     if _input_tilt is None:
                         try:
                             _input_tilt = _input_tilt_stats(E_in, wavelength,
-                                                            dx)
+                                                            dx, dy=dy)
                         except (ValueError, RuntimeError,
                                 FloatingPointError):
                             _input_tilt = None
@@ -12285,7 +12335,7 @@ def apply_real_lens_traced(
                     use_gpu=amp_use_gpu, wave_propagator=wave_propagator,
                     sag_dtype=sag_dtype,
                     sag_chunk_rows=_sag_chunk_rows_raw,
-                    carrier=_fwd_carrier,
+                    carrier=_fwd_carrier, on_resample=_amp_policy,
                     progress=progress)
             else:  # 'warn'
                 import warnings
@@ -12455,14 +12505,20 @@ def apply_real_lens_traced(
         # OOM semantics.
         from concurrent.futures import ThreadPoolExecutor
 
+        from .._math.field_resample import policy_scope as _policy_scope
+        # the resampler policy is a context variable, which a thread does not
+        # inherit: re-entered inside each thread function (only the policy --
+        # a one_logical_read group stays per thread)
+
         def _amp_call():
-            return apply_real_lens(
-                E_in, prescription=lens_prescription, wavelength=wavelength, dx=dx,
-                bandlimit=bandlimit, use_gpu=amp_use_gpu,
-                wave_propagator=wave_propagator,
-                sag_dtype=sag_dtype, sag_chunk_rows=_sag_chunk_rows_raw,
-                progress=lambda stage, frac, msg='':
-                    amp_cb(frac, f'amp: {msg}'))
+            with _policy_scope(_amp_policy):
+                return apply_real_lens(
+                    E_in, prescription=lens_prescription, wavelength=wavelength,
+                    dx=dx, bandlimit=bandlimit, use_gpu=amp_use_gpu,
+                    wave_propagator=wave_propagator,
+                    sag_dtype=sag_dtype, sag_chunk_rows=_sag_chunk_rows_raw,
+                    progress=lambda stage, frac, msg='':
+                        amp_cb(frac, f'amp: {msg}'))
 
         if fast_analytic_phase and preserve_input_phase:
             # Skip the full amp(pw) ASM pass; compute the geometric
@@ -12481,12 +12537,14 @@ def apply_real_lens_traced(
             ones_input = _reference_input()  # carrier wavefront or plane wave
 
             def _amp_pw_call():
-                return apply_real_lens(
-                    ones_input, prescription=lens_prescription, wavelength=wavelength, dx=dx,
-                    bandlimit=bandlimit, use_gpu=amp_use_gpu,
-                    wave_propagator=wave_propagator,
-                    sag_dtype=sag_dtype, sag_chunk_rows=_sag_chunk_rows_raw,
-                    progress=None)
+                with _policy_scope(_amp_policy):
+                    return apply_real_lens(
+                        ones_input, prescription=lens_prescription,
+                        wavelength=wavelength, dx=dx,
+                        bandlimit=bandlimit, use_gpu=amp_use_gpu,
+                        wave_propagator=wave_propagator,
+                        sag_dtype=sag_dtype, sag_chunk_rows=_sag_chunk_rows_raw,
+                        progress=None)
 
             with ThreadPoolExecutor(max_workers=2,
                                     thread_name_prefix='rlt_amp') as _tp:
@@ -12505,6 +12563,7 @@ def apply_real_lens_traced(
             E_in, prescription=lens_prescription, wavelength=wavelength, dx=dx, bandlimit=bandlimit,
             use_gpu=amp_use_gpu, wave_propagator=wave_propagator,
             sag_dtype=sag_dtype, sag_chunk_rows=_sag_chunk_rows_raw,
+            on_resample=_amp_policy,
             progress=lambda stage, frac, msg='': amp_cb(frac, f'amp: {msg}'))
         _xp = cp if _is_cupy_array(E_analytic) else np
         amp = _abs_analytic(E_analytic, _xp)
@@ -12535,6 +12594,7 @@ def apply_real_lens_traced(
                     bandlimit=bandlimit, use_gpu=amp_use_gpu,
                     wave_propagator=wave_propagator,
                     sag_dtype=sag_dtype, sag_chunk_rows=_sag_chunk_rows_raw,
+                    on_resample=_amp_policy,
                     progress=lambda stage, frac, msg='':
                         analytic_pw_cb(frac, f'amp(pw): {msg}'))
                 phase_analytic_lens = _xp.angle(E_analytic_pw)
@@ -13357,7 +13417,7 @@ def apply_real_lens_traced(
     # OPL map.  See :func:`_sample_local_tilts` for the extraction.
     if _tilt_aware_launch:
         L_in, M_in = _sample_local_tilts(E_in, wavelength, dx, Xs_in, Ys_in,
-                                         origin=(_org_x, _org_y))
+                                         origin=(_org_x, _org_y), dy=dy)
         L_in = L_in.ravel()
         M_in = M_in.ravel()
     elif _carrier_grad is not None:
@@ -13409,7 +13469,7 @@ def apply_real_lens_traced(
         # field yields None / an exception, both silently skipping the warning.
         try:
             if _input_tilt is None:
-                _input_tilt = _input_tilt_stats(E_in, wavelength, dx)
+                _input_tilt = _input_tilt_stats(E_in, wavelength, dx, dy=dy)
             if _input_tilt is not None:
                 tilt_rms, coherence_ratio = _input_tilt
                 if tilt_rms > 1e-4:
@@ -15813,7 +15873,7 @@ def apply_real_lens_traced(
             if _tilt_aware_launch:
                 _pL, _pM = _sample_local_tilts(
                     E_in, wavelength, dx, _px, _py,
-                    origin=(_org_x, _org_y))
+                    origin=(_org_x, _org_y), dy=dy)
                 _pL = np.asarray(_pL, dtype=np.float64).ravel()
                 _pM = np.asarray(_pM, dtype=np.float64).ravel()
             elif _carrier_grad is not None:

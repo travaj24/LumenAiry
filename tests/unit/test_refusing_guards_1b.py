@@ -36,9 +36,9 @@ def test_on_aliased_refuses_by_default_and_accepts_the_vocabulary():
     R = 0.4e-3                     # phase step far beyond pi/px at the edge
     E = np.exp(-(X ** 2 + Y ** 2) / (150e-6) ** 2) * np.exp(
         1j * np.pi / LAM * (X ** 2 + Y ** 2) / R)
-    with pytest.raises(ValueError, match='NOT recoverable'):
+    with pytest.raises(ValueError, match='may be unreliable'):
         la.carrier_referenced_fit_radius(E, LAM, dx)
-    with pytest.warns(RuntimeWarning, match='NOT recoverable'):
+    with pytest.warns(RuntimeWarning, match='may be unreliable'):
         la.carrier_referenced_fit_radius(E, LAM, dx, on_aliased='warn')
     for quiet in ('ignore', 'silent', 'off'):
         with warnings.catch_warnings():
@@ -53,30 +53,41 @@ def test_on_aliased_refuses_by_default_and_accepts_the_vocabulary():
     assert r == pytest.approx(0.2, rel=0.02)
 
 
-def test_on_aliased_refuses_where_the_default_estimate_is_measured_wrong():
-    """Review condition 3: the refusal backed by a measured wrong answer.
+def test_on_aliased_on_a_gaussian_refuses_where_the_fit_is_off_by_1e_3():
+    """The refusal backed by a measured wrong answer, and the acceptance by a
+    measured right one -- on the Gaussian beams the bar is calibrated on.
     The docstring's fixed field (Gaussian w 200 um on a parabolic R = -2 mm,
     1.6 mm window, 1.31 um), only the pitch swept; the guard reads the
-    fraction of the bright support with a phase step >= 0.5 pi / px (limit
-    5 %).  Measured (R_fit / R, default 'gradient' estimator):
+    fraction of the bright support with a phase step >= 0.7 pi / px (limit
+    5 %), counting only pairs that carry a direction.  Measured, default
+    estimator (refactor stage 2: the increment reading), R_fit / R:
 
-        dx um  alias frac  refused  gradient  increment
-        2.0    0.013       no       1.122     1.00000
-        2.5    0.135       yes      1.197     1.00001
-        3.125  0.277       yes      1.324     1.00104
-        6.25   0.579       yes      3.076     1.537
-        12.5   0.523       yes      89.57     -37.1
+        dx um  h rad/px  refused  R_fit / R
+        2.0    0.96      no       1.0000000047
+        2.5    1.20      no       1.0000086
+        2.919  1.40      no       1.00029300
+        3.127  1.50      yes      1.00102963
+        6.25   3.00      yes      1.53749
+        12.5   6.00      yes      -37.12017 (aliased)
 
-    Every refused pitch returns a radius >= 19.7 % off with the default
-    estimator.  The last running pitch is 12.2 % off too: that is the
-    'gradient' estimator's sin(h)/h bias (documented), not aliasing.  With
-    estimator='increment' the refusal is CONSERVATIVE between the threshold
-    and h ~ 1.9 rad/px (1e-5 .. 2.5 % there; 'warn' returns it)."""
+    History: this test was "test_on_aliased_refuses_where_the_default_
+    estimate_is_measured_wrong" (rows 2.0 / 2.5 / 3.125 / 12.5, value pins
+    1.00000 / 1.00001 / 1.00104 / -37.12017, kept here at the same pitches
+    where they still apply) and, in round 2, "..._where_the_default_fit_is_
+    off_by_more_than_1e_3".  The step was 0.5 pi, which refused from dx
+    2.5 um, where the former 'gradient' default was 19.7 % off but the
+    increment estimate (the default since stage 2) is right to 1e-5.  The
+    bar is NOT a 1e-3 promise for other beams: see the two strict xfails
+    below.  Round 5 left out every pair more than a quarter turn from the
+    field's mean step and moved these pins (1.0 / 1.0000000000002 /
+    1.0000000012 / 1.000000023 / 1.112 / 33.78); round 6 leaves out only a
+    pair that jumps against its own neighbours, which a Gaussian has none
+    of, and the pins are back at the values above."""
     w, R, span = 200e-6, -2e-3, 1.6e-3
-    rows = {2.0e-6: (False, 1.12196, 1.00000), 2.5e-6: (True, 1.19698, 1.00001),
-            3.125e-6: (True, 1.32438, 1.00104),
-            12.5e-6: (True, 89.57395, -37.12017)}
-    for dx, (refused, grad, incr) in rows.items():
+    rows = [(2.0e-6, False, 1.0000000047), (2.5e-6, False, 1.0000086),
+            (2.919e-6, False, 1.00029300), (3.127e-6, True, 1.00102963),
+            (6.25e-6, True, 1.53749), (12.5e-6, True, -37.12017)]
+    for dx, refused, value in rows:
         n = int(round(span / dx))
         n += n % 2
         x = (np.arange(n) - n / 2) * dx
@@ -85,19 +96,96 @@ def test_on_aliased_refuses_where_the_default_estimate_is_measured_wrong():
         E = (np.exp(-r2 / w ** 2)
              * np.exp(1j * np.pi / LAM * r2 / R)).astype(complex)
         if refused:
-            with pytest.raises(ValueError, match='NOT recoverable'):
+            with pytest.raises(ValueError, match='may be unreliable'):
                 la.carrier_referenced_fit_radius(E, LAM, dx)
         else:
-            la.carrier_referenced_fit_radius(E, LAM, dx)
+            r_def = la.carrier_referenced_fit_radius(E, LAM, dx)
+            assert abs(r_def / R - 1.0) <= 1e-3, (dx, r_def / R)
         with warnings.catch_warnings():
             warnings.simplefilter('ignore')
-            rg = la.carrier_referenced_fit_radius(E, LAM, dx,
+            rw = la.carrier_referenced_fit_radius(E, LAM, dx,
                                                   on_aliased='warn')
             ri = la.carrier_referenced_fit_radius(E, LAM, dx,
                                                   on_aliased='warn',
                                                   estimator='increment')
-        assert rg / R == pytest.approx(grad, rel=1e-4), (dx, rg / R)
-        assert ri / R == pytest.approx(incr, rel=1e-4, abs=1e-5), (dx, ri / R)
+        assert rw / R == pytest.approx(value, rel=1e-4), (dx, rw / R)
+        assert rw == ri
+        err = abs(rw / R - 1.0)
+        assert (err > 1e-3) == refused, (dx, err, refused)
+
+
+def test_on_aliased_accepts_a_resolved_real_two_beam_field():
+    """Two beams at +-50 mrad (0.63 rad per pixel each) make a REAL field
+    whose sign-less pi steps sit at the fringe nulls.  The fit gives them no
+    weight and correctly returns inf; the refusal used to count them as
+    aliased steps and refused this field (until refactor stage 2 round 3)."""
+    n, dx, lam = 192, 2e-6, 1.0e-6
+    x = (np.arange(n) - n / 2) * dx
+    X, Y = np.meshgrid(x, x)
+    G = np.exp(-(X ** 2 + Y ** 2) / (100e-6) ** 2)
+    k0 = 2 * np.pi / lam
+    E = G * np.exp(1j * k0 * 0.05 * X) + G * np.exp(-1j * k0 * 0.05 * X)
+    assert np.isinf(la.carrier_referenced_fit_radius(E, lam, dx))
+
+
+def _fit_family(kind, h):
+    k = 2 * np.pi / LAM
+    R, w = -2e-3, (100e-6 if kind == 'pedestal' else 120e-6)
+    dx = h / (k * w / abs(R))
+    n = int(round(1.2e-3 / dx))
+    n += n % 2
+    x = (np.arange(n) - n / 2) * dx
+    X, Y = np.meshgrid(x, x)
+    r2 = X ** 2 + Y ** 2
+    A = (np.exp(-r2 / w ** 2) + 0.03 if kind == 'pedestal'
+         else np.exp(-(r2 / w ** 2) ** 2))
+    return A * np.exp(1j * k * r2 / (2 * R)), dx, R
+
+
+def _refused_as_unreliable(E, dx):
+    """True when the default call refuses with the curvature-fit refusal;
+    any other ValueError is re-raised (it is not the limit recorded here, so
+    the strict xfail must not absorb it)."""
+    try:
+        la.carrier_referenced_fit_radius(E, LAM, dx)
+    except ValueError as exc:
+        if 'may be unreliable' not in str(exc):
+            raise
+        return True
+    return False
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
+    'KNOWN LIMIT (refactor stage 2 round 3): the on_aliased bar is '
+    'calibrated on Gaussian beams.  A Gaussian on a 3 % amplitude pedestal '
+    'is ACCEPTED at 0.8 rad per pixel with R_fit / R = 6.66 (measured): the '
+    'pedestal is below the 5 % bright mask and carries the moment.'))
+def test_on_aliased_refuses_a_pedestal_dominated_wrong_fit():
+    E, dx, R = _fit_family('pedestal', 0.8)
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        r = la.carrier_referenced_fit_radius(E, LAM, dx, on_aliased='ignore')
+    # the premise, outside what the xfail accepts: the fit is badly wrong
+    if not abs(r / R - 1.0) > 1.0:
+        pytest.fail('premise: the pedestal fit must be badly wrong, got '
+                    f'R_fit / R = {r / R}')
+    assert _refused_as_unreliable(E, dx)
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
+    'KNOWN LIMIT (refactor stage 2 round 3): a super-Gaussian (order 2, '
+    'w 120 um, R -2 mm) is REFUSED at 2.0 rad per pixel at w where the fit '
+    'is right to 2.4e-6 (measured).'))
+def test_on_aliased_does_not_refuse_a_right_super_gaussian_fit():
+    E, dx, R = _fit_family('supergauss', 2.0)
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        r = la.carrier_referenced_fit_radius(E, LAM, dx, on_aliased='ignore')
+    # the premise, outside what the xfail accepts: the fit is right
+    if not abs(r / R - 1.0) < 1e-5:
+        pytest.fail('premise: the super-Gaussian fit must be right, got '
+                    f'R_fit / R = {r / R}')
+    assert not _refused_as_unreliable(E, dx)
 
 
 # ---------------------------------------------------------------------------
@@ -254,8 +342,10 @@ def test_residual_spread_uses_dy_for_the_y_increments():
                + 1j * 2 * np.pi / LAM * th * Y)
     assert _carrier_residual_rms(E, None, LAM, dx, dy) == pytest.approx(
         th, rel=1e-3)
-    assert _carrier_residual_rms(E, None, LAM, dx) == pytest.approx(
-        th * dy / dx, rel=1e-3)          # the old reading, kept as default
+    # Stage 2 (one local-direction estimator): the y pitch is REQUIRED
+    # (it used to default to dx and read the y tilt dy/dx too large).
+    with pytest.raises(TypeError):
+        _carrier_residual_rms(E, None, LAM, dx)
 
 
 # ---------------------------------------------------------------------------
@@ -328,7 +418,9 @@ def test_worker_clamp_prices_the_probe_measured_fine_grid(monkeypatch):
     E1 = np.exp(-((X - 2e-3) ** 2 + Y ** 2) / (0.2e-3) ** 2).astype(complex)
     congr = [{'field': E0, 'carrier': float('inf'), 'name': 'c0'},
              {'field': E1, 'carrier': float('inf'), 'name': 'c1'}]
-    with warnings.catch_warnings(record=True) as w:
+    from lumenairy._math.field_resample import policy_scope
+    # the beams are read outside the element grid; this test checks the clamp pricing
+    with warnings.catch_warnings(record=True) as w, policy_scope('warn'):
         warnings.simplefilter('always')
         res = la.propagate_traced_carrier_chain_multi(
             congr, [presc], 1.31e-6, dx,
@@ -336,6 +428,8 @@ def test_worker_clamp_prices_the_probe_measured_fine_grid(monkeypatch):
             final_distance=36e-3, ray_subsample=2, n_workers=1,
             final_leg='exact', on_multi_congruence='ignore',
             congruence_workers=None)
+    assert any(issubclass(x.category, RuntimeWarning)
+               and 'OUTSIDE THE SAMPLED FIELD' in str(x.message) for x in w)
     assert res is not None
     # serial call: the clamp is still consulted, with the MEASURED size
     assert seen['n_fine_cap'] is not None
@@ -364,9 +458,18 @@ def test_worker_clamp_message_names_the_priced_grid(monkeypatch):
 # ---------------------------------------------------------------------------
 # conventions audit #11 (odd N) and #16 (dy)
 # ---------------------------------------------------------------------------
+# Re-recorded at stage 2 (the remap resamples through the library's one
+# complex resampler, lumenairy._math.field_resample): 6.05e-5 / 5.35e-5 /
+# 4.31e-5 / 4.10e-5 -> 2.462e-5 / 2.461e-5 / 2.463e-5 / 2.462e-5.  Cause,
+# measured: the former resample prefiltered with the MIRROR boundary but
+# sampled as if the field were zero outside, so it missed the samples near
+# the grid edge; this decentred beam is still 5.3e-4 of its peak at the
+# nearest edge (N 128), and that edge error was most of the old l2.  The
+# zero-extended spline removes it, leaving the models' own difference, now
+# the same on both parities to 0.03 %.
 @pytest.mark.parametrize('n, dx, want_l2', [
-    (128, 8e-6, 6.05e-5), (129, 8e-6, 5.35e-5),
-    (256, 4e-6, 4.31e-5), (257, 4e-6, 4.10e-5)])
+    (128, 8e-6, 2.462e-5), (129, 8e-6, 2.461e-5),
+    (256, 4e-6, 2.463e-5), (257, 4e-6, 2.462e-5)])
 def test_tangent_facet_remap_is_as_accurate_on_an_odd_grid(n, dx, want_l2):
     """Review condition 3 (no refusal without a measured error).  1b refused
     odd grids here on the argument that the pull-back's (i - N//2) d axes

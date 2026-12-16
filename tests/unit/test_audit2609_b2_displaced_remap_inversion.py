@@ -35,6 +35,7 @@ the comment beside it.
 """
 from __future__ import annotations
 
+import contextlib
 import warnings
 
 import numpy as np
@@ -55,6 +56,7 @@ from lumenairy.elements._lens_real import (
     _warn_if_remap_lattice_smooths,
     apply_real_lens,
 )
+from lumenairy._math.field_resample import policy_scope
 from lumenairy.elements.lens_config import LensConfig, LensNumerics
 
 _WL = 1.31e-6
@@ -113,9 +115,23 @@ def _axes(N, dx):
     return np.meshgrid(x, x)
 
 
+# The complex resampler's verdict on these grid-truncated fixtures (the launch
+# lattice spans the aperture, wider than the field grid): site and cause.
+_OUT = r'the complex residual is under-resolved(?s:.*)Most of it is OUTSIDE THE SAMPLED FIELD'
+_OUT2D = r'^apply_real_lens \(2-D displaced remap\): ' + _OUT
+_OUT1D = r'^apply_real_lens \(displaced remap\): ' + _OUT
+_LATTICE = (r'^apply_real_lens \(2-D displaced remap, launch lattice\): the complex residual'
+            r' is under-resolved(?s:.*)lost by the INTERPOLATOR')
+
+
+def _warns(pattern=_OUT2D):
+    return pytest.warns(RuntimeWarning, match=pattern)
+
+
 def _disp(E0, presc, dx, **kw):
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
+        warnings.filterwarnings('always', message='.*the complex residual is under-resolved')
         return np.asarray(la.apply_real_lens(
             E0, prescription=presc, wavelength=_WL, dx=dx,
             surface_model='displaced', **kw))
@@ -149,8 +165,11 @@ def _mirror_residual(N=512, dx=8e-6, d=0.6e-3, **kw):
 # input window switchable.  It exists to reproduce the PRE-FIX path in process
 # (the fail-before), so it is deliberately a copy rather than a call; the copy
 # is checked against the shipped path on every run by
-# ``test_the_windowed_arm_reproduces_the_shipped_call_bit_for_bit``, so it
-# cannot silently drift into testing something else.
+# ``test_the_windowed_arm_reproduces_the_shipped_call_bit_for_bit``.  It is not
+# self-contained: its inversion and launch-lattice read are the library's
+# ``_remap2d_interp_structured``, whose lattice-read order follows the module
+# default ``DISPLACED_REMAP_2D_INTERP`` -- it drifted to the quintic read when
+# that default became 'inverse', so that check pins the legacy route.
 # ---------------------------------------------------------------------------
 
 def _remap_exit_field(E_in, ray_map_2d, dx, dy, window):
@@ -318,11 +337,13 @@ class TestTheMirrorSymmetryDoesNotDependOnTheLattice:
         therefore sits three decades above the spread and eight below the
         failure it must catch.
         """
-        base = _mirror_residual(displaced_n_side=181)
-        assert base < 1e-10, base      # the reference itself must be sane
-        for n_side in (257, 512, 513, 1025):
-            got = _mirror_residual(displaced_n_side=n_side)
-            assert got <= 1000.0 * base, (n_side, got, base)
+        # the subject is the mirror symmetry; the grid-truncated fixture's outside charge only warns
+        with _warns():
+            base = _mirror_residual(displaced_n_side=181, on_resample='warn')
+            assert base < 1e-10, base      # the reference itself must be sane
+            for n_side in (257, 512, 513, 1025):
+                got = _mirror_residual(displaced_n_side=n_side, on_resample='warn')
+                assert got <= 1000.0 * base, (n_side, got, base)
 
     def test_the_stability_is_not_the_backend(self, monkeypatch):
         """Both backends are stable at a lattice that used to break, which is
@@ -337,11 +358,14 @@ class TestTheMirrorSymmetryDoesNotDependOnTheLattice:
         monkeypatch.setattr(
             LR, '_apply_displaced_remap_2d',
             functools.partial(orig, interp_method='delaunay'))
-        base = _mirror_residual(displaced_n_side=181)
-        got = _mirror_residual(displaced_n_side=512)
+        # the subject is the mirror symmetry; the grid-truncated fixture's outside charge only warns
+        with _warns():
+            base = _mirror_residual(displaced_n_side=181, on_resample='warn')
+            got = _mirror_residual(displaced_n_side=512, on_resample='warn')
         assert got <= 1000.0 * base, (got, base)
 
-    def test_fail_before_the_unwindowed_assembly_breaks_it_at_512(self):
+    def test_fail_before_the_unwindowed_assembly_breaks_it_at_512(
+            self, monkeypatch):
         """FAIL-BEFORE at the field level: the same assembly without the
         symmetric input window loses the mirror symmetry at n_side=512 by
         orders of magnitude, and keeps it at 181.
@@ -352,6 +376,8 @@ class TestTheMirrorSymmetryDoesNotDependOnTheLattice:
         """
         N, dx, d = 512, 8e-6, 0.6e-3
         E0 = _gauss(N, dx, 3e-3)
+        # the copy's lattice read follows the module default, so the legacy route is pinned here
+        monkeypatch.setattr(LR, 'DISPLACED_REMAP_2D_INTERP', 'bilinear')
 
         def resid(n_side, window):
             out = []
@@ -362,21 +388,32 @@ class TestTheMirrorSymmetryDoesNotDependOnTheLattice:
             a, b = np.abs(out[0]), np.abs(out[1])
             return float(np.max(np.abs(a - _mirror_x(b))) / np.max(a))
 
-        assert resid(181, False) < 1e-9                  # 181 never landed
-        assert resid(512, True) < 1e-9                   # the fix holds
-        assert resid(512, False) > 1e-3 * resid(512, True) * 1e6, (
-            resid(512, False), resid(512, True))
-        assert resid(512, False) > 1e-2                  # the whole rim
+        # the bilinear lattice read's interpolator loss on this truncated beam only warns
+        with policy_scope('warn'), _warns(_LATTICE):
+            assert resid(181, False) < 1e-9                  # 181 never landed
+            assert resid(512, True) < 1e-9                   # the fix holds
+            assert resid(512, False) > 1e-3 * resid(512, True) * 1e6, (
+                resid(512, False), resid(512, True))
+            assert resid(512, False) > 1e-2                  # the whole rim
 
-    def test_the_windowed_arm_reproduces_the_shipped_call_bit_for_bit(self):
+    def test_the_windowed_arm_reproduces_the_shipped_call_bit_for_bit(
+            self, monkeypatch):
         """The frozen copy above must BE the shipped assembly, or the
-        fail-before is testing something the library does not do."""
+        fail-before is testing something the library does not do.  The
+        assembly it copies is the legacy 'bilinear' route (the default before
+        the stage-2 'inverse' route; bit-identical to it since), selected
+        here for both."""
         N, dx = 256, 12e-6
         E0 = _gauss(N, dx, 1.2e-3)
         p = _singlet(dec=(0.6e-3, 0.0))
         rm = _ray_map(p, 181)
-        mine = _remap_exit_field(E0, rm, dx, dx, window=True)
-        theirs = _apply_displaced_remap_2d(E0.copy(), rm, _WL, dx, dx)
+        # the copy's lattice read follows the module default, so the route is pinned here
+        monkeypatch.setattr(LR, 'DISPLACED_REMAP_2D_INTERP', 'bilinear')
+        # the subject is the copy's bits; the bilinear lattice read's interpolator loss only warns
+        with policy_scope('warn'), _warns(_LATTICE):
+            mine = _remap_exit_field(E0, rm, dx, dx, window=True)
+        with policy_scope('warn'), _warns(_LATTICE):
+            theirs = _apply_displaced_remap_2d(E0.copy(), rm, _WL, dx, dx)
         assert np.array_equal(mine, np.asarray(theirs))
 
 
@@ -511,7 +548,7 @@ class TestAgainstTheRefinedLatticeLimit:
         at the finest lattice below the coarsest lattice's own error.  Derived
         entirely from this run; nothing quoted.
         """
-        N, dx = 256, 12e-6
+        N, dx = 384, 12e-6    # the beam fits the grid (at 256 its edge carries 0.054 of peak)
         p = _singlet(dec=(0.6e-3, 0.0))
         E0 = _gauss(N, dx, 0.9e-3)
         fine = self._field(p, E0, dx, 1025, 'structured')
@@ -523,16 +560,22 @@ class TestAgainstTheRefinedLatticeLimit:
             return float(np.sqrt(np.mean(
                 np.abs(_depistoned(g, fine[core]) - fine[core]) ** 2)))
 
+        errs = {}
         for method in ('structured', 'delaunay'):
             e1 = err(129, method)
             e2 = err(257, method)
+            errs[method] = (e1, e2)
             order = np.log2(e1 / e2)
             assert 1.5 <= order <= 2.5, (method, e1, e2, order)
+        # Measured at N 384: structured 4.6e-6 / 1.1e-6, delaunay 1.77e-2 / 4.41e-3
+        # at 129 / 257, backends 1.10e-3 apart at 513 (the inverse route converges
+        # far faster), so the yardstick is the Delaunay backend's error at 257.
+        assert all(s_ <= d_ for s_, d_ in zip(errs['structured'], errs['delaunay'])), errs
         s513 = self._field(p, E0, dx, 513, 'structured')[core]
         d513 = self._field(p, E0, dx, 513, 'delaunay')[core]
         d_fine = float(np.sqrt(np.mean(
             np.abs(_depistoned(d513, s513) - s513) ** 2)))
-        assert d_fine < err(129, 'structured'), d_fine
+        assert d_fine < errs['delaunay'][1], (d_fine, errs)
 
     def test_the_structured_backend_leaves_no_holes_in_the_illuminated_pupil(
             self):
@@ -549,8 +592,10 @@ class TestAgainstTheRefinedLatticeLimit:
         N, dx = 384, 10e-6
         p = _singlet(dec=(0.6e-3, 0.0))
         E0 = _gauss(N, dx, 3e-3)              # truncated by the grid at 0.63
-        s = self._field(p, E0, dx, 181, 'structured')
-        d = self._field(p, E0, dx, 181, 'delaunay')
+        # the grid-truncated input IS the subject (the hull's rim); the resampler warns on it
+        with policy_scope('warn'), _warns():
+            s = self._field(p, E0, dx, 181, 'structured')
+            d = self._field(p, E0, dx, 181, 'delaunay')
         lit = np.abs(s) > 0.2 * np.max(np.abs(s))
         assert int(np.count_nonzero(d[lit] == 0)) > 0
         assert int(np.count_nonzero(s[lit] == 0)) == 0
@@ -561,9 +606,11 @@ class TestAgainstTheRefinedLatticeLimit:
         N, dx = 384, 10e-6
         p = _singlet(dec=(0.6e-3, 0.0))
         E0 = _gauss(N, dx, 3e-3)
-        ps = float((np.abs(self._field(p, E0, dx, 181, 'structured')) ** 2
-                    ).sum())
-        pd = float((np.abs(self._field(p, E0, dx, 181, 'delaunay')) ** 2).sum())
+        # the grid-truncated input IS the subject (the hull's rim); the resampler warns on it
+        with policy_scope('warn'), _warns():
+            ps = float((np.abs(self._field(p, E0, dx, 181, 'structured')) ** 2
+                        ).sum())
+            pd = float((np.abs(self._field(p, E0, dx, 181, 'delaunay')) ** 2).sum())
         pin = float((np.abs(E0) ** 2).sum())
         assert ps > pd
         assert ps <= pin * (1.0 + 1e-9)
@@ -595,10 +642,12 @@ class TestTheDefaultPathBuildsNoTriangulation:
         p = _singlet(dec=(0.6e-3, 0.0))
         E0 = _gauss(N, dx, 1.2e-3)
         rm = _ray_map(p, 91)
-        _apply_displaced_remap_2d(E0.copy(), rm, _WL, dx, dx)
-        assert built == []
-        _apply_displaced_remap_2d(E0.copy(), rm, _WL, dx, dx,
-                                  interp_method='delaunay')
+        # the subject is the construction count; the grid-truncated fixture's outside charge only warns
+        with policy_scope('warn'), _warns():
+            _apply_displaced_remap_2d(E0.copy(), rm, _WL, dx, dx)
+            assert built == []
+            _apply_displaced_remap_2d(E0.copy(), rm, _WL, dx, dx,
+                                      interp_method='delaunay')
         assert len(built) == 1
 
     def test_the_inversion_retires_the_grid_in_a_bounded_number_of_sweeps(
@@ -625,7 +674,9 @@ class TestTheDefaultPathBuildsNoTriangulation:
         N, dx = 192, 16e-6
         p = _singlet(dec=(0.6e-3, 0.0))
         E0 = _gauss(N, dx, 1.2e-3)
-        _apply_displaced_remap_2d(E0.copy(), _ray_map(p, 181), _WL, dx, dx)
+        # the subject is the sweep count; the grid-truncated fixture's outside charge only warns
+        with policy_scope('warn'), _warns():
+            _apply_displaced_remap_2d(E0.copy(), _ray_map(p, 181), _WL, dx, dx)
         assert len(calls) <= 30, len(calls)
 
 
@@ -683,9 +734,11 @@ class TestDisplacedNSideValidation:
         N, dx = 128, 24e-6
         E0 = _gauss(N, dx, 1.0e-3)
         p = _singlet(dec=(0.4e-3, 0.0))
-        a = _disp(E0, p, dx)
-        b = _disp(E0, p, dx, displaced_n_side=_DISP_REMAP_2D_N_SIDE)
-        c = _disp(E0, p, dx, displaced_n_side=91)
+        # the subject is the lattice keyword; the grid-truncated fixture's outside charge only warns
+        with _warns():
+            a = _disp(E0, p, dx, on_resample='warn')
+            b = _disp(E0, p, dx, displaced_n_side=_DISP_REMAP_2D_N_SIDE, on_resample='warn')
+            c = _disp(E0, p, dx, displaced_n_side=91, on_resample='warn')
         assert np.array_equal(a, b)
         assert not np.array_equal(a, c)
 
@@ -714,13 +767,17 @@ class TestLensNumericsCarriesTheField:
         N, dx = 128, 24e-6
         E0 = _gauss(N, dx, 1.0e-3)
         p = _singlet(dec=(0.4e-3, 0.0))
+        # the subject is the config route; the grid-truncated fixture's outside charge only warns
         with warnings.catch_warnings():
             warnings.simplefilter('ignore')
-            via_cfg = np.asarray(apply_real_lens(
-                E0, prescription=p, wavelength=_WL, dx=dx,
-                surface_model='displaced',
-                numerics=LensNumerics(displaced_n_side=91)))
-        assert np.array_equal(via_cfg, _disp(E0, p, dx, displaced_n_side=91))
+            with _warns():
+                via_cfg = np.asarray(apply_real_lens(
+                    E0, prescription=p, wavelength=_WL, dx=dx,
+                    surface_model='displaced', on_resample='warn',
+                    numerics=LensNumerics(displaced_n_side=91)))
+        with _warns():
+            direct = _disp(E0, p, dx, displaced_n_side=91, on_resample='warn')
+        assert np.array_equal(via_cfg, direct)
 
 
 # ===========================================================================
@@ -887,8 +944,10 @@ class TestTheOneDimensionalRemapCarriesTheSameWindow:
         pre-fix reading of 3.3e-02 -- four decades of gap below and ten above,
         so it is a gap and not a tuned number."""
         p = _sym_singlet()
-        E = np.asarray(_disp(_gauss(N, dx, w0), p, dx,
-                             displaced_mode='remap'))
+        # the grid edge carries real envelope on purpose (see GRIDS); the resampler warns on it
+        with _warns(_OUT1D):
+            E = np.asarray(_disp(_gauss(N, dx, w0), p, dx,
+                                 displaced_mode='remap', on_resample='warn'))
         assert float(np.max(np.abs(E))) > 0.1          # the fixture is lit
         got = float(np.linalg.norm(_paired(np.abs(E))
                                    - _paired(np.abs(_mirror_x(E))))
@@ -906,7 +965,10 @@ class TestTheOneDimensionalRemapCarriesTheSameWindow:
         def run(sgn):
             E0 = np.exp(-((X - sgn * x0) ** 2 + Y ** 2) / w0 ** 2
                         ).astype(np.complex128)
-            return np.asarray(_disp(E0, p, dx, displaced_mode='remap'))
+            # the grid edge carries real envelope on purpose (see GRIDS); the resampler warns on it
+            with _warns(_OUT1D):
+                return np.asarray(_disp(E0, p, dx, displaced_mode='remap',
+                                        on_resample='warn'))
 
         a, b = np.abs(run(+1)), np.abs(_mirror_x(run(-1)))
         got = float(np.linalg.norm(_paired(a) - _paired(b))
@@ -936,16 +998,23 @@ class TestTheOneDimensionalRemapCarriesTheSameWindow:
         assert bad > 1e-2, bad                     # a rim, not a rounding
         assert bad > 1e9 * max(good, 1e-16), (bad, good)
 
-    def test_the_windowed_1d_arm_reproduces_the_shipped_call_bit_for_bit(self):
-        """The frozen copy must BE the shipped assembly."""
+    def test_the_windowed_1d_arm_reproduces_the_shipped_call_bit_for_bit(
+            self, monkeypatch):
+        """The frozen copy must BE the shipped assembly -- the BILINEAR one,
+        still shipped as ``DISPLACED_REMAP_INTERP='bilinear'`` (stage 2: the
+        default is now the order-5 spline)."""
+        import lumenairy.elements._lens_real as LR
+        monkeypatch.setattr(LR, 'DISPLACED_REMAP_INTERP', 'bilinear')
         N, dx, w0 = 192, 14e-6, 1.3e-3
         p = _sym_singlet()
         E0 = _gauss(N, dx, w0)
         rm = _build_displaced_ray_map(
             p['surfaces'], p['thicknesses'], _WL,
             p['aperture_diameter'] / 2.0, carrier_slope=None, eikonal_fn=None)
-        theirs = _apply_displaced_remap(
-            E0.astype(np.complex128).copy(), rm[0], rm[1], _WL, dx, dx, rm[2])
+        # the subject is the frozen copy's bits; the shipped call's outside charge only warns
+        with policy_scope('warn'), _warns(_OUT1D):
+            theirs = _apply_displaced_remap(
+                E0.astype(np.complex128).copy(), rm[0], rm[1], _WL, dx, dx, rm[2])
         mine = _remap1d_exit_field(E0.copy(), p, dx, window=True)
         assert np.array_equal(mine, np.asarray(theirs))
 
@@ -1047,9 +1116,12 @@ class TestTheMirrorSymmetryHoldsBelowTheDefaultLattice:
             p = _singlet(dec=(sgn * d, 0.0))
             with warnings.catch_warnings():
                 warnings.simplefilter('ignore')
-                out.append(np.asarray(_apply_displaced_remap_2d(
-                    _gauss(N, dx, w0), _ray_map(p, n_side), _WL, dx, dx,
-                    interp_method=method)))
+                # the subject is the mirror symmetry; measured: the outside charge fires except structured at 257
+                fires = method == 'delaunay' or n_side != _DISP_REMAP_2D_N_SIDE
+                with policy_scope('warn'), (_warns() if fires else contextlib.nullcontext()):
+                    out.append(np.asarray(_apply_displaced_remap_2d(
+                        _gauss(N, dx, w0), _ray_map(p, n_side), _WL, dx, dx,
+                        interp_method=method)))
         a, b = np.abs(out[0]), np.abs(_mirror_x(out[1]))
         return float(np.linalg.norm(_paired(a) - _paired(b))
                      / np.linalg.norm(_paired(a)))
@@ -1196,8 +1268,10 @@ class TestTheDefaultLatticeIsTheOneTheContractNames:
         def field(n):
             with warnings.catch_warnings():
                 warnings.simplefilter('ignore')
-                return np.asarray(_apply_displaced_remap_2d(
-                    E0.copy(), _ray_map(p, n), _WL, dx, dx))
+                # the subject is the lattice's convergence; measured: the outside charge fires at 181 only
+                with policy_scope('warn'), (_warns() if n == 181 else contextlib.nullcontext()):
+                    return np.asarray(_apply_displaced_remap_2d(
+                        E0.copy(), _ray_map(p, n), _WL, dx, dx))
 
         fine = field(1025)
         core = np.abs(fine) > 0.2 * np.max(np.abs(fine))

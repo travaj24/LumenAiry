@@ -2325,7 +2325,12 @@ class TestAuditFixesV4_12_1_coverage_StopIndexWarn:
                 # passivity guard off: this cheap call returns 53.5x the input
                 # power (refused by default); the test is about the stop warning.
                 on_power_gain='ignore',
+                # the uniform field fills its grid; the test is about the stop warning
+                on_resample='warn',
             )
+        assert any(issubclass(w.category, RuntimeWarning)
+                   and 'OUTSIDE THE SAMPLED FIELD' in str(w.message)
+                   for w in caught)
         stop_warns = [
             w for w in caught
             if issubclass(w.category, RuntimeWarning)

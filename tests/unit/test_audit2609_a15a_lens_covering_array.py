@@ -71,7 +71,9 @@ the fast lane.
 """
 from __future__ import annotations
 
+import contextlib
 import itertools
+import re
 import warnings
 
 import numpy as np
@@ -393,6 +395,11 @@ def _as_field(out) -> np.ndarray:
 # is deliberately not pinned.
 _ENERGY_GAIN_TOL = 1.0e-6
 
+# The complex resampler's verdict on the aliased diverging fixture: site and cause.
+_ALIASED = r'the complex residual is under-resolved(?s:.*)Most of it is content above(?s:.*)in the SAMPLES themselves'
+_ALIASED_REMAP = r'^apply_real_lens \((displaced remap|tangent_facet_remap)\): ' + _ALIASED
+_ALIASED_MASLOV = r'^apply_real_lens_maslov \(input read\): ' + _ALIASED
+
 
 def _assert_sane(field: np.ndarray, e_in: np.ndarray, dx: float, label: str,
                  fn_name: str) -> float:
@@ -431,12 +438,16 @@ def test_analytic_covering_array_is_finite_and_loses_no_energy(row):
     kw = analytic_base_kwargs(dx, rx)
     kw.update(_kwargs_for(ANALYTIC_FACTORS, row))
     label = _row_label(ANALYTIC_FACTORS, row)
+    remap = kw.get('surface_model') in ('displaced', 'tangent_facet_remap')
     with warnings.catch_warnings():
         # The fixture is deliberately non-collimated and deliberately clipped,
         # so several arms emit the library's (correct, informative) diagnostics.
         # They are not the subject of this test.
         warnings.simplefilter('ignore')
-        out = apply_real_lens(e_in, **kw)
+        # the pinned fixture is aliased by design; the remap models' resampler warns on it
+        with (pytest.warns(RuntimeWarning, match=_ALIASED_REMAP) if remap
+              else contextlib.nullcontext()):
+            out = apply_real_lens(e_in, on_resample='warn', **kw)
     _assert_sane(_as_field(out), e_in, dx, label, 'apply_real_lens')
 
 
@@ -583,6 +594,7 @@ def _default_identity(fn, base, knobs, e_in, label, min_compared):
     compared = 0
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
+        warnings.filterwarnings('always', message='.*the complex residual is under-resolved')
         ref = _as_field(fn(e_in, **base))
         offenders = []
         for k in knobs:
@@ -722,7 +734,9 @@ def test_maslov_covering_array_is_finite_and_loses_no_energy(row):
     label = _row_label(MASLOV_FACTORS, row)
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
-        out = apply_real_lens_maslov(e_in, **kw)
+        # the pinned fixture is aliased by design; the Maslov input read warns on it
+        with pytest.warns(RuntimeWarning, match=_ALIASED_MASLOV):
+            out = apply_real_lens_maslov(e_in, on_resample='warn', **kw)
     _assert_sane(_as_field(out), e_in, dx, label, 'apply_real_lens_maslov')
 
 
@@ -750,9 +764,12 @@ def test_maslov_kwargs_at_their_default_reproduce_the_bare_call():
     (``LensConfig.to_kwargs`` splats every field it holds) actually hits."""
     e_in, dx, rx, _ = lens_covering_array_fixture()
     from lumenairy.elements.lenses_maslov import apply_real_lens_maslov
-    _default_identity(apply_real_lens_maslov, maslov_base_kwargs(dx, rx),
-                      _MASLOV_DEFAULT_KNOBS, e_in, 'apply_real_lens_maslov',
-                      min_compared=18)
+    # the pinned fixture is aliased by design; the Maslov input read warns on it
+    with pytest.warns(RuntimeWarning, match=_ALIASED_MASLOV):
+        _default_identity(apply_real_lens_maslov,
+                          {**maslov_base_kwargs(dx, rx), 'on_resample': 'warn'},
+                          _MASLOV_DEFAULT_KNOBS, e_in, 'apply_real_lens_maslov',
+                          min_compared=18)
 
 
 # ---------------------------------------------------------------------------
@@ -808,7 +825,9 @@ def test_the_in_glass_gap_legs_are_reached_and_both_of_them_are_gated():
     for leg in ('fresnel', 'sas'):
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter('always')
-            out = _as_field(apply_real_lens(e_in, wave_propagator=leg, **base))
+            # the subject is the chirp-sampling guard; the resample-back's outside charge only warns
+            out = _as_field(apply_real_lens(e_in, wave_propagator=leg, on_resample='warn',
+                                            **base))
         assert out.shape == e_in.shape
         assert np.all(np.isfinite(out)), (
             f"wave_propagator={leg!r} returned non-finite samples; the aliased "
@@ -827,17 +846,32 @@ def test_the_in_glass_gap_legs_are_reached_and_both_of_them_are_gated():
         f"ANALYTIC_FACTORS['propagator'] where they belong -- or the fixture "
         f"moved and this test is no longer measuring the gate.")
     for leg in ('fresnel', 'sas'):
+        # Stage 2: the resample back onto the lens grid now goes through the
+        # library's one complex resampler, whose residual-step guard reports
+        # the aliased chirp it is handed as well (message "under-resolved",
+        # naming resample_field) -- a true warning.  Measured: both gaps'
+        # resamples read outside their sampled field, on both legs, so it
+        # warns once per gap.  The chirp-sampling guard this test is about is
+        # counted on its own (its message, never the resampler's).
+        chirp = [w for w in seen[leg][1] if 'UNDER-SAMPLED' in str(w.message)]
+        resamp = [w for w in seen[leg][1] if re.search(
+            r'^resample_field: the complex residual is under-resolved'
+            r'(?s:.*)Most of it is OUTSIDE THE SAMPLED FIELD', str(w.message))]
         # one per gap: 9.0 mm of N-BAF10 and 2.5 mm of N-SF6HT, both of them
         # three decades inside the bound.
-        assert len(seen[leg][1]) == 2, (
-            f"the {leg!r} gap leg emitted {len(seen[leg][1])} RuntimeWarnings, "
+        assert len(chirp) == 2, (
+            f"the {leg!r} gap leg emitted {len(chirp)} chirp RuntimeWarnings, "
             f"not one per under-sampled gap.  That warning is the only thing "
             f"standing between a caller and a four-decade energy gain, and "
             f"the doublet has TWO gaps: "
             f"{[str(w.message)[:80] for w in seen[leg][1]]}")
-        assert all('UNDER-SAMPLED' in str(w.message) for w in seen[leg][1]), (
-            f"the {leg!r} gap leg warned, but not about the under-sampled "
-            f"chirp: {[str(w.message)[:120] for w in seen[leg][1]]}")
+        assert len(chirp) + len(resamp) == len(seen[leg][1]), (
+            f"the {leg!r} gap leg warned about something else: "
+            f"{[str(w.message)[:120] for w in seen[leg][1]]}")
+        assert len(resamp) == 2, (
+            f"the {leg!r} gap leg's resample-back reported "
+            f"{len(resamp)} gap(s) read outside the sampled field, one per gap: "
+            f"{[str(w.message)[:120] for w in seen[leg][1]]}")
 
 
 if __name__ == '__main__':      # pragma: no cover - measurement helper

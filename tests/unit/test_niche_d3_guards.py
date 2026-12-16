@@ -83,6 +83,7 @@ per-congruence recombination through ``propagate_traced_carrier_chain_multi``.
 """
 from __future__ import annotations
 
+import re
 import warnings
 
 import numpy as np
@@ -103,6 +104,7 @@ from lumenairy.propagators.carrier import (
     _memory_bounded_n_fine,
     _paraxial_group_r_out,
 )
+from lumenairy._math.field_resample import policy_scope
 from lumenairy.propagators.fga import _system_na, _tilt_dispersion
 from tests.support import propagation_invariants as PI
 
@@ -237,7 +239,7 @@ def test_first_detector_alone_under_reports_a_resolved_fan():
     dispersion is ~0 and only the angular-spread detector fires.  Neither
     detector is sufficient; the gate fires on EITHER."""
     fan = _detector_field('fan_2x2')
-    resid = _carrier_residual_rms(fan, None, _WL, _DDX)
+    resid = _carrier_residual_rms(fan, None, _WL, _DDX, _DDX)
     mv_rad = _tilt_dispersion(fan, _DDX, _DDX, _WL, 1.0)
     assert resid < 1e-6, ('the fail-before premise moved: the angular-spread '
                           f'detector now reads {resid} rad on the fan')
@@ -245,7 +247,7 @@ def test_first_detector_alone_under_reports_a_resolved_fan():
     assert mv_rad > 1.4e-2, mv_rad
 
     tilt = _detector_field('tilted')
-    assert _carrier_residual_rms(tilt, None, _WL, _DDX) > \
+    assert _carrier_residual_rms(tilt, None, _WL, _DDX, _DDX) > \
         _NONCOLLIMATED_RESID_THRESH
     assert _tilt_dispersion(tilt, _DDX, _DDX, _WL, 1.0) < 1e-5
 
@@ -271,7 +273,7 @@ def test_entry_stats_use_a_fixed_reference_na_not_the_prescription():
     fan = _detector_field('fan_2x2')
     resid, mv, raw, canon = _chain_entry_congruence_stats(fan, _DDX, _WL)
     assert resid == pytest.approx(
-        _carrier_residual_rms(fan, None, _WL, _DDX), rel=1e-12)
+        _carrier_residual_rms(fan, None, _WL, _DDX, _DDX), rel=1e-12)
     assert raw == pytest.approx(
         _tilt_dispersion(fan, _DDX, _DDX, _WL, 1.0), rel=1e-12)
     assert canon == pytest.approx(raw * np.sqrt(_WL / _DDX), rel=1e-12)
@@ -394,7 +396,8 @@ def test_the_verdict_is_identical_through_a_slow_and_a_fast_chain():
              (_clipped_and_propagated(), _CDX, 0))
     for groups in (_slow_relay_groups(), _fast_relay_groups()):
         for field, dx, want in cases:
-            with warnings.catch_warnings(record=True) as rec:
+            # the subject is the P3 verdict; the resampler's outside-the-grid charge only warns
+            with warnings.catch_warnings(record=True) as rec, policy_scope('warn'):
                 warnings.simplefilter('always')
                 # refactor 1b: default is 'error' and the gate also runs
                 # at every group front; 'warn' keeps this a verdict test.
@@ -431,6 +434,9 @@ def test_the_verdict_is_identical_through_a_slow_and_a_fast_chain():
                     on_gap_spread='ignore', on_gap_q_eff='ignore',
                     on_gap_focus='ignore')
             msgs = _p3_msgs(rec)
+            # measured: only the clipped single beam behind the slow relay is charged outside its grid
+            slow_clipped = groups[0]['prescription']['name'] == 'slowA' and want == 0
+            assert sum(1 for m in _runtime_msgs(rec) if re.search(OUTSIDE, m)) == int(slow_clipped)
             assert len(msgs) == want, (
                 groups[0]['prescription']['name'], want, msgs)
             if want:
@@ -605,6 +611,12 @@ _RO = dict(dx_out=1.4e-6, N_out=256, on_replica='ignore',
            on_focus_containment='ignore')
 
 
+# The complex resampler's verdict on the fan's traced read (the fan's beams leave
+# the grid): site and cause.
+OUTSIDE = (r'^apply_real_lens_traced: the complex residual is under-resolved'
+           r'(?s:.*)Most of it is OUTSIDE THE SAMPLED FIELD')
+
+
 def _chain(field, *, groups=None, quiet=False, **kw):
     kw.setdefault('ray_subsample', 8)
     kw.setdefault('n_workers', 4)
@@ -620,6 +632,7 @@ def _chain(field, *, groups=None, quiet=False, **kw):
     if quiet:
         with warnings.catch_warnings():
             warnings.simplefilter('ignore')
+            warnings.filterwarnings('always', message='.*the complex residual is under-resolved')
             return _go()
     return _go()
 
@@ -932,8 +945,10 @@ def test_the_guarded_input_really_is_the_wrong_answer():
     _deg = _lens_traced._REMAP_RESID_EIKONAL_DEGREE
     _lens_traced._REMAP_RESID_EIKONAL_DEGREE = 4
     try:
-        bad = _linearity_error(0.023)
-        good = _linearity_error(0.0005)
+        # the subject is the fan's linearity error; the resampler's outside charge only warns
+        with policy_scope('warn'), pytest.warns(RuntimeWarning, match=OUTSIDE):
+            bad = _linearity_error(0.023)
+            good = _linearity_error(0.0005)
         assert bad > 0.30, (
             f'the multiplexed fan reproduced the linear superposition to '
             f'{bad:.4f}; the P3 gate would then be crying wolf')
@@ -1029,14 +1044,16 @@ def test_the_separation_survives_the_c10_residual_degree_and_is_caused_by_it():
 
     Claim 1's stronger shipped-era form is the sibling below.
     """
-    bad6 = _linearity_error(0.023)
-    good6 = _linearity_error(0.0005)
-    _deg = _lens_traced._REMAP_RESID_EIKONAL_DEGREE
-    _lens_traced._REMAP_RESID_EIKONAL_DEGREE = 4
-    try:
-        bad4 = _linearity_error(0.023)
-    finally:
-        _lens_traced._REMAP_RESID_EIKONAL_DEGREE = _deg
+    # the subject is the fan's linearity error; the resampler's outside charge only warns
+    with policy_scope('warn'), pytest.warns(RuntimeWarning, match=OUTSIDE):
+        bad6 = _linearity_error(0.023)
+        good6 = _linearity_error(0.0005)
+        _deg = _lens_traced._REMAP_RESID_EIKONAL_DEGREE
+        _lens_traced._REMAP_RESID_EIKONAL_DEGREE = 4
+        try:
+            bad4 = _linearity_error(0.023)
+        finally:
+            _lens_traced._REMAP_RESID_EIKONAL_DEGREE = _deg
     # 1. the gate still separates (measured 62x / 108x on the two builds here,
     #    259x on the 2026-08-03 tree, 17x pre-C13 on the weaker build)
     assert bad6 > 5.0 * good6, (bad6, good6)
@@ -1073,9 +1090,10 @@ def test_the_separation_survives_the_c10_residual_degree_and_is_caused_by_it():
     #    element' cannot exceed them, so the max over those two IS the
     #    measured worst case -- at 1/3 the cost of all four.
     #    Margin at the worst floor: 65.3x (Windows), 74.4x (WSL).
-    noise_by_direction = {
-        k: abs(_linearity_error(0.023, nudge=k) - bad6) / max(bad6, 1e-300)
-        for k in ('up', 'down')}
+    with policy_scope('warn'), pytest.warns(RuntimeWarning, match=OUTSIDE):
+        noise_by_direction = {
+            k: abs(_linearity_error(0.023, nudge=k) - bad6) / max(bad6, 1e-300)
+            for k in ('up', 'down')}
     noise = max(noise_by_direction.values())
     spread = noise / max(min(noise_by_direction.values()), 1e-300)
     assert spread < 100.0, (
@@ -1229,7 +1247,9 @@ def test_the_multiplexed_fan_final_leg_is_refused_by_the_spread_guard():
       ``dispositions`` differ)."""
     kw = dict(focus_readout=None, on_multi_congruence='ignore',
               traced_kwargs=_TKW_REC, transport='sziklas')
-    with pytest.raises(RuntimeError) as ei:
+    # the subject is the final-leg guards; the resampler's outside charge only warns
+    with pytest.raises(RuntimeError) as ei, policy_scope('warn'), pytest.warns(
+            RuntimeWarning, match=OUTSIDE):
         _chain(_mux_fan(0.023), quiet=True, **kw)
     msg = str(ei.value)
     assert 'PAST the focus' in msg and "('tf', model 'tf')" in msg, msg[:400]
@@ -1243,7 +1263,8 @@ def test_the_multiplexed_fan_final_leg_is_refused_by_the_spread_guard():
     # (3.3e-4 of the power left in its window), so the focus guard's refusal
     # stands; ignoring it here reaches the spread guard this test pins.
     kw['on_final_leg_focus'] = 'ignore'
-    with pytest.raises(RuntimeError) as ei:
+    with pytest.raises(RuntimeError) as ei, policy_scope('warn'), pytest.warns(
+            RuntimeWarning, match=OUTSIDE):
         _chain(_mux_fan(0.023), quiet=True, **kw)
     msg = str(ei.value)
     assert 'on_gap_spread' in msg and 'final leg' in msg, msg[:300]
@@ -1259,7 +1280,8 @@ def test_the_multiplexed_fan_final_leg_is_refused_by_the_spread_guard():
     assert fin['refused_by'] == 'on_gap_spread', fin
     assert fin['dispositions']['on_gap_spread'] == 'error', fin
     # ... and is the record the same leg has when the knob only warns
-    res = _chain(_mux_fan(0.023), quiet=True, on_gap_spread='warn', **kw)
+    with policy_scope('warn'), pytest.warns(RuntimeWarning, match=OUTSIDE):
+        res = _chain(_mux_fan(0.023), quiet=True, on_gap_spread='warn', **kw)
     fin_w = [g for g in la.numerics_fingerprint(res)['resolved']['gap_legs']
              if g['leg'] == 'final'][-1]
     assert fin_w['refused_by'] is None, fin_w
@@ -1310,17 +1332,19 @@ def test_the_residual_degree_moves_the_multiplexed_route_only_through_c6():
     _cong = _lens_traced.C6_CONGRUENCE_CHECK
     _lens_traced.RESID_SLOPE_SPAN_STRIDE = False
     _lens_traced.C6_CONGRUENCE_CHECK = 'record'
-    try:
-        _degree_attribution_with_c6_engaged()
-    finally:
-        _lens_traced.RESID_SLOPE_SPAN_STRIDE = _span
-        _lens_traced.C6_CONGRUENCE_CHECK = _cong
-    _lens_traced.RESID_SLOPE_SPAN_STRIDE = True
-    try:
-        sp6 = _mux_chain_field(0.023, degree=6, launch=True)
-        sp4 = _mux_chain_field(0.023, degree=4, launch=True)
-    finally:
-        _lens_traced.RESID_SLOPE_SPAN_STRIDE = _span
+    # the subject is the residual degree's effect; the resampler's outside charge only warns
+    with policy_scope('warn'), pytest.warns(RuntimeWarning, match=OUTSIDE):
+        try:
+            _degree_attribution_with_c6_engaged()
+        finally:
+            _lens_traced.RESID_SLOPE_SPAN_STRIDE = _span
+            _lens_traced.C6_CONGRUENCE_CHECK = _cong
+        _lens_traced.RESID_SLOPE_SPAN_STRIDE = True
+        try:
+            sp6 = _mux_chain_field(0.023, degree=6, launch=True)
+            sp4 = _mux_chain_field(0.023, degree=4, launch=True)
+        finally:
+            _lens_traced.RESID_SLOPE_SPAN_STRIDE = _span
     assert np.array_equal(sp6, sp4), (
         'with the step-spanning slope samples the C6 fit no longer declines '
         'on the two-congruence fan')
@@ -1431,8 +1455,10 @@ def test_c13_makes_the_d3_separation_build_independent():
     _lch = _lens_traced.REMAP_STATIONARY_PHASE_LAUNCH
     _lens_traced.REMAP_STATIONARY_PHASE_LAUNCH = False
     try:
-        bad6 = _linearity_error(0.023)
-        good6 = _linearity_error(0.0005)
+        # the subject is the fan's linearity error; the resampler's outside charge only warns
+        with policy_scope('warn'), pytest.warns(RuntimeWarning, match=OUTSIDE):
+            bad6 = _linearity_error(0.023)
+            good6 = _linearity_error(0.0005)
     finally:
         _lens_traced.REMAP_STATIONARY_PHASE_LAUNCH = _lch
     # 100x, unchanged, against 354.4055x measured IDENTICALLY on both builds

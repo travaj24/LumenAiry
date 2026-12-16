@@ -68,10 +68,10 @@ def _axis():
     return (np.arange(_N) - _N / 2) * _DX
 
 
-def _on_axis_input():
+def _on_axis_input(w=_W):
     x = _axis()
     X, Y = np.meshgrid(x, x)
-    return np.exp(-(X ** 2 + Y ** 2) / _W ** 2).astype(np.complex128)
+    return np.exp(-(X ** 2 + Y ** 2) / w ** 2).astype(np.complex128)
 
 
 def _maslov_kw():
@@ -84,7 +84,7 @@ def _maslov_kw():
 @pytest.fixture(scope='module')
 def _subsample_fields():
     """One Maslov run per output_subsample, shared across the E-H1 pins."""
-    E = _on_axis_input()
+    E = _on_axis_input(w=0.10e-3)   # fits the 0.48 mm grid (edge 3e-3 of peak; at 0.15 mm 0.077)
     kw = _maslov_kw()
     out = {}
     for sub in (1, 2, 4):
@@ -212,42 +212,87 @@ def test_eh1_prism_tilt_magnitude_is_subsample_invariant(dy_factor):
 
 
 def test_eh1_subsample_1_does_no_resampling():
-    """Invariant pin (holds pre- AND post-fix): ``output_subsample=1`` must
-    never touch an ``ndimage`` resampler, so the fix cannot perturb the
-    default path.  (Verified separately: the sub=1 output is bit-identical
-    pre/post fix, sha256 1dac8c1d4da5bc18 on this chart.)"""
+    """Invariant pin: ``output_subsample=1`` must never reach the OUTPUT
+    upsample -- no ``ndimage.zoom`` / ``affine_transform`` call and no call of
+    the upsample's grid sampler -- so the upsample fix cannot perturb the
+    default path.  The element's INPUT read at the ray entrance points was
+    always a resample (a bilinear read in its own code); since stage 2 it is
+    the library's resampler, so every ``map_coordinates`` call at sub=1 must
+    be accounted for by it: two per read (real and imaginary parts).
+
+    The input read changed the sub=1 output on this chart by relative L2
+    9.6e-3 (max 3.1e-2 of the peak, power +7.8e-4) against the former
+    bilinear read: the chart's input is 0.077 of its peak at the grid edge
+    and is read up to 1.7 samples past it.  Against the same call on a
+    window wide enough that the input is 1.2e-8 of its peak at the edge
+    (N 256, cropped to this region), the new output is off by relative L2
+    1.16e-2 (max 1.1e-2 of the peak) and the former by 1.72e-2 (max 4.2e-2);
+    both lack 2.2 % of the power, which this window does not hold
+    (validation/probe_field_resampler/measure_maslov_input_window.py).  The
+    guard predicts 2.2e-4 of power deficit for the read, against its 5e-4
+    bar."""
     import scipy.ndimage as ndi
 
-    calls = {'n': 0}
+    from lumenairy._math import field_resample as _fr
+
+    calls = {'zoom': 0, 'affine': 0, 'mc': 0, 'grid': 0, 'reads': 0}
     orig_zoom, orig_affine = ndi.zoom, ndi.affine_transform
     orig_mc = ndi.map_coordinates
+    orig_grid = _fr.sample_field_spline_grid
+    orig_reader = _mz._maslov_input_reader
 
-    def _count(fn):
+    def _count(key, fn):
         def _wrapped(*a, **k):
-            calls['n'] += 1
+            calls[key] += 1
             return fn(*a, **k)
         return _wrapped
 
+    def _reader(*a, **k):
+        return _count('reads', orig_reader(*a, **k))
+
+    # the guard's edge table is cached per order: build it before counting
+    _fr._edge_response(5, 'zero')
     E = _on_axis_input()
     kw = _maslov_kw()
-    ndi.zoom = _count(orig_zoom)
-    ndi.affine_transform = _count(orig_affine)
-    ndi.map_coordinates = _count(orig_mc)
+    ndi.zoom = _count('zoom', orig_zoom)
+    ndi.affine_transform = _count('affine', orig_affine)
+    ndi.map_coordinates = _count('mc', orig_mc)
+    _fr.sample_field_spline_grid = _count('grid', orig_grid)
+    _mz._maslov_input_reader = _reader
     try:
         with warnings.catch_warnings():
             warnings.simplefilter('ignore')
             apply_real_lens_maslov(E, output_subsample=1, **kw)
-        assert calls['n'] == 0, (
-            f"output_subsample=1 made {calls['n']} ndimage resample call(s)")
-        calls['n'] = 0
-        with warnings.catch_warnings():
-            warnings.simplefilter('ignore')
-            apply_real_lens_maslov(E, output_subsample=2, **kw)
-        assert calls['n'] >= 3, (
-            "output_subsample=2 must resample amplitude + cos + sin")
+        assert calls['zoom'] == 0 and calls['affine'] == 0, calls
+        assert calls['grid'] == 0, (
+            f"output_subsample=1 reached the output upsample: {calls}")
+        assert calls['reads'] > 0, calls
+        assert calls['mc'] == 2 * calls['reads'], (
+            f"map_coordinates calls not accounted for by the input read: "
+            f"{calls}")
+        for key in calls:
+            calls[key] = 0
+        # the chart's input is not dark at its grid edge, and at sub=2 the
+        # input read lands further past it: the resampler's guard fires
+        # (deficit 1.4e-3, targets outside the sampled field); this test
+        # counts calls, so it runs under 'warn' and checks the warning
+        with warnings.catch_warnings(record=True) as rec:
+            warnings.simplefilter('always')
+            apply_real_lens_maslov(E, output_subsample=2,
+                                   on_resample='warn', **kw)
+        assert any('outside the sampled field' in str(m.message)
+                   for m in rec)
+        # stage 2: the upsample resamples the COMPLEX coarse field through
+        # the library's one resampler (its real and imaginary parts), no
+        # longer |E|, cos and sin of the phase separately
+        assert calls['mc'] - 2 * calls['reads'] >= 2, (
+            "output_subsample=2 must resample the complex field (real + "
+            "imaginary parts)")
     finally:
         ndi.zoom, ndi.affine_transform = orig_zoom, orig_affine
         ndi.map_coordinates = orig_mc
+        _fr.sample_field_spline_grid = orig_grid
+        _mz._maslov_input_reader = orig_reader
 
 
 # ---------------------------------------------------------------------------

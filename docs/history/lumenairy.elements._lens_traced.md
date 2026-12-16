@@ -1,7 +1,7 @@
 <!-- lumenairy-history-doc
 module: lumenairy/elements/_lens_traced.py
-ast_sha256: 13c50d50f4e85a67f65a6db47cabd2816501b3b3b81242d6a850f3ed3be247e6
-token_sha256: 2d2214f7ed9b3916bc73e058815f9e9005a4b6425928a84584c6023543720e7a
+ast_sha256: 9eae3233bc3424ef830286f82d82511dd644e41e8d8b87090c43056e4c420657
+token_sha256: 1e012bead55afb7b05d3d240a45ef4e0c6405ba0322639e1a58096470a888e5b
 pre_relocation_lines: 14898
 recorded_by: WP-A17 SWEEP-4 (audit AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11, finding P2-4 / sec. 14 V6)
 checker: tests/unit/test_audit2609_a17_history_relocation.py
@@ -89,6 +89,14 @@ re_recorded: 2026-12-12 -- s1-lattice-amplitude: the no-answer stencil warning t
 re_recorded: 2026-12-12 -- the C8 exit-support taper is taken at the coarse nodes on the plain-path no-answer edge, as before the lattice-amplitude package; per pixel after the interpolation it lit plateau cells next to a node beyond the traced support
 re_recorded: 2026-12-12 -- s1-lattice-amplitude review round 2: the stop is the closed disc compared exactly (tie tolerance removed), the four launch-grid stop tests go through _rd_stop_passes, a pixel whose stencil touches a node without a finite entrance is dark; comment and docstring corrections
 re_recorded: 2026-12-13 -- project-wide name change: identifiers and string literals renamed, no logic change
+re_recorded: 2026-12-13 -- complex-field interpolation routed through the one resampler (lumenairy._math.field_resample)
+re_recorded: 2026-12-14 -- resampler round 2: per-call on_resample, output references for the resample-back, stop applied after the remap's interpolation
+re_recorded: 2026-12-13 -- refactor stage 2, one local-direction estimator: every local direction / wavevector / curvature reading off a sampled field goes through lumenairy._math.local_direction (angle form, each axis on its own pitch); the biased central-difference forms and the y-with-x-pitch and half-pixel-offset copies are replaced; see the CHANGELOG entry and validation/refactor/direction_estimator_table.py
+re_recorded: 2026-12-14 -- refactor stage 2 round 2: the local-direction helpers take the y pitch as a required argument; sign-less (real negative) pairs carry no direction in the curvature fit; the curvature fit's on_aliased refusal reads its own measured step (0.7 pi); see the CHANGELOG entry and validation/refactor/direction_estimator_round2.py
+re_recorded: 2026-12-14 -- merge of refactor/stage2 (one local-direction estimator) into the resampler package: both sides' changes kept, both sides' re_recorded lines kept
+re_recorded: 2026-12-14 -- stage 2 round 5: the reads of one prepared field that split one logical read are judged together, once per call (one_logical_read)
+re_recorded: 2026-12-14 -- traced amplitude thread pair re-enters the caller's complex-resampler policy (a context variable threads do not inherit)
+re_recorded: 2026-12-14 -- the element's amplitude legs (thread pair and serial) run under its on_resample or the caller's policy_scope
 -->
 
 # Version history -- `lumenairy/elements/_lens_traced.py`

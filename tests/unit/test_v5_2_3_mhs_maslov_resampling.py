@@ -58,6 +58,12 @@ def _gaussian_input(N, dx, w0=100e-6):
     return np.exp(-(xx ** 2 + yy ** 2) / (w0 ** 2)).astype(np.complex128)
 
 
+# The complex resampler's verdict on the Maslov input read of a beam the
+# 0.3 mm aperture overfills (its targets lie past the grid): site and cause.
+_OUTSIDE = (r'^apply_real_lens_maslov \(input read\): the complex residual is under-resolved'
+            r'(?s:.*)Most of it is OUTSIDE THE SAMPLED FIELD')
+
+
 # Small problem size keeps the maslov ray-bundle fit cheap.
 _MASLOV_FAST_KWARGS = dict(
     ray_field_samples=6,
@@ -81,15 +87,17 @@ class TestV5_2_3_MaslovSubdomainResampling:
         out_s = HuygensSurface(z=0.0, dx=dx_out, Ny=N_out, Nx=N_out)
         pres = _singlet_pres()
 
+        # the subject is the output shape; the input read's outside charge only warns
         sub = prescription_subdomain(
             in_s, out_s, pres,
-            wavelength=633e-9, method='maslov',
+            wavelength=633e-9, method='maslov', on_resample='warn',
             **_MASLOV_FAST_KWARGS,
         )
         E_in = _gaussian_input(N_in, dx_in)
         with warnings.catch_warnings():
             warnings.simplefilter('ignore')
-            E_out = sub.propagator(E_in, in_s, out_s, **sub.kwargs)
+            with pytest.warns(RuntimeWarning, match=_OUTSIDE):
+                E_out = sub.propagator(E_in, in_s, out_s, **sub.kwargs)
 
         assert E_out.shape == (N_out, N_out), (
             f"maslov resample output shape {E_out.shape} != requested "
@@ -149,15 +157,17 @@ class TestV5_2_3_MaslovSubdomainResampling:
         out_s = HuygensSurface(z=0.0, dx=dx_out, Ny=N, Nx=N)
         pres = _singlet_pres()
 
+        # the subject is the output extent; the input read's outside charge only warns
         sub = prescription_subdomain(
             in_s, out_s, pres,
-            wavelength=633e-9, method='maslov',
+            wavelength=633e-9, method='maslov', on_resample='warn',
             **_MASLOV_FAST_KWARGS,
         )
         E_in = _gaussian_input(N, dx_in)
         with warnings.catch_warnings():
             warnings.simplefilter('ignore')
-            E_out = sub.propagator(E_in, in_s, out_s, **sub.kwargs)
+            with pytest.warns(RuntimeWarning, match=_OUTSIDE):
+                E_out = sub.propagator(E_in, in_s, out_s, **sub.kwargs)
 
         # Extents: dx_out * N is the full physical span at the output
         # grid; verify it equals 2 * (dx_in * N).
@@ -178,8 +188,10 @@ class TestV5_2_3_MaslovSubdomainResampling:
         """Total power must be preserved across the resample (the
         v5.2.3 implementation explicitly re-normalises so this holds
         to within bicubic-interpolator precision)."""
-        N_in, dx_in = 64, 4e-6
-        N_out, dx_out = 96, 3e-6
+        # the 576 um output window covers the 512 um source and the beam is dark at
+        # its edge (1.4e-3 of peak); at 64 / 96 the beam was 0.19 of peak there
+        N_in, dx_in = 128, 4e-6
+        N_out, dx_out = 192, 3e-6
         in_s = HuygensSurface(z=0.0, dx=dx_in, Ny=N_in, Nx=N_in)
         out_s = HuygensSurface(z=0.0, dx=dx_out, Ny=N_out, Nx=N_out)
         pres = _singlet_pres()

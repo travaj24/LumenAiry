@@ -26,18 +26,23 @@ Math reference
   ``>=`` consistency fix that aligned ``_place_cdf`` and
   ``_place_uniform`` with the ``_place_rejection`` convention.
 * Direction: ``k_perp`` is computed from the *phase ratio* of
-  adjacent field samples, symmetrised over the two ONE-PIXEL steps
-  ``k_x = arg(E[i,j+1]*conj(E[i,j]) + E[i,j]*conj(E[i,j-1])) / dx``
-  (the singularity-safe ``complex_gradient`` mode, default) or from
-  the gradient of the unwrapped phase ``k_perp = grad(unwrap(angle
-  E))`` (the ``unwrap_gradient`` mode).  The phase-ratio form is the
+  adjacent field samples, symmetrised over the two ONE-PIXEL steps --
+  the library's one local-direction estimator
+  (:mod:`lumenairy._math.local_direction`, node form): the circular mean
+  of the steps ``arg(E[i,j+1]*conj(E[i,j]))`` and
+  ``arg(E[i,j]*conj(E[i,j-1]))``, divided by ``dx`` (the direction of the
+  sum of their two unit phasors).  Both ``angle_method`` values run it;
+  ``'unwrap_gradient'`` named an axis-wise unwrap plus central difference,
+  which is the same reading wherever it worked.  The phase-ratio form is the
   *discrete analogue* of the continuous Madelung formula
   ``k_perp = Im(grad E / E)`` (CLUSTER_B_SPEC.md §4.4) but is exact
   for plane waves up to the FULL grid Nyquist ``|L| < lambda/(2 dx)``,
   whereas the literal central-difference ``Im(grad E / E)`` carries a
   ``sinc(k_x dx / pi)`` discretisation bias.  The phase-ratio form
   is also automatically singularity-safe because ``np.angle(.)`` is
-  bounded in ``(-pi, pi]`` regardless of how small either factor is.
+  bounded in ``(-pi, pi]`` regardless of how small either factor is; a
+  pair with an exactly-zero sample, or a real negative product (a
+  sign-less pi step), is dropped and the other side is used.
   v5.x / R6: the estimator was a TWO-pixel difference
   ``arg(E[j+1] conj(E[j-1]))/(2 dx)`` until the 2026-09-11 audit, which
   wrapped silently above HALF the grid Nyquist and gave boundary rays
@@ -169,14 +174,20 @@ def rays_from_field(
     angle_method : {'complex_gradient', 'unwrap_gradient'}, default 'complex_gradient'
         How to compute the local k-vector.
 
-        * ``'complex_gradient'`` -- ``k_perp = Im(grad E / E)``.
-          Avoids phase unwrapping entirely.  Singularity-safe -- the
-          denominator ``E`` is clamped to ``intensity_threshold *
-          max(|E|)`` to prevent division blowup near vortex cores.
-          Recommended default.
-        * ``'unwrap_gradient'`` -- ``k_perp = grad(np.unwrap(angle(E)))``
-          unwrapped along each axis independently.  Fragile near
-          phase singularities; use only for smooth phase profiles.
+        * ``'complex_gradient'`` -- the library's one local-direction
+          estimator: the mean of the two wrapped neighbour phase steps
+          ``angle(E[i+1] conj(E[i])) / d`` either side of the pixel, each
+          axis on its own pitch (the discrete ``Im(grad E / E)`` without
+          the central-difference ``sin(h)/h`` bias).  Avoids phase
+          unwrapping entirely; exact for a plane wave below the grid
+          Nyquist.  Recommended default.
+        * ``'unwrap_gradient'`` -- kept so that existing calls keep
+          working, and now runs EXACTLY the same code as
+          ``'complex_gradient'``: there is no longer an unwrap.  The
+          axis-wise ``np.unwrap`` plus central difference it used to run
+          gave the same reading wherever it worked; it differed next to a
+          sample of exactly zero amplitude (whose phase it read as 0) and
+          where the two steps either side of a pixel straddle pi.
 
     intensity_threshold : float, default 1e-4
         Relative threshold ``|E|^2 / max(|E|^2)``.  Pixels strictly
@@ -434,9 +445,9 @@ def rays_from_field(
     # support.
     phi = np.angle(E)
     if opd_phase == 'unwrapped':
-        # Unwrap along each axis independently (the same two-pass scheme
-        # ``angle_method='unwrap_gradient'`` uses), then read the ray
-        # pixels.  Exact for a smooth phase sampled above Nyquist;
+        # Unwrap along x, then along y (a two-pass scheme; the ray
+        # DIRECTIONS do not use it -- both ``angle_method`` values read the
+        # shared local-direction estimator), then read the ray pixels.  Exact for a smooth phase sampled above Nyquist;
         # unreliable across a vortex core or a disconnected support,
         # which is why it is opt-in.
         phi = np.unwrap(np.unwrap(phi, axis=1), axis=0)
@@ -864,18 +875,26 @@ def _angle_complex_gradient(
     # mean of the two half-step derivatives IS the centre derivative.
     # Normalising also cannot wrap: the bisector of two unit phasors is
     # always the correct mean direction.
-    def _unit(prod, have):
-        mag = np.abs(prod)
-        ok = have & (mag > 0.0)
-        return np.where(ok, prod / np.where(ok, mag, 1.0), 0.0)
+    #
+    # 2026-12 (refactor stage 2): the reading is now the library's ONE
+    # local-direction estimator (:mod:`lumenairy._math.local_direction`,
+    # node form), evaluated on the three-sample stencil of each ray pixel: a
+    # missing neighbour is a zero sample, whose product carries no phase and
+    # is dropped -- the same one-sided rule as above.  The node form is the
+    # circular mean of the two wrapped steps, i.e. the direction of the sum
+    # of their two unit phasors as above (it equals their arithmetic mean,
+    # bit for bit, whenever they differ by less than pi), so a node whose two
+    # steps straddle pi keeps its reading.  A real negative product (a
+    # sign-less pi step) is dropped like a zero one.
+    from .._math.local_direction import local_phase_slope
 
-    px_plus = _unit(Ex_plus * np.conj(E_c), have_xp)
-    px_minus = _unit(E_c * np.conj(Ex_minus), have_xm)
-    py_plus = _unit(Ey_plus * np.conj(E_c), have_yp)
-    py_minus = _unit(E_c * np.conj(Ey_minus), have_ym)
+    def _node(minus, centre, plus, have_m, have_p, d):
+        st = np.stack([np.where(have_m, minus, 0.0), centre,
+                       np.where(have_p, plus, 0.0)], axis=-1)
+        return local_phase_slope(st, d, axis=-1, at='node', xp=np)[..., 1]
 
-    kx = np.angle(px_plus + px_minus) / dx
-    ky = np.angle(py_plus + py_minus) / dy
+    kx = _node(Ex_minus, E_c, Ex_plus, have_xm, have_xp, dx)
+    ky = _node(Ey_minus, E_c, Ey_plus, have_ym, have_yp, dy)
 
     L = kx / k0
     M = ky / k0
@@ -890,26 +909,21 @@ def _angle_unwrap_gradient(
     iy: np.ndarray,
     k0: float,
 ) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """Unwrap-based angle estimator (fragile near singularities).
+    """Unwrap-based angle estimator -- now the SAME reading as
+    ``'complex_gradient'``.
 
-    ``k_perp = grad(unwrap(angle(E)))``, unwrapped along each axis
-    independently with :func:`numpy.unwrap`.  Provided for cases
-    where the user knows the phase is smooth (no vortices) and wants
-    to side-step the complex-gradient clamp.
+    It was ``k_perp = grad(unwrap(angle(E)))``, unwrapped along each axis
+    independently with :func:`numpy.unwrap`.  An axis-wise unwrap followed
+    by a central difference is, sample for sample, the mean of the two
+    wrapped neighbour steps -- the node form of the library's one
+    local-direction estimator -- so it was the same estimator computed a
+    second way (measured: the same error, to three significant figures, in
+    every cell of the stage-2 direction table), except next to a pixel of
+    exactly zero amplitude,
+    whose phase it read as 0.  The name is kept for existing calls; it now
+    runs :func:`_angle_complex_gradient`.
     """
-    phi = np.angle(E)
-    phi_unwrap_x = np.unwrap(phi, axis=1)
-    phi_unwrap_y = np.unwrap(phi, axis=0)
-    # Gradient of unwrapped phase along each axis.
-    dphi_dx = np.gradient(phi_unwrap_x, dx, axis=1)
-    dphi_dy = np.gradient(phi_unwrap_y, dy, axis=0)
-
-    kx = dphi_dx[iy, ix]
-    ky = dphi_dy[iy, ix]
-
-    L = kx / k0
-    M = ky / k0
-    return _direction_cosines(L, M)
+    return _angle_complex_gradient(E, dx, dy, ix, iy, k0, 0.0)
 
 
 def _direction_cosines(

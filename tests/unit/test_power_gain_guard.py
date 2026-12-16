@@ -219,11 +219,14 @@ def test_fold_split_records_the_composite_power_ratio():
     N, dx = 80, 5e-6
     xs = (np.arange(N) - N // 2) * dx
     E = np.exp(-(xs[None, :] ** 2 + xs[:, None] ** 2) / (2.0e-3) ** 2).astype(np.complex128)
-    with warnings.catch_warnings():
-        warnings.simplefilter('ignore')
+    with warnings.catch_warnings(record=True) as rec:
+        warnings.simplefilter('always')
+        # the 2 mm beam fills the 0.4 mm grid; this test checks the record
         out = np.asarray(la.apply_real_lens_maslov(
             E, prescription=_folded_rx(float('inf')), wavelength=0.633e-6, dx=dx,
-            integration_method='auto', fold_split=True))
+            integration_method='auto', fold_split=True, on_resample='warn'))
+    assert any(issubclass(m.category, RuntimeWarning)
+               and 'OUTSIDE THE SAMPLED FIELD' in str(m.message) for m in rec)
     r = la.last_numerics_fingerprint()['resolved']
     ratio = float(np.sum(np.abs(out) ** 2) / np.sum(np.abs(E) ** 2))
     assert r['fold_split_legs'] == 3

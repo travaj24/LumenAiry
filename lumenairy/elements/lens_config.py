@@ -1057,9 +1057,11 @@ KWARG_ONLY: Dict[str, Dict[str, str]] = {
         'stream_transfer_function':
             "memory/streaming strategy of the analytic in-glass leg only; it "
             "has no sibling and no family-wide meaning.",
+        'on_resample': "per-call diagnostic policy knob.",
     },
     'apply_real_lens_traced': {
         'on_undersample': "per-call diagnostic policy knob.",
+        'on_resample': "per-call diagnostic policy knob.",
         'on_noncollimated': "per-call diagnostic policy knob.",
         'on_aperture_beam': "per-call diagnostic policy knob.",
         'on_fit_domain_basis': "per-call diagnostic policy knob.",
@@ -1142,6 +1144,8 @@ KWARG_ONLY: Dict[str, Dict[str, str]] = {
         'collimated_input': _MODEL_PRIVATE,
         'input_na': _MODEL_PRIVATE, 'on_aperture_spill': "per-call diagnostic guard policy.",
         'fold_split': _MODEL_PRIVATE, 'on_power_gain': "per-call diagnostic policy knob.",
+        'on_resample': "per-call diagnostic policy knob.",
+        'input_carrier': _MODEL_PRIVATE,
         'normalize_output':
             "VALUE-SET CLASH: default 'none' here and on gbd/fga, but only this "
             "entry point takes 'peak' / a scalar factor, which gbd and fga "

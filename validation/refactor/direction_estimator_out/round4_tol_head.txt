@@ -1,0 +1,64 @@
+readings of fields real up to rounding (exact answer: 0, 0, 0, 0; M2 as the exactly-real field); columns: gbd tilt, fit 1/R (1/m), fga tilt, fga 1/R (1/m), M2x
+rule: dtype sqrt(eps) (04c0e37b)
+  HG10 decentred  c128 exact            0.00e+00   0.00e+00  0.00e+00   0.00e+00   3.000039
+  HG10 decentred  c128 global phase     3.29e-20   4.32e-17  3.29e-20   1.20e-16   3.000039
+  HG10 decentred  c128 fft round trip   3.03e-19  -1.34e-15  2.99e-19  -2.08e-15   3.000039
+  HG10 decentred  c128 both             2.40e-19  -1.62e-15  2.39e-19  -2.00e-15   3.000039
+  HG10 decentred  c64 global phase      3.23e-11   1.19e-07  3.23e-11   2.10e-07   3.000039
+  HG10 decentred  c64 both              3.23e-11   1.19e-07  3.23e-11   2.10e-07   3.000039
+  HG10 decentred  c64 -> c128 upcast    1.94e-18   3.15e-08  2.33e-18   2.91e-08   3.000039
+  HG10 decentred  c64 both -> c128      1.94e-18   3.15e-08  2.33e-18   2.91e-08   3.000039
+  cos fringe      c128 exact            0.00e+00   0.00e+00  0.00e+00   0.00e+00  13.622020
+  cos fringe      c128 global phase     6.48e-20   9.87e-17  6.21e-20  -8.83e-18  13.622020
+  cos fringe      c128 fft round trip   5.84e-19   3.13e-15  1.11e-18   1.17e-14  13.622020
+  cos fringe      c128 both             1.96e-19   2.11e-15  1.68e-19   9.64e-15  13.622020
+  cos fringe      c64 global phase      2.81e-11   5.19e-07  2.80e-11   4.56e-07  13.622021
+  cos fringe      c64 both              2.81e-11   5.19e-07  2.80e-11   4.56e-07  13.622021
+  cos fringe      c64 -> c128 upcast    2.32e-20  -2.64e-01  3.44e-20  -3.01e-01  13.622017
+  cos fringe      c64 both -> c128      1.78e-20  -2.64e-01  8.94e-18  -3.01e-01  13.622017
+  HG10 (review)   c128 exact            0.00e+00   0.00e+00  0.00e+00   0.00e+00   3.000049
+  HG10 (review)   c128 global phase     7.82e-20   3.56e-17  7.81e-20   1.33e-16   3.000049
+  HG10 (review)   c128 fft round trip   2.31e-18  -1.53e-14  2.43e-18  -4.29e-14   3.000049
+  HG10 (review)   c128 both             2.24e-18   6.75e-15  2.35e-18  -1.11e-14   3.000049
+  HG10 (review)   c64 global phase      8.56e-11  -3.71e-06  8.50e-11  -2.79e-06   3.000049
+  HG10 (review)   c64 both              8.56e-11  -3.71e-06  8.50e-11  -2.79e-06   3.000049
+  HG10 (review)   c64 -> c128 upcast    5.45e-12  -2.36e-03  6.49e-06  -1.10e-01   3.000049
+  HG10 (review)   c64 both -> c128      5.45e-12  -2.36e-03  6.49e-06  -1.10e-01   3.000049
+rule: one value 3.45e-4
+  HG10 decentred  c128 exact            0.00e+00   0.00e+00  0.00e+00   0.00e+00   3.000039
+  HG10 decentred  c128 global phase     3.29e-20   4.32e-17  3.29e-20   1.20e-16   3.000039
+  HG10 decentred  c128 fft round trip   3.03e-19  -1.34e-15  2.99e-19  -2.08e-15   3.000039
+  HG10 decentred  c128 both             2.40e-19  -1.62e-15  2.39e-19  -2.00e-15   3.000039
+  HG10 decentred  c64 global phase      3.23e-11   1.19e-07  3.23e-11   2.10e-07   3.000039
+  HG10 decentred  c64 both              3.23e-11   1.19e-07  3.23e-11   2.10e-07   3.000039
+  HG10 decentred  c64 -> c128 upcast    1.94e-18   3.15e-08  2.33e-18   2.91e-08   3.000039
+  HG10 decentred  c64 both -> c128      1.94e-18   3.15e-08  2.33e-18   2.91e-08   3.000039
+  cos fringe      c128 exact            0.00e+00   0.00e+00  0.00e+00   0.00e+00  13.622020
+  cos fringe      c128 global phase     6.48e-20   9.87e-17  6.21e-20  -8.83e-18  13.622020
+  cos fringe      c128 fft round trip   5.84e-19   8.27e-16  8.97e-19   2.41e-15  13.622020
+  cos fringe      c128 both             1.96e-19   2.75e-16  1.64e-19   1.92e-15  13.622020
+  cos fringe      c64 global phase      2.81e-11   5.19e-07  2.80e-11   4.56e-07  13.622021
+  cos fringe      c64 both              2.81e-11   5.19e-07  2.80e-11   4.56e-07  13.622021
+  cos fringe      c64 -> c128 upcast    2.32e-20   2.98e-07  3.56e-20   2.50e-07  13.622020
+  cos fringe      c64 both -> c128      1.78e-20   2.98e-07  3.03e-20   2.50e-07  13.622020
+  HG10 (review)   c128 exact            0.00e+00   0.00e+00  0.00e+00   0.00e+00   3.000049
+  HG10 (review)   c128 global phase     7.82e-20   3.56e-17  7.81e-20   1.33e-16   3.000049
+  HG10 (review)   c128 fft round trip   2.31e-18  -1.53e-14  2.43e-18  -4.29e-14   3.000049
+  HG10 (review)   c128 both             2.24e-18   6.75e-15  2.35e-18  -1.11e-14   3.000049
+  HG10 (review)   c64 global phase      8.56e-11  -3.71e-06  8.50e-11  -2.79e-06   3.000049
+  HG10 (review)   c64 both              8.56e-11  -3.71e-06  8.50e-11  -2.79e-06   3.000049
+  HG10 (review)   c64 -> c128 upcast    5.45e-12  -6.87e-07  5.08e-12  -5.13e-07   3.000049
+  HG10 (review)   c64 both -> c128      5.45e-12  -6.87e-07  5.08e-12  -5.13e-07   3.000049
+cost 1: complex noise of relative size s on the review HG10 (c128): read as direction once above the tolerance
+  noise   1e-12   7.53e-16  -6.77e-12  9.75e-16   1.01e-11   3.000049
+  noise   1e-10   7.53e-14  -6.77e-10  9.75e-14   1.01e-09   3.000049
+  noise   1e-09   7.53e-13  -6.78e-09  9.60e-13   9.80e-09   3.000049
+  noise   1e-08   7.53e-12  -6.83e-08  8.18e-12   7.04e-08   3.000049
+  noise   1e-07   7.53e-11  -6.58e-07  1.50e-10   1.97e-06   3.000049
+  noise   1e-06   7.53e-10   8.31e-07  2.18e-08   3.65e-04   3.000049
+  noise   1e-05   7.53e-09   1.99e-03  6.53e-06   1.11e-01   3.000050
+  noise   1e-04   7.55e-08   1.09e-02  2.77e-05   4.71e-01   3.000176
+  noise   1e-03   7.75e-07   3.30e-03  2.90e-05   4.91e-01   3.012704
+cost 2: plane wave of step pi - delta, node reading / pi (1.000 = read; 0.000 = sign-less)
+  complex128  1.0e-08:+0.000 1.0e-06:+0.000 1.0e-04:+0.000 3.0e-04:+0.000 3.4e-04:+0.000 3.6e-04:+1.000 4.0e-04:+1.000 1.0e-03:+1.000 1.0e-02:+0.997
+  complex64   1.0e-08:+0.000 1.0e-06:+0.000 1.0e-04:+0.000 3.0e-04:+0.000 3.4e-04:+0.000 3.6e-04:+1.000 4.0e-04:+1.000 1.0e-03:+1.000 1.0e-02:+0.997

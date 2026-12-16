@@ -568,10 +568,14 @@ def test_s10_vector_normalisation_is_one_joint_scale_for_the_pair():
     ratios, powers, terms = {}, {}, {}
     outs = {}
     for mode in ('none', 'power', 'peak'):
-        with warnings.catch_warnings():
-            warnings.simplefilter('ignore')
+        with warnings.catch_warnings(record=True) as rec:
+            warnings.simplefilter('always')
+            # the fixture's input read leaves its grid; this test checks one joint scale
             out = apply_real_lens_maslov_vector(
-                E_vec.copy(), normalize_output=mode, **kw)
+                E_vec.copy(), normalize_output=mode, on_resample='warn', **kw)
+        assert any(issubclass(m.category, RuntimeWarning)
+                   and 'OUTSIDE THE SAMPLED FIELD' in str(m.message)
+                   for m in rec)
         outs[mode] = out
         tx, ty = np.abs(out[0]) ** 2, np.abs(out[1]) ** 2
         px, py = float(np.sum(tx)), float(np.sum(ty))
@@ -921,12 +925,17 @@ def test_s6_saddle_warning_fires_only_on_a_non_flat_input():
          'glass_after': 'air'}],
         'thicknesses': [2.0e-3], 'aperture_diameter': 0.8e-3}
 
+    resampled = []
+
     def saddle_warnings(E, **extra):
         kw = dict(prescription=pres, wavelength=wl, dx=dxg, poly_order=4)
         kw.update(extra)
         with warnings.catch_warnings(record=True) as rec:
             warnings.simplefilter('always')
             apply_real_lens_maslov(E.copy(), **kw)
+        resampled.extend(str(w.message) for w in rec
+                         if issubclass(w.category, RuntimeWarning)
+                         and 'in the SAMPLES themselves' in str(w.message))
         return [str(w.message) for w in rec
                 if 'saddle of the OPD alone' in str(w.message)]
 
@@ -944,10 +953,13 @@ def test_s6_saddle_warning_fires_only_on_a_non_flat_input():
     speckled = tilted * np.exp(
         1j * 0.6 * np.random.default_rng(4).standard_normal(tilted.shape))
     assert saddle_warnings(speckled,
-                           integration_method='stationary_phase'), (
+                           integration_method='stationary_phase',
+                           # the speckle is aliased by construction; the subject is the saddle warning
+                           on_resample='warn'), (
         'a speckled input, whose local wavevector an order-4 chart cannot '
         'fit, must still trip the S6 warning -- the fallback keeps the '
         'OPD-only saddle')
+    assert resampled
     assert not saddle_warnings(flat, integration_method='stationary_phase'), (
         'a COLLIMATED input must not -- its 3.54e-03 angular spectrum is '
         'diffraction, not divergence')

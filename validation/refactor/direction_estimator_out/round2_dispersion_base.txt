@@ -1,0 +1,4 @@
+  half-angle  per-pair score (shipped)   node-form score   ratio
+      0.010  0.002966744183625579   nan   nan
+      0.023  0.010450233686304045   nan   nan
+      0.046  0.030011411051013716   nan   nan

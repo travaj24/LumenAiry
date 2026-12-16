@@ -40,7 +40,7 @@ def guard_policy(name, value, fn, extra=()):
         f"accepted aliases of 'ignore').")
 
 
-def refuse_non_finite(E, fn, what='input field'):
+def refuse_non_finite(E, fn, what='input field', xp=None):
     """Refuse a field holding any NaN / inf sample, naming the count and the
     first index (refactor 1b review, condition 6).
 
@@ -50,15 +50,21 @@ def refuse_non_finite(E, fn, what='input field'):
     -- each recorded as PASSED -- and the chain returned an all-NaN field.
     There is no policy keyword: no answer can be computed from such a field.
     Recorded in the numerics fingerprint (``non_finite_input``) when it
-    refuses.  NumPy or any array exposing ``__array_namespace__`` (CuPy)."""
+    refuses.
+
+    The field is checked on its own backend: ``xp`` when the caller knows
+    it, else the library's one detector
+    (:func:`lumenairy.backend.array.array_namespace`: NumPy, CuPy or
+    ``jax.numpy``, importing neither optional package to answer).  A CuPy
+    array refuses implicit conversion to NumPy and (CuPy 14) has no
+    ``__array_namespace__``, so neither of those can be relied on to find
+    it; anything the detector does not recognise is read through
+    ``numpy.asarray``."""
     import numpy as np
-    ns = getattr(E, '__array_namespace__', None)
-    if ns is not None and not isinstance(E, np.ndarray):
-        xp = ns()
-        arr = E
-    else:
-        xp = np
-        arr = np.asarray(E)
+    if xp is None:
+        from .backend.array import array_namespace
+        xp = array_namespace(E)
+    arr = np.asarray(E) if xp is np else E
     finite = xp.isfinite(arr)
     n_bad = int(finite.size) - int(xp.count_nonzero(finite))
     if n_bad == 0:

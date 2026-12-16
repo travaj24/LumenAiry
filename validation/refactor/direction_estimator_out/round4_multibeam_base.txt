@@ -1,0 +1,21 @@
+base  R=inf     two beams +-0.01 rad, imbalance 0          tilt 0.000e+00 (true |tx| 0.000e+00)  fitR inf  1/R = +0.000e+00 /m
+base  R=inf     two beams +-0.01 rad, imbalance 0.001      tilt 9.979e-06 (true |tx| 9.995e-06)  fitR -6.4823e+12  1/R = -1.543e-13 /m
+base  R=inf     two beams +-0.01 rad, imbalance 0.1        tilt 9.487e-04 (true |tx| 9.502e-04)  fitR -6.8485e+10  1/R = -1.460e-11 /m
+base  R=inf     two beams +-0.05 rad, imbalance 0          tilt 0.000e+00 (true |tx| 0.000e+00)  fitR inf  1/R = +0.000e+00 /m
+base  R=inf     two beams +-0.05 rad, imbalance 0.001      tilt 4.808e-05 (true |tx| 4.998e-05)  fitR -6.4526e+11  1/R = -1.550e-12 /m
+base  R=inf     two beams +-0.05 rad, imbalance 0.1        tilt 4.571e-03 (true |tx| 4.751e-03)  fitR -6.8175e+09  1/R = -1.467e-10 /m
+base  R=inf     3x3 array, 20 mrad spacing, random phases  tilt 1.656e-03 (true |tx| 4.348e-04)  fitR -4.958e+08  1/R = -2.017e-09 /m
+base  R=-0.05   two beams +-0.01 rad, imbalance 0          tilt 1.426e-14 (true |tx| 0.000e+00)  fitR -0.050125  R_fit/R-1 = +2.497e-03
+base  R=-0.05   two beams +-0.01 rad, imbalance 0.001      tilt 9.978e-06 (true |tx| 9.995e-06)  fitR -0.050125  R_fit/R-1 = +2.497e-03
+base  R=-0.05   two beams +-0.01 rad, imbalance 0.1        tilt 9.486e-04 (true |tx| 9.502e-04)  fitR -0.050125  R_fit/R-1 = +2.497e-03
+base  R=-0.05   two beams +-0.05 rad, imbalance 0          tilt 1.925e-14 (true |tx| 0.000e+00)  fitR -0.053  R_fit/R-1 = +5.999e-02
+base  R=-0.05   two beams +-0.05 rad, imbalance 0.001      tilt 4.807e-05 (true |tx| 4.998e-05)  fitR -0.053  R_fit/R-1 = +5.999e-02
+base  R=-0.05   two beams +-0.05 rad, imbalance 0.1        tilt 4.570e-03 (true |tx| 4.751e-03)  fitR -0.053  R_fit/R-1 = +5.999e-02
+base  R=-0.05   3x3 array, 20 mrad spacing, random phases  tilt 1.656e-03 (true |tx| 4.348e-04)  fitR -0.050615  R_fit/R-1 = +1.230e-02
+base  R=-0.005  two beams +-0.01 rad, imbalance 0          tilt 1.209e-13 (true |tx| 0.000e+00)  fitR -0.0050641  R_fit/R-1 = +1.282e-02
+base  R=-0.005  two beams +-0.01 rad, imbalance 0.001      tilt 9.876e-06 (true |tx| 9.995e-06)  fitR -0.0050641  R_fit/R-1 = +1.282e-02
+base  R=-0.005  two beams +-0.01 rad, imbalance 0.1        tilt 9.389e-04 (true |tx| 9.502e-04)  fitR -0.0050641  R_fit/R-1 = +1.282e-02
+base  R=-0.005  two beams +-0.05 rad, imbalance 0          tilt 1.633e-13 (true |tx| 0.000e+00)  fitR -0.0053546  R_fit/R-1 = +7.091e-02
+base  R=-0.005  two beams +-0.05 rad, imbalance 0.001      tilt 4.758e-05 (true |tx| 4.998e-05)  fitR -0.0053546  R_fit/R-1 = +7.091e-02
+base  R=-0.005  two beams +-0.05 rad, imbalance 0.1        tilt 4.524e-03 (true |tx| 4.751e-03)  fitR -0.0053546  R_fit/R-1 = +7.091e-02
+base  R=-0.005  3x3 array, 20 mrad spacing, random phases  tilt 1.639e-03 (true |tx| 4.348e-04)  fitR -0.0051137  R_fit/R-1 = +2.273e-02

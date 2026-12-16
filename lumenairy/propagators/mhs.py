@@ -531,6 +531,7 @@ def prescription_subdomain(
     *,
     wavelength: float,
     method: str = 'maslov',
+    on_resample: Optional[str] = None,
     **method_kwargs: Any,
 ) -> MhsSubdomain:
     """MHS subdomain that uses the dispatcher to propagate through a
@@ -569,6 +570,12 @@ def prescription_subdomain(
         and SQUARE pixels (``dx == dy``).  A non-square input or output
         grid raises at construction time rather than letting the kernel
         raise mid-pipeline.
+
+    ``on_resample`` (``'error'`` / ``'warn'`` / ``'ignore'``; ``None`` = the
+    library's resampler default): for ``method='maslov'`` it reaches both
+    the element (its input read and output upsample) and the resample onto
+    the declared ``out_surface`` grid; for the other methods it is passed to
+    the dispatcher with the method's other keywords.
 
     .. versionchanged:: 5.30
         Both dispatcher calls pass ``return_result=False`` explicitly
@@ -665,6 +672,7 @@ def prescription_subdomain(
                 int(out_s.Nx),
                 fn_name="prescription_subdomain(method='maslov')",
                 order=3,
+                on_resample=kw.get('on_resample'),
             )
             return E_resampled
 
@@ -713,6 +721,8 @@ def prescription_subdomain(
         'method': method,
     }
     kwargs.update(method_kwargs)
+    if on_resample is not None:
+        kwargs['on_resample'] = on_resample
 
     return MhsSubdomain(
         propagator=_prop,

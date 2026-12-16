@@ -1,11 +1,12 @@
 <!-- lumenairy-history-doc
 module: lumenairy/propagators/hf.py
-ast_sha256: f6d5d2e97c686e003e8c57c46c87f91ebdb5167c08e328b44b6bc83624447026
-token_sha256: 5bc8fed3ad1b4e29e9642b52c8213b74ad2e2e96aac7e093d9314378beef37a0
+ast_sha256: 704dbcaf987717255215f41dff42c064b92c4b9ee888bc5c54619ce6265b8225
+token_sha256: 7697b17357a6e5ccb962c92afe36d8344a03b0da2f152a1b92ac3ece63bb42e6
 pre_relocation_lines: 1009
 recorded_by: WP-A17 SWEEP-1 (audit AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11, finding P2-4 / sec. 14 V6)
 checker: tests/unit/test_audit2609_a17_history_relocation.py
 re_recorded: 2026-09-14 -- Wave-5 item D (CI run 34914295323): DIGEST-SCHEME change, not a code change -- token_fingerprint now feeds an f-string to the digest as ONE STRING record holding its exact source text instead of the running tokenizer's FSTRING_START/FSTRING_MIDDLE/FSTRING_END run, so the recorded value is a property of the file rather than of the interpreter that read it; PEP 701 made CPython 3.12 tokenize f-strings differently from 3.11, these digests were recorded on 3.12+, and all five py3.11 CI shards read a different token_sha256 for byte-identical sources (110 of 123 documents, measured).  The module source is unchanged and ast_sha256 is unchanged.
+re_recorded: 2026-12-14 -- stage 2 round 3: resample guard judged on the predicted power deficit for the actual targets; references decided from geometry or the caller, never the field; Maslov input read through the resampler; on_resample at the remaining entry points
 -->
 
 # Version history -- `lumenairy/propagators/hf.py`

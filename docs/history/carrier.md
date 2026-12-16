@@ -1,7 +1,7 @@
 <!-- lumenairy-history-doc
 module: lumenairy/propagators/carrier.py
-ast_sha256: 33353d428cc2a6d5f07eb3f27f0dd2c3bf094695cf4057738e9a5139a1509c28
-token_sha256: 5ca6fc16782bdcdde910e6fe73659459e0b49bc6274c06b0b7f748e162aecee7
+ast_sha256: 2a52f9960fbf05694be884cfcb4bd8076f72b3033cc6a358d64531ad125e9906
+token_sha256: df59176a545830aeea284a2ca68aff16cf47e9601953dc4dfe246bb18eaaad81
 pre_relocation_lines: 11602
 recorded_by: WP-A17 (audit AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11, finding P2-4 / sec. 14 V6)
 checker: tests/unit/test_audit2609_a17_history_relocation.py
@@ -105,6 +105,14 @@ re_recorded: 2026-12-12 -- landing frame: memory fallback through on_ram_cap, se
 re_recorded: 2026-12-12 -- landing frame: one chain call site in the multi orchestrator's run helper (probe quieting as a context)
 re_recorded: 2026-12-13 -- project-wide name change: identifiers and string literals renamed, no logic change
 re_recorded: 2026-12-13 -- new helper _mul_into_temp (np.multiply(a, tmp, out=tmp), fixed operand order); the two de-chirp products of the exact focus readout go through it so that a whole-grid and a row-band evaluation round alike on builds where NumPy elides temporaries; no other statement changed
+re_recorded: 2026-12-13 -- refactor stage 2, one local-direction estimator: every local direction / wavevector / curvature reading off a sampled field goes through lumenairy._math.local_direction (angle form, each axis on its own pitch); the biased central-difference forms and the y-with-x-pitch and half-pixel-offset copies are replaced; 'gradient' fit estimator kept as a deprecated name; see the CHANGELOG entry and validation/refactor/direction_estimator_table.py
+re_recorded: 2026-12-14 -- refactor stage 2 round 2: the local-direction helpers take the y pitch as a required argument; sign-less (real negative) pairs carry no direction in the curvature fit; the curvature fit's on_aliased refusal reads its own measured step (0.7 pi); see the CHANGELOG entry and validation/refactor/direction_estimator_round2.py
+re_recorded: 2026-12-14 -- refactor stage 2 round 3: the curvature fit's on_aliased refusal counts only pairs that carry a direction and states that its bar is calibrated on Gaussian beams only (a fit-weight measure was measured and met no bar on eleven families); see the CHANGELOG entry and validation/refactor/direction_estimator_round3.py
+re_recorded: 2026-12-14 -- the curvature fit reads only the pairs whose step lies within pi/2 of the field's mean step (kernel half-plane mask): a balanced beam pair under a curvature read the wrong sign
+re_recorded: 2026-12-14 -- the curvature fit's half-plane is chosen by a private keyword instead of a module switch, and is 0 rad when the neighbour products cancel to rounding
+re_recorded: 2026-12-14 -- the curvature fit leaves out only a pair that jumps against its own neighbours by more than a quarter turn (kernel local half-plane); the global half-plane and its helper are removed
+re_recorded: 2026-12-14 -- the row-thread pool (_row_threads, _rows_map) moved to the neutral module lumenairy._row_pool; carrier rebinds the old names and registers how ROW_THREADS resolves
+re_recorded: 2026-12-14 -- multi-congruence worker processes re-enter the caller's complex-resampler policy (captured with the worker state)
 -->
 
 # Version history -- `lumenairy/propagators/carrier.py`

@@ -1,0 +1,14 @@
+field: Gaussian w 100 um x exp(i 2 pi 2 (r/w)^4), N 192, dx 2 um, 1 um; multi-valuedness score 0.0902 (bar 0.06)
+z 0.5 mm (auto now: fga)
+  gbd vs traced       relL2 5.873e-01  overlap 0.73093  centre-row intensity profile relL2 2.040e-01  EE(10/20/40/80 um) diff +0.019 +0.011 -0.021 -0.042
+  fga vs traced       relL2 5.815e-01  overlap 0.73290  centre-row intensity profile relL2 2.098e-01  EE(10/20/40/80 um) diff +0.019 +0.012 -0.018 -0.040
+  gbd vs phase_screen relL2 2.498e-01  overlap 0.93805  centre-row intensity profile relL2 3.775e-02  EE(10/20/40/80 um) diff +0.008 +0.020 +0.036 +0.052
+  fga vs phase_screen relL2 2.491e-01  overlap 0.93810  centre-row intensity profile relL2 4.037e-02  EE(10/20/40/80 um) diff +0.008 +0.020 +0.039 +0.054
+  traced vs phase_screen relL2 6.210e-01  overlap 0.68106
+z 0.9 mm (auto now: fga)
+  gbd vs traced       relL2 5.688e-01  overlap 0.75435  centre-row intensity profile relL2 2.366e-01  EE(10/20/40/80 um) diff +0.031 -0.023 -0.041 -0.040
+  fga vs traced       relL2 5.602e-01  overlap 0.75792  centre-row intensity profile relL2 2.477e-01  EE(10/20/40/80 um) diff +0.030 -0.019 -0.036 -0.032
+  gbd vs phase_screen relL2 2.231e-01  overlap 0.95068  centre-row intensity profile relL2 2.584e-02  EE(10/20/40/80 um) diff +0.018 +0.025 +0.037 +0.046
+  fga vs phase_screen relL2 2.233e-01  overlap 0.95030  centre-row intensity profile relL2 1.770e-02  EE(10/20/40/80 um) diff +0.017 +0.029 +0.042 +0.053
+  traced vs phase_screen relL2 5.912e-01  overlap 0.71067
+

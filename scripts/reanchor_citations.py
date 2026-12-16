@@ -37,8 +37,9 @@ WHAT A CITATION IS, here.  Three spellings are re-anchored:
   slid.  (``mft.py:645-654 -> 649-658`` above is the case that made this
   necessary: an arithmetic shift moved both endpoints by the same amount and
   left the sentence's own reading outside the range.)
-* a bare sibling ``:N`` appearing on the SAME line after an owned citation
-  (``(`carrier.py:1700`, `:1736`)``) -- attributed to that citation's file.
+* a bare sibling ``:N`` or ``:N-M`` appearing on the SAME line after an owned
+  citation (``(`carrier.py:1700`, `:1736`)``) -- attributed to that citation's
+  file; a bare range has both endpoints anchored like any other range.
   The bare form is the repo's own house style for a second site in the same
   module, and it is invisible to every regex that requires a ``.py``.
 
@@ -172,6 +173,23 @@ EDITED_IN_PLACE = {
     # 5.47.0 block now cites those lines where they are (``:2105`` / ``:2027``
     # at 5.50.1) and its base moved to the commit that re-points them, where
     # the citations anchor by content with no override.
+    #
+    # Stage 2 (one complex-field resampler): the 5.47.0 block cites the 2-D
+    # displaced remap's launch-point sample of the input envelope -- at base
+    # ``768f04f8`` ``amp_in = (map_coordinates(_F.real, [cy, cx], order=1,``
+    # in ``def _apply_displaced_remap_2d(``.  Stage 2 round 2 made it
+    # ``amp_in = sample_field_spline_index(`` (line 2749 at ``f4a08ff5``);
+    # round 3 keeps that launch-point read only on the legacy routes, as
+    # ``amp_in = sample_field_spline_index(_fs_in, cy, cx, X0.shape)``.
+    # The read later moved down the function (same content and digest).
+    ('lumenairy/elements/_lens_real.py', 2628): (
+        3078,
+        'stage 2: the 2-D displaced remap samples the launch points through '
+        'the one complex resampler (legacy routes; the default reads the '
+        'input at the inverted launch coordinate)',
+        'd6b5e429604730f87ac89cb6a409b34e4a71b6dfb28e295ed879459255eeb3d7',
+        '5.51.2',
+        'def _apply_displaced_remap_2d('),
 }
 
 #: Every override this run REFUSED, as dicts carrying both lines.  The CLI
@@ -279,8 +297,8 @@ def _edited_in_place(path, base_num, base):
 
 #: ``path.py:N`` or ``path.py:N-M``.
 TOKEN_RE = re.compile(r'[A-Za-z0-9_/.]*\.py:\d+(?:-\d+)?')
-#: a bare ``:N`` sibling, e.g. ``(`carrier.py:1700`, `:1736`)``.
-BARE_RE = re.compile(r'`:(\d+)`')
+#: a bare ``:N`` or ``:N-M`` sibling, e.g. ``(`carrier.py:1700`, `:1736`)``.
+BARE_RE = re.compile(r'`:(\d+(?:-\d+)?)`')
 
 _cache = {}
 
@@ -485,7 +503,10 @@ def _block_span(text, block):
 
 #: every citation spelling this tool owns, in one alternation, so a line's
 #: citations are read (and rewritten) left to right in one pass.
-CITE_RE = re.compile(r'[A-Za-z0-9_/.]*\.py:\d+(?:-\d+)?|`:\d+`')
+#: A bare sibling may be a RANGE (``, `:2882-2895`.``): accepting only ``:N``
+#: here once left such a range unread, so it kept its base numbers while its
+#: partner on the same line was re-anchored.
+CITE_RE = re.compile(r'[A-Za-z0-9_/.]*\.py:\d+(?:-\d+)?|`:\d+(?:-\d+)?`')
 
 
 def skeleton(line):
@@ -506,8 +527,8 @@ def skeleton(line):
 
 def _new_number(tok, path, elsewhere, base):
     """``(replacement_token, how)`` for one citation, or ``(None, why)``."""
-    if tok.startswith('`'):                       # bare sibling ``:N``
-        tail, ends = None, [int(tok[2:-1])]
+    if tok.startswith('`'):                       # bare sibling ``:N`` / ``:N-M``
+        tail, ends = None, [int(p) for p in tok[2:-1].split('-')]
     else:
         tail, nums = tok.rsplit(':', 1)
         ends = [int(p) for p in nums.split('-')]

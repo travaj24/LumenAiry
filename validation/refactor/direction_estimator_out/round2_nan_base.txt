@@ -1,0 +1,40 @@
+sample nan at the beam centre
+  gbd._local_wavevector (node at the pixel)      NaN    [nan nan nan]
+  gbd._mean_input_tilt                           finite [0.]
+  gbd._input_angular_spread                      finite [0.]
+  gbd.recommend_gbd_sampling step                finite [16.]
+  fga._global_mean_tilt                          finite [0. 0.]
+  fga._tilt_dispersion                           finite [0.]
+  fga._input_marginal_slope                      NaN    [nan]
+  lenses_maslov._local_direction_cosines         NaN    [   nan    nan 0.0212]
+  lenses_maslov._wavefront_na                    finite [0.]
+  carrier._fit_carrier_inv                       finite [0.]
+  carrier_referenced_fit_radius                  inf    [inf]
+  carrier._carrier_fit_alias_fraction            finite [0.]
+  carrier._ray_crossings (rays returned)         EXC    ValueError: zero-size array to reduction operation maximum which has no identity
+  carrier._envelope_mean_direction               finite [0. 0.]
+  traced._carrier_residual_rms                   finite [0.]
+  traced._input_tilt_stats                       NaN    [nan]
+  traced._compute_carrier(auto) grad at 0        EXC    ValueError: cannot reshape array of size 0 into shape (0,newaxis)
+  from_field._angle_complex_gradient (L)         finite [0. 0. 0.]
+  beam_stats.M2                                  NaN    [nan nan]
+sample inf at the beam centre
+  gbd._local_wavevector (node at the pixel)      NaN    [        nan         nan 443660.0312]
+  gbd._mean_input_tilt                           finite [0.]
+  gbd._input_angular_spread                      finite [0.]
+  gbd.recommend_gbd_sampling step                EXC    ValueError: cannot convert float NaN to integer
+  fga._global_mean_tilt                          finite [0. 0.]
+  fga._tilt_dispersion                           finite [0.]
+  fga._input_marginal_slope                      NaN    [nan]
+  lenses_maslov._local_direction_cosines         NaN    [   nan 0.1638 0.0212]
+  lenses_maslov._wavefront_na                    finite [0.]
+  carrier._fit_carrier_inv                       finite [0.]
+  carrier_referenced_fit_radius                  inf    [inf]
+  carrier._carrier_fit_alias_fraction            finite [0.]
+  carrier._ray_crossings (rays returned)         EXC    ValueError: zero-size array to reduction operation maximum which has no identity
+  carrier._envelope_mean_direction               NaN    [nan nan]
+  traced._carrier_residual_rms                   finite [0.]
+  traced._input_tilt_stats                       NaN    [nan]
+  traced._compute_carrier(auto) grad at 0        EXC    ValueError: cannot reshape array of size 0 into shape (0,newaxis)
+  from_field._angle_complex_gradient (L)         NaN    [ 0.  0. nan]
+  beam_stats.M2                                  NaN    [nan nan]

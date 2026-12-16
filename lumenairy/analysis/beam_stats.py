@@ -526,7 +526,14 @@ def M2(
     (non-waist) beam would give an inflated M^2 because it has more
     apparent angular spread than its waist beam.  The cross-term is
     computed here as
-    :math:`\sigma_{x,k_x} = \langle x \, \mathrm{Im}(E^* \partial_x E) \rangle / \langle |E|^2 \rangle`.
+    :math:`\sigma_{x,k_x} = \langle x \, |E|^2 k_x \rangle / \langle |E|^2 \rangle`
+    with :math:`k_x` the local wavevector from the library's one
+    local-direction estimator (the continuum identity
+    :math:`\mathrm{Im}(E^* \partial_x E) = |E|^2 \partial_x \phi`).  It used
+    a complex central difference, which reads the phase step :math:`h` per
+    pixel as :math:`\sin h`, so the cross term came out low and :math:`M^2`
+    high on a curved beam (measured on a parabolic Gaussian: +10 % at
+    0.5 rad per pixel at the edge of the beam, +103 % at 1 rad per pixel).
 
     For a fundamental Gaussian, the function returns 1.0 to within
     discrete-grid sampling error (a few times 1e-3 at N=128, scaling
@@ -588,15 +595,15 @@ def M2(
     skx2 = float(((KX - cx_k) ** 2 * Iang).sum() / Pang)
     sky2 = float(((KY - cy_k) ** 2 * Iang).sum() / Pang)
 
-    # Wigner cross-correlation via the imaginary-derivative form.
-    # sigma_xk = <x * Im(E* dE/dx)> / <|E|^2>, evaluated about the
-    # spatial AND angular centroids.
-    Ex = np.gradient(E, dx, axis=1)
-    Ey = np.gradient(E, dy, axis=0)
-    # 4.10: removed dead `- cx_k * 0.0` / `- cy_k * 0.0` placeholders
-    # (the centring is already provided by `Xs = X - cx`).
-    cross_x = float((Xs * (np.conj(E) * Ex).imag).sum() / P)
-    cross_y = float((Ys * (np.conj(E) * Ey).imag).sum() / P)
+    # Wigner cross-correlation: sigma_xk = <x * |E|^2 k_x> / <|E|^2>, with
+    # k_x the local wavevector of the library's one local-direction
+    # estimator (node form, each axis on its own pitch) -- the discrete
+    # Im(E* dE/dx) = |E|^2 dphi/dx without the sin(h)/h under-read of a
+    # complex central difference.  About the spatial centroid (`Xs = X - cx`).
+    from .._math.local_direction import local_wavevector
+    kx_loc, ky_loc = local_wavevector(E, dx, dy, at='node', xp=np)
+    cross_x = float((Xs * (I * kx_loc)).sum() / P)
+    cross_y = float((Ys * (I * ky_loc)).sum() / P)
 
     M2x_sq = max(4.0 * (sx2 * skx2 - cross_x ** 2), 0.0)
     M2y_sq = max(4.0 * (sy2 * sky2 - cross_y ** 2), 0.0)

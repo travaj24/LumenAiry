@@ -1,0 +1,1 @@
+  node derivative 3.05 rad/px, steps 2.90 / 3.20: reads -0.0916 rad/px

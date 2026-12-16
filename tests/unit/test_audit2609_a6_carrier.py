@@ -643,9 +643,17 @@ class TestC2FitRadiusCentre:
         assert C._fit_carrier_diag_stride((512, 512)) == 1
         assert C._fit_carrier_diag_stride((1024, 1024)) == 2
         assert C._fit_carrier_diag_stride((2048, 2048)) == 4
-        # and it is refused where it would change the arithmetic
-        with pytest.raises(ValueError, match="only defined for estimator"):
-            C._fit_carrier_inv(e, LAM, dx, dx, estimator='gradient', stride=2)
+        # Stage 2 (one local-direction estimator): 'gradient' is now a legacy
+        # NAME for the same increment reading -- the central-difference form
+        # whose shared denominator made a stride ill-defined is removed -- so
+        # the stride is accepted and gives the increment answer bit for bit
+        # (this assertion used to be a ValueError refusal).
+        assert (C._fit_carrier_inv(e, LAM, dx, dx, estimator='gradient',
+                                   stride=2)
+                == C._fit_carrier_inv(e, LAM, dx, dx, estimator='increment',
+                                      stride=2))
+        with pytest.raises(ValueError, match="estimator must be"):
+            C._fit_carrier_inv(e, LAM, dx, dx, estimator='central', stride=2)
 
     def test_an_explicit_centre_is_honoured_and_validated(self):
         e = self._decentred_parabola(1.0 * self.W)

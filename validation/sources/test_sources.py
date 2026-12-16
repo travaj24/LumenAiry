@@ -304,7 +304,7 @@ def t_source_propagate_through_prescription():
     smart-method dispatcher with the prescription path."""
     presc = la.make_singlet(R1=51.5e-3, R2=float('inf'), d=4e-3,
                              glass='N-BK7', aperture=6e-3)
-    src = la.Source.gaussian(w0=1e-3, N=128, dx=20e-6,
+    src = la.Source.gaussian(w0=1e-3, N=384, dx=20e-6,
                               wavelength=1.31e-6)
     out = src.propagate(method='auto', prescription=presc)
     return (isinstance(out, la.Source)

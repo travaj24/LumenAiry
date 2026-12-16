@@ -736,25 +736,16 @@ def _local_direction_cosines_jax(E, dx, dy, wavelength, jnp):
 
     The JAX twin of
     :func:`lumenairy.elements.lenses_maslov._local_direction_cosines`, and the
-    same estimator: ``u = (1/k0) grad(arg E)`` by the conjugate-product forward
-    difference ``arg(E[i+1] conj(E[i])) / (k0 d)``, with the last column / row
-    repeating its neighbour and a dead pixel set to zero.  No unwrap, so it
-    wraps only at the grid's own Nyquist angle ``lambda / (2 d)``.  A real,
-    non-negative field gives EXACTLY ``(0, 0)``.  Written functionally (a
-    concatenate rather than an indexed write) so it is ``jit`` / ``grad``
-    traceable.
+    same code: the library's one local-direction estimator
+    (:mod:`lumenairy._math.local_direction`, node form) run with
+    ``xp=jnp``, and a dead pixel set to zero.  No unwrap, so it wraps only at
+    the grid's own Nyquist angle ``lambda / (2 d)``.  A real, non-negative
+    field gives EXACTLY ``(0, 0)``.  The kernel is written functionally (no
+    indexed writes), so this is ``jit`` / ``grad`` traceable.
     """
-    k0 = 2.0 * jnp.pi / float(wavelength)
-    if E.shape[-1] > 1:
-        ux = jnp.angle(E[:, 1:] * jnp.conj(E[:, :-1])) / (k0 * float(dx))
-        ux = jnp.concatenate([ux, ux[:, -1:]], axis=1)
-    else:
-        ux = jnp.zeros(E.shape, dtype=jnp.float64)
-    if E.shape[-2] > 1:
-        uy = jnp.angle(E[1:, :] * jnp.conj(E[:-1, :])) / (k0 * float(dy))
-        uy = jnp.concatenate([uy, uy[-1:, :]], axis=0)
-    else:
-        uy = jnp.zeros(E.shape, dtype=jnp.float64)
+    from .._math.local_direction import local_direction_cosines
+    ux, uy = local_direction_cosines(E, float(dx), float(dy), wavelength,
+                                     at='node', xp=jnp)
     alive = jnp.abs(E) > 0.0
     return jnp.where(alive, ux, 0.0), jnp.where(alive, uy, 0.0)
 

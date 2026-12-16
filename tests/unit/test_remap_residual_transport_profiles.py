@@ -96,7 +96,11 @@ def test_one_resampler_is_exact_at_nodes_and_linear():
     z = complex_resample(F, r, c)
     assert np.max(np.abs(z - F[5:35, 5:35])) < 1e-10
     rq, cq = rng.uniform(3, 36, 300), rng.uniform(3, 36, 300)
-    a = complex_resample(F + 2j * G, rq, cq)
-    b = (complex_resample(F, rq, cq)
-         + 2j * complex_resample(G, rq, cq))
+    from lumenairy._math.field_resample import policy_scope
+    # white noise is aliased by construction; this test checks linearity
+    with policy_scope('warn'), pytest.warns(
+            RuntimeWarning, match='in the SAMPLES themselves'):
+        a = complex_resample(F + 2j * G, rq, cq)
+        b = (complex_resample(F, rq, cq)
+             + 2j * complex_resample(G, rq, cq))
     assert np.max(np.abs(a - b)) < 1e-12

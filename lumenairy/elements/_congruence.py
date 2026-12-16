@@ -157,8 +157,9 @@ def _local_dechirp(tile):
     neighbour phase increments (``angle(E[i+1] E[i]*)``, weight ``|E[i+1]
     E[i]|``): ``dq/dx = a + 2c x + e y``, ``dq/dy = b + 2d y + e x``."""
     T0, T1 = tile.shape
-    gx = tile[:, 1:] * np.conj(tile[:, :-1])
-    gy = tile[1:, :] * np.conj(tile[:-1, :])
+    from .._math.local_direction import neighbour_products
+    gx = neighbour_products(tile, -1, xp=np)
+    gy = neighbour_products(tile, -2, xp=np)
     yy, xx = np.mgrid[0:T0, 0:T1].astype(np.float64)
     yy -= T0 / 2.0
     xx -= T1 / 2.0
@@ -350,8 +351,11 @@ def _separated(E, dx, dy, wavelength):
         return out
     P = float(I.sum())
     k = 2 * np.pi / wavelength
-    gx = E[:, 1:] * np.conj(E[:, :-1])
-    gy = E[1:, :] * np.conj(E[:-1, :])
+    # neighbour products of the library's one local-direction estimator; the
+    # angle of their SUM over a component is its circular-mean direction
+    from .._math.local_direction import neighbour_products
+    gx = neighbour_products(E, -1, xp=np)
+    gy = neighbour_products(E, -2, xp=np)
     ny, nx = E.shape
     xs = (np.arange(nx) - nx / 2) * dx
     ys = (np.arange(ny) - ny / 2) * dy

@@ -24,7 +24,7 @@ Author:  Andrew Traverso
 from __future__ import annotations
 
 import warnings
-from typing import Optional, Tuple
+from typing import Any, Optional, Tuple
 
 import numpy as np
 
@@ -689,6 +689,9 @@ def resample_field(
     *,
     method: str = 'spline',
     mft_method: Optional[str] = None,
+    reference: Optional[Any] = None,
+    wavelength: Optional[float] = None,
+    on_resample: Optional[str] = None,
 ) -> Tuple[np.ndarray, float]:
     """
     Resample a complex optical field from one grid spacing to another.
@@ -775,7 +778,8 @@ def resample_field(
         * The chirp-Z reconstruction is PERIODIC with period
           ``N_in * dx_in``, so an output window wider than the input
           extent returns periodic replicas rather than zeros.  The spline
-          leg pads with zeros (``mode='constant'``) instead.  A window
+          leg treats the field as zero outside (see the comment at the
+          spline leg for what that means just past the last sample).  A window
           that leaves the faithful zone warns, with the numbers.
         * Neither leg anti-aliases on DOWN-sampling (``dx_out >
           dx_in``): content above the new Nyquist folds back.  The
@@ -784,6 +788,26 @@ def resample_field(
           content folds MORE power with ``'chirpz'``.  Low-pass first if
           that matters.
 
+    reference : callable or carrier, keyword-only, default ``None``
+        ``method='spline'`` only.  The phase the field is written against, so
+        that the spline interpolates the slow residual and the phase is put
+        back exactly at the output samples (lumenairy._math.field_resample).
+        A callable ``(x, y) -> phase in radians`` at ABSOLUTE coordinates
+        (the centred input axes ``(i - N/2) dx_in``), or a carrier object
+        (``CarrierSpec``, ``TiltedCarrier``, or a float sphere radius R in
+        metres, which needs ``wavelength=``).  ``None`` (default): the field
+        itself is interpolated, as before.  Recorded with the resampler's
+        guard.
+    wavelength : float, keyword-only, default ``None``
+        Wavelength [m] for a carrier ``reference=``; unused otherwise.
+    on_resample : {None, 'error', 'warn', 'ignore'}, keyword-only
+        ``method='spline'`` only.  What to do when the resampler predicts,
+        from the spectrum of what it interpolates and its targets, a change
+        of power (a loss or a gain) larger than its bar
+        (``lumenairy._math.field_resample.DEFICIT_BAR``; the relative L2
+        error is recorded with it): ``'error'``
+        (the module default, ``None``) refuses, ``'warn'`` warns, ``'ignore'``
+        records only.  Always recorded when a numerics record is active.
     mft_method : {None, 'auto', 'bluestein', 'separable', 'direct'}, \
 keyword-only, default ``None``
         Which route through the chirp-Z leg's own transform, forwarded to
@@ -883,6 +907,12 @@ keyword-only, default ``None``
     # ``propagate_carrier_referenced`` carry.  The spline leg reaches no
     # matrix Fourier transform, so accepting the keyword there would silently
     # drop a caller asking for the pre-shape-rule bytes.
+    if method != 'spline' and (reference is not None
+                               or on_resample is not None):
+        raise ValueError(
+            f"resample_field: reference= / on_resample= belong to the spline "
+            f"leg (method='spline'); the chirp-Z leg is the band-limited "
+            f"interpolant and has neither (got method={method!r}).")
     if mft_method is not None and method != 'chirpz':
         raise ValueError(
             f"resample_field: mft_method= is only meaningful with "
@@ -953,8 +983,6 @@ keyword-only, default ``None``
                                       Ny_out, Nx_out,
                                       mft_method=mft_method), dx_out
 
-    from scipy.ndimage import map_coordinates
-
     # Output coordinates in input-pixel units.
     # Input grid:  x_in[i]  = (i - Nx_in/2)  * dx_in
     # Output grid: x_out[j] = (j - Nx_out/2) * dx_out
@@ -964,19 +992,40 @@ keyword-only, default ``None``
     jy = np.arange(Ny_out)
     ix = (jx - Nx_out / 2) * scale + Nx_in / 2
     iy = (jy - Ny_out / 2) * scale + Ny_in / 2
-    IX, IY = np.meshgrid(ix, iy)
-    coords = np.array([IY.ravel(), IX.ravel()])
-    # v5.17.0 lifetime hygiene: the meshgrids are folded into coords --
-    # free them before interpolating, free coords before the complex
-    # combine, and free each part once consumed.  Byte-identical.
-    del IX, IY
 
-    # Interpolate real and imaginary parts separately
-    real_out = map_coordinates(E_in.real, coords, order=order, mode='constant', cval=0.0)
-    imag_out = map_coordinates(E_in.imag, coords, order=order, mode='constant', cval=0.0)
-    del coords
-    E_out = (real_out + 1j * imag_out).reshape(Ny_out, Nx_out)
-    del real_out, imag_out
+    # Stage 2: the library's ONE complex-field resampler
+    # (lumenairy._math.field_resample) at the requested ``order``, sampled in
+    # row bands (no full-grid coordinate stack), its predicted error judged
+    # and recorded (guard resample:residual_step).  Beyond the input extent:
+    # orders 0 / 1 are scipy's 'constant' mode, bit for bit as before; at
+    # order >= 2 the value is the spline of the zero-EXTENDED field, which is
+    # NOT zero just outside the last sample -- its tail falls from the edge
+    # sample towards zero over a few samples (factor 0.27 per sample cubic,
+    # 0.43 quintic).
+    from .._math.field_resample import (
+        prepare_field_spline,
+        reference_from_carrier,
+        sample_field_spline_grid,
+    )
+    ref = reference
+    if ref is not None and not callable(ref):
+        if wavelength is None:
+            raise ValueError(
+                "resample_field: a carrier reference= needs wavelength= (the "
+                "carrier is an optical path; its phase is k0 times it).")
+        ref = reference_from_carrier(ref, wavelength)
+    E_arr = np.asarray(E_in)
+    E_out = sample_field_spline_grid(
+        prepare_field_spline(E_arr, dx=dx_in, dy=dx_in,
+                             x0=-(Nx_in / 2) * dx_in, y0=-(Ny_in / 2) * dx_in,
+                             reference=ref, order=int(order),
+                             on_undersampled=on_resample,
+                             where='resample_field'),
+        iy, ix)
+    # the input's complex precision, as the former map_coordinates leg kept
+    # it (complex64 in, complex64 out)
+    if np.iscomplexobj(E_arr) and E_out.dtype != E_arr.dtype:
+        E_out = E_out.astype(E_arr.dtype)
 
     return E_out, dx_out
 

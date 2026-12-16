@@ -111,14 +111,25 @@ def _zone_from_a_second_tracer(E, prescription, reference, n_rays=25):
     ``at_exit_vertex()`` (the vertex PLANE), which is what this file pins.
 
     Added 2026-09-14 (WP-B12).
+
+    Refactor stage 2: the row slope is read with the library's one
+    local-direction estimator, as ``_caustic_zone`` now reads it (the
+    estimator definition is shared; this function exists to vary the TRACER
+    and the reference PLANE).  It used ``np.unwrap`` + ``np.gradient``, which
+    reads the same slope on a field with a direction but reads the sign-less
+    pi steps of a REAL field (the symmetric two-beam row below) as slopes of
+    +-pi / (2 dx); the shared estimator reads no direction there.  Measured
+    on the 'multi-valued' row: the zone moved from [0.277, 3.270] mm (that
+    reading) to [1.015, 1.033] mm.
     """
     n = E.shape[-1]
     cx = n // 2
     xgrid = (np.arange(n) - cx) * DX
     row = E[E.shape[0] // 2, :]
     amp = np.abs(row)
-    phase = np.unwrap(np.angle(np.where(amp > 1e-6 * amp.max(), row, 1.0)))
-    slope = np.gradient(phase, DX) / K0
+    from lumenairy._math.local_direction import local_phase_slope
+    slope = local_phase_slope(np.where(amp > 1e-6 * amp.max(), row, 0.0), DX,
+                              axis=-1, at='node', xp=np) / K0
     xs_h, amp_h, sl_h = xgrid[cx:], amp[cx:], slope[cx:]
     good = amp_h > 0.05 * amp_h.max()
     rr = np.linspace(xs_h[good][0], xs_h[good][-1], n_rays)
@@ -250,9 +261,9 @@ def test_s10_a_tilted_plane_wave_reads_as_collimated(tilt):
     below the threshold it has to clear.
     """
     E = _beam(w=80e-6, tilt=tilt)
-    raw = float(_carrier_residual_rms(E, None, LAM, DX))
+    raw = float(_carrier_residual_rms(E, None, LAM, DX, DX))
     det = float(_carrier_residual_rms(
-        _remove_global_tilt(E, DX, DX, LAM), None, LAM, DX))
+        _remove_global_tilt(E, DX, DX, LAM), None, LAM, DX, DX))
     assert raw == pytest.approx(tilt, rel=1e-5), (
         f'premise: the raw residual is the tilt itself; got {raw:.6e} for '
         f'tilt {tilt}')
@@ -277,12 +288,12 @@ def test_s10_detilting_preserves_a_real_divergence_reading():
     """
     conv = _beam(w=80e-6, curv=-3e-3)
     conv_t = _beam(w=80e-6, curv=-3e-3, tilt=0.05)
-    raw_c = float(_carrier_residual_rms(conv, None, LAM, DX))
+    raw_c = float(_carrier_residual_rms(conv, None, LAM, DX, DX))
     det_c = float(_carrier_residual_rms(
-        _remove_global_tilt(conv, DX, DX, LAM), None, LAM, DX))
-    raw_ct = float(_carrier_residual_rms(conv_t, None, LAM, DX))
+        _remove_global_tilt(conv, DX, DX, LAM), None, LAM, DX, DX))
+    raw_ct = float(_carrier_residual_rms(conv_t, None, LAM, DX, DX))
     det_ct = float(_carrier_residual_rms(
-        _remove_global_tilt(conv_t, DX, DX, LAM), None, LAM, DX))
+        _remove_global_tilt(conv_t, DX, DX, LAM), None, LAM, DX, DX))
     assert raw_c > _NONCOLLIMATED_RESID_THRESH, 'premise: R=3 mm is diverging'
     assert det_c == pytest.approx(raw_c, rel=1e-3), (
         f'de-tilting changed a genuine divergence reading: {raw_c:.6e} -> '

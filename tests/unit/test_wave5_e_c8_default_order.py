@@ -96,6 +96,7 @@ at the SHIPPED settings, must come back bit-identical with the bound on.
 """
 from __future__ import annotations
 
+import contextlib
 import warnings
 
 import numpy as np
@@ -187,6 +188,10 @@ _TRIP = 10.0
 #: skip path, to tell "the stimulus moved" from "the bound is dead".
 _CONTROL_TRIP = 10.0
 
+#: The complex resampler's verdict on the stimulus's read: site and cause.
+_ALIASED = (r'^apply_real_lens_traced: the complex residual is under-resolved'
+            r'(?s:.*)Most of it is content above(?s:.*)in the SAMPLES themselves')
+
 
 def _flat():
     return {'radius': np.inf, 'glass_before': 'air', 'glass_after': 'air',
@@ -222,7 +227,7 @@ def _field(s, cx):
             * np.exp(1j * _K0 * (Wc + a))).astype(np.complex128)
 
 
-def _call(s, *, bound, cx, frbf, order=None, span=None):
+def _call(s, *, bound, cx, frbf, order=None, span=None, on_resample=None):
     """One element call, at the SHIPPED default fit order unless ``order`` is
     given (only the control passes one), and at the shipped residual slope
     sampler unless ``span`` is given (the ladder passes
@@ -262,12 +267,13 @@ def _call(s, *, bound, cx, frbf, order=None, span=None):
               # can trip on it (and there C6 IS worse: 0.985 vs 0.400 off on
               # the 2026-12-06 review fixture), but this file's claim is about
               # the C8 bound WITH the launch engaged, so the check records.
-              _c6_congruence_policy='record')
+              _c6_congruence_policy='record', on_resample=on_resample)
     if order is not None:
         kw['decentred_fit_poly_order'] = int(order)
     try:
         with warnings.catch_warnings():
             warnings.simplefilter('ignore')
+            warnings.filterwarnings('always', message='.*the complex residual is under-resolved')
             return np.asarray(la.apply_real_lens_traced(
                 E, prescription=presc, carrier=s['rc'], **kw))
     finally:
@@ -302,13 +308,15 @@ def _ladder(Foff, Fon, s, cx):
     return rows
 
 
-def _evaluate(cand, n=_N, span=_STIMULUS_SPAN):
+def _evaluate(cand, n=_N, span=_STIMULUS_SPAN, on_resample=None):
     s = dict(_BASE)
     s['n'] = int(n)
     s['dx'] = (_GHOST['n'] * _GHOST['dx']) / float(n)
     s['alpha'], s['z'] = cand['alpha'], cand['z']
-    Foff = _call(s, bound=False, cx=cand['cx'], frbf=cand['frbf'], span=span)
-    Fon = _call(s, bound=True, cx=cand['cx'], frbf=cand['frbf'], span=span)
+    Foff = _call(s, bound=False, cx=cand['cx'], frbf=cand['frbf'], span=span,
+                 on_resample=on_resample)
+    Fon = _call(s, bound=True, cx=cand['cx'], frbf=cand['frbf'], span=span,
+                on_resample=on_resample)
     rows = _ladder(Foff, Fon, s, cand['cx'])
     # A rung the bound empties COMPLETELY reads suppression exactly 0.0, which
     # is the strongest evidence the ladder can produce -- not a miss.  The old
@@ -338,12 +346,14 @@ def stimulus():
     the reference build, against ~14 min for the 768^2 sweep F1 ran).
     """
     readings = []
-    for cand in _CANDIDATES:
-        s, Foff, Fon, rows, trips = _evaluate(cand)
-        readings.append((cand, rows, len(trips)))
-        if len(trips) >= _REQUIRED_TRIPS:
-            return {'cand': cand, 's': s, 'Foff': Foff, 'Fon': Fon,
-                    'rows': rows, 'trips': trips, 'readings': readings}
+    # the stimulus outruns the 256-cell grid by construction (as the input-sampling waiver says)
+    with pytest.warns(RuntimeWarning, match=_ALIASED):
+        for cand in _CANDIDATES:
+            s, Foff, Fon, rows, trips = _evaluate(cand, on_resample='warn')
+            readings.append((cand, rows, len(trips)))
+            if len(trips) >= _REQUIRED_TRIPS:
+                return {'cand': cand, 's': s, 'Foff': Foff, 'Fon': Fon,
+                        'rows': rows, 'trips': trips, 'readings': readings}
     return {'cand': None, 'readings': readings}
 
 
@@ -483,8 +493,11 @@ def test_the_bound_is_inert_on_a_well_behaved_beam_at_the_shipped_settings(
     """
     s = dict(_BASE)
     s['alpha'], s['z'] = cand['alpha'], cand['z']
-    Foff = _call(s, bound=False, cx=cand['cx'], frbf=cand['frbf'])
-    Fon = _call(s, bound=True, cx=cand['cx'], frbf=cand['frbf'])
+    # the subject is bit-inertness; measured: only the decentred beam's read aliases, and only warns
+    with (pytest.warns(RuntimeWarning, match=_ALIASED) if cand['cx'] > 0.0
+          else contextlib.nullcontext()):
+        Foff = _call(s, bound=False, cx=cand['cx'], frbf=cand['frbf'], on_resample='warn')
+        Fon = _call(s, bound=True, cx=cand['cx'], frbf=cand['frbf'], on_resample='warn')
     p_off = float((np.abs(Foff) ** 2).sum())
     assert p_off > 0.0, 'premise: the bound-off field must carry power'
     d = float(np.max(np.abs(Fon - Foff))) / float(np.abs(Foff).max())

@@ -1,0 +1,20 @@
+{
+ "256": {
+  "P_head": 1.0000167316594941,
+  "P_exact_read": 1.0000167316594044,
+  "P_head_minus_P_exact_read": 8.970602038971265e-14,
+  "read_power_ratio": 1.00000000000009,
+  "read_rel_l2": 8.404514117037296e-10,
+  "read_calls": 1,
+  "read_points": 65536
+ },
+ "512": {
+  "P_head": 1.000016729284183,
+  "P_exact_read": 1.0000167292841866,
+  "P_head_minus_P_exact_read": -3.552713678800501e-15,
+  "read_power_ratio": 0.9999999999999966,
+  "read_rel_l2": 2.344492332109096e-12,
+  "read_calls": 1,
+  "read_points": 262144
+ }
+}

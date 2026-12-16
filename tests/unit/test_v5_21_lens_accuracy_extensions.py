@@ -10,6 +10,10 @@ import numpy as np
 import pytest
 
 LAM = 0.633e-6
+# The complex resampler's verdict on the Maslov input read of a 6 mm lens over a
+# 0.32 mm grid (its targets lie past the grid): site and cause.
+_OUTSIDE = (r'^apply_real_lens_maslov \(input read\): the complex residual is under-resolved'
+            r'(?s:.*)Most of it is OUTSIDE THE SAMPLED FIELD')
 
 
 def _relerr(A, B):
@@ -96,11 +100,14 @@ def test_maslov_auto_matches_high_order_reference():
     # passivity guard off: this small quadrature chart returns 5.5x the input
     # power (refused by default); the test compares fit orders against each
     # other, not the answer against the physics.
+    # the subject is the fit orders' agreement; the chart-only grid's outside charge only warns
     kw = dict(prescription=_singlet(2e-3), wavelength=LAM, dx=dx,
-              integration_method='quadrature', n_v2=48, on_power_gain='ignore')
-    F_auto = apply_real_lens_maslov(E, poly_order='auto', **kw)
-    F_ref = apply_real_lens_maslov(E, poly_order=_MZ_POLY_AUTO_MAX, **kw)
-    F_lo = apply_real_lens_maslov(E, poly_order=4, **kw)
+              integration_method='quadrature', n_v2=48, on_power_gain='ignore',
+              on_resample='warn')
+    with pytest.warns(RuntimeWarning, match=_OUTSIDE):
+        F_auto = apply_real_lens_maslov(E, poly_order='auto', **kw)
+        F_ref = apply_real_lens_maslov(E, poly_order=_MZ_POLY_AUTO_MAX, **kw)
+        F_lo = apply_real_lens_maslov(E, poly_order=4, **kw)
     # auto tracks the converged high-order field...
     assert _relerr(F_auto, F_ref) < 1e-3
     # ...and is a real improvement over the fixed low order it started from

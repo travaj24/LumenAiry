@@ -133,7 +133,7 @@ _BASE_KW = dict(wavelength=_WL, amplitude_model='ray_density',
 
 
 def _call(spec, launch=False, guard=False, policy=None, factor=None,
-          tol=None, cx=0.0, cy=0.0, bound=None, **over):
+          tol=None, cx=0.0, cy=0.0, bound=None, _seen=None, **over):
     """One element call with every halo constant and both C6 flags controlled
     and restored.  Returns ``(field, [halo warning messages])``.
 
@@ -172,6 +172,8 @@ def _call(spec, launch=False, guard=False, policy=None, factor=None,
          LT.REMAP_STATIONARY_PHASE_FIT_GUARD,
          LT.RAY_DENSITY_HALO_CHECK, LT._RD_HALO_RADIUS_FACTOR,
          LT._RD_HALO_AMAX_TOL, LT.REMAP_INVERSE_SUPPORT_BOUND) = old
+    if _seen is not None:
+        _seen.extend(wl)
     msgs = [str(w.message) for w in wl
             if 'HALO self-check FAILED' in str(w.message)]
     return F, msgs
@@ -244,8 +246,13 @@ def test_silent_on_a_decentred_beam(_warm):
     """The support radius and the halo annulus are both referenced to the
     TRACED EXIT CENTROID, so a beam sitting off the grid centre must read the
     same as one sitting on it.  A grid-referenced radius would fire here."""
+    seen = []
+    # the decentred beam's read is under-resolved; this test checks the halo diagnostic
     _F, msgs = _call(_CLEAN, cx=1.5 * _CLEAN['w'], cy=-1.0 * _CLEAN['w'],
-                     beam_centre=(1.5 * _CLEAN['w'], -1.0 * _CLEAN['w']))
+                     beam_centre=(1.5 * _CLEAN['w'], -1.0 * _CLEAN['w']),
+                     on_resample='warn', _seen=seen)
+    assert any(issubclass(w.category, RuntimeWarning)
+               and 'lost by the INTERPOLATOR' in str(w.message) for w in seen)
     assert msgs == [], msgs
 
 

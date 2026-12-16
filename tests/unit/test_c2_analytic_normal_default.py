@@ -1387,10 +1387,20 @@ def _c2_spied_call(name, P):
             return apply_real_lens(
                 E, prescription=P, wavelength=WL, dx=dx,
                 seidel_correction=True, seidel_poly_order=6, **kw)
+        import warnings
+
         from lumenairy.elements import apply_real_lens_maslov
-        return apply_real_lens_maslov(
-            E, prescription=P, wavelength=WL, dx=dx, ray_field_samples=5,
-            ray_pupil_samples=5, poly_order=4, output_subsample=2, **kw)
+        with warnings.catch_warnings(record=True) as rec:
+            warnings.simplefilter('always')
+            # the input read leaves the 48-sample grid; this arm spies on the tracer
+            out = apply_real_lens_maslov(
+                E, prescription=P, wavelength=WL, dx=dx, ray_field_samples=5,
+                ray_pupil_samples=5, poly_order=4, output_subsample=2,
+                on_resample='warn', **kw)
+        assert any(issubclass(m.category, RuntimeWarning)
+                   and 'OUTSIDE THE SAMPLED FIELD' in str(m.message)
+                   for m in rec)
+        return out
 
     return call
 

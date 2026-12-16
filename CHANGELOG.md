@@ -4,6 +4,794 @@ All notable changes to the core library are documented here.
 
 ## [Unreleased]
 
+### Changed -- one resampler for every complex field moved by interpolation
+
+Interpolating a sampled field whose phase turns quickly from pixel to pixel
+removes power and lifts the wings: a bilinear sample midway between two
+pixels whose phase differs by `phi` keeps `|cos(phi / 2)|` of the amplitude.
+The library moved complex fields onto new sample positions in several places
+with different rules (bilinear on a residual, a cubic spline with or without
+removing a reference phase first, the amplitude and the unit phasor
+interpolated separately).  They now all go through one routine,
+`lumenairy._math.field_resample`:
+
+* it removes a reference phase (a tilt plus a sphere or parabola, from the
+  carrier descriptions or any phase function; or the caller passes a field
+  that is already a residual), interpolates the complex residual with a
+  prefiltered B-spline of fixed order (default 5), and puts the reference
+  phase back, evaluated exactly, at the target positions.  Separate x and y
+  pitch.  It is exactly linear in the field, and so is every site: a
+  reference is decided from the prescription, the geometry or the caller,
+  never from the field (see the sites below).
+* targets ON the nodes return the samples, and the guard predicts exactly
+  zero for them.
+* past the input grid, per site (the kernel docstring has the table):
+  `'zero'` (the field is dark outside its grid; the remaps, the traced
+  transport, `resample_field`, the resample-backs), `'linear'` (continued by
+  its odd reflection about the edge sample; the Maslov input read and the
+  2-D remap's legacy lattice read) or `'edge'` (continued by the edge sample;
+  the Maslov output upsample).  A continued extension is read up to half a
+  sample past the last sample and is exactly zero beyond.  Under `'zero'`,
+  at order 2 and above, the interpolant passes through every sample and is
+  NOT zero between the samples past the edge: on a field equal to 1 up to
+  its edge the quintic reads 0.78 / 0.50 / 0.22 a quarter, half and three
+  quarters of a pitch past the last sample, 0 one pitch past, then rings
+  between -0.13 and +0.05 over the next two pitches and stays below 2e-3
+  beyond five (cubic: -0.11 / +0.03, below 1.5e-4); inside the last interval
+  it overshoots to 1.12 (cubic 1.10) of the edge value.  At orders 0 and 1
+  the routine is the former arithmetic bit for bit.  The former shared
+  quintic (`lumenairy._math.complex_resample`, whose names keep working)
+  computed its coefficients as if the field were mirrored at the edge but
+  sampled them as if it were zero there, so near the edge the interpolant
+  missed the samples (4.2 on unit-variance random data at the edge row, 1.2
+  three rows in).  `complex_spline_coeffs` returns the routine's coefficient
+  object (padded arrays with their own offset) in place of the `(re, im,
+  order)` tuple, and `complex_spline_sample` takes that object: unpacking
+  the result as a tuple no longer works, because the padded arrays read at
+  the old positions would be wrong.
+* a caller's own stop is passed as `keep=`: the targets it discards are
+  returned as exact zeros and are neither read nor judged (the result does
+  not depend on them).
+* a field with a NaN or an infinity is refused (`non_finite_input`): one NaN
+  reaches every output sample of a global spline.
+* the guard `resample:residual_step` PREDICTS the change of power the
+  interpolation makes for the targets it is actually asked for, at EVERY
+  read of a prepared field: each read is judged on its own and takes its own
+  disposition, except that the reads which split ONE logical read -- the
+  row bands of `apply_real_lens_traced`'s swap-band route, the chunks
+  (output-pixel bands by quadrature-node chunks, Levin's adaptive
+  evaluations) of every `apply_real_lens_maslov` integrator, the 2-D
+  remap's read and its non-convergence read -- are judged together, once
+  per call, on their union (`one_logical_read`), so that one chunk over the
+  bar does not refuse a call whose whole read is under it, nor one under
+  it hide the rest.  The
+  field is cut into cells of 64 samples; each cell's spectrum (a
+  Hann-windowed tile twice the cell, centred on it) is weighted by the
+  order's response to a tone at the sub-pixel offsets of the targets that
+  land in THAT cell, and the cells are weighted by the power those targets
+  return, so a loss confined to one region (a weak tilted beam beside a
+  strong smooth one) is charged to the reads that land there and is not
+  diluted by the rest of the grid, and a read whose offsets differ by
+  region (a distorting remap: a smooth region read on the nodes, a tilted
+  one half a sample off them) is scored region by region (predicted
+  4.46e-4 against a measured 4.46e-4; 1.6e-4 with the read's pooled
+  offsets).  Added to it: for targets in the last three
+  samples before a grid edge the field is not small at, an edge term (under
+  `'zero'` the ringing; under a continued extension its mismatch with the
+  field's own continuation, to the edge's third difference); and every
+  target OUTSIDE the sampled field, which reads 0 there and is charged along
+  the edge's own decay (the power ratio of its last three samples), or at
+  the edge level where the field does not fall towards its edge -- then the
+  message says the power outside is not known.  A field that decays towards
+  its edge and then rises again beyond the grid cannot be known from the
+  samples and is charged along the decay (an example: predicted 4.0e-3
+  against a measured 1.67e-2).  A dark edge costs nothing.
+  It judges the MAGNITUDE of the predicted power change against 5e-4 (a
+  single tone trips at 1.25 / 0.64 / 0.055 rad per pixel for orders 5 / 3 /
+  1); the record carries it signed (a power GAIN, the interpolant
+  overshooting, is negative) and the message says "lose" or "GAIN".  The
+  predicted relative L2 error is recorded and named in the message; it does
+  not refuse.  The message says whether the change is content ALIASED in the samples themselves
+  (above 0.8 of the band limit: a hard edge, a point, a field under-sampled
+  upstream -- cured only upstream), lost by the INTERPOLATOR (cured by a
+  reference, a higher order or a finer grid), at the GRID EDGE (cured by
+  padding), or at targets OUTSIDE THE SAMPLED FIELD ("N targets lie outside
+  the sampled field, where it is X of peak": cured by a larger input window
+  or a field dark at its grid edge), and offers only those cures.
+  Prediction against measurement
+  (`validation/probe_field_resampler/measure_guard_prediction.py`,
+  `summary_guard_prediction.txt`), predicted / measured deficit:
+  amplitude-modulated grating 4.7e-2 / 4.9e-2, slow tone plus a weak fast
+  one 1.6e-2 / 1.6e-2, real standing wave 1.8e-2 / 1.8e-2 (order 5; all
+  refused); tones and tilted / curved Gaussians within a few per cent where
+  the deficit is above 1e-6; targets a fixed 0.01 / 0.05 sample off the
+  nodes 1.9e-5 / 9.1e-5 against 2.5e-5 / 1.3e-4; a plane wave filling its
+  grid (relative L2, edge term) 1.72e-2 / 1.73e-2; a beam 0.4 of its peak
+  at the grid edge read through a 0.8x magnification, every exit sample,
+  2.03e-2 / 1.72e-2 (bilinear) and 1.51e-2 (order 5); under the `'linear'`
+  extension, within 3 samples of the edge, deficit 1.5e-3 / 8.4e-4, 1.0e-2 /
+  9.3e-3 and 7.1e-3 / 4.4e-3 for plane waves at 0.3 and 1.0 rad per pixel
+  and a curved field (`measure_input_read_extension.py`).  Reads confined to
+  part of a field, against the measured change: targets over a weak beam
+  tilted at 1.5 rad per pixel beside a strong smooth one 3.21e-3 / 3.43e-3
+  (refused; predicted 3.4e-5 before, from the whole grid), the same with the
+  other half passed as `keep` the same, the whole field 3.16e-5 / 3.40e-5.
+  Past a decaying edge the prediction is 1.05-1.06 of the measured change
+  (2.6-5x before); past a flat edge 0.99-1.00.
+* The guard resolves loss at the scale of a CELL (64 samples): a read that
+  selects structure smaller than a cell is scored with its cell's average.
+  A tilted patch of 1.5 - 6 samples read on its own targets is predicted
+  at 0.01 - 0.33 of its measured loss (2.2e-4 against 4.3e-3; 4.7e-3
+  against 4.4e-2; a 4-sample patch in a 512 box 2.1e-4 against 2.7e-3).
+  Spreading each cell's loss over its samples by a local high-frequency
+  density brought those to 0.47 - 1.78 but moved 14 rows of the acceptance
+  table by 6 - 32 %, and was not kept.
+* HARD-EDGED INPUTS and the guard's known limits.  The guard predicts the
+  change against the band-limited field the samples carry.  How far the
+  samples themselves miss a continuous hard-edged object is upstream of any
+  interpolator and is not predicted: a sampled disc of radius 20 - 60
+  samples carries 0.998 - 1.004 of the disc's area, and against the disc
+  itself the measured change flips sign when its centre moves by 0.37 of a
+  sample.  Against the band-limited field, order 5, random targets
+  (`measure_guard_discs.py`, `summary_guard_discs.txt`): a hard disc of
+  radius 20 / 60 / 150 / 400 samples loses 2.6-3.0e-3 / 8.5-9.8e-4 /
+  3.1-3.3e-4 / 0.9-1.3e-4 of its samples' power and is predicted at 0.56 -
+  1.51 of that (the former whole-grid estimate 0.36 - 1.33: it passed the
+  radius-60 disc at 3.7e-4 while it loses 8.5e-4).  So a HARD APERTURE 120
+  SAMPLES ACROSS OR SMALLER IS REFUSED at the default (radius 20 and 60
+  here; radius 150 and 400, 300 and 800 across, pass).  What such a refusal
+  means, and the message says so: the interpolant changes the field the
+  samples define, which on a hard edge includes the samples' own
+  band-limited ringing; it is not a statement that the optical answer is
+  wrong.  Cures: a soft edge (rolled off over 3 samples
+  the same discs lose 1.5e-5 or less and none is refused), finer sampling
+  of the aperture, or `on_resample='warn'`.  Chirped content (a curved
+  Gaussian) is over-predicted by up to about 1.5x.  A grid-filling Maslov
+  coarse output at sub-sampling 4 is predicted at 5.1e-3 against 1.9e-3
+  measured and refused (the former estimate passed it at 1.5e-4).  At order
+  0 the interpolant keeps the power exactly, so the guard never refuses
+  order 0.
+* the guard's default is `'error'`: a resample predicted to be wrong refuses,
+  and calls that ran before now refuse: in the library's own test suite 167
+  test cases now stop at it (107 of them at reads outside the sampled field,
+  43 at samples aliased upstream, 17 at the interpolator, none at the grid
+  edge).  Without a reference, the default order-5 transport of a residual
+  at about 4.5 samples per fringe (1.4 rad per sample) loses about 1.2e-3 of
+  the power (4.8e-3 at the worst half-sample offset) and is refused at the
+  default; order 5 meets the 5e-4 bar from about 6.3 samples per fringe
+  (1.0 rad per sample, 4.3e-4 at the worst offset).  Per call:
+  `on_resample='error' | 'warn' | 'ignore'` at
+  `apply_real_lens`, `apply_real_lens_traced`, `apply_real_lens_maslov`,
+  `resample_field`, `propagate_through_system` (its own 'sas' leg; a
+  `'real_lens'` element takes the key in its element dict),
+  `propagate_huygens_fresnel` / `propagate_huygens_fresnel_freespace` (the
+  `output_shape` / `output_dx` resample) and
+  `mhs.prescription_subdomain(method='maslov')` (passed to the element and
+  to the subdomain's resample); an explicit value applies at every route of
+  the call, the 2-D remap included.  The wave-optics dock of the
+  GUI calls `resample_field` at its default and does not expose the choice.
+  The choice, the prediction, the extension, the kind of reference and the
+  disposition are recorded in the numerics record of the calling entry
+  point; the routine's order and guard constants are in the numerics
+  fingerprint (and so in the pipeline cache key).
+
+Sites now on the routine, with what changed:
+
+* `apply_real_lens_traced` residual transport (`remap_interp='field'`): same
+  quintic as before; results move only where the field reaches the grid edge.
+  `remap_interp='phasor'` (the historical arithmetic, kept to reproduce old
+  results) is unchanged.
+* `apply_real_lens(surface_model='displaced')`, rotationally symmetric
+  remap: the default `DISPLACED_REMAP_INTERP` is now `'spline'` (order 5)
+  instead of `'bilinear'`.  The spline is evaluated on the grid's
+  mirror-symmetric support (the unpaired edge sample of an even-length axis
+  is left out, which the remap's own symmetric window already did), so the
+  remap stays mirror-exact.  Measured on a uniform 0.8x magnification with a
+  residual tilt of 1.0 rad per pixel, against the exact field: relative L2
+  0.090 and 0.856 of the power before, 7.7e-5 and 0.99989 now.
+  `'bilinear'` is still accepted and runs the routine at order 1, bit for
+  bit the old arithmetic.  The element's own entrance stop is no longer cut
+  into the input before the remap: it is applied in the output plane, from
+  the source radius of each output sample, after the interpolation (as the
+  routine's `keep`), so the field is exactly zero outside the stop's image
+  and the spline never sees the stop's edge.  On a singlet whose stop cuts
+  the beam, against the same singlet with a wider stop (max over the lit
+  samples, of the peak): 0.46 at the rim pixels and 1.6e-2 three pixels in
+  when the stop was cut first, 9.4e-6 now.  Exit samples whose entrance
+  point lies past the input grid read 0 there, as before, and are now
+  judged as reads outside the sampled field: on a beam that is bright at its
+  grid edge the default refuses.
+* An edge the caller's own field carries is interpolated as it is, and a
+  high-order spline rings on it.  On a sampled top-hat disc (radius 30
+  pixels, read at 4x density): overshoot 0 / 0.20 / 0.25 of the plateau for
+  orders 1 / 3 / 5; amplitude three pixels outside the edge 0 / 8.1e-3 /
+  2.4e-2, six pixels outside 0 / 1.6e-4 / 1.9e-3; ripple three pixels
+  inside 0 / 8.4e-3 / 2.5e-2.  On a steep super-Gaussian (power 16, same
+  radius) there is no overshoot at any order and the error is 9.8e-3 /
+  2.9e-4 / 4.8e-5 of the peak.  One place in the library reads exact zeros
+  of a field as "outside": `wave_opd_2d` (`analysis/opd.py`) unwraps only
+  where `|E| > 0` unless `aperture=` is given, so on a field with its own
+  hard edge that has been through a spline resample, pass `aperture=`.
+  (Searched for `== 0`, `!= 0`, `> 0` and `count_nonzero` applied to fields
+  in the propagators, elements, analysis and raytrace packages; the other
+  hits mask a field before it is resampled.)
+* The 2-D transverse-walk remap (decentred / tilted elements): every field
+  point is inverted to its launch coordinate on the launch lattice (as
+  before), and the input residual is now read THERE, from the input grid,
+  through the routine (order 5, mirror-symmetric support); only the smooth
+  Jacobian factor (bilinear) and the OPL come from the lattice
+  (`DISPLACED_REMAP_2D_INTERP = 'inverse'`, the new default).  The OPL is
+  read by a cubic spline against its best-fit plane over the lattice (fitted
+  to the lens trace, never to the field), which is added back exactly.  The launch lattice is no longer in the field's path.  On a
+  tilted plane-parallel plate (an exactly affine map with a closed form), a
+  smooth beam with a residual tilt of 0.25 / 0.5 / 1.0 / 1.5 rad per input
+  sample: relative L2 over the lit core 2.2e-8 / 1.2e-6 / 1.0e-4 / 1.9e-3
+  (power 0.9998 at 1.0), against 1.7e-2 / 6.5e-2 / 0.24 / 0.47 (power 0.60
+  at 1.0) on the former route.  The answer's change between launch lattices
+  91 / 181 and 361: on the plate, whose input reaches the grid edge,
+  1.2e-11 of the peak (former route 1.6e-11, its spline opt-in 4.4e-2); on a
+  decentred singlet 2.0e-4 / 5.3e-5 of the peak (former route 0.47, its
+  spline opt-in 0.51).  Mirror residual at the image plane 3.8e-13 (former route 2.5e-13).
+  Against `apply_real_lens_traced` at the image plane (intensity relative L2,
+  decentred / tilted singlet): 1.25e-2 / 1.37e-2, former route 2.21e-2 /
+  2.04e-2 (`measure_remap2d_inverse.py`).  The former route -- the
+  residual sampled at the launch points and the transported amplitude
+  resampled off the lattice -- is reachable as `'bilinear'` (bit for bit
+  the old arithmetic) and `'spline'` (both steps at order 5), recorded when
+  used and judged like every other resample (the earlier hard-coded
+  `'ignore'` is gone).  A field point whose inversion does not converge, or
+  falls outside the launch footprint, keeps amplitude 0 there, as before;
+  the number of such points inside the aperture and their share of the
+  power are now recorded, and above 1e-6 of the power the call refuses.  A
+  launch map that FOLDS inside the aperture (its Jacobian changes sign or
+  reaches zero there) is refused, with the wording and remedies of the
+  tangent-facet remap's fold refusal; there is no keyword for either (a
+  fold has no single inverse to read).  Before, a map folding at half the
+  aperture radius returned 0.59 of the power without a word.  The rest of
+  the Jacobian is gated in two more parts.  Where the light is (the
+  dimmest launch points carrying 1e-4 of the aperture's power left out), a
+  Jacobian whose minimum falls below 0.055 of its median is refused
+  outright, like a fold: near a zero of the Jacobian the remap's error
+  depends on where the zero sits within a launch cell, which no lattice
+  shows (a dip through the beam measured -1.09e-2 with its zero on a node
+  and +3.1e-4 half a cell off); a map whose Jacobian touches zero returned
+  1.058 / 0.905 of the power with a peak 2.3 - 2.8 times the input's
+  before.  Everywhere else the lattice's own error in representing the
+  Jacobian -- the bilinear read of the amplitude factor `|J|^(-1/2)`
+  between launch nodes, and the central difference the Jacobian is taken
+  by -- is predicted as a power change and judged against the resampler's
+  bar and disposition (`on_resample`); its cures are a finer launch
+  lattice (`apply_real_lens(displaced_n_side=...)`; the error falls with
+  the square of its pitch) or `apply_real_lens_traced`.  Against the
+  closed form, at launch lattices 91 / 181 / 361 on barrels, pincushions,
+  an expanding and an anisotropic map with centred, rim-heavy and
+  off-axis beams, Jacobian dips and touch-zero maps: no map measured above
+  1e-3 returns; on the smooth maps the prediction is within 3x of the
+  measured change wherever it is above 1e-4; at 181 and 361 the only
+  refusal of a map measured below 2.5e-4 is the near-zero dip whose zero
+  sits half a cell off a node (refused with its twin, measured -3.3e-3).
+  Three maps a 0.245 ratio floor refused although the remap represents
+  them within 1.3e-4 now return.  Stated limits: on Jacobian dips the
+  sign of the predicted change is not predicted at any lattice (a loss
+  where the measured change is a gain, 0.3 - 1.0x its size; the verdicts
+  measured held, the nearest misses returning at 1.93x and 1.45x the
+  bar), and at a coarse 91 lattice the prediction on dips is unreliable
+  in size and sign (it can refuse a map a finer lattice returns); a beam
+  bright at the aperture rim loses the few field pixels whose preimage
+  lies on the rim, because the lattice's inversion puts them just past
+  it and the aperture cut removes them (rim-heavy barrel: power -5.5e-4
+  at lattice 361, relative L2 2.5e-2; the gate does not model it).  The
+  inversion's search is kept inside the aperture's launch
+  region plus one launch cell, so a map that is monotonic over the aperture
+  and folds only beyond it (r (1 - 0.2 (r / r_ap)^2), r (1 - 0.3 ...)) is
+  inverted (power 1.0000 - 1.0003 at lattices 91 / 181 / 361) instead of
+  being refused for points that strayed into the fan's corners.  A field
+  point whose search does not converge is first judged inside or outside
+  the aperture's image against the forward-mapped aperture rim, never
+  from where its search stopped, and only those inside restart from
+  their nearest converged neighbour's solution (the call costs the same
+  as before the restart was added, within 2 %): a swirl composed with a barrel
+  (invertible) returned 7.6k - 7.9k pixels as exact zeros carrying 8.4e-2
+  of the power (0.34 with a beam bright at the rim), without a word; it
+  now returns with no hole, the power within 3.5e-4 of the closed form
+  at launch lattices 181 / 361 / 513.  Points inside the image that still
+  have no solution are counted and refused as before.  Folds
+  narrower than a launch cell are not seen by the lattice and pass (a fold
+  of half a launch cell returned 0.997 - 0.999 of the power): a limit of
+  the lattice.  The
+  scattered (Delaunay) inversion of the 2-D remap is a legacy route kept as
+  the structured inversion's oracle; its scattered-to-grid step does not go
+  through the routine and is not judged.
+* The 2-D remap (like the rotationally symmetric one) is GEOMETRIC: it
+  carries the input along the traced rays and does not model diffraction
+  inside the element.  Structure of period `P` in the input picks up the
+  in-glass Fresnel phase `theta = pi lambda_glass t / P^2` over the path
+  `t`, which the remap leaves out; it holds for `theta << 1`.  Measured on
+  the 2-D remap, a ripple across a beam, against `apply_real_lens_traced`
+  (`measure_remap2d_ripple.py`): the ripple component's
+  relative L2 error is 0.067 / 0.31 / 0.98 at `theta` = 0.06 / 0.3 / 1.0
+  rad (close to `|1 - exp(i theta)|` = 0.06 / 0.30 / 0.96) and 1.2 at 4.8
+  rad, with the ripple's amplitude carried in full (transfer 0.996-1.001,
+  traced 0.996-1.005; the former bilinear route attenuated it to 0.68 at
+  4.8 rad, which reads closer on the phase error only because it shrinks a
+  component that is wrong in phase).  For finer input structure use
+  `apply_real_lens_traced`.
+* `apply_real_lens(surface_model='tangent_facet_remap')`: the same
+  de-chirp-spline-remodulate it already did, at `remap_order`, now through
+  the routine.
+* `apply_real_lens_maslov`, the read of the input at the traced ray
+  entrance points (every integrator; the CPU closure and the GPU twins)
+  went through a hand-written bilinear read of the raw input, with no
+  reference: a beam tilted by 1.0 rad per input sample came out with
+  0.80-0.89 of the power of an exact read, read error 6.8e-2 - 9.7e-2
+  (four integrators).  It now goes through the routine (order 5, NumPy and
+  CuPy, prepared once per call), read against the caller's new
+  `input_carrier` when given and against nothing otherwise, continued past
+  the grid by the `'linear'` extension, with the entrance stop applied at
+  the entrance points as `keep` (the stop was cut into the input grid
+  before).  Read error now, four integrators: flat input 1.5e-5 (1.2e-3 -
+  2.0e-3 before); 1.0 rad per sample 6.8e-5 - 1.05e-4, output power
+  0.9998-0.9999; 1.25 rad per sample 4.2e-4 - 5.2e-4, power 0.9991-0.9996;
+  a curved input 0.9e-5 - 1.8e-5 (1.75e-2 before)
+  (`measure_maslov_input_read.py`).  At an input that is bright at its grid
+  edge the zero extension made the quintic ring, which the bilinear read did
+  not: in the last three samples of a flat input relative L2 5.6e-2 with a
+  power gain of 4.4e-2 under `'zero'`, 4e-16 under `'linear'`.  The JAX twin
+  (`apply_real_lens_maslov_jax`) builds a phase screen and never
+  interpolates its input: nothing to do there.  On a default call
+  (`output_subsample=1`, a weak singlet, an input 0.077 of its peak at the
+  grid edge, read up to 1.7 samples past it) the output moved by relative L2
+  9.6e-3 (power +7.8e-4); against the same call on a window wide enough for
+  the input to be dark at its edge, the new output is off by 1.16e-2 and the
+  former by 1.72e-2 (`measure_maslov_input_window.py`).  Entrance points
+  that run past the grid of an input bright at its edge (a uniform input, a
+  beam filling its grid) are now refused by default as reads outside the
+  sampled field.  The two hand-written bilinear reads that remained in the
+  element as fallbacks are removed (a non-reader passed there raises
+  `TypeError`).  On a GPU (`use_gpu=True` or a CuPy input) the read now
+  goes through the shared resampler on the device, so it needs CuPy's FFT
+  (cuFFT) and has CuPy compile reduction kernels (on boolean masks among
+  others); the former device read used only element-wise and indexing
+  operations.  A CuPy installation without cuFFT, or one that cannot
+  compile those kernels, can no longer run the element on the GPU.
+* `apply_real_lens_maslov(output_subsample > 1)`: the coarse output is
+  upsampled as one complex field (order 5) instead of a cubic of `|E|` times
+  a cubic of the unit phasor, which was not linear in the field.  The coarse
+  grid now carries one more node on each side, so the band of the fine grid
+  past the stride grid's last node is interpolated rather than extrapolated,
+  and the residual is read against the element's paraxial output sphere
+  (its ABCD matrix carried to the output plane) -- always, decided from the
+  element alone -- and, when the caller passes `input_carrier`, that
+  carrier's tilt and curvature mapped through the same matrix.  A tilt the
+  caller did not declare stays in the residual, and the guard scores it
+  (cure: a smaller `output_subsample`, or the carrier).  Against the
+  full-resolution call, sub-sampling 4: a focusing singlet 4.77e-4 before,
+  6.87e-5 now; a beam filling the grid 6.66e-2 before, 2.32e-2 now overall,
+  interior 3.32e-2 / 2.28e-2, the band past the stride grid's last node
+  0.552 / 0.048 (sub-sampling 2: 9.98e-3 / 7.22e-3 overall).  The guard
+  does not cover this case (see the known limits above: a deficit of 1.8e-3
+  passes).
+* `resample_field(method='spline')`: the same spline at `order`, zero
+  outside the input grid, sampled in row bands (no full-grid coordinate
+  stack), returning the input's complex dtype.  New keywords `reference=`
+  (a phase callable or one of the carrier objects, with `wavelength=`) and
+  `on_resample=`.  The single-FFT ('fresnel' / 'sas') gap legs inside
+  `apply_real_lens` and the 'sas' leg of `propagate_through_system` read
+  their spline leg against the propagator's output chirp
+  `exp(i k (x^2 + y^2) / 2z)` only in the FAR field of the input window
+  (window Fresnel number below 1, decided from the geometry); in the near
+  field that chirp is not the field's, and dividing it out raised the error
+  (a Gaussian of waist 40 um after 2 mm in glass: predicted 1.9e-6 without,
+  1.06e-4 with).  The gates take their spline leg only when the output
+  window exceeds one period of the input sampling, which is the near field
+  for the windows in use, so there the reference is normally not applied.
+  BEHAVIOUR CHANGE: the in-glass gaps of
+  `apply_real_lens(wave_propagator='sas' | 'fresnel')` (also through
+  `LensConfig`, prepared lenses and element dicts), the legs of
+  `propagate_through_system(method='sas')`, and `resample_field` or the
+  Huygens-Fresnel output resample onto a window larger than the one
+  computed, now REFUSE by default where the leg's own output window is
+  smaller than the grid it is read back onto.  Before, the light outside
+  that window was dropped without a word: 5 % to 99.9 % of it on the
+  library's fixtures, against an exact angular spectrum on the full grid
+  (the guard's prediction 0.94-1.09 of that on most of them).  None of
+  these is a default (`wave_propagator` and `method` default to the
+  angular spectrum).  Cures: the default propagator, a leg whose window
+  covers the grid, or `on_resample='warn'` to keep the former result with
+  a warning.
+
+Cost, measured on one test host (`validation/probe_field_resampler/
+perf_sites.py`, `results_perf_round3.json`), base against now.  At N = 4096:
+the 2-D displaced remap 8.1 s / 15.0 s and 3.01 / 3.71 GB peak (1.8x time,
+1.23x memory; on its 10 mrad test beam the output power is 0.880 of the
+input on the former route and 0.9991 now); the Maslov element's input read
+alone, 16.8 million entrance points, 3.7 s / 28.2 s and 2.97 / 1.91 GB (the
+order-5 stencil: 36 taps against the bilinear read's 4).  A pointwise read
+of a million targets or more is therefore split into contiguous target
+chunks on the library's row threads (up to 8; one thread, CuPy, small reads
+and reads made from inside a row-thread worker take the single call); every
+target is independent, so the result is bitwise the single-threaded one. The
+same 16.8 million-target read: 30.4 s in one call, 17.1 / 9.5 / 5.45 s on 2
+/ 4 / 8 threads, peak memory 940 / 738 / 709 / 587 MB
+(`perf_threaded_read.py`).  The whole `apply_real_lens_maslov` call at its
+defaults (N = 1024, `output_subsample=1`, `integration_method='auto'`): 2111
+s and 20.2 GB peak before, 2851 s and 12.7 GB with the order-5 read on one
+thread, 1700 s and 12.0 GB with the threaded read (output power 0.9861 /
+0.9992 of the input).  At N = 1024 with `output_subsample=4` (before the
+threaded read): 123 s / 163 s, 1.40 / 0.97 GB.  Measured before (same host class, two runs each): the
+rotationally symmetric displaced remap 4.2-7.3 s / 12.9-16.8 s at N = 4096
+(peak memory 2.86 / 2.98 GB), `resample_field` 4.8 s / 6.3-6.5 s (0.81 /
+0.67 GB); at N = 2048 the tangent-facet remap 12.1-12.5 s / 13.1-13.7 s and
+`apply_real_lens_traced` 35.9-40.6 s / 37.2-38.0 s.  The guard's own cost,
+as a share of the same call without it (`measure_guard_cost.py`, best of
+three): at N = 4096 prepare 35 % (kernel 1.34 s), one grid read of the
+whole grid 1 %, one pointwise read of 16.8 million targets 11 % (kernel
+4.1-4.9 s); at N = 2048 51 % / 11 % / 19 %.  A prepare plus one pointwise
+read at N = 4096: 16 % (prepare plus one grid read: 15 %).  In a Maslov quadrature call (16 chunked reads
+of its input), the guard is 0.04-0.11 % of the call.  Its
+cell spectra are single-precision FFTs (every sum in double), built on the
+library's row threads; a read of more than a million targets weights the
+cells on a stratified subset of them -- one target drawn with a fixed seed
+from each run of `stride` consecutive targets, rows and columns alike for a
+grid read, so it cannot lock onto the order of the caller's targets or a
+period of the field (a fixed stride did: 4 million targets ordered [smooth,
+tilted x 4] were predicted 5.8e-11 against a measured 5.8e-4, and pass) --
+and only when the subset's power, scaled to the read, is within 10 % of the
+read's own (else every target weighs); the edge terms use every target.
+The statistics are bitwise the same at any thread count.
+
+The measured loss of every interpolation rule the library used, against an
+exact tilted / curved Gaussian, for phase steps of 0.05 to 3 rad per pixel,
+sub-pixel shifts, magnification and a non-square pitch, is in
+`validation/probe_field_resampler/measure_resample_policies.py` and its
+`summary_policies.txt`.
+
+### Fixed -- the stationary-phase Maslov element lost power on a tilted input
+
+`apply_real_lens_maslov(integration_method='stationary_phase')` with a
+tilted input (15 mrad, rescaling off) returned P 0.915 with a focal
+profile error of 0.085: the element read its input bilinearly at the ray
+entrance points.  Through the shared resampler: P 1.0000201, focal
+intensity-profile relative L2 1.3e-4.  The strict expected failure that
+tracked it is now a regression test.
+
+### Known limitation -- the stationary-phase Maslov element returns slightly more power than it is given
+
+On axis, rescaling off, `apply_real_lens_maslov(integration_method=
+'stationary_phase')` returns P 1.0000167 (N 256 and N 512 alike; 1.0000201
+at 15 mrad), above the energy bound 1 + 1e-6.  With the input read replaced
+by the analytic beam the output power is the same to 7e-12, so the excess
+is the integrator's own leading-order error, not sampling
+(`validation/probe_field_resampler/measure_maslov_sp_power.py`).  Tracked as
+a strict expected failure; the energy-bound test points at it.
+
+### Fixed -- the non-finite input guard reads CuPy arrays
+
+The guard that refuses a field holding NaN or inf recognised a GPU array
+only through `__array_namespace__`, which CuPy 14 arrays do not have, and
+then converted the field to NumPy, which CuPy refuses.  The Maslov
+element's input read passes its device field through that guard, so every
+`apply_real_lens_maslov(..., use_gpu=True)` call (and every call with a
+CuPy input) stopped there with "Implicit conversion to a NumPy array is
+not allowed".  The guard now takes the caller's array module, or asks the
+library's array-backend detector (NumPy, CuPy, JAX), and checks the field
+on its own device.  An error raised inside the array library itself is
+passed on as it is, not reported as a bad field.
+
+### Fixed -- a device read builds its guard statistics on the device
+
+Every read of the resampler is judged on its own targets.  On a GPU the
+statistics for that judgement were built on the host: every read copied
+its target coordinates and the returned power to the host, and the host
+binned them and charged the grid-edge terms.  The GPU Maslov quadrature
+call reads its input once per chunk, so it spent most of its time on those
+copies and the host work.  The statistics are now built on the read's own
+array backend, with one implementation for NumPy and CuPy; only fixed-size
+results reach the host (the histogram, whose size is set by the guard's
+cells and not by the number of targets, and counts and sums).  On NumPy
+every read and every report field is bit for bit what it was.  On a device
+the histogram is accumulated with atomic adds and the sums in the device's
+own order, so a device report agrees with the host's to rounding, not bit
+for bit, and is not bit-reproducible from run to run; its verdict can
+differ from the host's only for a read whose predicted change lies within
+rounding of the bar.
+
+### Changed -- a Maslov input bright up to its grid edge is read over its full cells
+
+An input that is bright right up to the edge of its grid (a 2 mm beam on a
+0.256 mm, N 64 grid) was read by the old Maslov input read with its outer
+half cells dropped: the field was zero past the first and last sample
+centres, and the stationary-phase output carried 0.9555 of the input power.
+The read now carries the samples' full cell support, half a sample past the
+outer sample centres.  The stationary-phase integrator gives each lit ray
+target a whole output cell, so a hard edge lands on whole target rows; on
+such an input its output power can come out a few percent either side of 1
+(1.020 here: about 62 lit rows at 1.0425 samples spacing span 64.6 samples
+of a 64-sample field).  The power-gain guard (limit 1.01) can then refuse a
+call that used to return a field about 4 % low, also under 'auto' where it
+resolves to stationary phase.  It is the edge only: with a beam dark at the
+grid edge the old read, an exact read and the new read return 0.9993,
+1.0000 and 1.0000.  At the default policy the resampler already refuses
+such an input for reading outside its sampled field.  Cures: a beam that is
+dark at the grid edge (a larger grid, or padding), or finer sampling.
+
+### Changed -- one estimator reads local directions from a sampled field
+
+Every place that read a local direction, a local wavevector or a wavefront
+curvature off a sampled complex field now uses one routine,
+`lumenairy._math.local_direction`.  It reads the phase step between
+neighbouring samples as the angle of the product of a sample with the
+conjugate of its neighbour and divides by that axis's own pitch.  At a sample
+it takes the circular mean of the two steps either side (the direction of the
+sum of their unit phasors).  This is exact for a tilted plane wave at any
+step below pi rad per pixel, exact at the sample for a parabolic wavefront,
+and keeps a sample whose two steps straddle pi (steps 2.90 and 3.20 read
+3.05).  The routine runs on NumPy, CuPy and `jax.numpy`.  Before this change
+the library held about 30 copies of this reading; most were right, and the
+ones below were not.  Measured against exact references (tilted plane wave,
+tilted Gaussian, spherical and parabolic wavefronts; square and 1.5:1 pitch;
+with and without a noise floor at 1e-3 of the peak; script and tables in
+`validation/refactor/direction_estimator_table.py`,
+`validation/refactor/direction_estimator_round2.py`,
+`validation/refactor/direction_estimator_round3.py`,
+`validation/refactor/direction_estimator_round4.py` and
+`validation/refactor/direction_estimator_out/`):
+
+- **Curvature fit default.**  `carrier_referenced_fit_radius` and the refit of
+  `carrier_referenced_aperture` used a complex central difference by default.
+  That reads a phase step of h rad per pixel as sin(h), so `1/R` came out low
+  by -0.44 % at 0.19 rad per pixel and -24.5 % at 1.5, and the fitted radius
+  changed with the grid pitch.  The default is now the increment reading
+  (exact to 1e-5 up to about 1.2 rad per pixel, -0.10 % at 1.5), taken
+  over the wavefront between jumps (see "Curvature of interference fields"
+  below).
+  `estimator='gradient'` / `refit_estimator='gradient'` still work: they warn
+  (`DeprecationWarning`) and run the same estimator.  The legacy keyword is
+  noted in a numerics record only when the call runs inside an instrumented
+  entry point's record; these two functions are not themselves instrumented,
+  so for a direct call the warning is the only trace.  The field-kind guard
+  reads its fitted radius through the same default.
+- **The curvature fit's refusal moves with the new default.**
+  `carrier_referenced_fit_radius(on_aliased='error')` (the default) used to
+  refuse when more than 5 % of the bright support stepped by 0.5 pi or more
+  per pixel.  With the new default that refused Gaussian beams it fits to
+  1e-5 (a 1.2 rad per pixel beam).  It now counts steps of 0.7 pi or more,
+  and only pairs that carry a direction (so a resolved real two-beam field,
+  which the fit correctly reads as flat, is no longer refused).  The bar is
+  calibrated on Gaussian beams only: on five Gaussian families it refuses
+  from where the error in R first exceeds about 1e-3 (within a factor 1.15
+  either side).  It is not a 1e-3 promise for other beams.  Measured: a
+  Gaussian on a 3 % amplitude pedestal is accepted with errors up to 725 %;
+  a super-Gaussian, a hard disc and two separated lobes are refused where
+  the fit is right to 2e-6, 4e-16 and 4e-8.  A measure built on the fit's
+  own weight was tried and met no bar on all eleven measured families.  The
+  message therefore says only that the answer may be unreliable.  The
+  field-kind guard keeps 0.5 pi.  Known conservative refusal: the bar
+  counts the null pairs the fit leaves out (below), so it refuses beam
+  pairs with 2 and 3 px fringes that the fit reads exactly under
+  `on_aliased='ignore'`; the same refusal protects a pair at +-0.18 rad,
+  which `'ignore'` reads with the wrong sign (R_fit / R - 1 = -1.63).
+- **Curvature of interference fields.**  The pair across an amplitude null
+  steps by about pi, and the sign of that step follows whatever small phase
+  rides on it -- on a balanced beam pair, the curvature step -- so a fit
+  that reads those pairs gets a term of the wrong sign on each side of the
+  axis.  The increment reading did, and returned the wrong sign without a
+  refusal: two Gaussian beams at +-0.05 rad, equal amplitudes, w 150 um,
+  2 um pitch, R -50 mm, read R_fit +1.71 m.  The fit now measures the
+  curvature of the wavefront BETWEEN JUMPS: a pair whose product is more
+  than a quarter turn from the sum of its neighbouring products (a new
+  `local_half_plane` option of the routine's usable-pair mask) is treated
+  as a discontinuity -- a null crossing or a phase step -- and left out; a
+  smaller step is part of the wavefront.  A steep but smooth wavefront
+  keeps every pair, so every single beam, aberrated or not, reads exactly
+  as with the increment reading over every pair.  (A half-plane about the
+  field's MEAN step was tried first: it fixed the beam pairs but fitted
+  only the inner region of an aberrated beam, 1/R 200.1 /m against 229.7
+  for a Gaussian with phase k (r^2/2R + c r^4), R -5 mm, c 5e9.)
+  Measured (`validation/refactor/direction_estimator_round6.py`, 402 rows;
+  R_fit / R - 1 of the default call, released / increment over every pair
+  / now): +-0.05 rad, R -50 mm, amplitudes 1 and 1 + e: e 0: 6.0e-2 /
+  -35.3 / 2e-16; e 1e-3: 6.0e-2 / +10.6 / 8e-14; e 0.1: 6.0e-2 / -2e-11 /
+  -8e-12; +-0.01, e 0: 2.5e-3 / 7.9e-3 / 0; R -5 mm, +-0.05, e 0: 7.1e-2 /
+  0.115 / 0; random 3x3 and 5x5 beam arrays (four seeds) at R -50 mm:
+  1.0e-2 to 3.9e-2 / 2e-5 to 4.1e-3 / 9e-6 to 4.2e-3; the aberrated beam
+  above under two beams at +-0.05 rad reads -20.05 /m against -20.06 for
+  the single beam (-8.38 with the increment over every pair).
+  THE SWITCH, stated: a phase step on a bright beam is kept below a
+  quarter turn and dropped above it.  Gaussian w 150 um, R -50 mm, a step
+  of s rad at x = 30 um: 1/R -15.79 /m at s 1.5 (the step in the moment)
+  and -20.00 /m at s 1.6 (the bare parabola), a 27 % jump; against the
+  increment moment of the true phase, 0.289 / 0.390 off at s 1.6 / 2.0
+  where the released code was 0.107 / 0.211 off.
+  Stated margins: on interference rows the reading is within 2e-4 in R/R
+  of the mean-step half-plane's without noise, 6e-4 with complex noise at
+  1e-3 of the peak and 6e-3 at 1e-2, or better.  FLAT multi-beam arrays
+  (no curvature) read STRICTLY WORSE than released: a wavefront error of
+  9e-6 to 4.4e-3 rad at the beam's 1/e radius over 13 measured arrays,
+  where the released code read about 1e-10 rad; the margin is 5e-3 rad, a
+  trade against the released code's own error on the same arrays under
+  R -50 mm (1.1e-2 to 4.3e-2 rad).  The Gaussian on a 3 % pedestal stays
+  a known limit.
+  Every reader of this fit changes with it (fixture: the balanced pair
+  above at R -50 mm or -5 mm; released / increment over every pair /
+  now): the field-kind guard of the focus readouts, which fits the full
+  field to tell it from an envelope, read 1/R -18.87 / +0.58 / -20.00 /m
+  against a carrier of -20 and so REFUSED the correct full field with the
+  increment reading over every pair ("looks like an ENVELOPE"), and
+  accepts it now; `carrier_referenced_aperture(refit_carrier=True)`,
+  carrier given -6 mm for a field at -5 mm, returns R -5.048 / -5.574 /
+  -5.000 mm; and the focus readout's envelope curvature (its standoff and
+  containment checks) reads 1/R +0.58 / +0.58 / -20.00 /m for an envelope
+  at -20 /m (the released code read the wrong sign there too).  On an
+  aberrated beam (R -3 mm, c 5e9) the three read as with the increment
+  over every pair (refit 1/R 81.16 /m, guard and readout 103.05 /m).
+- **GBD mean input tilt** (the tilted-input warning) reads the local-momentum
+  mean through the one routine (`mean_wavevector(kind='momentum')`), the
+  same quantity the released central difference read: sin(h)/h of a single
+  tilt whose step is h rad per pixel (33.5 % low at 1.5, so a 0.025 tilt at
+  that step reads 0.017 and does not warn, as before).  The angle-form mean
+  of the pair steps, exact on one tilted beam, was tried and is not used:
+  across every interference null of a beam pair it adds a step of about pi
+  at that pair's weight, and read two Gaussian beams at +-0.05 rad with a
+  1e-3 amplitude imbalance as tilted by 4.2e-3 where the power-weighted
+  tilt is 5.0e-5 (the momentum mean reads 4.8e-5).
+- **`M2`** took its Wigner cross term from a central difference.  `M2` of a
+  perfect curved Gaussian was 1.21 / 2.81 / 5.84 at a beam-edge step of
+  0.5 / 1.0 / 1.5 rad per pixel.  It is now 1 within 1e-11 / 1e-11 / 2e-8
+  (measured 9.2e-14 / 6.3e-13 / 6.7e-9).
+- **y read with the x pitch.**  The `carrier='auto'` fit (reachable through
+  `apply_real_lens` with `dy != dx`), the focus-crossing bridge's rays, the
+  envelope mean direction of the focus readout's landing prediction, the FGA
+  router's collimation residual, and the traced element's tilt statistics and
+  launch tilts divided the y step by the x pitch.  On a 1.5:1 grid that was
+  27.7 %, 27.7 %, 27.7 %, 17.7 % (the router's residual on that grid) and
+  60.6 % wrong.  The traced element refuses `dy != dx`, so its copies could
+  not be reached through it.  The private helpers now take the y pitch as a
+  required argument.
+- **Focus-crossing bridge rays** used a two-pixel difference that wrapped at
+  pi/2 rad per pixel (157 % wrong at 2 rad per pixel).  Now exact to pi.
+- **Half a pixel off.**  The Maslov launch directions (and their JAX twin) and
+  the FGA mean tilt and marginal slope stored the step between pixels i and
+  i+1 at pixel i.  On a curved wavefront every launch direction was off by
+  dx / (2R): 2.7 % rms on a spherical wave at every step size, against
+  1.6e-5 % now.  The FGA mean tilt read a centred converging beam as tilted
+  (up to 11 mrad on the table's beams) and a uniform tilted plane wave 1/N
+  low.  The FGA multi-valuedness score keeps reading each step by itself: its
+  cutoff is calibrated on that reading.
+- **Neighbour of an exactly zero sample.**  The GBD launch direction averaged
+  a zero product's phase-less 0 into the reading and returned half the tilt.
+  `rays_from_field(angle_method='unwrap_gradient')` read the phase of a zero
+  pixel as 0 (2.5 x and -0.5 x the true direction at its two neighbours).
+  Both now use only the one usable step.  `'unwrap_gradient'` is kept as a
+  name so that existing calls keep working; it no longer unwraps, and runs
+  exactly the same code as `'complex_gradient'`.
+- **Real fields with sign changes.**  A real field that changes sign makes a
+  step of pi, which has no sign, at each zero crossing.  Such a pair now
+  carries no direction, also when the field is real only up to rounding (a
+  global phase factor, an FFT round trip, data stored in single precision):
+  a product that is real and negative within 3.45e-4 of its own size (the
+  square root of the single-precision epsilon, one value for every dtype, so
+  single-precision data upcast to double are covered) counts as sign-less.
+  On the measured fixtures (decentred real HG10 beams and cos fringes under
+  a Gaussian, through a global phase, an FFT round trip or both) the double
+  precision readings are at most 7e-18 in mean tilt, 1e-13 /m in the fitted
+  1/R and 7e-13 /m in the FGA marginal 1/R; in single precision, 1.5e-10 and
+  8e-6 /m (the data's own phase rounding).  These are measurements on those
+  fixtures, not bounds.  Before this, only a bit-exact negative product
+  counted, and the rounding decided the answer: on a cos fringe after an
+  FFT round trip the GBD mean tilt read 3.7e-4 and the fitted 1/R
+  -1.66 /m, with a sign that changed with the rounding; a real HG10 stored
+  in single precision and upcast read a fitted 1/R of -2.4e-3 /m.  The
+  price: a genuine step within about 3.45e-4 rad of pi reads as sign-less,
+  in both precisions.  The rule removes rounding, not noise: a real field
+  with complex noise of relative size s reads the noise's direction at its
+  zero crossings in proportion to s (FGA marginal 1/R of a real HG10:
+  1e-8 /m at s 1e-9, 3.7e-4 /m at 1e-6).  The FGA caustic-zone fan reads
+  its launch slopes the same way: on two symmetric beams at +-50 mrad into
+  a fast singlet its zone is 1.015-1.033 mm for the exactly real field,
+  with one beam scaled by 1 + 1e-12 or 1 + 1e-9, and after an FFT round
+  trip (released: 0.277-3.270, 0.205-5.091, 0.205-5.091 and 0.623-23.33 mm),
+  and 0.205-5.09 mm from a 1e-6 imbalance up, as released.  Such a field has
+  no single zone (two directions cross at every point); see the next item.
+- **`apply_real_lens_auto` decides multi-valuedness first.**  It now asks
+  the question `apply_real_lens_universal` asks, with the same detector,
+  threshold and override (new keywords `multivalued=None` and
+  `multivalued_threshold=0.06`): a field whose multi-valuedness score
+  exceeds the threshold goes to `'fga'` at every output plane, and the
+  caustic zone is read only for a single-valued field.  On the two-beam
+  field above (score 0.326 to 0.331) it chooses `'fga'` at all six planes
+  measured (0.5 to 3 mm) for every imbalance and after an FFT round trip, as
+  the released router did through its wide zone; the narrow zone alone had
+  chosen `'gbd'` at 4 of the 6 planes, where `'gbd'` is not linear on such
+  a field (relative L2 0.33 against `'fga'` at 0.5 mm, 0.39 at 2.0 mm).  The
+  route of every single-valued fixture the detector does not flag (the
+  tilted, decentred and slow-lens beams of the routing tests, the
+  collimated beam of the router test and the two beams of the
+  numerics-history probe) is unchanged.  A strongly aberrated single beam
+  can be flagged and then takes `'fga'` at every plane: a Gaussian with
+  two waves of spherical aberration scores 0.090 and takes `'fga'` at
+  0.5 / 0.9 mm where the zone alone chose `'gbd'`.  The route changed
+  because the detector flags the field, not because `'fga'` was shown
+  better there: the comparison is inconclusive.  The two references
+  differ from each other by 0.62 / 0.59 relative L2, more than either
+  member differs from them (gbd against the traced member 0.587 / 0.569,
+  fga 0.582 / 0.560; centre-row intensity profile 0.204 / 0.237 against
+  0.210 / 0.248; against the phase screen 0.250 / 0.223 and 0.249 /
+  0.223), and the traced member refuses this input's sampling by default
+  (1.2 % of its power steps by 0.5 pi or more) and was run with
+  `on_input_sampling='warn'`, so neither member is shown better or worse
+  on that field.
+- **Whole-field means on interference fields.**  Every whole-field mean
+  this change touched was measured on beam pairs, a 3x3 beam array (flat
+  and with a common curvature) and single tilted beams
+  (`round4_sites.txt`).  Only the GBD mean input tilt changed form (above).
+  The FGA whole-grid mean tilt keeps the angle form: it serves the router's
+  single-valued branch only (a multi-valued field is routed before it), it
+  is exact on a single tilted beam where the momentum mean is sin(h)/h
+  low, and on beam pairs it was as wrong before as now (two flat beams at
+  +-0.05 rad, 1e-3 imbalance: 147 times the power-weighted tilt, released
+  and now).  The FGA marginal slope keeps the angle form: on curved
+  imbalanced beam pairs it is right to 2e-12 in 1/R where the released one
+  was 3e-5 to 1.26 off, and on exactly balanced pairs 7.5e-4 to 0.12 off
+  (released 1.8e-3 to 1.96).  `M2` keeps the node reading: right to 4e-13
+  on curved imbalanced beam pairs (released 1e-4 to 3e-2 off); on exactly
+  balanced pairs 3.3e-4 / 2.5e-4 low at R -50 mm (released 1.05e-4 /
+  9.6e-5 high) and 3.3e-3 / 2.2e-3 low at R -5 mm (released 3.2e-2 /
+  1.0e-2 high).  Not changed by this work and wrong on beam pairs as
+  released: the envelope mean direction of the focus readout and the
+  screen-check exit direction (the pair-weighted angle mean: 83 times the
+  power-weighted tilt on the 1e-3 imbalanced pair) and the traced
+  collimation residual (an rms of the pair steps: 227 times its exact
+  value there).
+- **Not-a-number samples.**  A NaN or infinite sample gives NaN at every
+  local reading that depends on it.  In `rays_from_field` one NaN sample
+  anywhere in the field makes EVERY ray direction NaN, because the
+  intensity clamp it applies uses the field's maximum; the released code
+  returned 0 (a finite, wrong direction) for every ray.  Known limit, not
+  changed here: several reductions still turn a NaN field into "no tilt"
+  without a word, as they did before -- the GBD mean input tilt (0),
+  `carrier_referenced_fit_radius` (infinite radius), the FGA mean tilt
+  ((0, 0)), the traced collimation residual (0) and the FGA multi-valuedness
+  score (0).
+
+Thresholds fed by these readings (measured either side of each bar, before
+and after):
+
+- The Maslov flatness bar (`_SADDLE_FLAT_INPUT_NA`, 1e-3) decides every
+  deterministic wavefront as before (a tilt of 3.2e-4 rad reads 9.6e-4 and
+  passes, 3.4e-4 reads 1.02e-3 and does not).  Uncorrelated pixel phase noise
+  now reads half as large: 0.002 rad of white phase noise reads 6.2e-4, where
+  it read 1.24e-3.
+- The Maslov k1 fit-residual bar (0.5) and slope-error bar (1.2): every
+  calibration row in their comments stays on the same side, so both values
+  are kept.  Phase noise reads lower under both (about half for the
+  residual), so on white phase noise the gates admit about twice the noise
+  they did.
+
+In the direction table (`direction_estimator_table.py`) no cell got worse
+than before the change by more than 0.005 mrad, except the FGA marginal
+slope at 2.5 to 3 rad per pixel at the edge of the beam.  There the steps outside the bright support already
+exceed pi, and the circular node reads a sample whose true slope is just
+past pi on the other side of the wrap: 4.57 -> 5.34 mrad (-0.73 % -> -0.85 %
+of 1/R) at 3 rad per pixel on the square grid, and 0.093 -> 0.120 mrad at
+2.5 rad per pixel on the 1.5:1 grid.  On the square grid it improved at 2
+and 2.5 rad per pixel.  Outside that table, the FGA whole-grid mean tilt is
+worse than the released code at the grid limit (`round3_fgamean_head.txt`):
+x-tilt relative error, Gaussian w 40 um with a tilt and a curvature, at a
+step of 2.5 / 2.75 / 3.0 rad per pixel at the 1/e radius: 0.151 / 0.239 /
+0.377, against 0.085 / 0.022 / 0.091 released.  On the same beam decentred
+it is 1.1e-2 against 3.9e-3 at 1.5, and 2-5 % worse from 2.25 up; on two
+unequal lobes, 0.3-4 % worse from 2.25 up.  At 0.5 to 2 rad per pixel on
+the centred beam it is 4e-13 to 2e-2, against 4e-2 to 0.16 released.
+Neither the pair-weighted nor the circular mean of the midpoint steps is
+better at every step on all three measured beams (the circular one fails
+two unequal lobes at 2e-2 to 0.79).  Results that
+move with this change: anything downstream of the cases above, most visibly
+`carrier_referenced_fit_radius` with its default estimator and its refusal,
+`M2` of curved beams, and Maslov / FGA launches on curved inputs (by
+dx / (2R) per ray).  Pinned test values that moved are re-recorded next to
+their measured reason.
+
 ### Fixed -- row-band evaluation could follow the thread count on Linux
 
 In the exact focus readout and the centred chirp-Z transform, a whole-grid
@@ -8913,7 +9701,7 @@ determinism defect it was first raised as.
 | lumenairy entry points that move across the switch | **0 of 12** | **0 of 12** |
 
 Every in-library site that multiplies a dispatcher result NAMES the other operand
-(`asm.py:928/931/1400`, `carrier.py:1802/10390`, `fresnel.py:217` are all `_fft2(...) * H`),
+(`asm.py:928/931/1400`, `carrier.py:1787/10390`, `fresnel.py:217` are all `_fft2(...) * H`),
 so nothing is elided with the ping-pong on and only the LEFT operand is with it off -- and
 left-elided equals named on every build measured.  Four entry points x three shapes x both
 builds are byte-identical across the switch, so privatising every transform would cost
@@ -9762,7 +10550,7 @@ measured ladder, dated, says plainly what the statistic cannot see, and names
 statistic's calibration against its analytic value to a factor of 2, so a
 future drift of this size cannot pass unnoticed.
 
-* `lumenairy/elements/lenses_maslov.py:126-170`;
+* `lumenairy/elements/lenses_maslov.py:143-211`;
   `test_verify_b1_the_k1_fit_residual_is_the_statistic_it_claims_to_be`.
 
 ### Performance
@@ -9778,9 +10566,10 @@ engagement bar, and `'quadrature'` / `'levin'` never reach it and pay nothing.
 ### Fixed -- apply_real_lens: `surface_model='displaced'` on a decentered / tilted / freeform element no longer lets a half-pixel of grid convention decide a rim of pupil amplitude (L9)
 
 The 2-D transverse-walk remap carries the input envelope along traced rays, and
-it sampled that envelope at the launch points with
+it sampled that envelope at the launch points (a read since replaced by the
+shared resampler read) with
 `map_coordinates(..., mode='constant', cval=0.0)`
-(`_lens_real.py:2659`).  The field axis `(arange(N) - N/2) * dx` runs from
+(`_lens_real.py:3078`).  The field axis `(arange(N) - N/2) * dx` runs from
 `-(N/2) dx` to `+(N/2 - 1) dx` — one whole sample further on the −x side — so a
 ray launched in the band `(x[-1], x[-1] + dx]` sampled off the grid and carried
 NOTHING, while its mirror between `x[0] - dx` and `x[0]` carried the full
@@ -9800,7 +10589,7 @@ effect presented as a lattice instability:
 | **1025** | 10.06 µm | **yes** | 812 | **6.292e-01** |
 
 The remap now carries the envelope over the largest CENTRED window the caller's
-grid holds — `|x| <= x[-1]`, `|y| <= y[-1]` (`_lens_real.py:2683`) — so a ray on
+grid holds — `|x| <= x[-1]`, `|y| <= y[-1]` (`_lens_real.py:3097`) — so a ray on
 one side of the axis can never carry amplitude its mirror cannot.  Image-plane
 mirror residual of the +d / −d pair, an exact symmetry of the physics:
 
@@ -9827,7 +10616,7 @@ fan is a REGULAR lattice, so the exit map is a smooth curvilinear grid: it is
 now inverted on that grid — Newton on the bilinear interpolant of `(x_out,
 y_out)` and of its lattice gradients, seeded from the map's own global affine
 part — and the transported amplitude and OPL are read at the launch coordinate
-that comes back (`_lens_real.py:2469` `_remap2d_interp_structured`,
+that comes back (`_lens_real.py:2702` `_remap2d_interp_structured`,
 `:2347` `_remap2d_affine_seed`).
 
 What that buys, measured:
@@ -9896,12 +10685,12 @@ smoothed to the lattice.  Cost is `displaced_n_side²` rays traced through the
 prescription; accuracy is second order in the pitch.
 
 Validated with the CONVENTIONS.md §2 prefix (`_normalise_displaced_n_side`,
-`_lens_real.py:2193`): a non-integer, a float with a fractional part, a bool, or
+`_lens_real.py:2424`): a non-integer, a float with a fractional part, a bool, or
 anything below the 3-ray structural floor raises rather than being truncated or
 silently accepted.  A call that would DISCARD the setting — any
 `surface_model` other than `'displaced'`, a rotationally symmetric element, or
 `displaced_obliquity='pointwise'` — raises too, naming which of those it was
-(`_check_displaced_support`, `_lens_real.py:5020`).  The routing rule is now a
+(`_check_displaced_support`, `_lens_real.py:5572`).  The routing rule is now a
 single shared predicate `_routes_to_displaced_remap_2d` (`:1558`) so the guard
 and the dispatch cannot drift apart.
 
@@ -10058,7 +10847,7 @@ by `pytest tests/unit -k real_lens`, the WP-A2 a2 suites and
 
 The 1-D symmetric exit-plane remap carries the input envelope by reading it at
 each exit point's ENTRANCE height, `X * scale` with `scale = h_in / r_out`
-(`_lens_real.py:1944`).  A converging element walks the ray inward, so
+(`_lens_real.py:1994`).  A converging element walks the ray inward, so
 `scale > 1` and that read runs off the **+x** end of the field axis
 `(arange(N) - N/2) * dx` while its mirror -- one whole sample further out on
 -x -- is still on the grid.  `map_coordinates(mode='constant')` returns `cval`
@@ -10077,7 +10866,7 @@ of n = 1.5093 glass) was enough.
 
 The remap now carries the envelope over the largest CENTRED window the caller's
 grid holds -- `|X * scale| <= x[-1]`, `|Y * scale| <= y[-1]`
-(`_lens_real.py:1981`) -- and the same two readings are **1.18e-16** and
+(`_lens_real.py:2034`) -- and the same two readings are **1.18e-16** and
 **1.01e-16** with zero pixels off.  With the input field itself decentred by
 +-0.45 mm, the +d / -d pair mirrors to 1.16e-16 (was 3.56e-02).
 
@@ -10121,7 +10910,7 @@ fixes is the exact defect class this campaign exists to close -- and is the one
 WP-B2's own §2.6 says it removed a prototype warning to avoid.
 
 The fan factor is now one module constant, `_DISP_REMAP_2D_FAN_FACTOR = 1.03`
-(`_lens_real.py:2099`), read by `_build_displaced_ray_map_2d` (which throws the
+(`_lens_real.py:2162`), read by `_build_displaced_ray_map_2d` (which throws the
 fan) and by `_warn_if_remap_lattice_smooths` (which scores it against the field
 pitch), so the two cannot drift apart again.  The same two calls now name
 **645** and **1289**, whose real pitches are 15.99 um and 8.00 um.  The message
@@ -10179,7 +10968,7 @@ branch, concentric otherwise), at the same total degree.
 **What it changes is the conditioning of the solve, and nothing else.**  The
 Zernike set of total degree `<= order` and the tensor-Chebyshev total-degree
 set are two bases of the SAME space -- `(order+1)(order+2)/2` terms either way,
-verified by rank and by projection (`_lens_traced.py:4324`) -- so the same
+verified by rank and by projection (`_lens_traced.py:4328`) -- so the same
 samples with the same weights minimise the same residual over the same space
 and return the same polynomial.  Measured end to end on niche D7's `K = -n^2`
 Fermat singlet against its analytic decentre-invariant oracle, the decentred
@@ -10300,7 +11089,7 @@ it by 2.2e-12 -- a change of basis, not a change of answer.
 
 That is fix D5 / `FIX_G8_PROBE`'s finding for the fit's ORDER, restated for its
 BASIS, and it is now stated on the parameter itself
-(`lumenairy/elements/_lens_traced.py:10339`).  Documentation only: no behaviour
+(`lumenairy/elements/_lens_traced.py:10364`).  Documentation only: no behaviour
 moves, and `scripts/record_history_fingerprints.py --check` is OK without a
 re-record, because both fingerprints drop docstrings.
 
@@ -10609,7 +11398,7 @@ reconstruction is **periodic** with period `N_in*dx_in`, so an output
 window wider than the input extent returns replicas rather than the
 zeros the spline pads with — measured power ratio exactly 4.000000 for a
 2× window, where the spline gives 1.000000. That case now warns, reusing
-the MFT family's faithful-zone diagnostic (`mft.py:939`), which grew a
+the MFT family's faithful-zone diagnostic (`mft.py:969`), which grew a
 per-axis `N_out_y` for the non-square extent-preserving default
 (`mft.py:117`). And neither leg anti-aliases on down-sampling.
 
@@ -10719,7 +11508,7 @@ hardest on exactly this field because the single-FFT Fresnel output's
 residual chirp sits at Nyquist at the grid edge by construction.
 
 The leg now calls `fresnel_propagate_mft` with the chain's own pitch and
-sample count (`lumenairy/propagators/system.py:989`).  That is the same
+sample count (`lumenairy/propagators/system.py:996`).  That is the same
 Fresnel integral, sampled where the chain wants it, so neither error
 exists.  Refereed against the Fresnel integral written out as an explicit
 double sum over the input samples -- no FFT, no Bluestein, no library
@@ -10749,11 +11538,11 @@ rescaled by the **x** ratio -- wrong by `Nx/Ny`, with no diagnostic.
 Because there is no resample left to crop, the leg no longer calls
 `_warn_system_resample_crop` (`system.py:415`); the `'sas'` leg still
 does, unchanged.  `fresnel_propagate_mft` carries the same K1
-chirp-sampling guard (`lumenairy/propagators/mft.py:1234`) plus its own
+chirp-sampling guard (`lumenairy/propagators/mft.py:1283`) plus its own
 faithful-zone warning with period `lambda*|z|/dx_in`, so no diagnostic
 is lost -- see Migration for the two messages whose wording moves.
 
-Files: `lumenairy/propagators/system.py:57`, `:806-841`, `:359-383`,
+Files: `lumenairy/propagators/system.py:57`, `:867-902`, `:412-436`,
 `:160-173`, `:452-459`, `:1638-1646`, `:1771-1783`.
 Tests: `tests/unit/test_audit2609_b3b_resample_call_sites.py::TestK6FresnelLegEvaluatesOntoTheChainGrid`
 (12 tests).
@@ -10790,8 +11579,8 @@ interpolant and the historical cubic spline:
     method=('chirpz' if N_out * dx_out <= N_in * dx_in else 'spline')
 ```
 
-per axis (`lumenairy/propagators/system.py:1032`,
-`lumenairy/elements/_lens_real.py:3001` and `:2921`).  The chirp-Z leg
+per axis (`lumenairy/propagators/system.py:1039`,
+`lumenairy/elements/_lens_real.py:3549` and `:3463`).  The chirp-Z leg
 has unit MTF at every frequency the grid represents, but its
 reconstruction is **periodic** with period `N_in*dx_in`, so a window
 wider than one period returns replicas rather than the zeros the spline
@@ -10829,8 +11618,8 @@ dx = 112.500 um, lambda = 632.8 nm) **both** gaps sit at `dx_new/dx` =
 1 mm N-BK7 plate at dx = 2 um sits at 1.6320 and takes the chirp-Z leg.
 Both directions occur in the shipped suite.
 
-Files: `lumenairy/propagators/system.py:1013-1038`,
-`lumenairy/elements/_lens_real.py:2937-3008`, `:2882-2895`.
+Files: `lumenairy/propagators/system.py:1020-1053`,
+`lumenairy/elements/_lens_real.py:3485-3556`, `:3456-3475`.
 Tests: `tests/unit/test_audit2609_b3b_resample_call_sites.py::TestK6TheChirpZGate`
 (11), `::TestK6ByteIdentityWhereTheGateSelectsTheSpline` (7),
 `::TestK6TheImprovementWhereTheGateSelectsChirpZ` (2).
@@ -10871,7 +11660,7 @@ with a 0.30 cyc/px carrier, **0.993922** (x1.25), 0.998015 (x1.5),
 for a contained one.  With an exact-period `N_out` the reading is 1 to
 -1.1e-16 .. +6.7e-16.
 
-Docstring only: `lumenairy/propagators/mft.py:746-771`.  The module's
+Docstring only: `lumenairy/propagators/mft.py:749-774`.  The module's
 AST and token fingerprints are unchanged, which is
 `scripts/record_history_fingerprints.py --check` confirming it.
 Tests: `tests/unit/test_audit2609_b3b_resample_call_sites.py::TestF6TheUnitMtfIsAPropertyOfTheWindow`
@@ -10889,7 +11678,7 @@ message and the function's docstring say so.  Behaviour is unchanged --
 the JAX path is still ASM-only and still refuses both, and an
 `method='asm'` JAX chain is byte-identical.
 
-Files: `lumenairy/propagators/system.py:2129-2141`, `:1730-1738`.
+Files: `lumenairy/propagators/system.py:2154-2166`, `:1835-1843`.
 
 <!-- WP-VERIFY_WP-B3b: Propagator call sites: verifier follow-ups -->
 ### Fixed -- a `method='fresnel'` chain step warns again when the chain window holds only part of the beam (K6)
@@ -10928,7 +11717,7 @@ own replica regime at that pitch, so they bound the loss rather than
 measure it.)
 
 The leg now calls `_warn_system_fresnel_window`
-(`lumenairy/propagators/system.py:471`, called at `:988`), which measures
+(`lumenairy/propagators/system.py:471`, called at `:995`), which measures
 the power the chain window keeps and raises the same `RuntimeWarning`
 class, at the same `1e-6` retained-power bar, as
 `_warn_system_resample_crop` -- naming the retained percentage, `z`
@@ -10977,7 +11766,7 @@ where the default lands on the period exactly.  The fixture the paragraph quotes
 exact, which is why it read as true.
 
 Corrected in place with that reading added
-(`lumenairy/propagators/mft.py:752-761`).  Docstring only:
+(`lumenairy/propagators/mft.py:755-764`).  Docstring only:
 `scripts/record_history_fingerprints.py --check` reports
 `lumenairy.propagators.mft` OK.
 
@@ -13272,7 +14061,7 @@ the grazing-cutoff reproducer's numbers.
 `_lens_real.py` built the band arithmetic -- `r0`, `r1`, the clipped halo
 `[h0:h1)` and the band's own slice `[lo:hi)` inside it -- in four places, in two
 different spellings.  It is now `_row_bands(n_rows, chunk_rows, halo)`
-(`elements/_lens_real.py:2960`) and `_band_in_halo(r0, r1, h0)` (`:2942`), read
+(`elements/_lens_real.py:3508`) and `_band_in_halo(r0, r1, h0)` (`:3490`), read
 by `_band_any_sag` (`:6747`), the obliquity band (`:6768`), the plain chunked
 screen (`:7262`) and the slant/fresnel chunked screen (`:7409`).  The halo is
 clipped at the true grid edges by the generator, which is what keeps the first
@@ -13287,7 +14076,7 @@ The grid-versus-aperture bookkeeping (`_collect_semi_diameters`,
 that imports `numpy` and `warnings` and nothing from `lumenairy`
 (`elements/_lens_kernels.py`).  `lenses` re-exports all four
 (`elements/lenses.py:51`) -- the same objects, by identity -- and
-`_lens_traced.py:625` now reads the leaf instead of reaching back into the
+`_lens_traced.py:629` now reads the leaf instead of reaching back into the
 facade, which closes the `_lens_traced <-> lenses` module-level 2-cycle
 outright.  The family's module-level 2-cycle count is 3 -> 2; the remaining two
 and the exact edit each needs are in `docs/lens_configuration.md` section
@@ -13295,7 +14084,7 @@ and the exact edit each needs are in `docs/lens_configuration.md` section
 
 ### Added -- `LensConfig.to_kwargs(strict=True)`
 
-`elements/lens_config.py:1335`.  Raises instead of dropping when a field the
+`elements/lens_config.py:1339`.  Raises instead of dropping when a field the
 config actually REQUESTS -- one whose value differs from its dataclass default --
 is not a keyword of the named entry point.  A field left at its default is not a
 request and is still dropped quietly, including under `include_defaults=True`,
@@ -13401,7 +14190,7 @@ fixture, so its levels belong in a slow lane.
 
 ### Changed -- the Collins one-step readout's applicability window is on the public docstring
 
-`propagators/carrier.py:1499`.  The K1 condition
+`propagators/carrier.py:1484`.  The K1 condition
 `2 dx (|A| r/|B| + theta)/lambda` on the CHAIN'S OWN exit pitch was derived at
 length in `_collins_readout`'s docstring but nowhere a caller choosing
 `transport=` would read it.  The `transport` parameter now carries the window
@@ -16367,10 +17156,10 @@ budget uses to decide where the spot IS.
 
 `carrier_referenced_focus_readout` and `carrier_referenced_exact_focus_readout`
 take `replica_fill={'repeat', 'zero'}`, default `'repeat'`
-(`lumenairy/propagators/carrier.py:3848`), reachable through
+(`lumenairy/propagators/carrier.py:3833`), reachable through
 `propagate_traced_carrier_chain`'s `focus_readout` dict and
 `propagate_traced_carrier_chain_multi`'s `output_grid`
-(`lumenairy/propagators/carrier.py:9558`, `:9811`).  `'zero'` blanks the part
+(`lumenairy/propagators/carrier.py:9667`, `:9920`).  `'zero'` blanks the part
 of the window that lies outside one period; `'repeat'` is the historical
 answer and stays the default, because a caller deliberately reading the
 periodic reconstruction needs it -- the multi-congruence chain's `K == 1`
@@ -16441,7 +17230,7 @@ metric it takes ... is confined to the core").
 The refusal now reports whichever regime the request is in -- it knows the
 ratio -- with the measured counter-example, and names `replica_fill='zero'` as
 the way to keep the window without the replicas
-(`lumenairy/propagators/carrier.py:3769`).  The measured overshoot, the alias
+(`lumenairy/propagators/carrier.py:3754`).  The measured overshoot, the alias
 count per edge, the largest safe `N_out` and the `ALIASES` / `REPLICAS` tokens
 it already carried are unchanged.
 
@@ -16450,7 +17239,7 @@ it already carried are unchanged.
 `_period_out['faithful_samples']` on both public readouts, on either fill, and
 `readout_faithful_samples` on the chain's stage dict beside `readout_period` /
 `readout_containment` / `readout_window_energy`
-(`lumenairy/propagators/carrier.py:3924`, `:3529`): the `(nx, ny)` samples per
+(`lumenairy/propagators/carrier.py:3909`, `:3514`): the `(nx, ny)` samples per
 axis that lie inside one period.  `(N_out, N_out)` whenever the window is
 faithful; `(249, 249)` of 512 on the battery cell above.  The number was
 already computed inside the refusal message, where a waiving caller never saw
@@ -21671,7 +22460,7 @@ re-litigated.
 
 ### Fixed -- propagators: `propagate_through_system` forwards `subharmonics` to the turbulence screen
 
-`system.py:1009` now passes `subharmonics=elem.get('subharmonics', 0)` to
+`system.py:1016` now passes `subharmonics=elem.get('subharmonics', 0)` to
 `generate_turbulence_screen`, and the element-dict documentation lists the key. WP-A8 added the
 Lane subharmonic levels (audit section 5, E3) but the element chain was the one caller that could
 not reach them, so `{'type': 'turbulence', ..., 'subharmonics': 3}` was silently discarded -- the
@@ -36519,11 +37308,11 @@ MHS pattern.  Empirical: edge-grazing Gaussian upsample showed 1.6%
 power drift.  v5.4.0:
 
 * `lumenairy/propagators/hf.py` -- adds same-shape / same-dx
-  short-circuit mirroring `mhs.py:583-587` (skips
+  short-circuit mirroring `mhs.py:590-594` (skips
   `resample_field` when input grid already matches target).
 * `lumenairy/propagators/hf.py` -- adds `sqrt(p_in/p_out)` Parseval
   renormalisation after `resample_field` mirroring
-  `mhs.py:602-606`.  Restores total power to within rel_err <
+  `mhs.py:609-613`.  Restores total power to within rel_err <
   1e-9 on Parseval check.
 * `tests/unit/test_v5_3_hf_freespace_output_grid.py` -- tightens
   the existing power-preserved test pin from `0.5 < ratio < 2.0`
@@ -37164,7 +37953,7 @@ this release, every v5.x ROADMAP item has shipped.
   no-op; v5.2.5 was a hard `TypeError`.  v5.3 fixes the pass-through
   by handling the resample INSIDE `propagate_huygens_fresnel_freespace`
   (matches the v5.2.3 MHS substantive-resampling pattern at
-  `mhs.py:573-611`).  Return contract honored: bare ndarray when
+  `mhs.py:580-618`).  Return contract honored: bare ndarray when
   no output kwargs, `(E_out, dx_out)` 2-tuple when resampled.  5
   new regression tests in `tests/unit/test_v5_3_hf_freespace_output_grid.py`
   pin the contract end-to-end.
@@ -38562,7 +39351,7 @@ xfail), up from 2858 at v5.0.0; **+31 net** (A=4, B=6, C=21).
   `lumenairy/analysis/detector.py:82-100` still documented the
   removed `cosmic_ray_rate` kwarg as "Retained for back-compat"
   -- not retained.  Replaced with v5.0 removal note + migration
-  recipe.  (b) `lumenairy/propagators/system.py:584` docstring
+  recipe.  (b) `lumenairy/propagators/system.py:585` docstring
   example said `>>> result = la.system.evaluate(rx, src)` --
   `la.system` no longer exists.  Now `la.evaluate(...)`.
 * **`[tool.mypy]` config preparation** (audit P2-NEW-V4-2).
@@ -38604,11 +39393,11 @@ xfail), up from 2858 at v5.0.0; **+31 net** (A=4, B=6, C=21).
   `test_v4_16_2_dispatcher_pin_doc_consistency.py:51-52, :68`.
   Library is 3.10+ at v5.0; comments updated.
 * **Unreachable post-raise tuple-return block removed** in
-  `lumenairy/propagators/system.py:934-937` (P3-NEW-F1-3).
+  `lumenairy/propagators/system.py:941-944` (P3-NEW-F1-3).
   `_reject_legacy(...)` always raises, so the subsequent tuple
   return was unreachable.
 * **Stale "one-shot deprecation warning" comment refreshed** at
-  `lumenairy/propagators/system.py:1242-1248` (P3-NEW-F1-2).
+  `lumenairy/propagators/system.py:1267-1273` (P3-NEW-F1-2).
   v5.0 changed the legacy aperture schema to a hard ValueError;
   the comment now reflects that.
 * **Python 3.14 classifier dropped** (P3-NEW-V3-3).  CI matrix
@@ -41444,7 +42233,7 @@ p_max, ell_max` but different `dx` return distinct mode stacks.
   just `lumenairy_context()` as v4.14.0 had).  Same lazy-import
   pattern.  CHANGELOG claim from v4.14.0 now matches code.
 * **Final `0+0j`/`1+0j` literal sweep**: 2 sites caught by the
-  audit — `lenses_maslov.py:456` (in `sample_E_bilinear`) and
+  audit — `lenses_maslov.py:521` (in `sample_E_bilinear`) and
   `_lens_thin.py:173` (aplanatic branch, actually `1.0+0.0j` not
   `0.0+0.0j` — replaced with `xp.ones((), dtype=...)`).
 * **`fiber_mode` added** to
@@ -41679,7 +42468,7 @@ from the v4.13.2 B.4/B.5 thin-lens sweep.  Fixed in this release:
   default complex dtype (complex128 when `jax_enable_x64=True`),
   silently upcasting complex64 inputs.  v4.14 passes `E_in.dtype` to
   the resolver so the user's input dtype is honoured.
-* **`apply_real_lens_maslov_jax`** — `_lens_jax.py:819`: same fix.
+* **`apply_real_lens_maslov_jax`** — `_lens_jax.py:810`: same fix.
 
 ### Cache invalidation hygiene
 

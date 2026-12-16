@@ -94,20 +94,31 @@ _GBD_TILT_WARN_COS = 0.02
 
 def _mean_input_tilt(E_in, dx, dy, wavelength) -> float:
     """Intensity-weighted mean transverse direction cosine (tilt magnitude) of
-    a 2-D input field.  Uses the stable local-momentum expectation
-    ``<k_x> = sum Im(conj(E) dE/dx) / (k sum|E|^2)`` (no division by ``E``), so
-    it is robust where ``|E|`` is small.  Returns ``0.0`` for a dark field."""
+    a 2-D input field: the local-momentum expectation
+    ``sum Im(conj(E) dE/dx) / (k sum|E|^2)``, from the library's one
+    local-direction estimator
+    (:func:`lumenairy._math.local_direction.mean_wavevector`,
+    ``kind='momentum'``), each axis on its own pitch.  Returns ``0.0`` for a
+    dark field.
+
+    It reads ``sin(h)/h`` of a single tilt whose phase step is ``h`` rad per
+    pixel (4.1 % low at 0.5, 15.9 % at 1.0, 33.5 % at 1.5 rad/px), as the
+    released central difference did.  The angle-form mean (exact on one
+    tilted beam) was tried and is NOT used: on a beam pair it adds the step
+    of about pi across every interference null at that pair's weight, and
+    read two Gaussian beams at +-0.05 rad with a 1e-3 amplitude imbalance as
+    tilted by 4.2e-3 where the power-weighted truth is 5.0e-5 (measured,
+    validation/refactor/direction_estimator_round4.py 'sites').  This reading
+    feeds a 0.02 warning bar, where a bounded under-read of a steep single
+    tilt is the lesser error."""
+    from .._math.local_direction import mean_wavevector
     E = np.asarray(E_in)
-    inten = np.abs(E) ** 2
-    tot = float(inten.sum())
+    tot = float((np.abs(E) ** 2).sum())
     if not np.isfinite(tot) or tot <= 0.0:
         return 0.0
-    gx = np.gradient(E, dx, axis=-1)
-    gy = np.gradient(E, dy, axis=-2)
     kmag = 2.0 * np.pi / wavelength
-    lbar = float(np.imag(np.sum(np.conj(E) * gx))) / (kmag * tot)
-    mbar = float(np.imag(np.sum(np.conj(E) * gy))) / (kmag * tot)
-    return float(np.hypot(lbar, mbar))
+    kx, ky = mean_wavevector(E, dx, dy, kind='momentum', xp=np)
+    return float(np.hypot(kx / kmag, ky / kmag))
 
 
 # H7 (2026-07-19): ``direction_sampling='auto'`` engages the Husimi (carrier-
@@ -141,14 +152,14 @@ def _local_wavevector(E, dx, dy, xp):
     (``validation/probe_fastpath_field_curvature/gbd_tilt_power.py``).
     The angle form is EXACT for a linear phase and second-order exact for a
     quadratic one, for any per-pixel step below pi -- the same wrapping-safe
-    increment ``_input_angular_spread`` already uses for its gate."""
-    px = xp.angle(E[..., :, 1:] * xp.conj(E[..., :, :-1])) / dx
-    py = xp.angle(E[..., 1:, :] * xp.conj(E[..., :-1, :])) / dy
-    kx = xp.concatenate([px[..., :, :1], 0.5 * (px[..., :, 1:] + px[..., :, :-1]),
-                         px[..., :, -1:]], axis=-1)
-    ky = xp.concatenate([py[..., :1, :], 0.5 * (py[..., 1:, :] + py[..., :-1, :]),
-                         py[..., -1:, :]], axis=-2)
-    return kx, ky
+    increment ``_input_angular_spread`` already uses for its gate.
+
+    Now a thin name for the library's one local-direction estimator
+    (:func:`lumenairy._math.local_direction.local_wavevector`, node form),
+    which also drops a pair whose product is exactly zero instead of
+    averaging its phase-less zero into the node."""
+    from .._math.local_direction import local_wavevector
+    return local_wavevector(E, dx, dy, at='node', xp=xp)
 
 
 def _input_angular_spread(E_in: np.ndarray, dx: float, dy: float,
@@ -173,12 +184,11 @@ def _input_angular_spread(E_in: np.ndarray, dx: float, dy: float,
         return 0.0
     k = 2.0 * np.pi / wavelength
     mask = mag > 0.05 * peak
-    gx = E[:, 1:] * np.conj(E[:, :-1])
-    gy = E[1:, :] * np.conj(E[:-1, :])
+    from .._math.local_direction import phase_steps
     mxx = mask[:, 1:] & mask[:, :-1]
     myy = mask[1:, :] & mask[:-1, :]
-    lx = np.angle(gx[mxx]) / (k * dx)
-    my = np.angle(gy[myy]) / (k * dy)
+    lx = phase_steps(E, -1, xp=np)[mxx] / (k * dx)
+    my = phase_steps(E, -2, xp=np)[myy] / (k * dy)
     vals = np.concatenate([lx, my])
     if vals.size == 0:
         return 0.0

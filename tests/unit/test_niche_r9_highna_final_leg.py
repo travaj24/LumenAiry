@@ -288,8 +288,11 @@ def test_r9_orchestrator_auto_lowNA_byte_identical_to_paraxial():
         groups[0]['prescription'], np.inf, _WL)
     final = -R_out
     import warnings
-    with warnings.catch_warnings():
-        warnings.simplefilter('ignore', RuntimeWarning)
+
+    from lumenairy._math.field_resample import policy_scope
+    # the beam is read outside the element's grid; this test checks auto == paraxial
+    with warnings.catch_warnings(record=True) as rec, policy_scope('warn'):
+        warnings.simplefilter('always')
         res_auto = la.propagate_traced_carrier_chain(
             env0, groups, _WL, dx, r_in=np.inf, ray_subsample=4, n_workers=1,
             traced_kwargs=dict(parallel_amp=False), final_distance=final,
@@ -298,6 +301,8 @@ def test_r9_orchestrator_auto_lowNA_byte_identical_to_paraxial():
             env0, groups, _WL, dx, r_in=np.inf, ray_subsample=4, n_workers=1,
             traced_kwargs=dict(parallel_amp=False), final_distance=final,
             focus_readout=fr, final_leg='paraxial')
+    assert any(issubclass(m.category, RuntimeWarning)
+               and 'OUTSIDE THE SAMPLED FIELD' in str(m.message) for m in rec)
     A, B = np.asarray(res_auto.field), np.asarray(res_par.field)
     assert A.shape == B.shape
     denom = float(np.linalg.norm(B)) + 1e-30

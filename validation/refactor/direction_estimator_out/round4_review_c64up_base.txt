@@ -1,0 +1,3 @@
+c128 global phase    gbdTilt 1.45e-20  R -1.073e+15  fga1/R +2.88e-02  M2x 3.000049
+c64 global phase     gbdTilt 1.17e-11  R -6.034e+06  fga1/R -2.01e-02  M2x 3.000049
+c64 -> c128 upcast   gbdTilt 5.45e-12  R -1.459e+06  fga1/R -7.76e-02  M2x 3.000049

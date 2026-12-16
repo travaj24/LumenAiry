@@ -559,7 +559,8 @@ def propagate_through_system(E_in: np.ndarray,
                              checkpoint: Optional[str] = None,
                              store: Optional[str] = None,
                              label_prefix: str = 'system',
-                             return_result: bool = False
+                             return_result: bool = False,
+                             on_resample: Optional[str] = None
                              ) -> Union[Tuple[np.ndarray, List[Any]], Any]:
     """
     Propagate a field through a sequence of optical elements.
@@ -634,6 +635,12 @@ def propagate_through_system(E_in: np.ndarray,
     use_gpu : bool, default=False
         Use GPU acceleration if available.
 
+    on_resample : {None, 'error', 'warn', 'ignore'}, default None
+        Policy of the library's complex-field resampler on the chain's own
+        resample (the 'sas' leg's resample back onto the working grid, guard
+        ``resample:residual_step``); ``None`` = the resampler's default
+        (``'error'``).  A ``'real_lens'`` element's own resamples take the
+        element's ``on_resample`` key.
     verbose : bool, default=False
         Print progress information and record intermediate fields.
     checkpoint : callable, optional
@@ -1033,11 +1040,29 @@ def propagate_through_system(E_in: np.ndarray,
                     # the period.
                     window_out = int(E_in.shape[-1]) * current_dx
                     period_in = min(E.shape[-2], E.shape[-1]) * dx_new
+                    # stage 2: the spline leg reads against the SAS output's
+                    # own chirp exp(i k r^2 / 2z) only in the far field of
+                    # the input window (decided from the geometry, never the
+                    # field: far_field_chirp_reference); absent with
+                    # skip_final_phase; chirp-Z takes none
+                    from .._math.field_resample import (
+                        far_field_chirp_reference,
+                    )
                     E, _ = resample_field(
                         E, dx_new, current_dx, N_out=E_in.shape[-1],
                         method=('chirpz'
                                 if window_out <= period_in * (1.0 + 1e-9)
-                                else 'spline'))
+                                else 'spline'),
+                        on_resample=(None
+                                     if window_out <= period_in * (1.0 + 1e-9)
+                                     else on_resample),
+                        reference=(None
+                                   if (window_out <= period_in * (1.0 + 1e-9)
+                                       or skip_final_phase)
+                                   else far_field_chirp_reference(
+                                       z, wavelength,
+                                       int(E_in.shape[-1]) * current_dx,
+                                       int(E_in.shape[-2]) * current_dx)))
             elif has_tilt:
                 # Tilted ASM (always ASM — no tilted Fresnel variant)
                 if verbose and prop_method == 'fresnel':

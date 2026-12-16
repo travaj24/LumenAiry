@@ -518,12 +518,19 @@ class TestInternalCallSitesAreMigrated:
             out_s = HuygensSurface(z=0.0, dx=dxo, Ny=n_out, Nx=n_out)
             kw = (dict(ray_field_samples=6, ray_pupil_samples=6, n_v2=8)
                   if method == 'maslov' else {})
+            if label == 'maslov_resampled':
+                # the input read leaves the 64-sample grid; this test checks the return type
+                kw['on_resample'] = 'warn'
             sub = prescription_subdomain(in_s, out_s, pres,
                                          wavelength=LAM, method=method, **kw)
-            with warnings.catch_warnings():
-                warnings.simplefilter('ignore')
+            with warnings.catch_warnings(record=True) as rec:
+                warnings.simplefilter('always')
                 out = sub.propagator(_field(n_in, dxi), in_s, out_s,
                                      **sub.kwargs)
+            if label == 'maslov_resampled':
+                assert any(issubclass(m.category, RuntimeWarning)
+                           and 'OUTSIDE THE SAMPLED FIELD' in str(m.message)
+                           for m in rec), label
             assert isinstance(out, np.ndarray), (label, type(out).__name__)
             assert out.shape == (n_out, n_out), label
 

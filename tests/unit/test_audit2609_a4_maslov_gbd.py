@@ -236,8 +236,8 @@ def _s3_capture_chart(prescription, monkeypatch_target=None):
 
     LM._solve_fit = spy
     try:
-        with warnings.catch_warnings():
-            warnings.simplefilter('ignore')
+        with warnings.catch_warnings(record=True) as rec:
+            warnings.simplefilter('always')
             la.apply_real_lens_maslov(
                 E0, prescription=prescription, wavelength=_S3_LAM, dx=dx,
                 normalize_output='none', collimated_input=True,
@@ -247,9 +247,13 @@ def _s3_capture_chart(prescription, monkeypatch_target=None):
                 # chart carries 2.34x the input power and is refused by
                 # default; this test reads the FITTED CHART only, not the
                 # field, so the guard records only here.
-                on_power_gain='ignore')
+                on_power_gain='ignore',
+                # the input read leaves the grid; the chart is the subject
+                on_resample='warn')
     finally:
         LM._solve_fit = orig
+    assert any(issubclass(m.category, RuntimeWarning)
+               and 'OUTSIDE THE SAMPLED FIELD' in str(m.message) for m in rec)
     return cap['A'], cap['B']
 
 

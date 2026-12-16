@@ -53,7 +53,12 @@ from lumenairy.propagators import carrier as C
 from lumenairy.propagators.carrier import (
     _input_phase_step_power_fraction as F, _input_sampling_readings as RD)
 
+from lumenairy._math.field_resample import policy_scope
+
 from . import test_niche_gap_frame_observable as G
+
+# The complex resampler's verdict at the traced element's read: site and cause.
+_UNDER = r'^apply_real_lens_traced: the complex residual is under-resolved(?s:.*)Most of it is '
 
 N, DX, W0, K, WL = G._N, G._DX, G._W0, G._K, G._WL
 PRESC = G._RELAY[0]['prescription']
@@ -183,6 +188,7 @@ def _run(label, **kw):
     E = _quartic(kw.pop('a', _ALIASED))
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
+        warnings.filterwarnings('always', message='.*the complex residual is under-resolved')
         if label == 'element':
             return la.apply_real_lens_traced(
                 E, prescription=PRESC, wavelength=WL, dx=DX, ray_subsample=4,
@@ -266,13 +272,15 @@ def test_interfering_resolved_beams_run_through_the_element():
                            'N-BK7', aperture=50e-3)
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
-        with la.recording_numerics() as recs:
+        # the linearity file's own fixture (4.5 samples per residual fringe); the resampler warns on it
+        with la.recording_numerics() as recs, pytest.warns(
+                RuntimeWarning, match=_UNDER + 'lost by the INTERPOLATOR'):
             out = la.apply_real_lens_traced(
                 _two_beams(n, dx), prescription=lens, wavelength=WL, dx=dx,
                 carrier=la.TiltedCarrier(np.inf, 0.0, 0.0),
                 amplitude_model='ray_density', preserve_input_phase='remap',
                 remap_sampling='full', ray_subsample=1,
-                on_noncollimated='ignore')
+                on_noncollimated='ignore', on_resample='warn')
     assert np.all(np.isfinite(np.asarray(out)))
     g = [x for x in _guards(recs) if x['value'] is not None]
     assert len(g) == 1 and g[0]['fired'] is False and g[0]['value'] < 1e-4
@@ -326,7 +334,9 @@ def test_warn_runs_and_records_and_ignore_skips():
         with la.recording_numerics() as recs:
             _run('element', on_input_sampling=pol)
         assert not _guards(recs)
-    with la.recording_numerics() as recs:
+    # the subject is the input-sampling guard; the resampler's verdict on the aliased chain input only warns
+    with la.recording_numerics() as recs, policy_scope('warn'), pytest.warns(
+            RuntimeWarning, match=_UNDER + 'content above(?s:.*)in the SAMPLES themselves'):
         _run('chain', on_input_sampling='ignore')
     assert not _guards(recs)
 
@@ -390,7 +400,9 @@ def test_refused_side_is_refused_and_is_wrong():
 
 
 def test_the_chain_records_every_group_front_and_skips_the_element_copy():
-    with la.recording_numerics() as recs:
+    # the subject is the guard's per-group record; the resampler's outside charge only warns
+    with la.recording_numerics() as recs, policy_scope('warn'), pytest.warns(
+            RuntimeWarning, match=_UNDER + 'OUTSIDE THE SAMPLED FIELD'):
         _run('chain', a=_RESOLVED)
     g = _guards(recs)
     wh = [x['detail']['where'] for x in g]

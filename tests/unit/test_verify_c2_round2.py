@@ -591,9 +591,17 @@ def test_vr2_the_forward_reaches_the_tracer_in_the_seven_unparametrized_entry_po
                 on_fit_domain_basis='silent', on_pool_memory='silent',
                 n_workers=1, **kw)
         from lumenairy.elements import apply_real_lens_maslov
-        return apply_real_lens_maslov(
-            E, prescription=P, wavelength=WL, dx=dx, ray_field_samples=5,
-            ray_pupil_samples=5, poly_order=4, output_subsample=2, **kw)
+        with warnings.catch_warnings(record=True) as rec:
+            warnings.simplefilter('always')
+            # the input read leaves the 48-sample grid; this arm spies on the tracer
+            out = apply_real_lens_maslov(
+                E, prescription=P, wavelength=WL, dx=dx, ray_field_samples=5,
+                ray_pupil_samples=5, poly_order=4, output_subsample=2,
+                on_resample='warn', **kw)
+        assert any(issubclass(m.category, RuntimeWarning)
+                   and 'OUTSIDE THE SAMPLED FIELD' in str(m.message)
+                   for m in rec)
+        return out
 
     # warm the imports BEFORE the patch, so the modules the entry point
     # binds from are already in sys.modules when the spies go in

@@ -25,6 +25,7 @@ import numpy as np
 import pytest
 
 import lumenairy as la
+from lumenairy._math.field_resample import policy_scope
 from tests.support import propagation_invariants as PI
 from tests.support.syspath_guard import design_data_path, import_tree_module, tree_path
 
@@ -37,14 +38,18 @@ MM = 'branch audit/propagation-method-matrix, validation/method_matrix/'
 
 
 _DID_NOT_RAISE = pytest.fail.Exception      # what pytest.raises raises when nothing raised
+# The complex resampler's refusal / warning at the traced element's reads: site and cause.
+_TRACED_INTERP = (r'^apply_real_lens_traced: the complex residual is under-resolved'
+                  r'(?s:.*)Most of it is lost by the INTERPOLATOR')
 
 
-def known(defect, repro, why, raises=AssertionError):
+def known(defect, repro, why, raises=AssertionError, where=MM):
     """Strict expected failure that must fail FOR THE STATED REASON: an
     assertion (or a missing refusal) -- any other exception (a broken call, a
-    renamed keyword) is a real failure, not an expected one."""
+    renamed keyword) is a real failure, not an expected one.  ``where``: the
+    reproducer's location (default the method-matrix branch)."""
     return pytest.mark.xfail(strict=True, raises=raises,
-                             reason=f'{defect}: {why} (reproducer: {MM}{repro})')
+                             reason=f'{defect}: {why} (reproducer: {where}{repro})')
 
 
 @functools.lru_cache(maxsize=32)
@@ -183,16 +188,24 @@ def test_D3_displaced_remap_tilted_beam():
 @pytest.mark.parametrize('entry', ['element', 'chain'])
 def test_D4_remap_residual_tilt_on_axis_carrier(entry):
     cs, dx, E = _beam('ss', 256, 0.03)
-    if entry == 'element':
-        out = la.apply_real_lens_traced(E, prescription=cs['presc'], wavelength=LAM, dx=dx, n_workers=NW,
-                                        carrier=TC(np.inf, 0.0, 0.0), ray_subsample=4,
-                                        **_CHAIN_KW)
-    else:
+
+    def run(on_resample=None):
+        if entry == 'element':
+            return la.apply_real_lens_traced(E, prescription=cs['presc'], wavelength=LAM, dx=dx,
+                                             n_workers=NW, carrier=TC(np.inf, 0.0, 0.0),
+                                             ray_subsample=4, on_resample=on_resample,
+                                             **_CHAIN_KW)
         # on_multi_congruence='warn' (refactor 1b chain-entry gate): the 30 mrad
         # residual on the on-axis carrier reads 0.030 rad > the 0.02 rad envelope
         # and is refused by default; the subject here is the D4 transport.
-        out = np.asarray(la.propagate_traced_carrier_chain(
-            E, [cs['presc']], LAM, dx, on_multi_congruence='warn').field)
+        with policy_scope(on_resample):
+            return np.asarray(la.propagate_traced_carrier_chain(
+                E, [cs['presc']], LAM, dx, on_multi_congruence='warn').field)
+    with pytest.raises(ValueError, match=_TRACED_INTERP):
+        run()
+    # the D4 read (4.3 px per fringe) is the one the resampler refuses; under 'warn' the defect shows
+    with pytest.warns(RuntimeWarning, match=_TRACED_INTERP):
+        out = run('warn')
     _assert_profile(_score('ss', 256, 0.03, out, E), I=5e-3, P=2e-3, label='D4 ' + entry)
 
 
@@ -289,15 +302,35 @@ def test_tangent_facet_points_a_tilted_beam_without_carrier_like_thin():
 # ---------------------------------------------------------------------------
 # D8, D10: phase-space / beamlet family
 # ---------------------------------------------------------------------------
-@known('D8', 'probe_tilt_ladder.py; mm_run.py (maslov_sp)',
-       "apply_real_lens_maslov(integration_method='stationary_phase') with a tilted input "
-       'loses power: P 0.915, profile error 0.085 at 15 mrad (rescaling off)')
 def test_D8_maslov_stationary_phase_tilted():
+    """D8, FIXED (stage 2): apply_real_lens_maslov(integration_method=
+    'stationary_phase') with a tilted input lost power -- P 0.915, profile
+    error 0.085 at 15 mrad (rescaling off) -- because the element read its
+    input BILINEARLY at the ray entrance points.  The read now goes through
+    the shared resampler (order 5): P 1.0000201 (the on-axis excess of D11,
+    on a tilted input), focal intensity-profile relL2 1.3e-4.  Kept as a
+    regression test with its original bounds."""
     cs, dx, E = _beam('ss', 256, 0.015)
     out = la.apply_real_lens_maslov(E, prescription=cs['presc'], wavelength=LAM, dx=dx,
                                     integration_method='stationary_phase',
                                     normalize_output='none')
     _assert_profile(_score('ss', 256, 0.015, out, E), I=5e-3, label='D8')
+
+
+@known('D11', 'measure_maslov_sp_power.py',
+       "apply_real_lens_maslov(integration_method='stationary_phase') on axis returns "
+       'MORE power than it was given: P 1.0000167 at N 256 and 1.0000167 at N 512 '
+       '(rescaling off, bound 1 + 1e-6; P 1.0000201 with a 15 mrad tilt, the D8 '
+       'fixture); with the input read replaced by the analytic '
+       'beam P is the same to 7e-12, so the excess is the integrator\'s own',
+       where='validation/probe_field_resampler/')
+def test_D11_maslov_stationary_phase_energy_bound_on_axis():
+    cs, dx, E = _beam('ss', 256)
+    out = la.apply_real_lens_maslov(E, prescription=cs['presc'], wavelength=LAM, dx=dx,
+                                    integration_method='stationary_phase',
+                                    normalize_output='none')
+    s = _score('ss', 256, 0.0, out, E)
+    assert s['P'] <= 1.0 + 1e-6, s['P']
 
 
 @known('D10 (FGA)', 'probe_tilt_ladder.py fplate (fga)',
@@ -604,9 +637,9 @@ def test_D9_dispatcher_return_type_stable_under_refinement():
         assert isinstance(out, np.ndarray), (N, type(out))
 
 
-@known('D9 (fit radius)', 'repro_defects.py fit_radius',
-       "carrier_referenced_fit_radius default estimator ('gradient') is biased ~ step^2: "
-       "R_fit/R = 1.047 at 1.22 rad per pixel ('increment' is exact)")
+# D9 (fit radius) FIXED in refactor stage 2: the default estimator is the
+# library's one local-direction estimator (it read R_fit/R = 1.047 at 1.22 rad
+# per pixel with the former central-difference default); no longer xfail.
 def test_D9_fit_radius_default_estimator_unbiased():
     from lumenairy.propagators.carrier import carrier_referenced_fit_radius
     w, R, N = 0.5e-3, -20e-3, 512

@@ -182,9 +182,12 @@ def run_traced(death, workers):
 
 # ----------------------------------------------------------------- multi ----
 def _multi_call(la, cw, k, n=128):
+    import re
     import warnings
 
     import numpy as np
+
+    from lumenairy._math.field_resample import policy_scope
     dx = 12e-6 * 128 / n
     presc = la.make_singlet(R1=40e-3, R2=-40e-3, d=3e-3, glass='N-BK7',
                             aperture=1.2e-3)
@@ -193,7 +196,8 @@ def _multi_call(la, cw, k, n=128):
     congr = [{'field': np.exp(-((X - 0.4e-3 * i) ** 2 + Y ** 2)
                               / (0.2e-3) ** 2).astype(complex),
               'carrier': float('inf'), 'name': f'c{i}'} for i in range(k)]
-    with warnings.catch_warnings(record=True) as caught:
+    # the subject is the pool; the third beam's read outside its grid only warns (worker replays included)
+    with warnings.catch_warnings(record=True) as caught, policy_scope('warn'):
         warnings.simplefilter('always')
         res = la.propagate_traced_carrier_chain_multi(
             congr, [presc], 1.31e-6, dx,
@@ -204,7 +208,10 @@ def _multi_call(la, cw, k, n=128):
             congruence_worker_min_free_gb=0.0)
     pool_warn = [str(w.message)[:400] for w in caught
                  if 'congruence_workers=' in str(w.message)]
-    return res, pool_warn
+    resample = sum(1 for w in caught if issubclass(w.category, RuntimeWarning) and re.search(
+        r'apply_real_lens_traced: the complex residual is under-resolved'
+        r'(?s:.*)OUTSIDE THE SAMPLED FIELD', str(w.message)))
+    return res, pool_warn, resample
 
 
 def run_multi(death, workers):
@@ -213,15 +220,16 @@ def run_multi(death, workers):
     import lumenairy as la
     from lumenairy.propagators import carrier as C
     k = max(2, workers)
-    ref = np.asarray(_multi_call(la, None, k)[0].field)
-    emit('serial_reference', ok=True, congruences=k)
+    ref_res, _, ref_resample = _multi_call(la, None, k)
+    ref = np.asarray(ref_res.field)
+    emit('serial_reference', ok=True, congruences=k, resample_outside=ref_resample)
     real_run = C._multi_worker_run
     _arm(death)
     if death == 'task':
         C._multi_worker_run = killer
     t = time.monotonic()
     try:
-        res, pool_warn = _multi_call(la, workers, k)
+        res, pool_warn, _ = _multi_call(la, workers, k)
         emit('call_returned', seconds=round(time.monotonic() - t, 3),
              bit_identical=bool(np.array_equal(np.asarray(res.field), ref)),
              pool_warnings=pool_warn,
@@ -236,7 +244,7 @@ def run_multi(death, workers):
         _disarm()
         C._multi_worker_run = real_run
     t = time.monotonic()
-    res2, pool_warn2 = _multi_call(la, workers, k)
+    res2, pool_warn2, _ = _multi_call(la, workers, k)
     rec2 = la.numerics_fingerprint(res2)
     emit('next_call_returned', seconds=round(time.monotonic() - t, 3),
          bit_identical=bool(np.array_equal(np.asarray(res2.field), ref)),

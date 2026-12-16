@@ -1,0 +1,42 @@
+{
+ "bilinear": {
+  "seconds": 1.3216278000036255,
+  "peak_GB": 0.939657252
+ },
+ "cubic": {
+  "seconds": 3.5247332000290044,
+  "peak_GB": 0.671089808
+ },
+ "quintic_old": {
+  "seconds": 8.721621299977414,
+  "peak_GB": 1.208092356
+ },
+ "kernel": {
+  "prepare_s": 2.593695299990941,
+  "seconds": 10.20876019995194,
+  "peak_GB": 1.214444333
+ },
+ "kernel_dechirp": {
+  "prepare_s": 3.1984188000205904,
+  "seconds": 11.734257099975366,
+  "peak_GB": 1.34851041
+ },
+ "kernel_noreport": {
+  "prepare_s": 1.3458602000027895,
+  "seconds": 8.431116799998563,
+  "peak_GB": 1.21442101
+ },
+ "kernel3": {
+  "prepare_s": 2.059929999988526,
+  "seconds": 5.636785299982876,
+  "peak_GB": 1.214439404
+ },
+ "kernel1": {
+  "prepare_s": 1.272510599985253,
+  "seconds": 3.070106500003021,
+  "peak_GB": 1.208111034
+ },
+ "step_report_only": {
+  "seconds": 1.1119141000090167
+ }
+}

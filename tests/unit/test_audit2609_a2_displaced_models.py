@@ -184,15 +184,71 @@ class TestL9RemapLatticeSmoothingIsAnnounced:
         return [str(x.message) for x in w
                 if 'launch lattice' in str(x.message)]
 
-    def test_a_finely_sampled_grid_is_told_the_remap_smooths(self):
+    def test_a_finely_sampled_grid_is_told_the_remap_smooths(self, monkeypatch):
         """2 mm aperture on a 2 um pitch: the launch lattice is 11.1 um, 5.6x
         coarser than the field, and the audit's ripple fixture lives exactly
-        there.  The message must name both pitches and an alternative."""
+        there.  The message must name both pitches and an alternative.  The
+        launch lattice carries the field only on the legacy route, selected
+        here explicitly (the default reads the input grid, see below)."""
+        import lumenairy.elements._lens_real as LR
+        monkeypatch.setattr(LR, 'DISPLACED_REMAP_2D_INTERP', 'bilinear')
         msgs = self._warns(2048, 2e-6)
         assert msgs, "the remap smoothed silently on a 2 um grid"
         m = msgs[0]
         assert 'um pitch' in m and 'field pitch' in m
         assert 'pointwise' in m and 'apply_real_lens_traced' in m
+
+    def test_the_default_route_carries_the_ripple_and_does_not_warn(self):
+        """The default 2-D remap reads the field from the input grid at each
+        point's inverted launch coordinate, so the launch lattice is not in
+        the field's path: on the same 2048 / 2 um fixture it emits no
+        launch-lattice warning, and the audit's ripple (2.2 launch samples
+        per period) comes through.  Ripple transfer -- the exit field with
+        the ripple over the exit field without it, its sideband against its
+        zero order as a complex spectrum, so the glass's diffraction (amplitude
+        ripple turning into phase ripple) does not change it -- over the
+        input's: measured 1.000 on the default route, 1.002 on the field-grid
+        screen path and the pixel-sampled traced element, 0.681 on the legacy
+        lattice route (validation/probe_field_resampler/
+        measure_remap2d_ripple.py)."""
+        import lumenairy.elements._lens_real as LR
+        N, dx = 2048, 2e-6
+        ax = (np.arange(N) - N / 2) * dx
+        X, Y = np.meshgrid(ax, ax)
+        period = 2.2 * 2.0e-3 / 180.0
+        E0 = np.exp(-(X ** 2 + Y ** 2) / (0.67e-3) ** 2).astype(np.complex128)
+        E = (E0 * (1.0 + 0.2 * np.cos(2 * np.pi * X / period))
+             ).astype(np.complex128)
+        rx = self._rx((0.3e-3, 0.0))
+
+        def transfer(out_r, out_0):
+            a0 = np.abs(out_0)
+            m = a0 > 0.3 * a0.max()
+            R = np.where(m, out_r / np.where(m, out_0, 1.0), 0.0)
+            S = np.abs(np.fft.fft2(R)) ** 2
+            fx = np.fft.fftfreq(N, dx)[None, :]
+            fy = np.fft.fftfreq(N, dx)[:, None]
+            f0 = 1.0 / period
+            side = ((np.abs(fx) > 0.75 * f0) & (np.abs(fx) < 1.25 * f0)
+                    & (np.abs(fy) < 0.25 * f0))
+            dc = (np.abs(fx) < 0.25 * f0) & (np.abs(fy) < 0.25 * f0)
+            return float(np.sqrt(S[side].sum() / S[dc].sum()))
+
+        t_in = transfer(E, E0)
+        assert LR.DISPLACED_REMAP_2D_INTERP == 'inverse'
+        with warnings.catch_warnings(record=True) as w:
+            warnings.simplefilter('always')
+            out = apply_real_lens(E, prescription=rx, wavelength=self.LAM,
+                                  dx=dx, surface_model='displaced')
+            out0 = apply_real_lens(E0, prescription=rx, wavelength=self.LAM,
+                                   dx=dx, surface_model='displaced')
+        assert not [x for x in w if 'launch lattice' in str(x.message)]
+        scr = apply_real_lens(E, prescription=rx, wavelength=self.LAM, dx=dx)
+        scr0 = apply_real_lens(E0, prescription=rx, wavelength=self.LAM, dx=dx)
+        t_scr = transfer(np.asarray(scr), np.asarray(scr0)) / t_in
+        t_def = transfer(np.asarray(out), np.asarray(out0)) / t_in
+        assert abs(t_scr - 1.0) < 0.01, t_scr
+        assert abs(t_def - t_scr) < 0.01, (t_def, t_scr)
 
     def test_a_coarse_grid_is_not_nagged(self):
         """At a field pitch the lattice already resolves there is nothing to
@@ -474,6 +530,11 @@ class TestL8RemapGuardsScoreTheSupport:
         E = np.exp(-(X ** 2 + Y ** 2) / (2.0e-3) ** 2).astype(np.complex128)
         with warnings.catch_warnings():
             warnings.simplefilter('ignore')
-            with pytest.raises(ValueError, match=r"REFUSES at surface"):
+            # the subject is the fold guard; the resampler's interpolator loss on this f/0.6 read only warns
+            with pytest.raises(ValueError, match=r"REFUSES at surface"), pytest.warns(
+                    RuntimeWarning,
+                    match=r'^apply_real_lens \(tangent_facet_remap\): the complex residual is '
+                          r'under-resolved(?s:.*)Most of it is lost by the INTERPOLATOR'):
                 apply_real_lens(E, prescription=rx, wavelength=self.LAM,
-                                dx=dx, surface_model='tangent_facet_remap')
+                                dx=dx, surface_model='tangent_facet_remap',
+                                on_resample='warn')

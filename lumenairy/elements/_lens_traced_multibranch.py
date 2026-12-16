@@ -1061,11 +1061,14 @@ def _multibranch_render(
         kcx = kcy = 0.0
     elif isinstance(input_carrier, str) and input_carrier == 'auto':
         # lag-1 correlation phase: exact for carrier x smooth envelope
-        # (E_in is indexed [y, x]: axis 1 = x, axis 0 = y)
+        # (E_in is indexed [y, x]: axis 1 = x, axis 0 = y), from the neighbour
+        # products of the library's one local-direction estimator.  The grid
+        # is square with one pitch (checked above), so dx serves both axes.
+        from .._math.local_direction import neighbour_products
         kcx = float(np.angle(np.nansum(
-            E_in[:, 1:] * np.conj(E_in[:, :-1])))) / dx
+            neighbour_products(E_in, -1, xp=np)))) / dx
         kcy = float(np.angle(np.nansum(
-            E_in[1:, :] * np.conj(E_in[:-1, :])))) / dx
+            neighbour_products(E_in, -2, xp=np)))) / dx
     else:
         kcx, kcy = (float(input_carrier[0]), float(input_carrier[1]))
     L0 = kcx / k0

@@ -130,18 +130,26 @@ def _as_field(out):
 
 
 def _call(fn, base, **extra):
-    with warnings.catch_warnings():
+    with warnings.catch_warnings(record=True) as rec:
         # The fixture is deliberately non-collimated and deliberately clipped,
         # so several arms emit the library's (correct) diagnostics.  They are
         # not the subject of this file.
-        warnings.simplefilter('ignore')
+        warnings.simplefilter('always')
         if fn is apply_real_lens_fga:
             # The passivity guard (on_power_gain, default 'error') refuses FGA
             # on this fixture: unscaled P_out/P_in 1.7e3 - 1.9e3 (non-collimated,
             # clipped, coarse).  This file tests config/keyword identity, not
             # the answer, so the guard records only here.
             extra = dict(extra, on_power_gain='ignore')
-        return _as_field(fn(E_IN, **base, **extra))
+        if fn is apply_real_lens_maslov:
+            # the fixture's sphere is aliased on its grid; this file checks bit identity
+            extra = dict(extra, on_resample='warn')
+        out = _as_field(fn(E_IN, **base, **extra))
+    if fn is apply_real_lens_maslov:
+        assert any(issubclass(m.category, RuntimeWarning)
+                   and 'in the SAMPLES themselves' in str(m.message)
+                   for m in rec), [str(m.message)[:120] for m in rec]
+    return out
 
 
 @pytest.mark.parametrize('name,fn,base,settings', CASES,

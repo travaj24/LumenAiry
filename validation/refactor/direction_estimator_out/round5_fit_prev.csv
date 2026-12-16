@@ -1,0 +1,324 @@
+group,field,R,default,ignore,guard07,mode_None,mode_raw,mode_reference,removed_m,removed
+A,pair +-0.01 e 0 R -50 mm,-0.05,0.007920460271416907,0.007920460271416907,0.0,nan,nan,nan,nan,nan
+A,pair +-0.02 e 0 R -50 mm,-0.05,0.07092333521028804,0.07092333521028804,0.002409883057253748,nan,nan,nan,nan,nan
+A,pair +-0.02 e 0.001 R -50 mm,-0.05,0.0317206509399075,0.0317206509399075,0.002409883057253748,nan,nan,nan,nan,nan
+A,pair +-0.05 e 0 R -50 mm,-0.05,-35.27544878498548,-35.27544878498548,0.02588749604972085,nan,nan,nan,nan,nan
+A,pair +-0.05 e 0.001 R -50 mm,-0.05,10.63066863276868,10.63066863276868,0.02588749604972085,nan,nan,nan,nan,nan
+A,pair +-0.05 e 0.01 R -50 mm,-0.05,0.009367458161508413,0.009367458161508413,0.025936068250039496,nan,nan,nan,nan,nan
+A,pair +-0.05 e 0.1 R -50 mm,-0.05,-2.261657527924399e-11,-2.261657527924399e-11,0.027769094508700635,nan,nan,nan,nan,nan
+A,pair +-0.05 e 0 R -5 mm,-0.005,0.11472472690258151,0.11472472690258151,0.02588749604972085,nan,nan,nan,nan,nan
+A,pair +-0.05 e 0.01 R -5 mm,-0.005,0.10069254237881786,0.10069254237881786,0.025936068250039496,nan,nan,nan,nan,nan
+A,pair +-0.02 e 0 R -5 mm,-0.005,0.0066667858990450135,0.0066667858990450135,0.002409883057253748,nan,nan,nan,nan,nan
+B,"two beams +-0.01, amp 1+0 | flat",inf,0.0,0.0,0.0,nan,nan,nan,nan,nan
+B,"two beams +-0.01, amp 1+0.001 | flat",inf,-1.9415742057793306e-16,-1.9415742057793306e-16,0.0,nan,nan,nan,nan,nan
+B,"two beams +-0.01, amp 1+0.1 | flat",inf,-1.304038585774538e-15,-1.304038585774538e-15,0.0,nan,nan,nan,nan,nan
+B,"two beams +-0.05, amp 1+0 | flat",inf,0.0,0.0,0.0,nan,nan,nan,nan,nan
+B,"two beams +-0.05, amp 1+0.001 | flat",inf,-3.2807525316080565e-14,-3.2807525316080565e-14,0.02588749604972085,nan,nan,nan,nan,nan
+B,"two beams +-0.05, amp 1+0.1 | flat",inf,-4.523271073472813e-14,-4.523271073472813e-14,0.027769094508700635,nan,nan,nan,nan,nan
+B,3x3 array 20 mrad | flat,inf,-2.4280057716492087e-07,-2.4280057716492087e-07,0.00012944425267518122,nan,nan,nan,nan,nan
+B,one beam h 0.5 | flat,inf,-2.2470197256146187e-19,-2.2470197256146187e-19,0.0,nan,nan,nan,nan,nan
+B,one beam h 1.0 | flat,inf,-4.553253886325344e-19,-4.553253886325344e-19,0.0,nan,nan,nan,nan,nan
+B,one beam h 1.5 | flat,inf,-7.911024455160963e-20,-7.911024455160963e-20,0.0,nan,nan,nan,nan,nan
+B,"two beams +-0.01, amp 1+0 | R -50 mm",-0.05,0.007920460271416907,0.007920460271416907,0.0,nan,nan,nan,nan,nan
+B,"two beams +-0.01, amp 1+0.001 | R -50 mm",-0.05,0.0003071769647624567,0.0003071769647624567,0.0,nan,nan,nan,nan,nan
+B,"two beams +-0.01, amp 1+0.1 | R -50 mm",-0.05,-6.519229600598919e-13,-6.519229600598919e-13,0.0,nan,nan,nan,nan,nan
+B,"two beams +-0.05, amp 1+0 | R -50 mm",-0.05,-35.27544878498888,-35.27544878498888,0.02588749604972085,nan,nan,nan,nan,nan
+B,"two beams +-0.05, amp 1+0.001 | R -50 mm",-0.05,10.630668632768359,10.630668632768359,0.02588749604972085,nan,nan,nan,nan,nan
+B,"two beams +-0.05, amp 1+0.1 | R -50 mm",-0.05,-2.2616464256941526e-11,-2.2616464256941526e-11,0.027769094508700635,nan,nan,nan,nan,nan
+B,3x3 array 20 mrad | R -50 mm,-0.05,-3.3082646165971674e-05,-3.3082646165971674e-05,0.00012944425267518122,nan,nan,nan,nan,nan
+B,one beam h 0.5 | R -50 mm,-0.05,0.0,0.0,0.0,nan,nan,nan,nan,nan
+B,one beam h 1.0 | R -50 mm,-0.05,2.220446049250313e-16,2.220446049250313e-16,0.0,nan,nan,nan,nan,nan
+B,one beam h 1.5 | R -50 mm,-0.05,6.661338147750939e-16,6.661338147750939e-16,0.0,nan,nan,nan,nan,nan
+B,"two beams +-0.01, amp 1+0 | R -5 mm",-0.005,0.0007864399573473957,0.0007864399573473957,0.0,nan,nan,nan,nan,nan
+B,"two beams +-0.01, amp 1+0.001 | R -5 mm",-0.005,0.0007868107648294487,0.0007868107648294487,0.0,nan,nan,nan,nan,nan
+B,"two beams +-0.01, amp 1+0.1 | R -5 mm",-0.005,-6.505906924303417e-14,-6.505906924303417e-14,0.0,nan,nan,nan,nan,nan
+B,"two beams +-0.05, amp 1+0 | R -5 mm",-0.005,0.11472472690258129,0.11472472690258129,0.02588749604972085,nan,nan,nan,nan,nan
+B,"two beams +-0.05, amp 1+0.001 | R -5 mm",-0.005,0.11472830048008165,0.11472830048008165,0.02588749604972085,nan,nan,nan,nan,nan
+B,"two beams +-0.05, amp 1+0.1 | R -5 mm",-0.005,0.0031895208730594593,0.0031895208730594593,0.028329165364176304,nan,nan,nan,nan,nan
+B,3x3 array 20 mrad | R -5 mm,-0.005,0.000151345873012243,0.000151345873012243,0.00014382694741686802,nan,nan,nan,nan,nan
+B,one beam h 0.5 | R -5 mm,-0.005,2.220446049250313e-16,2.220446049250313e-16,0.0,nan,nan,nan,nan,nan
+B,one beam h 1.0 | R -5 mm,-0.005,0.0,0.0,0.0,nan,nan,nan,nan,nan
+B,one beam h 1.5 | R -5 mm,-0.005,0.0,0.0,0.0,nan,nan,nan,nan,nan
+C,A gauss w200 R-2mm | h 0.30,-0.002,0.0,0.0,0.0,nan,nan,nan,nan,nan
+C,A gauss w200 R-2mm | h 0.40,-0.002,-2.220446049250313e-16,-2.220446049250313e-16,0.0,nan,nan,nan,nan,nan
+C,A gauss w200 R-2mm | h 0.50,-0.002,0.0,0.0,0.0,nan,nan,nan,nan,nan
+C,A gauss w200 R-2mm | h 0.60,-0.002,2.220446049250313e-16,2.220446049250313e-16,0.0,nan,nan,nan,nan,nan
+C,A gauss w200 R-2mm | h 0.70,-0.002,0.0,0.0,0.0,nan,nan,nan,nan,nan
+C,A gauss w200 R-2mm | h 0.80,-0.002,3.348432642269472e-13,3.348432642269472e-13,0.0,nan,nan,nan,nan,nan
+C,A gauss w200 R-2mm | h 0.90,-0.002,2.923161712686806e-10,2.923161712686806e-10,0.0,nan,nan,nan,nan,nan
+C,A gauss w200 R-2mm | h 1.00,-0.002,2.810589250223927e-08,2.810589250223927e-08,0.0,nan,nan,nan,nan,nan
+C,A gauss w200 R-2mm | h 1.10,-0.002,7.551309562092712e-07,7.551309562092712e-07,0.0,nan,nan,nan,nan,nan
+C,A gauss w200 R-2mm | h 1.20,-0.002,9.645620919984665e-06,9.645620919984665e-06,0.0,nan,nan,nan,nan,nan
+C,A gauss w200 R-2mm | h 1.30,-0.002,6.801530835698344e-05,6.801530835698344e-05,0.002667608175434467,nan,nan,nan,nan,nan
+C,A gauss w200 R-2mm | h 1.40,-0.002,0.0002932079694082379,0.0002932079694082379,0.029411764705882353,nan,nan,nan,nan,nan
+C,A gauss w200 R-2mm | h 1.50,-0.002,REFUSED,0.0010272185094954978,0.06603280743913907,nan,nan,nan,nan,nan
+C,A gauss w200 R-2mm | h 1.60,-0.002,REFUSED,0.0027117799672988774,0.108479619160964,nan,nan,nan,nan,nan
+C,A gauss w200 R-2mm | h 1.70,-0.002,REFUSED,0.006648927877453303,0.14307785316047558,nan,nan,nan,nan,nan
+C,A gauss w200 R-2mm | h 1.80,-0.002,REFUSED,0.012763329354578357,0.18056600933313263,nan,nan,nan,nan,nan
+C,A gauss w200 R-2mm | h 1.90,-0.002,REFUSED,0.024269408407464832,0.2183541649190504,nan,nan,nan,nan,nan
+C,A gauss w200 R-2mm | h 2.00,-0.002,REFUSED,0.03914629197073527,0.24267237368567973,nan,nan,nan,nan,nan
+C,A gauss w200 R-2mm | h 2.10,-0.002,REFUSED,0.06014326631094735,0.2731942874755985,nan,nan,nan,nan,nan
+C,A gauss w200 R-2mm | h 2.20,-0.002,REFUSED,0.08678259920569076,0.2978699425222585,nan,nan,nan,nan,nan
+C,A gauss w200 R-2mm | h 2.30,-0.002,REFUSED,0.11600490241973738,0.3282442748091603,nan,nan,nan,nan,nan
+C,A gauss w200 R-2mm | h 2.40,-0.002,REFUSED,0.16471403660627226,0.34694425789120215,nan,nan,nan,nan,nan
+C,A gauss w200 R-2mm | h 2.50,-0.002,REFUSED,0.21251370031726724,0.36192834255752987,nan,nan,nan,nan,nan
+C,A gauss w200 R-2mm | h 2.60,-0.002,REFUSED,0.24484452538985102,0.37415180684866656,nan,nan,nan,nan,nan
+C,A gauss w200 R-2mm | h 2.70,-0.002,REFUSED,0.34899283360264977,0.3713216533424052,nan,nan,nan,nan,nan
+C,A gauss w200 R-2mm | h 2.80,-0.002,REFUSED,0.44006840070779685,0.367612076852699,nan,nan,nan,nan,nan
+C,A gauss w200 R-2mm | h 2.90,-0.002,REFUSED,0.4778926800056982,0.3737472980939281,nan,nan,nan,nan,nan
+C,A gauss w200 R-2mm | h 3.00,-0.002,REFUSED,0.6580406563023578,0.3795421130014703,nan,nan,nan,nan,nan
+C,A gauss w200 R-2mm | h 3.10,-0.002,REFUSED,0.7678355843215159,0.3614917995955965,nan,nan,nan,nan,nan
+C,A gauss w200 R-2mm | h 3.20,-0.002,REFUSED,0.9298379706487505,0.34179640718562876,nan,nan,nan,nan,nan
+C,A gauss w200 R-2mm | h 3.30,-0.002,REFUSED,0.9040096206716299,0.3583418107833164,nan,nan,nan,nan,nan
+C,A gauss w200 R-2mm | h 3.40,-0.002,REFUSED,1.1705381393193948,0.352112676056338,nan,nan,nan,nan,nan
+C,A gauss w200 R-2mm | h 3.50,-0.002,REFUSED,1.184401086688697,0.34343723191306835,nan,nan,nan,nan,nan
+C,B gauss w100 R+5mm | h 0.30,0.005,0.0,0.0,0.0,nan,nan,nan,nan,nan
+C,B gauss w100 R+5mm | h 0.40,0.005,0.0,0.0,0.0,nan,nan,nan,nan,nan
+C,B gauss w100 R+5mm | h 0.50,0.005,0.0,0.0,0.0,nan,nan,nan,nan,nan
+C,B gauss w100 R+5mm | h 0.60,0.005,-2.220446049250313e-16,-2.220446049250313e-16,0.0,nan,nan,nan,nan,nan
+C,B gauss w100 R+5mm | h 0.70,0.005,2.220446049250313e-16,2.220446049250313e-16,0.0,nan,nan,nan,nan,nan
+C,B gauss w100 R+5mm | h 0.80,0.005,1.9406698470447736e-13,1.9406698470447736e-13,0.0,nan,nan,nan,nan,nan
+C,B gauss w100 R+5mm | h 0.90,0.005,3.5464120529127285e-10,3.5464120529127285e-10,0.0,nan,nan,nan,nan,nan
+C,B gauss w100 R+5mm | h 1.00,0.005,2.992951952940359e-08,2.992951952940359e-08,0.0,nan,nan,nan,nan,nan
+C,B gauss w100 R+5mm | h 1.10,0.005,6.183385727887014e-07,6.183385727887014e-07,0.0,nan,nan,nan,nan,nan
+C,B gauss w100 R+5mm | h 1.20,0.005,7.901950179522998e-06,7.901950179522998e-06,0.0,nan,nan,nan,nan,nan
+C,B gauss w100 R+5mm | h 1.30,0.005,4.8811647418434134e-05,4.8811647418434134e-05,0.0,nan,nan,nan,nan,nan
+C,B gauss w100 R+5mm | h 1.40,0.005,0.0004619360030064801,0.0004619360030064801,0.0,nan,nan,nan,nan,nan
+C,B gauss w100 R+5mm | h 1.50,0.005,REFUSED,0.001618203864119705,0.06629834254143646,nan,nan,nan,nan,nan
+C,B gauss w100 R+5mm | h 1.60,0.005,REFUSED,0.0019406936076356018,0.1,nan,nan,nan,nan,nan
+C,B gauss w100 R+5mm | h 1.70,0.005,REFUSED,0.010493756047289526,0.13138686131386862,nan,nan,nan,nan,nan
+C,B gauss w100 R+5mm | h 1.80,0.005,REFUSED,0.017768051976094545,0.10852713178294573,nan,nan,nan,nan,nan
+C,B gauss w100 R+5mm | h 1.90,0.005,REFUSED,0.03389741060096396,0.16071428571428573,nan,nan,nan,nan,nan
+C,B gauss w100 R+5mm | h 2.00,0.005,REFUSED,0.018173153144564802,0.24509803921568626,nan,nan,nan,nan,nan
+C,B gauss w100 R+5mm | h 2.10,0.005,REFUSED,0.04244772713961109,0.20224719101123595,nan,nan,nan,nan,nan
+C,B gauss w100 R+5mm | h 2.20,0.005,REFUSED,0.10793232912496942,0.30864197530864196,nan,nan,nan,nan,nan
+C,B gauss w100 R+5mm | h 2.30,0.005,REFUSED,0.06920775729857698,0.2987012987012987,nan,nan,nan,nan,nan
+C,B gauss w100 R+5mm | h 2.40,0.005,REFUSED,0.20878983965336828,0.24242424242424243,nan,nan,nan,nan,nan
+C,B gauss w100 R+5mm | h 2.50,0.005,REFUSED,0.14374076055191254,0.4032258064516129,nan,nan,nan,nan,nan
+C,B gauss w100 R+5mm | h 2.60,0.005,REFUSED,0.5401456554740927,0.3620689655172414,nan,nan,nan,nan,nan
+C,B gauss w100 R+5mm | h 2.70,0.005,REFUSED,0.3858806885490449,0.2962962962962963,nan,nan,nan,nan,nan
+C,B gauss w100 R+5mm | h 2.80,0.005,REFUSED,0.28136819773983657,0.32653061224489793,nan,nan,nan,nan,nan
+C,B gauss w100 R+5mm | h 2.90,0.005,REFUSED,0.2077091051426705,0.3111111111111111,nan,nan,nan,nan,nan
+C,B gauss w100 R+5mm | h 3.00,0.005,REFUSED,1.224606254229593,0.37209302325581395,nan,nan,nan,nan,nan
+C,B gauss w100 R+5mm | h 3.10,0.005,REFUSED,0.8844636323019175,0.41025641025641024,nan,nan,nan,nan,nan
+C,B gauss w100 R+5mm | h 3.20,0.005,REFUSED,0.6630227863706828,0.41025641025641024,nan,nan,nan,nan,nan
+C,B gauss w100 R+5mm | h 3.30,0.005,REFUSED,0.5091365362675822,0.45714285714285713,nan,nan,nan,nan,nan
+C,B gauss w100 R+5mm | h 3.40,0.005,REFUSED,0.3973484092621784,0.23333333333333334,nan,nan,nan,nan,nan
+C,B gauss w100 R+5mm | h 3.50,0.005,REFUSED,24.573240550695402,0.23333333333333334,nan,nan,nan,nan,nan
+C,C A + tilt 20 mrad | h 0.30,-0.002,2.220446049250313e-16,2.220446049250313e-16,0.0,nan,nan,nan,nan,nan
+C,C A + tilt 20 mrad | h 0.40,-0.002,0.0,0.0,0.0,nan,nan,nan,nan,nan
+C,C A + tilt 20 mrad | h 0.50,-0.002,-2.220446049250313e-16,-2.220446049250313e-16,0.0,nan,nan,nan,nan,nan
+C,C A + tilt 20 mrad | h 0.60,-0.002,0.0,0.0,0.0,nan,nan,nan,nan,nan
+C,C A + tilt 20 mrad | h 0.70,-0.002,0.0,0.0,0.0,nan,nan,nan,nan,nan
+C,C A + tilt 20 mrad | h 0.80,-0.002,0.0,0.0,0.0,nan,nan,nan,nan,nan
+C,C A + tilt 20 mrad | h 0.90,-0.002,1.1102230246251565e-14,1.1102230246251565e-14,0.0,nan,nan,nan,nan,nan
+C,C A + tilt 20 mrad | h 1.00,-0.002,2.8035129773229528e-11,2.8035129773229528e-11,0.0,nan,nan,nan,nan,nan
+C,C A + tilt 20 mrad | h 1.10,-0.002,2.7097748489524065e-09,2.7097748489524065e-09,0.0,nan,nan,nan,nan,nan
+C,C A + tilt 20 mrad | h 1.20,-0.002,9.257135680229567e-08,9.257135680229567e-08,0.0,nan,nan,nan,nan,nan
+C,C A + tilt 20 mrad | h 1.30,-0.002,1.3195434360735447e-06,1.3195434360735447e-06,0.0,nan,nan,nan,nan,nan
+C,C A + tilt 20 mrad | h 1.40,-0.002,1.0954987109457193e-05,1.0954987109457193e-05,0.0008600012623871742,nan,nan,nan,nan,nan
+C,C A + tilt 20 mrad | h 1.50,-0.002,5.624446600016597e-05,5.624446600016597e-05,0.008362963500471663,nan,nan,nan,nan,nan
+C,C A + tilt 20 mrad | h 1.60,-0.002,0.0002317840766450363,0.0002317840766450363,0.023869450404357156,nan,nan,nan,nan,nan
+C,C A + tilt 20 mrad | h 1.70,-0.002,0.0006999622181453891,0.0006999622181453891,0.04705046363170402,nan,nan,nan,nan,nan
+C,C A + tilt 20 mrad | h 1.80,-0.002,REFUSED,0.0018574729367073495,0.07373837634520948,nan,nan,nan,nan,nan
+C,C A + tilt 20 mrad | h 1.90,-0.002,REFUSED,0.004122861421741231,0.10613207547169812,nan,nan,nan,nan,nan
+C,C A + tilt 20 mrad | h 2.00,-0.002,REFUSED,0.007746357057708542,0.13723747980613893,nan,nan,nan,nan,nan
+C,C A + tilt 20 mrad | h 2.10,-0.002,REFUSED,0.014820134195559165,0.1648746795784677,nan,nan,nan,nan,nan
+C,C A + tilt 20 mrad | h 2.20,-0.002,REFUSED,0.023106291052698902,0.1953796281830964,nan,nan,nan,nan,nan
+C,C A + tilt 20 mrad | h 2.30,-0.002,REFUSED,0.03576499393645638,0.2274436090225564,nan,nan,nan,nan,nan
+C,C A + tilt 20 mrad | h 2.40,-0.002,REFUSED,0.05215346435848667,0.24906950776961012,nan,nan,nan,nan,nan
+C,C A + tilt 20 mrad | h 2.50,-0.002,REFUSED,0.07593976303444494,0.2723345123799899,nan,nan,nan,nan,nan
+C,C A + tilt 20 mrad | h 2.60,-0.002,REFUSED,0.10282362143692314,0.2965745192307692,nan,nan,nan,nan,nan
+C,C A + tilt 20 mrad | h 2.70,-0.002,REFUSED,0.1272928159022031,0.314673977125339,nan,nan,nan,nan,nan
+C,C A + tilt 20 mrad | h 2.80,-0.002,REFUSED,0.17227623077196874,0.3285632694504379,nan,nan,nan,nan,nan
+C,C A + tilt 20 mrad | h 2.90,-0.002,REFUSED,0.199794138392424,0.3473394120849211,nan,nan,nan,nan,nan
+C,C A + tilt 20 mrad | h 3.00,-0.002,REFUSED,0.25618253724290496,0.3543547917273522,nan,nan,nan,nan,nan
+C,C A + tilt 20 mrad | h 3.10,-0.002,REFUSED,0.3135906069757748,0.35689816256617873,nan,nan,nan,nan,nan
+C,C A + tilt 20 mrad | h 3.20,-0.002,REFUSED,0.3969866641331139,0.36148424543946933,nan,nan,nan,nan,nan
+C,C A + tilt 20 mrad | h 3.30,-0.002,REFUSED,0.44424885848744045,0.3648481638418079,nan,nan,nan,nan,nan
+C,C A + tilt 20 mrad | h 3.40,-0.002,REFUSED,0.5102782365849696,0.3658570892723181,nan,nan,nan,nan,nan
+C,C A + tilt 20 mrad | h 3.50,-0.002,REFUSED,0.6467199941287696,0.3623310810810811,nan,nan,nan,nan,nan
+C,E gauss w400 R-20mm | h 0.30,-0.02,-2.220446049250313e-16,-2.220446049250313e-16,0.0,nan,nan,nan,nan,nan
+C,E gauss w400 R-20mm | h 0.40,-0.02,-2.220446049250313e-16,-2.220446049250313e-16,0.0,nan,nan,nan,nan,nan
+C,E gauss w400 R-20mm | h 0.50,-0.02,0.0,0.0,0.0,nan,nan,nan,nan,nan
+C,E gauss w400 R-20mm | h 0.60,-0.02,0.0,0.0,0.0,nan,nan,nan,nan,nan
+C,E gauss w400 R-20mm | h 0.70,-0.02,0.0,0.0,0.0,nan,nan,nan,nan,nan
+C,E gauss w400 R-20mm | h 0.80,-0.02,3.8391512191537913e-13,3.8391512191537913e-13,0.0,nan,nan,nan,nan,nan
+C,E gauss w400 R-20mm | h 0.90,-0.02,2.7275048886110653e-10,2.7275048886110653e-10,0.0,nan,nan,nan,nan,nan
+C,E gauss w400 R-20mm | h 1.00,-0.02,2.3000899629366245e-08,2.3000899629366245e-08,0.0,nan,nan,nan,nan,nan
+C,E gauss w400 R-20mm | h 1.10,-0.02,6.598340454022633e-07,6.598340454022633e-07,0.0,nan,nan,nan,nan,nan
+C,E gauss w400 R-20mm | h 1.20,-0.02,8.429323080649809e-06,8.429323080649809e-06,0.0,nan,nan,nan,nan,nan
+C,E gauss w400 R-20mm | h 1.30,-0.02,7.234699739155914e-05,7.234699739155914e-05,0.0012342631449024932,nan,nan,nan,nan,nan
+C,E gauss w400 R-20mm | h 1.40,-0.02,0.000256114326237622,0.000256114326237622,0.029167858164140692,nan,nan,nan,nan,nan
+C,E gauss w400 R-20mm | h 1.50,-0.02,REFUSED,0.0008972379606397851,0.05603164139749506,nan,nan,nan,nan,nan
+C,E gauss w400 R-20mm | h 1.60,-0.02,REFUSED,0.002885808876031737,0.10048743907011623,nan,nan,nan,nan,nan
+C,E gauss w400 R-20mm | h 1.70,-0.02,REFUSED,0.0058054217128622465,0.14291754756871036,nan,nan,nan,nan,nan
+C,E gauss w400 R-20mm | h 1.80,-0.02,REFUSED,0.013589651880967724,0.17490494296577946,nan,nan,nan,nan,nan
+C,E gauss w400 R-20mm | h 1.90,-0.02,REFUSED,0.02585157022932294,0.2173219978746015,nan,nan,nan,nan,nan
+C,E gauss w400 R-20mm | h 2.00,-0.02,REFUSED,0.039010593839764685,0.2407079646017699,nan,nan,nan,nan,nan
+C,E gauss w400 R-20mm | h 2.10,-0.02,REFUSED,0.06421695919499637,0.2734931950745301,nan,nan,nan,nan,nan
+C,E gauss w400 R-20mm | h 2.20,-0.02,REFUSED,0.08054611420096092,0.3126780626780627,nan,nan,nan,nan,nan
+C,E gauss w400 R-20mm | h 2.30,-0.02,REFUSED,0.10742023382314381,0.3203125,nan,nan,nan,nan,nan
+C,E gauss w400 R-20mm | h 2.40,-0.02,REFUSED,0.1521211082684124,0.33474936278674594,nan,nan,nan,nan,nan
+C,E gauss w400 R-20mm | h 2.50,-0.02,REFUSED,0.22917312903400022,0.3391866913123845,nan,nan,nan,nan,nan
+C,E gauss w400 R-20mm | h 2.60,-0.02,REFUSED,0.24387511167376807,0.38461538461538464,nan,nan,nan,nan,nan
+C,E gauss w400 R-20mm | h 2.70,-0.02,REFUSED,0.26812239068781585,0.33585313174946,nan,nan,nan,nan,nan
+C,E gauss w400 R-20mm | h 2.80,-0.02,REFUSED,0.48142743498344975,0.359720605355064,nan,nan,nan,nan,nan
+C,E gauss w400 R-20mm | h 2.90,-0.02,REFUSED,0.5801794509909588,0.3827930174563591,nan,nan,nan,nan,nan
+C,E gauss w400 R-20mm | h 3.00,-0.02,REFUSED,0.7301286625354253,0.3696808510638298,nan,nan,nan,nan,nan
+C,E gauss w400 R-20mm | h 3.10,-0.02,REFUSED,0.5500085665964853,0.33712660028449504,nan,nan,nan,nan,nan
+C,E gauss w400 R-20mm | h 3.20,-0.02,REFUSED,0.7279239321599282,0.35823170731707316,nan,nan,nan,nan,nan
+C,E gauss w400 R-20mm | h 3.30,-0.02,REFUSED,1.0229792392055024,0.3193548387096774,nan,nan,nan,nan,nan
+C,E gauss w400 R-20mm | h 3.40,-0.02,REFUSED,1.574640720750387,0.3838209982788296,nan,nan,nan,nan,nan
+C,E gauss w400 R-20mm | h 3.50,-0.02,REFUSED,1.1773816457053812,0.34558823529411764,nan,nan,nan,nan,nan
+C,F supergauss2 w120 | h 0.30,-0.002,-2.220446049250313e-16,-2.220446049250313e-16,0.0,nan,nan,nan,nan,nan
+C,F supergauss2 w120 | h 0.40,-0.002,0.0,0.0,0.0,nan,nan,nan,nan,nan
+C,F supergauss2 w120 | h 0.50,-0.002,0.0,0.0,0.0,nan,nan,nan,nan,nan
+C,F supergauss2 w120 | h 0.60,-0.002,-2.220446049250313e-16,-2.220446049250313e-16,0.0,nan,nan,nan,nan,nan
+C,F supergauss2 w120 | h 0.70,-0.002,0.0,0.0,0.0,nan,nan,nan,nan,nan
+C,F supergauss2 w120 | h 0.80,-0.002,0.0,0.0,0.0,nan,nan,nan,nan,nan
+C,F supergauss2 w120 | h 0.90,-0.002,0.0,0.0,0.0,nan,nan,nan,nan,nan
+C,F supergauss2 w120 | h 1.00,-0.002,0.0,0.0,0.0,nan,nan,nan,nan,nan
+C,F supergauss2 w120 | h 1.10,-0.002,0.0,0.0,0.0,nan,nan,nan,nan,nan
+C,F supergauss2 w120 | h 1.20,-0.002,0.0,0.0,0.0,nan,nan,nan,nan,nan
+C,F supergauss2 w120 | h 1.30,-0.002,0.0,0.0,0.0,nan,nan,nan,nan,nan
+C,F supergauss2 w120 | h 1.40,-0.002,-2.220446049250313e-16,-2.220446049250313e-16,0.0,nan,nan,nan,nan,nan
+C,F supergauss2 w120 | h 1.50,-0.002,-2.220446049250313e-16,-2.220446049250313e-16,0.0,nan,nan,nan,nan,nan
+C,F supergauss2 w120 | h 1.60,-0.002,7.37188088351104e-14,7.37188088351104e-14,0.0,nan,nan,nan,nan,nan
+C,F supergauss2 w120 | h 1.70,-0.002,5.271560965525168e-12,5.271560965525168e-12,0.0,nan,nan,nan,nan,nan
+C,F supergauss2 w120 | h 1.80,-0.002,7.424048931170546e-09,7.424048931170546e-09,0.02247191011235955,nan,nan,nan,nan,nan
+C,F supergauss2 w120 | h 1.90,-0.002,1.1574934677405224e-07,1.1574934677405224e-07,0.03673938002296211,nan,nan,nan,nan,nan
+C,F supergauss2 w120 | h 2.00,-0.002,REFUSED,2.36509844286914e-06,0.062340966921119595,nan,nan,nan,nan,nan
+C,F supergauss2 w120 | h 2.10,-0.002,REFUSED,8.76718653120001e-06,0.10292072322670376,nan,nan,nan,nan,nan
+C,F supergauss2 w120 | h 2.20,-0.002,REFUSED,0.00021077055324059124,0.10975609756097561,nan,nan,nan,nan,nan
+C,F supergauss2 w120 | h 2.30,-0.002,REFUSED,0.00021410243591435396,0.163575042158516,nan,nan,nan,nan,nan
+C,F supergauss2 w120 | h 2.40,-0.002,REFUSED,0.0011753748244553996,0.17962962962962964,nan,nan,nan,nan,nan
+C,F supergauss2 w120 | h 2.50,-0.002,REFUSED,0.006158304692058358,0.20717131474103587,nan,nan,nan,nan,nan
+C,F supergauss2 w120 | h 2.60,-0.002,REFUSED,0.009137095771115211,0.23655913978494625,nan,nan,nan,nan,nan
+C,F supergauss2 w120 | h 2.70,-0.002,REFUSED,0.014534783331440204,0.2676056338028169,nan,nan,nan,nan,nan
+C,F supergauss2 w120 | h 2.80,-0.002,REFUSED,0.02442316858740079,0.24623115577889448,nan,nan,nan,nan,nan
+C,F supergauss2 w120 | h 2.90,-0.002,REFUSED,0.04273305597163568,0.2949061662198391,nan,nan,nan,nan,nan
+C,F supergauss2 w120 | h 3.00,-0.002,REFUSED,0.07695300638587632,0.34293948126801155,nan,nan,nan,nan,nan
+C,F supergauss2 w120 | h 3.10,-0.002,REFUSED,0.14176821764209535,0.3167701863354037,nan,nan,nan,nan,nan
+C,F supergauss2 w120 | h 3.20,-0.002,REFUSED,0.09417529942240366,0.3741721854304636,nan,nan,nan,nan,nan
+C,F supergauss2 w120 | h 3.30,-0.002,REFUSED,0.18741591083592146,0.36042402826855124,nan,nan,nan,nan,nan
+C,F supergauss2 w120 | h 3.40,-0.002,REFUSED,0.3835267429192455,0.31086142322097376,nan,nan,nan,nan,nan
+C,F supergauss2 w120 | h 3.50,-0.002,REFUSED,0.27791193505456313,0.4065040650406504,nan,nan,nan,nan,nan
+C,G hard disc a300 | h 0.30,-0.002,0.0,0.0,0.0,nan,nan,nan,nan,nan
+C,G hard disc a300 | h 0.40,-0.002,0.0,0.0,0.0,nan,nan,nan,nan,nan
+C,G hard disc a300 | h 0.50,-0.002,0.0,0.0,0.0,nan,nan,nan,nan,nan
+C,G hard disc a300 | h 0.60,-0.002,-4.440892098500626e-16,-4.440892098500626e-16,0.0,nan,nan,nan,nan,nan
+C,G hard disc a300 | h 0.70,-0.002,0.0,0.0,0.0,nan,nan,nan,nan,nan
+C,G hard disc a300 | h 0.80,-0.002,-2.220446049250313e-16,-2.220446049250313e-16,0.0,nan,nan,nan,nan,nan
+C,G hard disc a300 | h 0.90,-0.002,0.0,0.0,0.0,nan,nan,nan,nan,nan
+C,G hard disc a300 | h 1.00,-0.002,0.0,0.0,0.0,nan,nan,nan,nan,nan
+C,G hard disc a300 | h 1.10,-0.002,0.0,0.0,0.0,nan,nan,nan,nan,nan
+C,G hard disc a300 | h 1.20,-0.002,0.0,0.0,0.0,nan,nan,nan,nan,nan
+C,G hard disc a300 | h 1.30,-0.002,-2.220446049250313e-16,-2.220446049250313e-16,0.0,nan,nan,nan,nan,nan
+C,G hard disc a300 | h 1.40,-0.002,0.0,0.0,0.0,nan,nan,nan,nan,nan
+C,G hard disc a300 | h 1.50,-0.002,0.0,0.0,0.0,nan,nan,nan,nan,nan
+C,G hard disc a300 | h 1.60,-0.002,-2.220446049250313e-16,-2.220446049250313e-16,0.0,nan,nan,nan,nan,nan
+C,G hard disc a300 | h 1.70,-0.002,0.0,0.0,0.0,nan,nan,nan,nan,nan
+C,G hard disc a300 | h 1.80,-0.002,0.0,0.0,0.0,nan,nan,nan,nan,nan
+C,G hard disc a300 | h 1.90,-0.002,-2.220446049250313e-16,-2.220446049250313e-16,0.0,nan,nan,nan,nan,nan
+C,G hard disc a300 | h 2.00,-0.002,0.0,0.0,0.0,nan,nan,nan,nan,nan
+C,G hard disc a300 | h 2.10,-0.002,0.0,0.0,0.0,nan,nan,nan,nan,nan
+C,G hard disc a300 | h 2.20,-0.002,-2.220446049250313e-16,-2.220446049250313e-16,0.0,nan,nan,nan,nan,nan
+C,G hard disc a300 | h 2.30,-0.002,0.0,0.0,0.007793721319833928,nan,nan,nan,nan,nan
+C,G hard disc a300 | h 2.40,-0.002,0.0,0.0,0.028000317284048545,nan,nan,nan,nan,nan
+C,G hard disc a300 | h 2.50,-0.002,0.0,0.0,0.04592363261093911,nan,nan,nan,nan,nan
+C,G hard disc a300 | h 2.60,-0.002,REFUSED,-4.440892098500626e-16,0.0691355727179678,nan,nan,nan,nan,nan
+C,G hard disc a300 | h 2.70,-0.002,REFUSED,-2.220446049250313e-16,0.09004120188925736,nan,nan,nan,nan,nan
+C,G hard disc a300 | h 2.80,-0.002,REFUSED,0.0,0.10656003458337836,nan,nan,nan,nan,nan
+C,G hard disc a300 | h 2.90,-0.002,REFUSED,-2.220446049250313e-16,0.1378271948112115,nan,nan,nan,nan,nan
+C,G hard disc a300 | h 3.00,-0.002,REFUSED,-2.220446049250313e-16,0.1506151360755561,nan,nan,nan,nan,nan
+C,G hard disc a300 | h 3.10,-0.002,REFUSED,0.0,0.1795994163682186,nan,nan,nan,nan,nan
+C,G hard disc a300 | h 3.20,-0.002,REFUSED,0.016921343741501005,0.2,nan,nan,nan,nan,nan
+C,G hard disc a300 | h 3.30,-0.002,REFUSED,0.09460842029401828,0.2085272481609368,nan,nan,nan,nan,nan
+C,G hard disc a300 | h 3.40,-0.002,REFUSED,0.15677389096297523,0.23326409969643713,nan,nan,nan,nan,nan
+C,G hard disc a300 | h 3.50,-0.002,REFUSED,0.343933544431819,0.24699712400609034,nan,nan,nan,nan,nan
+C,H gauss + 3% pedestal | h 0.30,-0.002,1.7053181355919378e-07,1.7053181355919378e-07,0.0,nan,nan,nan,nan,nan
+C,H gauss + 3% pedestal | h 0.40,-0.002,3.032225683874401e-07,3.032225683874401e-07,0.0,nan,nan,nan,nan,nan
+C,H gauss + 3% pedestal | h 0.50,-0.002,4.738788896840873e-07,4.738788896840873e-07,0.0,nan,nan,nan,nan,nan
+C,H gauss + 3% pedestal | h 0.60,-0.002,0.9075143980462055,0.9075143980462055,0.0,nan,nan,nan,nan,nan
+C,H gauss + 3% pedestal | h 0.70,-0.002,2.995257800311367,2.995257800311367,0.0,nan,nan,nan,nan,nan
+C,H gauss + 3% pedestal | h 0.80,-0.002,5.658581187756294,5.658581187756294,0.0,nan,nan,nan,nan,nan
+C,H gauss + 3% pedestal | h 0.90,-0.002,7.204802568546331,7.204802568546331,0.0,nan,nan,nan,nan,nan
+C,H gauss + 3% pedestal | h 1.00,-0.002,6.717834645339875,6.717834645339875,0.0,nan,nan,nan,nan,nan
+C,H gauss + 3% pedestal | h 1.10,-0.002,5.373735041249143,5.373735041249143,0.0,nan,nan,nan,nan,nan
+C,H gauss + 3% pedestal | h 1.20,-0.002,4.249329399701672,4.249329399701672,0.010956595027391488,nan,nan,nan,nan,nan
+C,H gauss + 3% pedestal | h 1.30,-0.002,REFUSED,3.334562781310071,0.05588526211671612,nan,nan,nan,nan,nan
+C,H gauss + 3% pedestal | h 1.40,-0.002,REFUSED,2.8452863736002274,0.09200690051753882,nan,nan,nan,nan,nan
+C,H gauss + 3% pedestal | h 1.50,-0.002,REFUSED,2.411374872041039,0.14785478547854786,nan,nan,nan,nan,nan
+C,H gauss + 3% pedestal | h 1.60,-0.002,REFUSED,2.34350370125073,0.1630188679245283,nan,nan,nan,nan,nan
+C,H gauss + 3% pedestal | h 1.70,-0.002,REFUSED,3.0044689081388585,0.2215568862275449,nan,nan,nan,nan,nan
+C,H gauss + 3% pedestal | h 1.80,-0.002,REFUSED,3.3879520649824117,0.25812619502868067,nan,nan,nan,nan,nan
+C,H gauss + 3% pedestal | h 1.90,-0.002,REFUSED,3.7327084408375484,0.2623126338329764,nan,nan,nan,nan,nan
+C,H gauss + 3% pedestal | h 2.00,-0.002,REFUSED,3.8949116454926154,0.32113341204250295,nan,nan,nan,nan,nan
+C,H gauss + 3% pedestal | h 2.10,-0.002,REFUSED,4.495151999704242,0.3385416666666667,nan,nan,nan,nan,nan
+C,H gauss + 3% pedestal | h 2.20,-0.002,REFUSED,4.144540049409124,0.3496402877697842,nan,nan,nan,nan,nan
+C,H gauss + 3% pedestal | h 2.30,-0.002,REFUSED,4.432300026648707,0.37264150943396224,nan,nan,nan,nan,nan
+C,H gauss + 3% pedestal | h 2.40,-0.002,REFUSED,4.384518550183609,0.37865748709122204,nan,nan,nan,nan,nan
+C,H gauss + 3% pedestal | h 2.50,-0.002,REFUSED,4.302608529680799,0.40671641791044777,nan,nan,nan,nan,nan
+C,H gauss + 3% pedestal | h 2.60,-0.002,REFUSED,4.363863420809108,0.3333333333333333,nan,nan,nan,nan,nan
+C,H gauss + 3% pedestal | h 2.70,-0.002,REFUSED,5.139049261895893,0.3588621444201313,nan,nan,nan,nan,nan
+C,H gauss + 3% pedestal | h 2.80,-0.002,REFUSED,5.058587387760286,0.31220657276995306,nan,nan,nan,nan,nan
+C,H gauss + 3% pedestal | h 2.90,-0.002,REFUSED,6.096074694100622,0.3869346733668342,nan,nan,nan,nan,nan
+C,H gauss + 3% pedestal | h 3.00,-0.002,REFUSED,8.480761441238181,0.34584450402144773,nan,nan,nan,nan,nan
+C,H gauss + 3% pedestal | h 3.10,-0.002,REFUSED,7.479867642244402,0.3659942363112392,nan,nan,nan,nan,nan
+C,H gauss + 3% pedestal | h 3.20,-0.002,REFUSED,10.923386665183878,0.37577639751552794,nan,nan,nan,nan,nan
+C,H gauss + 3% pedestal | h 3.30,-0.002,REFUSED,8.218315151644836,0.3137254901960784,nan,nan,nan,nan,nan
+C,H gauss + 3% pedestal | h 3.40,-0.002,REFUSED,6.725338094794356,0.2508833922261484,nan,nan,nan,nan,nan
+C,H gauss + 3% pedestal | h 3.50,-0.002,REFUSED,11.623293674565653,0.34686346863468637,nan,nan,nan,nan,nan
+C,I two lobes +-200um | h 0.30,-0.002,2.220446049250313e-16,2.220446049250313e-16,0.0,nan,nan,nan,nan,nan
+C,I two lobes +-200um | h 0.40,-0.002,-2.220446049250313e-16,-2.220446049250313e-16,0.0,nan,nan,nan,nan,nan
+C,I two lobes +-200um | h 0.50,-0.002,0.0,0.0,0.0,nan,nan,nan,nan,nan
+C,I two lobes +-200um | h 0.60,-0.002,2.220446049250313e-16,2.220446049250313e-16,0.0,nan,nan,nan,nan,nan
+C,I two lobes +-200um | h 0.70,-0.002,0.0,0.0,0.0,nan,nan,nan,nan,nan
+C,I two lobes +-200um | h 0.80,-0.002,-4.440892098500626e-16,-4.440892098500626e-16,0.0,nan,nan,nan,nan,nan
+C,I two lobes +-200um | h 0.90,-0.002,0.0,0.0,0.0,nan,nan,nan,nan,nan
+C,I two lobes +-200um | h 1.00,-0.002,0.0,0.0,0.0,nan,nan,nan,nan,nan
+C,I two lobes +-200um | h 1.10,-0.002,2.220446049250313e-16,2.220446049250313e-16,0.0,nan,nan,nan,nan,nan
+C,I two lobes +-200um | h 1.20,-0.002,2.220446049250313e-16,2.220446049250313e-16,0.0,nan,nan,nan,nan,nan
+C,I two lobes +-200um | h 1.30,-0.002,-2.220446049250313e-16,-2.220446049250313e-16,0.0,nan,nan,nan,nan,nan
+C,I two lobes +-200um | h 1.40,-0.002,0.0,0.0,0.0,nan,nan,nan,nan,nan
+C,I two lobes +-200um | h 1.50,-0.002,0.0,0.0,0.0,nan,nan,nan,nan,nan
+C,I two lobes +-200um | h 1.60,-0.002,0.0,0.0,0.0,nan,nan,nan,nan,nan
+C,I two lobes +-200um | h 1.70,-0.002,-2.220446049250313e-16,-2.220446049250313e-16,0.0,nan,nan,nan,nan,nan
+C,I two lobes +-200um | h 1.80,-0.002,0.0,0.0,0.0,nan,nan,nan,nan,nan
+C,I two lobes +-200um | h 1.90,-0.002,8.393286066166183e-14,8.393286066166183e-14,0.0,nan,nan,nan,nan,nan
+C,I two lobes +-200um | h 2.00,-0.002,1.877009658812767e-11,1.877009658812767e-11,0.01934984520123839,nan,nan,nan,nan,nan
+C,I two lobes +-200um | h 2.10,-0.002,7.44947881159419e-10,7.44947881159419e-10,0.04396920444824636,nan,nan,nan,nan,nan
+C,I two lobes +-200um | h 2.20,-0.002,REFUSED,4.34453544251312e-08,0.07201800450112528,nan,nan,nan,nan,nan
+C,I two lobes +-200um | h 2.30,-0.002,REFUSED,8.376755944450309e-07,0.10778074317388626,nan,nan,nan,nan,nan
+C,I two lobes +-200um | h 2.40,-0.002,REFUSED,1.0408653356552833e-05,0.1324681136719624,nan,nan,nan,nan,nan
+C,I two lobes +-200um | h 2.50,-0.002,REFUSED,8.174341498601301e-05,0.16191172884662278,nan,nan,nan,nan,nan
+C,I two lobes +-200um | h 2.60,-0.002,REFUSED,0.0004072333617433088,0.1852536997885835,nan,nan,nan,nan,nan
+C,I two lobes +-200um | h 2.70,-0.002,REFUSED,0.0013098331840479815,0.21198288159771755,nan,nan,nan,nan,nan
+C,I two lobes +-200um | h 2.80,-0.002,REFUSED,0.004571375997957539,0.2430534351145038,nan,nan,nan,nan,nan
+C,I two lobes +-200um | h 2.90,-0.002,REFUSED,0.010406741930349073,0.26480263157894735,nan,nan,nan,nan,nan
+C,I two lobes +-200um | h 3.00,-0.002,REFUSED,0.025096267211115464,0.27458583010222065,nan,nan,nan,nan,nan
+C,I two lobes +-200um | h 3.10,-0.002,REFUSED,0.0626437624812739,0.2992838296268375,nan,nan,nan,nan,nan
+C,I two lobes +-200um | h 3.20,-0.002,REFUSED,0.10675982588582933,0.31309904153354634,nan,nan,nan,nan,nan
+C,I two lobes +-200um | h 3.30,-0.002,REFUSED,0.19135364997425985,0.33049403747870526,nan,nan,nan,nan,nan
+C,I two lobes +-200um | h 3.40,-0.002,REFUSED,0.36349450399687244,0.34526506570004534,nan,nan,nan,nan,nan
+C,I two lobes +-200um | h 3.50,-0.002,REFUSED,0.4823216381771587,0.36534749034749037,nan,nan,nan,nan,nan
+C,K real two beams | h 0.30,inf,0.0,0.0,0.0,nan,nan,nan,nan,nan
+C,K real two beams | h 0.50,inf,0.0,0.0,0.0,nan,nan,nan,nan,nan
+C,K real two beams | h 0.63,inf,0.0,0.0,0.0,nan,nan,nan,nan,nan
+C,K real two beams | h 0.80,inf,0.0,0.0,0.0,nan,nan,nan,nan,nan
+C,K real two beams | h 1.00,inf,0.0,0.0,0.0,nan,nan,nan,nan,nan
+C,K real two beams | h 1.50,inf,0.0,0.0,0.0,nan,nan,nan,nan,nan
+C,K real two beams | h 2.00,inf,0.0,0.0,0.0,nan,nan,nan,nan,nan
+D,one beam h 0.5 | flat,inf,-1.7751762562544484e-19,-1.7751762562544484e-19,0.0,nan,nan,nan,nan,nan
+D,one beam h 0.5 | R -50 mm,-0.05,2.220446049250313e-16,2.220446049250313e-16,0.0,nan,nan,nan,nan,nan
+D,one beam h 0.5 | R -5 mm,-0.005,0.0,0.0,0.0,nan,nan,nan,nan,nan
+D,one beam h 1.0 | flat,inf,-7.499854338178854e-19,-7.499854338178854e-19,0.0,nan,nan,nan,nan,nan
+D,one beam h 1.0 | R -50 mm,-0.05,-2.220446049250313e-16,-2.220446049250313e-16,0.0,nan,nan,nan,nan,nan
+D,one beam h 1.0 | R -5 mm,-0.005,0.0,0.0,0.0,nan,nan,nan,nan,nan
+D,one beam h 1.5 | flat,inf,-2.332572282209161e-19,-2.332572282209161e-19,0.0,nan,nan,nan,nan,nan
+D,one beam h 1.5 | R -50 mm,-0.05,0.0,0.0,0.0,nan,nan,nan,nan,nan
+D,one beam h 1.5 | R -5 mm,-0.005,0.0,0.0,0.0,nan,nan,nan,nan,nan
+D,one beam h 2.0 | flat,inf,4.618707036043266e-19,4.618707036043266e-19,0.0,nan,nan,nan,nan,nan
+D,one beam h 2.0 | R -50 mm,-0.05,-7.771561172376096e-16,-7.771561172376096e-16,0.0,nan,nan,nan,nan,nan
+D,one beam h 2.0 | R -5 mm,-0.005,REFUSED,0.0,0.12550772501233726,nan,nan,nan,nan,nan

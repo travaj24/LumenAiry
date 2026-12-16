@@ -99,19 +99,22 @@ _A4 = 2e6
 _ARM_C_GAP_WARN = {'on_gap_spread': 'warn', 'on_gap_q_eff': 'warn'}
 
 
-def _chain(env0, dx, groups=None, **kw):
+def _chain(env0, dx, groups=None, _policy=None, _seen=None, **kw):
+    from lumenairy._math.field_resample import policy_scope
     # refactor 1b: the arm-C input (local tilt up to ~0.11 rad) is read by the
     # multi-congruence gate as outside the single-congruence envelope
     # (residual angular spread 0.052 rad > 0.02 rad) and refused by default.
     # These tests are about the GAP-FRAME guard on exactly such an envelope,
     # so that gate is skipped.
     kw.setdefault('on_multi_congruence', 'ignore')
-    with warnings.catch_warnings(record=True) as rec:
+    with warnings.catch_warnings(record=True) as rec, policy_scope(_policy):
         warnings.simplefilter('always')
         res = la.propagate_traced_carrier_chain(
             env0, _RELAY if groups is None else groups, _WL, dx,
             r_in=np.inf, ray_subsample=4, n_workers=1,
             traced_kwargs=dict(parallel_amp=False), final_distance=0.0, **kw)
+    if _seen is not None:
+        _seen.extend(rec)
     frame = [w for w in rec
              if 'SZIKLAS-SIEGMAN FRAME' in str(w.message)]
     return res, frame
@@ -263,7 +266,11 @@ def test_every_gap_leg_publishes_the_frame_diagnostic():
     already follow."""
     n, dx, w0 = _N, _DX, _W0
     env0, _, _ = _gauss(n, dx, w0)
-    res, _ = _chain(env0, dx)
+    seen = []
+    # the relay's beam reaches the grid edge; this test checks the published diagnostic
+    res, _ = _chain(env0, dx, _policy='warn', _seen=seen)
+    assert any(issubclass(m.category, RuntimeWarning)
+               and 'OUTSIDE THE SAMPLED FIELD' in str(m.message) for m in seen)
     legs = [s for s in res.stages if 'gap_env_theta' in s]
     assert legs, "the 40 mm inter-group leg must publish a frame diagnostic"
     for s in legs:
@@ -280,7 +287,11 @@ def test_healthy_relay_does_not_trip_arm_c():
     ~2e-4 rad against the 0.30 rad threshold.)"""
     n, dx, w0 = _N, _DX, _W0
     env0, _, _ = _gauss(n, dx, w0)
-    res, frame = _chain(env0, dx)
+    seen = []
+    # the relay's beam reaches the grid edge; this test checks arm C stays silent
+    res, frame = _chain(env0, dx, _policy='warn', _seen=seen)
+    assert any(issubclass(m.category, RuntimeWarning)
+               and 'OUTSIDE THE SAMPLED FIELD' in str(m.message) for m in seen)
     assert not frame, [str(w.message)[:200] for w in frame]
     legs = [s for s in res.stages if 'gap_env_theta' in s]
     assert all(s['gap_env_phi_drop'] < 0.30 for s in legs), \
@@ -302,7 +313,11 @@ def test_arm_c_catches_what_the_carrier_na_proxy_misses():
     r2 = X ** 2 + Y ** 2
     env = (np.abs(env0) * np.exp(1j * _K * _A4 * r2 ** 2)).astype(
         np.complex128)
-    res, frame = _chain(env, dx, **_ARM_C_GAP_WARN)
+    seen = []
+    # the relay's beam reaches the grid edge; this test checks which arm fires
+    res, frame = _chain(env, dx, _policy='warn', _seen=seen, **_ARM_C_GAP_WARN)
+    assert any(issubclass(m.category, RuntimeWarning)
+               and 'OUTSIDE THE SAMPLED FIELD' in str(m.message) for m in seen)
     legs = [s for s in res.stages if 'gap_env_theta' in s]
     assert legs
     s = legs[0]
@@ -328,10 +343,14 @@ def test_arm_c_has_its_own_knob_and_does_not_silence_arms_a_b():
     r2 = X ** 2 + Y ** 2
     env = (np.abs(env0) * np.exp(1j * _K * _A4 * r2 ** 2)).astype(
         np.complex128)
-    _, frame_on = _chain(env, dx, **_ARM_C_GAP_WARN)
+    seen = []
+    # the relay's beam reaches the grid edge; this test checks knob separation
+    _, frame_on = _chain(env, dx, _policy='warn', _seen=seen, **_ARM_C_GAP_WARN)
+    assert any(issubclass(m.category, RuntimeWarning)
+               and 'OUTSIDE THE SAMPLED FIELD' in str(m.message) for m in seen)
     assert frame_on, "precondition: arm C fires by default here"
     res_off, frame_off = _chain(env, dx, on_gap_frame='ignore',
-                                **_ARM_C_GAP_WARN)
+                                _policy='warn', **_ARM_C_GAP_WARN)
     assert not frame_off, "on_gap_frame='ignore' must silence arm C"
     # ... and the diagnostic is still published, so silencing != going blind
     legs = [s for s in res_off.stages if 'gap_env_theta' in s]
@@ -365,7 +384,12 @@ def test_gap_env_phi_tol_zero_disables_the_trip_but_keeps_the_number():
     r2 = X ** 2 + Y ** 2
     env = (np.abs(env0) * np.exp(1j * _K * _A4 * r2 ** 2)).astype(
         np.complex128)
-    res, frame = _chain(env, dx, gap_env_phi_tol=0.0, **_ARM_C_GAP_WARN)
+    seen = []
+    # the relay's beam reaches the grid edge; this test checks the escape hatch
+    res, frame = _chain(env, dx, gap_env_phi_tol=0.0, _policy='warn',
+                        _seen=seen, **_ARM_C_GAP_WARN)
+    assert any(issubclass(m.category, RuntimeWarning)
+               and 'OUTSIDE THE SAMPLED FIELD' in str(m.message) for m in seen)
     assert not frame
     legs = [s for s in res.stages if 'gap_env_theta' in s]
     assert legs and legs[0]['gap_env_phi_drop'] > 0.0

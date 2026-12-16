@@ -1,0 +1,7 @@
+apply_real_lens_auto(method="auto") chooses fga when the output plane is inside zone +- 0.142 mm; planes (mm): 0.500, 0.900, 1.027, 1.200, 2.000, 3.000
+  exact symmetric        max|imag|  0.0e+00 zone(mm) 1.0151..1.0326   auto: gbd fga fga gbd gbd gbd  universal route at focus: fga
+  one beam x (1+1e-12)   max|imag|  9.5e-13 zone(mm) 1.0151..1.0326   auto: gbd fga fga gbd gbd gbd  universal route at focus: fga
+  one beam x (1+1e-09)   max|imag|  9.5e-10 zone(mm) 1.0151..1.0326   auto: gbd fga fga gbd gbd gbd  universal route at focus: fga
+  one beam x (1+1e-06)   max|imag|  9.5e-07 zone(mm) 0.2048..5.0911   auto: fga fga fga fga fga fga  universal route at focus: fga
+  one beam x (1+0.001)   max|imag|  9.5e-04 zone(mm) 0.2053..5.0734   auto: fga fga fga fga fga fga  universal route at focus: fga
+  fft round trip         max|imag|  5.7e-16 zone(mm) 1.0151..1.0326   auto: gbd fga fga gbd gbd gbd  universal route at focus: fga

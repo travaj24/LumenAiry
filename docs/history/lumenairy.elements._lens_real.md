@@ -1,7 +1,7 @@
 <!-- lumenairy-history-doc
 module: lumenairy/elements/_lens_real.py
-ast_sha256: 9692f10b8c942e8b8d7ec2119dc1919c023e5316e2bf87bd576831a555b35dcd
-token_sha256: eb907addf15d81c40788bc302af2c449985adf8b34d009a8db3d71d6f97261bb
+ast_sha256: ad7ea922f14b8d9d417a744799447297dadc16197adec7f1d333140f3249547b
+token_sha256: 8a7ddd72134d7fb93a00098bbd5abe5b231522209fbc525f570bcaeb54eb5b4d
 pre_relocation_lines: 8117
 recorded_by: WP-A17 SWEEP-4 (audit AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11, finding P2-4 / sec. 14 V6)
 checker: tests/unit/test_audit2609_a17_history_relocation.py
@@ -29,6 +29,20 @@ re_recorded: 2026-12-05 -- 2026-12-05 -- merge of fix/fastpath-field-curvature (
 re_recorded: 2026-12-05 -- merge of the integration head (fixed-order quintic residual transport, private beam-position helper) into refactor 1b
 re_recorded: 2026-12-06 -- refactor 1b review condition 3: the odd-grid refusal of tangent_facet_remap is removed (no measured error; odd and even grids equally accurate)
 re_recorded: 2026-12-13 -- project-wide name change: identifiers and string literals renamed, no logic change
+re_recorded: 2026-12-13 -- complex-field interpolation routed through the one resampler (lumenairy._math.field_resample)
+re_recorded: 2026-12-13 -- 2-D displaced remap keeps bilinear by default under its own switch; continued extensions are linear
+re_recorded: 2026-12-14 -- resampler round 2: per-call on_resample, output references for the resample-back, stop applied after the remap's interpolation
+re_recorded: 2026-12-14 -- stage 2 round 2: resample-back gate inline again with the output reference; Maslov upsample covers the fine grid and reads against the output sphere
+re_recorded: 2026-12-14 -- stage 2 round 3: resample guard judged on the predicted power deficit for the actual targets; references decided from geometry or the caller, never the field; Maslov input read through the resampler; on_resample at the remaining entry points
+re_recorded: 2026-12-14 -- stage 2 round 3: the 2-D displaced remap reads the input at the inverted launch coordinate (new default 'inverse'), its lattice OPL against the best-fit plane; the rotationally symmetric remap passes its stop to the resampler as keep
+re_recorded: 2026-12-14 -- stage 2 round 4: the 2-D displaced remap's default route refuses a folding launch map and non-converged field points carrying power; the Delaunay route is marked a legacy route outside the resampler
+re_recorded: 2026-12-14 -- stage 2 round 5: the 2-D inverse remap's search stays inside the kept aperture's launch region (one cell margin); a Jacobian floor where the light is (0.245 of its median) refuses compression towards a caustic
+re_recorded: 2026-12-14 -- stage 2 round 5: the reads of one prepared field that split one logical read are judged together, once per call (one_logical_read)
+re_recorded: 2026-12-14 -- stage 2 round 6: the 2-D remap's Jacobian gate is a fold refusal, a near-zero refusal (0.055 of the median where the light is) and a predicted power change of the lattice's Jacobian against the resampler's bar; the 0.245 ratio floor is gone
+re_recorded: 2026-12-14 -- stage 2 round 7: the 2-D inverse remap re-seeds stalled points from converged neighbours and decides whether a point lies inside the aperture's image against the mapped aperture rim, never from where a stalled search ended
+re_recorded: 2026-12-14 -- stage 2 round 7: the 2-D remap records its Jacobian prediction as a deficit (a loss positive), in the resampler's convention
+re_recorded: 2026-12-14 -- 2-D remap: image membership of unconverged points decided before re-seeding (row-scan rim test); only stragglers inside the image are re-seeded; field unchanged
+re_recorded: 2026-12-14 -- 2-D remap Jacobian-gate warning names the caller's frame through the caller-stacklevel helper (no literal stacklevel)
 -->
 
 # Version history -- `lumenairy/elements/_lens_real.py`

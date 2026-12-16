@@ -40,6 +40,10 @@ from .._math.chebyshev import (
     chebyshev_second_derivative_vandermonde as _chebyshev_second_derivative_vandermonde,
     chebyshev_vandermonde as _chebyshev_vandermonde,
 )
+
+# its reads of one prepared field (row bands, integral chunks) are judged
+# as ONE read (lumenairy._math.field_resample.one_logical_read)
+from .._math.field_resample import judged_as_one_read as _judged_as_one_read
 from .._numba_cache import kernel_cache as _kernel_cache
 from ..progress import call_progress
 
@@ -115,6 +119,19 @@ _N_V2_AUTO_MAX = 256
 # fitting k1 out of phase dirt would trip the residual gate below and warn
 # about nothing.  A caller whose optic makes 3e-04 rad matter sets
 # ``_S6_INPUT_WAVEVECTOR_SADDLE = True``.
+#
+# NOISE SENSITIVITY (refactor stage 2).  The statistic is now read through
+# the library's one local-direction estimator in its NODE form (the circular
+# mean of the two steps either side of a pixel) instead of a forward step
+# stored at the lower pixel.  Its deterministic meaning is unchanged -- a
+# uniform tilt reads 3 x the tilt on both (3.2e-4 rad -> 9.60e-4, below the
+# bar; 3.4e-4 -> 1.02e-3, above; a converging R -0.4 m -> 7.92e-4 against
+# 7.92e-4 before) -- but uncorrelated pixel phase noise now reads HALF as
+# large (white noise of sigma rad: rms of (phi[i+1] - phi[i-1]) / 2 is
+# sigma / sqrt(2), against sigma sqrt(2) for one step): 0.002 rad of white
+# phase noise on a flat beam reads 6.21e-4 (below the bar) where it read
+# 1.24e-3 (above).  The value is kept (measured with validation/refactor/
+# direction_estimator_round2.py 'saddle').
 _SADDLE_FLAT_INPUT_NA = 1e-3
 
 # S6 fallback: the largest intensity-weighted RMS residual of the (k1x, k1y)
@@ -167,6 +184,30 @@ _SADDLE_FLAT_INPUT_NA = 1e-3
 # for the speckle amplitudes they name).  Changing the bar is a shipped
 # behaviour decision and is left to the owner; the VERIFY-B1 report carries
 # the full ladder.
+#
+# RE-MEASURED (refactor stage 2, the one local-direction estimator: the k1
+# grid is now the node reading, not a forward step at the lower pixel) on
+# the two in-repository fixtures (tests/unit/test_audit2609_b1_* chart and
+# test_audit2609_b7_* chart, validation/refactor/direction_estimator_round2.py
+# 'ladder'), residual before -> after:
+#
+#   pure tilt / converging / diverging ..... 1.1e-11 / 1.07e-05 / 1.27e-05
+#                                            (unchanged)
+#   coma / astigmatism / trefoil / spherical, 10 waves on a tilt
+#                                            0.764 -> 0.693, 0.296 -> 0.336,
+#                                            0.582 -> 0.578, 1.26 -> 1.28
+#   hard aperture 0.40 / 0.60 / 0.80 / 0.95 0.292 / 0.266 / 0.083 / 0.150
+#                                            -> 0.292 / 0.266 / 0.073 / 0.150
+#   speckle 0.002 / 0.005 / 0.01 / 0.02 / 0.05 / 0.1 / 0.3 rad on a tilt
+#            0.026 / 0.064 / 0.126 / 0.238 / 0.487 / 0.690 / 0.863
+#         -> 0.014 / 0.036 / 0.071 / 0.141 / 0.332 / 0.561 / 0.847
+#   white-noise phase ...................... 0.954 -> 0.939
+#   second chart: every row below 0.22 on both (unchanged side)
+#
+# Every row stays on the same side of 0.5 as before, so the value is kept.
+# Phase noise reads lower (about half at small sigma: the node reading
+# averages two steps), so on white phase noise the bar now admits about
+# twice the noise it did; the decision on the rows above is unchanged.
 _K1_FIT_RESIDUAL_MAX = 0.5
 
 # S6 fallback, the SLOPE half of the k1 gate: the largest relative error of the
@@ -212,6 +253,30 @@ _K1_FIT_RESIDUAL_MAX = 0.5
 # rather than the 2.1x the two charts above suggested.  That chart cannot
 # tighten the OTHER side: every input it refuses (slope 1.77e+00 and above)
 # scores 0.000 on BOTH arms there, so a loss is not measurable on it.
+#
+# RE-MEASURED (refactor stage 2, node-form k1 grid; same fixtures and script
+# as the ladder beside _K1_FIT_RESIDUAL_MAX), slope error before -> after:
+#
+#   chart 1: tilt 1.2e-10, converging 4.6e-06, diverging 5.6e-06 (unchanged);
+#            coma 14.0 -> 16.1, astigmatism 6.14 -> 5.00, trefoil 21.8 -> 22.6,
+#            spherical 5.17 -> 3.92;
+#            hard aperture 0.40 / 0.60 / 0.80 / 0.95
+#              3.09 / 2.86 / 1.92 / 3.09 -> 3.09 / 2.86 / 2.13 / 3.09
+#              (the dark side reads 0 and the lit edge pixel now reads the
+#              tilt, so the edge statistic moved by a pixel);
+#            speckle 0.002 / 0.005 / 0.01 / 0.02 / 0.05 / 0.1 / 0.3 rad
+#              0.037 / 0.092 / 0.181 / 0.352 / 0.781 / 1.30 / 2.42
+#           -> 0.022 / 0.056 / 0.113 / 0.229 / 0.591 / 1.21 / 2.84;
+#            white-noise phase 6.93 -> 4.93
+#   chart 2: hard edge 0.60 / 0.80 / 0.95  1.64 / 2.03 / 4.20
+#                                       -> 1.37 / 2.03 / 4.20;
+#            speckle 0.002 / 0.01 / 0.05 / 0.1  0.016 / 0.082 / 0.459 / 1.05
+#                                            -> 0.010 / 0.049 / 0.271 / 0.613
+#
+# Every row stays on the same side of 1.2, so the value is kept.  The
+# thinnest margins are now the 0.1 rad speckle row of chart 1 (1.21, 1.008 x
+# above; it was 1.08 x) and the 0.60 hard edge of chart 2 (1.37, 1.14 x
+# above; it was 1.37 x).
 _K1_DERIV_RESIDUAL_MAX = 1.2
 
 # S6 fallback, the chart half: the largest relative RMS residual of the
@@ -1863,6 +1928,7 @@ def pearcey(x, y, *, mmax=60, pmax=60, tol=1e-16):
 
 
 @_fpr.records_numerics
+@_judged_as_one_read
 def apply_real_lens_maslov(
     E_in: np.ndarray,
     *,
@@ -1892,6 +1958,8 @@ def apply_real_lens_maslov(
     input_wavevector_saddle: Optional[bool] = None,
     normalize_output: str = 'none',
     on_power_gain: str = 'error',
+    on_resample: Optional[str] = None,
+    input_carrier: Optional[Any] = None,
     on_aperture_spill: str = 'error',
     entrance_aperture: str = 'apply',
     verbose: bool = False,
@@ -2197,6 +2265,23 @@ def apply_real_lens_maslov(
     ``'none'`` explicitly to silence the warning, or a scalar factor (which
     *is* window-independent and is applied).
 
+    ``on_resample`` (default ``None`` = the resampler's own default,
+    ``'error'``; or ``'warn'`` / ``'ignore'``) is the policy of the library's
+    complex-field resampler (lumenairy._math.field_resample) where this call
+    moves the field onto new samples: the read of the input at the traced
+    ray entrance points, and the ``output_subsample > 1`` upsample.  Recorded
+    with the guard ``resample:residual_step``.
+
+    ``input_carrier`` (default ``None``): the carrier the input field is
+    written against (a :class:`~lumenairy.propagators.carrier_field.
+    CarrierSpec`, a ``TiltedCarrier`` or a sphere radius).  The input read
+    takes it as its reference, and the output upsample takes its tilt and
+    curvature mapped through the prescription's ABCD matrix.  Without it the
+    input is read against nothing and the output against the paraxial
+    output sphere of a collimated input; a reference is never taken from the
+    field, so the element stays linear in it.  Not passed on to the legs of
+    ``fold_split``.
+
     ``on_power_gain`` (default ``'error'``) is the passivity guard: the
     element is lossless and reflection-free, so an UNSCALED output power
     above ``1 + 1e-2`` of the input power is wrong whatever its cause, and the
@@ -2267,6 +2352,10 @@ def apply_real_lens_maslov(
         power_gain_policy as _power_gain_policy,
     )
     on_power_gain = _power_gain_policy(on_power_gain, 'apply_real_lens_maslov')
+    if on_resample is not None:
+        from .._guards import guard_policy as _gp_rs
+        on_resample = _gp_rs('on_resample', on_resample,
+                             'apply_real_lens_maslov')
     on_aperture_spill = _guard_policy('on_aperture_spill', on_aperture_spill,
                                       'apply_real_lens_maslov')
     if entrance_aperture not in ('apply', 'ignore'):
@@ -2341,6 +2430,7 @@ def apply_real_lens_maslov(
                 collimated_input=collimated_input, input_na=input_na,
                 input_wavevector_saddle=input_wavevector_saddle,
                 normalize_output=normalize_output, on_power_gain=on_power_gain,
+                on_resample=on_resample,
                 on_aperture_spill=on_aperture_spill,
                 entrance_aperture=entrance_aperture, verbose=verbose,
                 use_gpu=use_gpu)
@@ -2900,9 +2990,17 @@ def apply_real_lens_maslov(
     if output_subsample < 1:
         output_subsample = 1
     N_out_coarse = N // output_subsample
+    # the stride grid's own node count; with output_subsample > 1 the fine
+    # grid reaches up to (sub - 1) samples past its last node (and before
+    # its first when sub does not divide N), so one more coarse node per
+    # side is evaluated and the Step-5 upsample interpolates there instead
+    # of extrapolating an oscillating field
+    _N_stride = N_out_coarse
+    _node_pad = 1 if (output_subsample > 1 and roi is None) else 0
 
     if roi is None:
-        _idx = np.arange(N_out_coarse) - N_out_coarse / 2
+        N_out_coarse = _N_stride + 2 * _node_pad
+        _idx = np.arange(N_out_coarse) - _N_stride / 2 - _node_pad
         out_axis_x = _idx * (dx * output_subsample)
         out_axis_y = _idx * (dy * output_subsample)   # v5.20: anamorphic
         _roi_active = False
@@ -3067,29 +3165,11 @@ def apply_real_lens_maslov(
     _in0y = -(N / 2) * dy   # v5.20: anamorphic y pitch
 
     def sample_E_bilinear(s1x_q: np.ndarray, s1y_q: np.ndarray) -> np.ndarray:
-        fx = (s1x_q - _in0x) / dx
-        fy = (s1y_q - _in0y) / dy
-        ix = np.floor(fx).astype(np.int64)
-        iy = np.floor(fy).astype(np.int64)
-        wx = fx - ix
-        wy = fy - iy
-        ok = (ix >= 0) & (ix < N - 1) & (iy >= 0) & (iy < N - 1)
-        ix_c = np.clip(ix, 0, N - 2)
-        iy_c = np.clip(iy, 0, N - 2)
-        e00 = E_in[iy_c, ix_c]
-        e10 = E_in[iy_c, ix_c + 1]
-        e01 = E_in[iy_c + 1, ix_c]
-        e11 = E_in[iy_c + 1, ix_c + 1]
-        val = ((1 - wx) * (1 - wy) * e00
-               + wx * (1 - wy) * e10
-               + (1 - wx) * wy * e01
-               + wx * wy * e11)
-        # Dtype-aware out-of-bounds sentinel so
-        # a complex64 E_in stays complex64 through the bilinear sample
-        # (was silently upcasting via the ``0.0 + 0.0j`` complex128
-        # literal).  Matches the v4.13.2 canonical pattern.
-        val = np.where(ok, val, np.zeros((), dtype=val.dtype))
-        return val
+        # Stage 2: the input at the ray entrance points through the ONE
+        # resampler (order 5), with the entrance stop applied at the points
+        # after the read -- see _maslov_input_reader.  The name is kept:
+        # every integrator takes this callable.
+        return _read_in(s1x_q, s1y_q)
 
     # -----------------------------------------------------------------
     # Step 4: Integrate
@@ -3293,9 +3373,16 @@ def apply_real_lens_maslov(
               f'method={integration_method}')
 
     # Entrance clear aperture (see _maslov_entrance_aperture): the integral
-    # samples the MASKED field; everything above read the unmasked one.
-    if _M_ent is not None:
-        E_in = (E_in * _M_ent).astype(E_in.dtype)
+    # samples the STOPPED field.  Stage 2: the stop is no longer cut into the
+    # input grid before the read (a hard edge a spline would ring on); the
+    # input is read through the one resampler from the unmasked grid and the
+    # stop applied at each entrance point after the read.
+    _r_ent = (_maslov_entrance_radius(
+        lens_prescription.get('aperture_diameter', None),
+        [s.semi_diameter for s in surfaces]) if _M_ent is not None else None)
+    _read_in = _maslov_input_reader(
+        E_in, float(dx), float(dy), float(wavelength), input_carrier, _r_ent,
+        on_resample, np)
 
     K1_arr = np.array([k[0] for k in mi], dtype=np.int64)
     K2_arr = np.array([k[1] for k in mi], dtype=np.int64)
@@ -3308,7 +3395,11 @@ def apply_real_lens_maslov(
     # runs below (the coarse result is pulled back to the host for the
     # numpy post-processing, then re-uploaded at return).
     if _use_gpu:
-        _E_in_gpu = _cp.asarray(E_in)
+        # the device twins read through the same resampler on CuPy (one xp
+        # kernel); ``_E_in_gpu`` is that reader
+        _E_in_gpu = _maslov_input_reader(
+            _cp.asarray(E_in), float(dx), float(dy), float(wavelength),
+            input_carrier, _r_ent, on_resample, _cp)
 
     if integration_method == 'levin':
         E_out_coarse = _integrate_levin(
@@ -3450,7 +3541,7 @@ def apply_real_lens_maslov(
     # -----------------------------------------------------------------
     if output_subsample > 1:
         _progress('upsample', 0.95,
-                  f'interpolating {N_out_coarse}^2 -> {N}^2 (cubic)')
+                  f'interpolating {N_out_coarse}^2 -> {N}^2 (spline)')
         # E-H1 (audit AUDIT_ADVERSARIAL_CODEBASE_2026_07_25): the coarse
         # output grid built at Step 3 is a STRIDE subsample of the standard
         # lattice -- coarse sample j sits at physical
@@ -3486,38 +3577,48 @@ def apply_real_lens_maslov(
         # construction.  There is no CuPy twin to keep in lockstep here: all
         # three GPU integrators ``_cp.asnumpy`` their coarse result above, so
         # this host-side upsample is the single shared path.
-        from scipy.ndimage import affine_transform
         _up_mat = np.array([1.0 / output_subsample, 1.0 / output_subsample])
-        _up_off = -((N - N_out_coarse * output_subsample) / 2.0
-                    / output_subsample)
-
-        def _upsample(_a):
-            return affine_transform(_a, _up_mat, offset=_up_off,
-                                    output_shape=(N, N), order=3,
-                                    mode='nearest')
-        amp = np.abs(E_out_coarse)
-        amp_z = _upsample(amp)
-        # Phase upsampling: interpolate the COMPLEX ``exp(i*phase)``
-        # directly via cubic zoom of its real and imaginary parts, then
-        # take ``angle()``.  That avoids any 2-D phase-unwrap step -- a
-        # line-by-line ``np.unwrap`` is fragile near caustics / focal
-        # saddles where the phase wraps along both axes, and the
-        # cubic-interpolated phase then carries ~4% RMS errors from
-        # line-mismatched seams.  The cost is that this form is
-        # well-behaved only when the local phase variation between
-        # adjacent coarse pixels is < pi -- the same condition the
-        # line-unwrap silently relied on.  For Maslov outputs that
-        # satisfy it (typical refractive systems with
-        # output_subsample <= 8) the two agree to ~0.3% RMS.
-        phase_c = np.angle(E_out_coarse)
-        cos_z = _upsample(np.cos(phase_c))
-        sin_z = _upsample(np.sin(phase_c))
-        # v4.14.0: ``1j * float64`` returns complex128; cast back to
-        # E_in.dtype so complex64 inputs are preserved.  (The old zoom()
-        # path needed a shape re-fit here because ``zoom`` sizes its output
-        # by rounding; ``affine_transform`` is handed ``output_shape=(N, N)``
-        # explicitly, so the re-fit was provably dead and is gone.)
-        E_out = (amp_z * cos_z + 1j * (amp_z * sin_z)).astype(E_in.dtype)
+        _up_off = (-((N - _N_stride * output_subsample) / 2.0
+                     / output_subsample) + _node_pad)
+        # Stage 2: the COMPLEX coarse field through the library's ONE
+        # resampler (lumenairy._math.field_resample), on the same true
+        # lattice ``i / sub + _up_off``.  Until then ``|E|`` and the unit
+        # phasor ``(cos, sin)`` of the phase were upsampled SEPARATELY by
+        # cubic ``affine_transform``: not linear in the field (the upsample
+        # of a sum was not the sum of the upsamples), and the phasor's
+        # modulus fell between nodes wherever the phase turned quickly, with
+        # nothing saying so.  The kernel's quintic is linear, keeps the coarse
+        # samples at their own fine indices, scores the phase step it has to
+        # interpolate (guard resample:residual_step), and samples in row
+        # bands, so it builds no O(N^2) coordinate stack either.  The coarse
+        # grid carries one node per side beyond the stride grid (Step 3), so
+        # the band the stride grid does not reach is interpolated, never
+        # extrapolated; past those nodes the spline's support is continued by
+        # the edge sample.  The residual is read against the element's own
+        # paraxial output sphere, and the caller's carrier mapped through the
+        # ABCD matrix when one is given -- never a reference read from the
+        # field (see _maslov_output_reference).  Against the full-resolution
+        # call (with the sphere chosen by comparing predictions, round 2),
+        # sub-sampling 4 (validation/probe_field_resampler/
+        # measure_maslov_upsample.py): focusing singlet 4.77e-4 -> 6.87e-5; a
+        # grid-filling output 6.66e-2 -> 2.32e-2 overall, interior 3.32e-2 ->
+        # 2.28e-2, the band past the stride grid's last node 0.552 -> 0.048.
+        from .._math.field_resample import (
+            prepare_field_spline,
+            sample_field_spline_grid,
+        )
+        _ax_up = (np.arange(N, dtype=np.float64) * _up_mat[0] + _up_off)
+        _up_ref = _maslov_output_reference(
+            lens_prescription, wavelength, output_plane_distance,
+            output_plane_n, input_carrier)
+        E_out = sample_field_spline_grid(
+            prepare_field_spline(
+                E_out_coarse, dx=dx * output_subsample,
+                dy=dy * output_subsample, x0=float(out_axis_x[0]),
+                y0=float(out_axis_y[0]), reference=_up_ref, extend='edge',
+                on_undersampled=on_resample,
+                where='apply_real_lens_maslov (output upsample)'),
+            _ax_up, _ax_up).astype(E_in.dtype)
     else:
         E_out = E_out_coarse
 
@@ -4146,23 +4247,25 @@ def apply_real_lens_maslov_vector(
 def _local_direction_cosines(E, dx, dy, wavelength):
     """Per-pixel local direction cosines ``(ux, uy)`` of a 2-D scalar field.
 
-    ``u = (1/k0) grad(arg E)`` by the conjugate-product forward difference
-    ``arg(E[i+1] conj(E[i])) / (k0 dx)``: no unwrap, and it wraps only at the
-    grid's own Nyquist angle ``lambda / (2 dx)``, the largest direction the
-    grid can carry.  The last column / row repeats its neighbour so an edge
-    pixel is not reported as axial, and a pixel with no amplitude is set to
-    zero.  A real, non-negative field gives EXACTLY ``(0, 0)``.
+    ``u = (1/k0) grad(arg E)`` from the library's one local-direction
+    estimator (:mod:`lumenairy._math.local_direction`, NODE form: the mean of
+    the wrapped steps ``arg(E[i+1] conj(E[i])) / (k0 d)`` either side of the
+    pixel, one-sided at the edge): no unwrap, and it wraps only at the
+    grid's own Nyquist angle ``lambda / (2 d)``, the largest direction the
+    grid can carry.  A pixel with no amplitude is set to zero.  A real,
+    non-negative field gives EXACTLY ``(0, 0)``.
+
+    It replaced a forward difference stored at the LOWER pixel, which put
+    every reading half a pixel off its position: a curved wavefront's launch
+    directions were biased by ``d / (2 R)`` (measured 2.7 % rms on a spherical
+    wave at every step size, against 1.6e-5 % for the node form).
     """
+    from .._math.local_direction import local_direction_cosines
     E = np.asarray(E)
-    k0 = 2.0 * np.pi / float(wavelength)
-    ux = np.zeros(E.shape, dtype=np.float64)
-    uy = np.zeros(E.shape, dtype=np.float64)
-    if E.shape[-1] > 1:
-        ux[:, :-1] = np.angle(E[:, 1:] * np.conj(E[:, :-1])) / (k0 * float(dx))
-        ux[:, -1] = ux[:, -2]
-    if E.shape[-2] > 1:
-        uy[:-1, :] = np.angle(E[1:, :] * np.conj(E[:-1, :])) / (k0 * float(dy))
-        uy[-1, :] = uy[-2, :]
+    ux, uy = local_direction_cosines(E, float(dx), float(dy), wavelength,
+                                     at='node', xp=np)
+    ux = np.array(ux, dtype=np.float64)
+    uy = np.array(uy, dtype=np.float64)
     dead = np.abs(E) <= 0.0
     ux[dead] = 0.0
     uy[dead] = 0.0
@@ -4232,18 +4335,19 @@ def _sample_real_bilinear(G, N, dx, dy, xq, yq):
 def _input_direction_cosines(E_vec, dx, dy, wavelength):
     """Per-pixel local direction cosines ``(ux, uy)`` of a Jones field.
 
-    ``u = (1/k0) grad(arg E)`` evaluated by the conjugate-product forward
-    difference ``arg(E[i+1] conj(E[i])) / (k0 dx)`` -- the same estimator
-    :func:`lumenairy.propagators.fga._global_mean_tilt` uses, so the Maslov
-    and FGA vector paths agree on the launch direction by construction.  It
+    ``u = (1/k0) grad(arg E)`` from the library's one local-direction
+    estimator (node form; see :func:`_local_direction_cosines`) -- the same
+    estimator :func:`lumenairy.propagators.fga._global_mean_tilt` uses, so
+    the Maslov and FGA vector paths agree on the launch direction by
+    construction.  It
     needs no unwrap and wraps only at the grid's own Nyquist angle
     ``lambda / (2 dx)``, which is the largest direction the grid can carry.
 
     The phase is read from the higher-power Jones component (the two share one
     base ray per pixel, and the stronger one carries the better-conditioned
-    phase), matching ``apply_real_lens_fga_vector``'s ``_rep`` choice.  The
-    last column / row repeats its neighbour so an edge pixel is not reported
-    as axial.  A real, non-negative input gives EXACTLY ``(0, 0)``.
+    phase), matching ``apply_real_lens_fga_vector``'s ``_rep`` choice.  An
+    edge pixel reads its one neighbouring step, so it is not reported as
+    axial.  A real, non-negative input gives EXACTLY ``(0, 0)``.
     """
     Ex = np.asarray(E_vec[0])
     Ey = np.asarray(E_vec[1])
@@ -4576,26 +4680,11 @@ def _integrate_quadrature_cupy(
     lin_v = (lin_v3 * u_v2x_g[v2x_idx] + lin_v4 * u_v2y_g[v2y_idx])
 
     inbox_g = xp.asarray(inbox_flat)
-    in0x = -(N / 2) * dx        # in_axis_x[0]
-    in0y = -(N / 2) * dy        # in_axis_y[0] (anamorphic)
 
     def _sample(s1x_q, s1y_q):
-        fx = (s1x_q - in0x) / dx
-        fy = (s1y_q - in0y) / dy
-        ix = xp.floor(fx).astype(xp.int64)
-        iy = xp.floor(fy).astype(xp.int64)
-        wx = fx - ix
-        wy = fy - iy
-        ok = (ix >= 0) & (ix < N - 1) & (iy >= 0) & (iy < N - 1)
-        ixc = xp.clip(ix, 0, N - 2)
-        iyc = xp.clip(iy, 0, N - 2)
-        e00 = E_in_gpu[iyc, ixc]
-        e10 = E_in_gpu[iyc, ixc + 1]
-        e01 = E_in_gpu[iyc + 1, ixc]
-        e11 = E_in_gpu[iyc + 1, ixc + 1]
-        val = ((1 - wx) * (1 - wy) * e00 + wx * (1 - wy) * e10
-               + (1 - wx) * wy * e01 + wx * wy * e11)
-        return xp.where(ok, val, xp.zeros((), dtype=val.dtype))
+        # the element's input reader (the library's one resampler); a bare
+        # array here is a caller error, not a second interpolator
+        return _sample_bilinear_xp(xp, E_in_gpu, N, dx, dy, s1x_q, s1y_q)
 
     if chunk_v2 <= 0:
         chunk_v2 = n_v2_total
@@ -5431,28 +5520,146 @@ def _integrate_local_quadrature(
     return E_flat.reshape(N_out_coarse, N_out_coarse)
 
 
+def _maslov_output_reference(prescription, wavelength, d_out, n_out,
+                             carrier=None):
+    """The reference the Step-5 upsample reads the coarse output against,
+    decided from the ELEMENT and the CALLER alone -- never from the field,
+    so the upsample stays linear in it.  The prescription's reduced ABCD
+    matrix carried to the output plane (``d_out / n_out`` of free space)
+    maps the input's curvature ``q = 1 / R`` and tilt ``(L, M)`` to the
+    output's: ``1 / R_out = (C + D q) / (A + B q)`` and ``(L, M) / (A + B
+    q)`` (unit determinant).  The input's ``(R, L, M)`` are those of the
+    caller's ``input_carrier``; without one, a collimated, untilted input
+    (the paraxial output sphere of the element, no tilt).  ``None`` when the
+    ABCD matrix is not available or the output is plane and untilted.  (The
+    fitted linear OPD is not in the coarse field; it is put back on the fine
+    grid after the upsample.)  What the reference does not remove -- an
+    input tilt the caller did not declare, the beam's diffraction -- is
+    scored by the guard like any residual."""
+    from .._math.field_resample import quadratic_reference
+    q, L, M = 0.0, 0.0, 0.0
+    if carrier is not None:
+        R, L, M = _carrier_radius_tilt(carrier)
+        q = 0.0 if not np.isfinite(R) or R == 0.0 else 1.0 / R
+    try:
+        _M = np.asarray(rt.system_abcd_prescription(
+            prescription, wavelength)[0], dtype=np.float64)
+    except (ValueError, RuntimeError, ZeroDivisionError, KeyError,
+            np.linalg.LinAlgError, IndexError, TypeError, AttributeError):
+        return None
+    A = _M[0, 0] + (float(d_out) / float(n_out)) * _M[1, 0]
+    B = _M[0, 1] + (float(d_out) / float(n_out)) * _M[1, 1]
+    C, D = _M[1, 0], _M[1, 1]
+    den = A + B * q
+    if not (np.all(np.isfinite([A, B, C, D])) and abs(den) > 1e-12):
+        return None
+    cur = float((C + D * q) / den)
+    tx, ty = float(L / den), float(M / den)
+    if cur == 0.0 and tx == 0.0 and ty == 0.0:
+        return None
+    return quadratic_reference(c0=tx, d0=ty, c1=cur, d2=cur,
+                               k0=2.0 * np.pi / float(wavelength))
+
+
+def _maslov_entrance_radius(aperture_diameter, semi_diameters):
+    """The entrance stop radius :func:`_maslov_entrance_aperture` masks with:
+    min(``aperture_diameter`` / 2, the first surface's semi-diameter)."""
+    vals = []
+    ap = None if aperture_diameter is None else 0.5 * float(aperture_diameter)
+    for v in (ap, semi_diameters[0] if semi_diameters else None):
+        try:
+            v = float(v)
+        except (TypeError, ValueError):
+            continue
+        if np.isfinite(v) and v > 0.0:
+            vals.append(v)
+    return min(vals) if vals else None
+
+
+def _carrier_radius_tilt(carrier):
+    """``(R, L, M)`` of the library's carrier descriptions: a
+    ``CarrierSpec`` (``R``, ``tilt``), a ``TiltedCarrier`` (``R, L, M``) or a
+    sphere radius; ``R = inf`` is plane."""
+    if hasattr(carrier, 'eikonal_at'):
+        t = getattr(carrier, 'tilt', (0.0, 0.0))
+        return float(carrier.R), float(t[0]), float(t[1])
+    if all(hasattr(carrier, a) for a in ('R', 'L', 'M')):
+        return float(carrier.R), float(carrier.L), float(carrier.M)
+    return float(carrier), 0.0, 0.0
+
+
+def _maslov_input_reader(E, dx, dy, wavelength, carrier, r_ent, on_resample,
+                         xp):
+    """The element's read of its input at the traced ray entrance points.
+
+    One prefiltered spline of the input (the library's resampler, order 5),
+    prepared once per call, read against the caller's ``input_carrier``
+    when one is given and against nothing otherwise -- the reference is
+    never taken from the field, so the element stays linear in it.  The
+    entrance stop of radius ``r_ent`` (``None`` = none) is applied at the
+    entrance points as the kernel's ``keep`` (exact zeros outside, and those
+    points are not judged by the guard: the result does not depend on
+    them), so the stop's edge is never interpolated.  ``xp`` is NumPy or
+    CuPy (the GPU integrators read through the same kernel).  Returns
+    ``read(s1x, s1y)`` in the input's dtype.
+
+    The input is continued past its grid by the odd reflection about its
+    edge sample (``extend='linear'``), read up to half a sample past the
+    last sample and exactly 0 beyond (the guard charges those reads): the
+    read carries the samples' full cell support, half a sample past the
+    outer sample centres.  The
+    zero extension made the quintic ring at an input bright at its grid edge
+    (1.12 of the edge value half a sample in), which the former bilinear
+    read did not: in the last three samples of a flat input, relative L2
+    5.6e-2 with a power GAIN of 4.4e-2, against 4e-16 now; a plane wave at
+    1.0 rad per sample 6.0e-2 against 1.5e-2; a Gaussian 0.3 of peak at the
+    edge 4.9e-2 against 2.5e-5 (validation/probe_field_resampler/
+    measure_input_read_extension.py).  Without a reference the quintic keeps
+    a tilt to the guard's bar up to about 1.25 rad per input sample; beyond
+    that the guard refuses (pass the carrier).
+
+    Measured (validation/probe_field_resampler/measure_maslov_input_read.py,
+    n 96, waist 11.5 px, four integrators): the former bilinear read had a
+    relative L2 error of 1.2-2.0e-3 on a flat input and 6.8-9.7e-2 at a
+    1.0 rad / px tilt (output power 0.80-0.89).  Nothing to do for JAX: the
+    JAX twin (apply_real_lens_maslov_jax) builds a phase screen and never
+    interpolates its input."""
+    from .._math.field_resample import (
+        prepare_field_spline,
+        reference_from_carrier,
+        sample_field_spline,
+    )
+    ny, nx = int(E.shape[0]), int(E.shape[1])
+    ref = (None if carrier is None
+           else reference_from_carrier(carrier, wavelength))
+    fs = prepare_field_spline(
+        E, dx=dx, dy=dy, x0=-(nx / 2) * dx, y0=-(ny / 2) * dy, reference=ref,
+        extend='linear', on_undersampled=on_resample,
+        where='apply_real_lens_maslov (input read)', xp=xp)
+    r2 = None if r_ent is None else float(r_ent) ** 2
+    dt = E.dtype
+
+    def read(s1x_q, s1y_q):
+        # the stop is the kernel's ``keep``: the points it discards are
+        # returned as 0 and not judged by the guard
+        keep = (None if r2 is None
+                else s1x_q * s1x_q + s1y_q * s1y_q <= r2)
+        return sample_field_spline(fs, s1x_q, s1y_q, keep=keep).astype(dt)
+    return read
+
+
 def _sample_bilinear_xp(xp, E_in_gpu, N, dx, dy, s1x_q, s1y_q):
-    """xp bilinear sample of the (device) input field at physical (s1x, s1y).
-    Mirrors the CPU ``sample_E_bilinear`` closure exactly (anamorphic dx/dy,
-    dtype-preserving out-of-bounds zero) for the GPU asymptotic evaluators."""
-    in0x = -(N / 2) * dx        # in_axis_x[0]
-    in0y = -(N / 2) * dy        # in_axis_y[0]
-    fx = (s1x_q - in0x) / dx
-    fy = (s1y_q - in0y) / dy
-    ix = xp.floor(fx).astype(xp.int64)
-    iy = xp.floor(fy).astype(xp.int64)
-    wx = fx - ix
-    wy = fy - iy
-    ok = (ix >= 0) & (ix < N - 1) & (iy >= 0) & (iy < N - 1)
-    ixc = xp.clip(ix, 0, N - 2)
-    iyc = xp.clip(iy, 0, N - 2)
-    e00 = E_in_gpu[iyc, ixc]
-    e10 = E_in_gpu[iyc, ixc + 1]
-    e01 = E_in_gpu[iyc + 1, ixc]
-    e11 = E_in_gpu[iyc + 1, ixc + 1]
-    val = ((1 - wx) * (1 - wy) * e00 + wx * (1 - wy) * e10
-           + (1 - wx) * wy * e01 + wx * wy * e11)
-    return xp.where(ok, val, xp.zeros((), dtype=val.dtype))
+    """xp sample of the (device) input field at physical (s1x, s1y) for the
+    GPU asymptotic evaluators.  ``E_in_gpu`` must be the element's input
+    reader (:func:`_maslov_input_reader` on CuPy, the same resampler the CPU
+    closure uses); anything else is an error -- there is no second
+    interpolator.  (The name is kept for its callers.)"""
+    if not callable(E_in_gpu):
+        raise TypeError(
+            "apply_real_lens_maslov: the GPU integrators read the input "
+            "through the element's input reader (_maslov_input_reader); got "
+            f"{type(E_in_gpu).__name__}, not a reader.")
+    return E_in_gpu(s1x_q, s1y_q)
 
 
 def _integrate_stationary_phase_cupy(

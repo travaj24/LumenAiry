@@ -281,6 +281,8 @@ FLAG_MODULES = (
     'lumenairy.propagators.system',
     'lumenairy.propagators.hf',
     'lumenairy.propagators.hfpi',
+    # stage 2: the ONE complex-field resampler's order / guard constants
+    'lumenairy._math.field_resample',
 )
 
 # ---------------------------------------------------------------------------

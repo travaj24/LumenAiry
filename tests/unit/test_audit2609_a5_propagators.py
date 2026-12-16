@@ -764,8 +764,11 @@ class TestK21PitchGate:
         N = 32
         E, _R = _gauss_grid(N, dx, 6 * dx)
         native = rayleigh_sommerfeld_propagate(E, 1e-3, LAM, dx)
-        out, ret = propagate_huygens_fresnel_freespace(
-            E, 1e-3, LAM, dx, output_dx=dx_out)
+        # the subject is the pitch gate; the larger output window's read outside the field only warns
+        with pytest.warns(RuntimeWarning, match=r'^resample_field: the complex residual is '
+                          r'under-resolved(?s:.*)OUTSIDE THE SAMPLED FIELD'):
+            out, ret = propagate_huygens_fresnel_freespace(
+                E, 1e-3, LAM, dx, output_dx=dx_out, on_resample='warn')
         assert ret == pytest.approx(dx_out, rel=1e-15)
         assert not np.array_equal(out, native), (
             f'dx {dx:.3e} -> {dx_out:.3e} returned the un-resampled field '

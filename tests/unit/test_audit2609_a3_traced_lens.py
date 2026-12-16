@@ -529,7 +529,8 @@ def test_t7_tilt_sampler_has_no_wrapped_boundary_column():
     X, Y = np.meshgrid(x, x)
     E = np.exp(1j * k0 * (L0 * X + M0 * Y))
     for sigma in (0.0, 4.0):
-        L, M = _sample_local_tilts(E, lam, dx, X, Y, smooth_sigma_px=sigma)
+        L, M = _sample_local_tilts(E, lam, dx, X, Y, smooth_sigma_px=sigma,
+                                    dy=dx)
         assert float(np.abs(L - L0).max()) < 1e-6, (
             f'sigma={sigma}: whole-grid max |L - L0| = '
             f'{float(np.abs(L - L0).max()):.4e}')
@@ -555,7 +556,8 @@ def test_t7_tilt_sampler_has_no_half_pixel_bias_on_a_curved_wavefront():
     X, Y = np.meshgrid(x, x)
     for R in (0.10, 0.05):
         E = np.exp(1j * k0 * np.sqrt(X ** 2 + Y ** 2 + R ** 2))
-        L, _ = _sample_local_tilts(E, lam, dx, X, Y, smooth_sigma_px=0.0)
+        L, _ = _sample_local_tilts(E, lam, dx, X, Y, smooth_sigma_px=0.0,
+                                    dy=dx)
         core = (np.abs(X) < 0.25 * N * dx) & (np.abs(Y) < 0.25 * N * dx)
         L_true = X / np.sqrt(X ** 2 + Y ** 2 + R ** 2)
         bias = float(np.mean(L[core] - L_true[core]))

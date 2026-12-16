@@ -43,6 +43,7 @@ Author: Andrew Traverso -- WP-B3.
 """
 from __future__ import annotations
 
+import contextlib
 import warnings
 
 import numpy as np
@@ -1094,11 +1095,25 @@ class TestK6ChirpZResampler:
         return (env * np.exp(2j * np.pi * cyc_per_px * X / dx)).astype(complex)
 
     def test_the_default_leg_is_the_historical_spline(self):
-        """Oracle: ``map_coordinates`` driven directly with the
-        coordinate map the docstring states.  Bar: BYTE identity -- there
-        is no tolerance to derive for "this keyword selects, it does not
-        modify".
+        """The spline leg is the interpolating B-spline of the complex field,
+        zero outside the input grid, on the coordinate map the docstring
+        states.
+
+        Oracle (stage 2 re-record): orders 2+ against an INDEPENDENT
+        construction (tests/support/spline_oracle.py: the collocation system
+        solved as a banded system on a 160-sample zero pad, the tensor sum
+        evaluated explicitly) -- agreement to 1e-13 of the peak, and the
+        input samples reproduced at the nodes; orders 0 / 1 against
+        ``map_coordinates(mode='constant')``, bit for bit (the arithmetic the
+        leg keeps there).  The former oracle retyped the resampler's own
+        algorithm, which proves nothing about it.  Byte identity is kept only
+        for "the leg calls the library's one resampler".
         """
+        from lumenairy._math.field_resample import (
+            prepare_field_spline,
+            sample_field_spline_grid,
+        )
+        from tests.support import spline_oracle as SO
         for (N, dx_in, dx_out, n_out, order) in ((64, 1e-6, 0.5e-6, 128, 3),
                                                  (64, 1e-6, 1.5e-6, 64, 3),
                                                  (65, 1e-6, 0.7e-6, 93, 1),
@@ -1107,16 +1122,32 @@ class TestK6ChirpZResampler:
             scale = dx_out / dx_in
             ix = (np.arange(n_out) - n_out / 2) * scale + N / 2
             IX, IY = np.meshgrid(ix, ix)
-            coords = np.array([IY.ravel(), IX.ravel()])
-            want = (map_coordinates(E.real, coords, order=order,
-                                    mode='constant', cval=0.0)
-                    + 1j * map_coordinates(E.imag, coords, order=order,
-                                           mode='constant', cval=0.0)
-                    ).reshape(n_out, n_out)
-            got, dxo = resample_field(E, dx_in, dx_out, n_out, order)
-            assert got.tobytes() == want.tobytes(), (
-                f'default leg moved at N={N} order={order}')
+            got, dxo = resample_field(E, dx_in, dx_out, n_out, order,
+                                      on_resample='ignore')
             assert dxo == dx_out
+            if order <= 1:
+                coords = np.array([IY.ravel(), IX.ravel()])
+                want = (map_coordinates(E.real, coords, order=order,
+                                        mode='constant', cval=0.0)
+                        + 1j * map_coordinates(E.imag, coords, order=order,
+                                               mode='constant', cval=0.0)
+                        ).reshape(n_out, n_out)
+                assert got.tobytes() == want.tobytes(), (N, order)
+            else:
+                want = SO.interpolate(E, order, IY, IX)
+                err = np.max(np.abs(got - want)) / np.max(np.abs(E))
+                assert err < 1e-13, (N, order, err)
+                n = np.arange(N, dtype=float)
+                R, C = np.meshgrid(n, n, indexing='ij')
+                nodes = SO.interpolate(E, order, R, C)
+                assert np.max(np.abs(nodes - E)) < 1e-13 * np.max(np.abs(E))
+            leg = sample_field_spline_grid(
+                prepare_field_spline(E, dx=dx_in, dy=dx_in,
+                                     x0=-(N / 2) * dx_in, y0=-(N / 2) * dx_in,
+                                     order=order, on_undersampled='ignore',
+                                     where='resample_field'),
+                ix, ix)
+            assert got.tobytes() == leg.tobytes(), (N, order)
 
     def test_the_chirpz_mtf_is_flat_where_the_splines_rolls_off(self):
         """Oracle: Parseval on a pure carrier -- an exact resampler
@@ -1138,12 +1169,22 @@ class TestK6ChirpZResampler:
         below 0.80 at 0.40 cyc/px (measured 0.7177, and 1.0 is the value
         it would need to have no MTF at all).
         """
+        under = r'^resample_field: the complex residual is under-resolved(?s:.*)Most of it is '
         for cyc in (0.0, 0.10, 0.20, 0.30, 0.40):
+            # measured cause: the interpolator up to 0.30 cyc/px, the samples' own band edge at 0.40
+            interp = under + ('content above(?s:.*)in the SAMPLES themselves' if cyc >= 0.40 else 'lost by the INTERPOLATOR')
             E = self._carrier(cyc)
             p_in = float(np.sum(np.abs(E) ** 2)) * self.DX ** 2
             with warnings.catch_warnings():
                 warnings.simplefilter('ignore')
-                sp, _ = resample_field(E, self.DX, self.DX / 2, 2 * self.N)
+                if cyc > 0.0:
+                    # the spline's roll-off on a carrier is what the resampler refuses at its default
+                    with pytest.raises(ValueError, match=interp):
+                        resample_field(E, self.DX, self.DX / 2, 2 * self.N)
+                with (pytest.warns(RuntimeWarning, match=interp) if cyc > 0.0
+                      else contextlib.nullcontext()):
+                    sp, _ = resample_field(E, self.DX, self.DX / 2, 2 * self.N,
+                                           on_resample='warn')
                 cz, _ = resample_field(E, self.DX, self.DX / 2, 2 * self.N,
                                        method='chirpz')
             r_cz = (float(np.sum(np.abs(cz) ** 2))

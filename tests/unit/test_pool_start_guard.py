@@ -186,6 +186,7 @@ def test_traced_pool_next_call_works():
 @pytest.mark.parametrize('death', ['start', 'once', 'second'])
 def test_multi_chain_worker_dead_at_start_falls_back_serially(death):
     ev, _ = _scenario('multi', death)
+    assert ev['serial_reference']['resample_outside'] >= 1   # the scenario's reads ran under 'warn'
     r = ev['call_returned']
     assert r['bit_identical'] is True
     assert len(r['pool_warnings']) == 1
@@ -205,6 +206,7 @@ def test_multi_chain_worker_dead_at_start_falls_back_serially(death):
 
 def test_multi_chain_worker_dead_in_task_raises_named_error():
     ev, _ = _scenario('multi', 'task')
+    assert ev['serial_reference']['resample_outside'] >= 1   # the scenario's reads ran under 'warn'
     r = ev['call_raised']
     assert r['exc'].startswith('RuntimeError:')
     assert 'died after it had started' in r['exc']
@@ -217,6 +219,7 @@ def test_multi_chain_worker_dead_in_task_raises_named_error():
 
 def test_multi_chain_next_call_works():
     ev, _ = _scenario('multi', 'start')
+    assert ev['serial_reference']['resample_outside'] >= 1   # the scenario's reads ran under 'warn'
     n = ev['next_call_returned']
     assert n['bit_identical'] is True
     assert n['worker_children'] == 3        # the pool really ran the chains

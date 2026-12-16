@@ -1857,14 +1857,65 @@ def _build_displaced_ray_map(surfaces, thicknesses, wavelength, r_max,
 #: case); 'spline' -- the library's one complex resampler
 #: (lumenairy._math.complex_resample, prefiltered quintic B-spline, exactly
 #: linear), which removes that loss (P 0.9997, EE1 0.8497 vs 0.8516 at
-#: 30 mrad).  NOT the default yet: the B-spline prefilter is GLOBAL, and on
-#: the library's even-N axis convention it breaks this remap's exact mirror
-#: symmetry by 2e-4 .. 7e-3 when the field reaches the grid edge (the L9 /
-#: B2 / B11 mirror tests pin 1e-12); choosing the interpolator from the
-#: field's edge content would make the transport depend on the field, which
-#: a propagation operator must not.  Stage 2 needs a symmetric grid
-#: convention or a local high-order interpolant to make 'spline' default.
-DISPLACED_REMAP_INTERP = 'bilinear'
+#: 30 mrad).  It was not the default at first because the global prefilter
+#: carried the unpaired edge sample of the even-N axis tens of pixels inwards
+#: and broke this remap's exact mirror symmetry (2e-4 .. 7e-3 on edge-reaching
+#: fields).  Stage 2 (2026-12-13): both remaps resample through the ONE kernel
+#: (lumenairy._math.field_resample) with ``support='centred'``, which leaves
+#: that sample out of the support -- the same symmetric window these remaps
+#: already cut their envelope at -- so the interpolant is mirror-symmetric to
+#: rounding, and 'spline' (order 5) is the default.  'bilinear' is still
+#: accepted and runs the same kernel at order 1 (recorded with the
+#: ``resample:residual_step`` guard, which scores its loss).  This switch
+#: governs the ROTATIONALLY SYMMETRIC remap; the 2-D remap has its own,
+#: :data:`DISPLACED_REMAP_2D_INTERP`.
+DISPLACED_REMAP_INTERP = 'spline'
+
+#: Stage 2.  How the 2-D transverse-walk remap carries the field.  Default
+#: 'inverse' (round 3): every field point is inverted to its launch
+#: coordinate on the launch lattice (Newton on the traced exit map, as
+#: before), and the input residual is read THERE, from the input grid,
+#: through the one resampler (order 5, mirror-symmetric support); only the
+#: smooth Jacobian factor (bilinear) and the OPL (cubic) come from the
+#: lattice.  The launch lattice is no longer in the field's path, so its
+#: density cannot attenuate a residual tilt or ring at its own hard edges.
+#: Legacy values, recorded when used: 'bilinear' (the historical route: the
+#: residual sampled at the launch points, the transported amplitude
+#: resampled off the lattice, both bilinear -- 0.77 of the power at 1.0 rad
+#: per pixel of residual tilt, launch lattice at 0.82 of the field pitch, and
+#: no warning) and 'spline' (the same two steps at order 5: on an affine map
+#: whose input reaches the grid edge the answer moved with the launch
+#: lattice by 0.069 - 0.109 of the peak at the pupil rim, n_side 91 against
+#: 181).
+DISPLACED_REMAP_2D_INTERP = 'inverse'
+
+#: Kernel order for each accepted displaced-remap switch value.
+_DISPLACED_REMAP_ORDER = {'spline': 5, 'bilinear': 1, 'inverse': 5}
+
+
+def _displaced_remap_order(name, value, where):
+    o = _DISPLACED_REMAP_ORDER.get(value)
+    if o is None:
+        raise ValueError(
+            f"{where}: {name} must be one of {sorted(_DISPLACED_REMAP_ORDER)}; "
+            f"got {value!r}.")
+    return o
+
+
+def _displaced_remap_spline(F, dx, dy, where, two_d=False):
+    """The kernel's spline of the remap's input residual ``F`` on its own grid
+    (pixel-index sampling), at the order the remap's switch names, on the
+    mirror-symmetric support, judged by the guard like every other resample
+    (the caller's ``on_resample``, or the resampler's default)."""
+    from .._math.field_resample import prepare_field_spline
+    if two_d:
+        o = _displaced_remap_order('DISPLACED_REMAP_2D_INTERP',
+                                   DISPLACED_REMAP_2D_INTERP, where)
+    else:
+        o = _displaced_remap_order('DISPLACED_REMAP_INTERP',
+                                   DISPLACED_REMAP_INTERP, where)
+    return prepare_field_spline(F, dx=dx, dy=dy, order=o, support='centred',
+                                where=where)
 
 
 def _residual_input_field(E_in, W_conj, wavelength):
@@ -1900,7 +1951,7 @@ def _residual_input_field(E_in, W_conj, wavelength):
 
 
 def _apply_displaced_remap(E_in, h_in, h_out, wavelength, dx, dy, opl,
-                           eikonal_fn=None):
+                           eikonal_fn=None, stop_radius=None):
     """Candidate (a) exit-plane remap: turn the element into a geometric
     transfer ``h_in -> h_out`` with an energy-conserving amplitude Jacobian plus
     the exit-pupil-referenced eikonal OPD.
@@ -1917,7 +1968,6 @@ def _apply_displaced_remap(E_in, h_in, h_out, wavelength, dx, dy, opl,
     fan was launched along (``None`` = collimated); pass the SAME callable the
     ray map was built with.  Returns the exit-vertex-plane field (same
     reference as the default screen path)."""
-    from scipy.ndimage import map_coordinates
     Ny, Nx = E_in.shape
     k0 = 2.0 * np.pi / wavelength
     order = np.argsort(h_out)
@@ -1953,17 +2003,20 @@ def _apply_displaced_remap(E_in, h_in, h_out, wavelength, dx, dy, opl,
         # on the input grid, before the resample).
         _W_in = np.asarray(eikonal_fn(r_out), dtype=np.float64)
     F = _residual_input_field(E_in, _W_in, wavelength)
-    from .._math.complex_resample import complex_resample
-    if DISPLACED_REMAP_INTERP == 'spline':
-        # 2026-12-05 (audit D3): the library's ONE complex resampler -- the
-        # residual can advance quickly per pixel, and a bilinear resample of
-        # it attenuates any residual tilt (power 0.54-0.89 at 30-50 mrad).
-        amp = complex_resample(F, cy, cx)
-    else:
-        amp = (map_coordinates(F.real, [cy, cx], order=1,
-                               mode='constant', cval=0.0)
-               + 1j * map_coordinates(F.imag, [cy, cx], order=1,
-                                      mode='constant', cval=0.0))
+    # 2026-12-05 (audit D3) / stage 2: the library's ONE complex resampler --
+    # the residual can advance quickly per pixel, and a bilinear resample of
+    # it attenuates any residual tilt (power 0.54-0.89 at 30-50 mrad).
+    from .._math.field_resample import sample_field_spline_index
+    # the element's stop and the traced fan's extent zero their targets
+    # below: the kernel neither reads nor judges those (``keep``); targets
+    # past the grid's window are judged, as reads outside the sampled field
+    _keep = r_out <= ho[-1]
+    if stop_radius is not None:
+        _keep = _keep & ((X * scale) ** 2 + (Y * scale) ** 2
+                         <= float(stop_radius) ** 2)
+    amp = sample_field_spline_index(
+        _displaced_remap_spline(F, dx, dy, 'apply_real_lens (displaced remap)'),
+        cy, cx, keep=_keep)
     # The carried envelope is the input field over the largest CENTRED window
     # the caller's grid holds: |x| <= x[-1] = (Nx/2 - 1) dx, and the same in y.
     #
@@ -1980,6 +2033,16 @@ def _apply_displaced_remap(E_in, h_in, h_out, wavelength, dx, dy, opl,
     # rule -- :func:`_apply_displaced_remap_2d` pays for its launch samples.
     _win = ((np.abs(X * scale) <= (Nx / 2.0 - 1.0) * dx)
             & (np.abs(Y * scale) <= (Ny / 2.0 - 1.0) * dy))
+    # Stage 2: the element's own entrance stop (``stop_radius``), applied in
+    # TARGET coordinates from each exit sample's SOURCE point ``(X, Y) *
+    # scale`` -- after the interpolation, so the stop is an exact cut with
+    # exact zeros outside it.  Masking the input first and interpolating the
+    # hard edge made a spline ring at the stop (top-hat through a 0.8x map:
+    # peak 1.187 of the exact field, 1.1e-2 three pixels outside the image
+    # rim).  The comparison is the closed disc, as the former input mask's.
+    if stop_radius is not None:
+        _win &= ((X * scale) ** 2 + (Y * scale) ** 2
+                 <= float(stop_radius) ** 2)
     amp = np.where(_win, amp, 0.0)
     E_out = amp * jac * np.exp(1j * k0 * (opl_of - float(op[0])))
     E_out = np.where(r_out <= ho[-1], E_out, 0.0)
@@ -2134,6 +2197,174 @@ _DISP_REMAP_2D_INV_TOL_FRAC = 1.0e-6
 #: convergence bar every reached point crosses and three below the smallest
 #: genuine miss, so it is a gap, not a tuned number.
 _DISP_REMAP_2D_INV_MISS_FRAC = 1.0e-3
+
+#: Power share (of the power the inverted points carry) above which field
+#: points inside the aperture that did not invert refuse the 2-D remap's
+#: default route.  The map is invertible there or it is not: a regular map
+#: leaves no such point carrying power, so any measurable share is a hole.
+_DISP_REMAP_2D_NONCONV_POWER = 1.0e-6
+
+#: The structured inversion's search region: the kept aperture's launch disc
+#: widened by this many launch cells.  Newton iterates beyond it are
+#: projected back onto its rim, so the search never enters the fan's corners
+#: (launched 3 % wider than the aperture, square), where a map that is
+#: monotonic over the aperture may fold and the search stalled: two such
+#: maps (fold at 1.05 / 1.29 of the aperture radius) were refused for
+#: hundreds of field points "inside the aperture" that did not invert.  A
+#: point whose answer lies beyond the region stalls on its rim, outside the
+#: aperture, and is cut there as before.  One cell keeps the bilinear
+#: stencil of a point on the aperture's own rim inside the region; two
+#: cells still reached the fold of r (1 - 0.3 (r / r_ap)^2) (at 1.054 r_ap)
+#: on a 91 lattice, one cell does not (both maps return at lattices 91 /
+#: 181 / 361, power 1.0000 - 1.0003; the folds at 0.7 / 0.95 r_ap and an
+#: x-only fold still refuse at all three).
+_DISP_REMAP_2D_INV_REACH = 1.0
+
+#: The 2-D remap's Jacobian gate, part 2: a launch->exit Jacobian whose
+#: minimum where the light is (see :data:`_DISP_REMAP_2D_JAC_DARK`) falls
+#: below this fraction of its median there is refused outright.  Near a zero
+#: of the Jacobian the remap's error depends on where the zero sits within a
+#: launch cell, which the lattice does not show: a dip J = 0.01 + (x -
+#: xc)^2 / L^2 through a beam measured a power error of -1.09e-2 with the
+#: zero on a node and +3.1e-4 half a cell off (lattice 181), -3.27e-3 /
+#: +1.22e-4 at 361, while the lattice's own error estimate
+#: (:func:`_lattice_jacobian_power_change`) read about -2e-4 to -8e-4 for
+#: all four.  Set from that table: the one case measured above twice the
+#: bar that the estimate passes has this ratio at 0.0261 (2.1x below the
+#: threshold); every smooth map measured -- barrels, pincushions, an
+#: expanding and an anisotropic map, including three that a 0.245 floor
+#: had refused although the remap represents them within 1.3e-4 -- reads
+#: 0.1155 or more (2.1x above).  The cubic map whose Jacobian touches zero
+#: reads 1e-4 to 3e-3.
+_DISP_REMAP_2D_JAC_NEAR_ZERO = 0.055
+
+#: The Jacobian floor is judged over the launch points that carry the light:
+#: the dimmest points of the kept aperture that together hold no more than
+#: this share of its input power are left out (a power error confined to
+#: them stays a fifth of the bar).  So a map that compresses towards a dark
+#: aperture rim is not refused for a compression where no light is (on the
+#: whole aperture such maps read down to 0.02 and keep the power).
+_DISP_REMAP_2D_JAC_DARK = 1.0e-4
+
+
+def _lattice_jacobian_power_change(XOf, YOf, det, xu, xv, yu, yv, dstep, w):
+    """The 2-D remap's Jacobian gate, part 3: the power change the launch
+    lattice's representation of the launch->exit Jacobian makes, predicted
+    from the lattice, light-weighted (``w``: the input intensity at each
+    launch node, 0 outside the kept aperture), signed (positive: power
+    gained).  Two terms, both falling with the square of the launch pitch:
+
+    * the amplitude factor ``f = |J|^(-1/2)`` is read BILINEARLY between
+      launch nodes; over a cell a chord of a convex ``f`` lies above it, so
+      the read overestimates ``f`` by ``h^2 f'' / 12`` on average per axis,
+      and the power by ``(Delta^2_u f + Delta^2_v f) / (6 f)`` (``Delta^2``
+      the second difference across launch cells; the mixed term does not
+      enter, a bilinear read reproduces ``u v``);
+    * the Jacobian itself is a central difference of the traced map, which
+      is off by ``h^2 / 6`` times the map's third derivatives; the power
+      changes by ``-dJ / J``.
+
+    Measured against the closed form (beams through barrels, pincushions,
+    an expanding and an anisotropic map, Jacobian dips; lattices 91 / 181 /
+    361): on the smooth maps within a factor 3 where the error is above
+    1e-4; it does not follow the error near a zero of the Jacobian (part 2
+    refuses that); on Jacobian dips its SIGN is not predicted (a loss where
+    the measured change is a gain, at 0.3 - 1.0x the size), and at a 91
+    lattice it is unreliable on dips in size and sign.  Signed with a gain
+    positive; the record and the message carry its negative, the deficit,
+    in the resampler's convention (a loss positive)."""
+    w = np.asarray(w, dtype=np.float64)
+    sw = float(w.sum())
+    if not (sw > 0.0):
+        return 0.0
+    f = 1.0 / np.sqrt(np.maximum(np.abs(det), 1e-30))
+    d2 = np.zeros_like(f)
+    d2[:, 1:-1] += f[:, 2:] - 2.0 * f[:, 1:-1] + f[:, :-2]
+    d2[1:-1, :] += f[2:, :] - 2.0 * f[1:-1, :] + f[:-2, :]
+    e_read = d2 / (6.0 * f)
+
+    def third(a, axis):
+        # h^2 times the third derivative along the axis (five-point central
+        # third difference, divided by h)
+        o = np.zeros_like(a)
+        if axis == 1:
+            o[:, 2:-2] = (a[:, 4:] - 2.0 * a[:, 3:-1] + 2.0 * a[:, 1:-3]
+                          - a[:, :-4]) / 2.0
+        else:
+            o[2:-2, :] = (a[4:, :] - 2.0 * a[3:-1, :] + 2.0 * a[1:-3, :]
+                          - a[:-4, :]) / 2.0
+        return o / dstep
+    dxu = third(XOf, 1) / 6.0
+    dxv = third(XOf, 0) / 6.0
+    dyu = third(YOf, 1) / 6.0
+    dyv = third(YOf, 0) / 6.0
+    d_det = dxu * yv + xu * dyv - dxv * yu - xv * dyu
+    e_jac = -d_det / np.where(np.abs(det) > 0.0, det, 1e-300)
+    e = np.where(np.isfinite(e_read + e_jac), e_read + e_jac, 0.0)
+    return float((w * e).sum() / sw)
+
+
+#: Rounds of re-seeding for the structured inversion's stragglers: a field
+#: point whose Newton search did not converge starts again from the solution
+#: of its nearest converged neighbour.  On a swirl composed with a barrel
+#: (invertible, det J > 0 over the aperture) the global affine seed sits far
+#: from the answer and thousands of points stalled on the search region's
+#: rim; their nearest converged neighbour is one field pixel away.
+_DISP_REMAP_2D_INV_RESEED_ROUNDS = 3
+
+
+def _inside_mapped_rim(XOf, YOf, u0, v0, dstep, r_ap, px, py):
+    """Whether the field points ``(px, py)`` lie inside the image of the
+    kept aperture: the even-odd test against the polygon of the aperture
+    rim ``u^2 + v^2 = r_ap^2`` mapped forward through the launch->exit map
+    (read bilinearly on the launch lattice, at about four rim points per
+    launch cell).  For a map that does not fold over the aperture the rim's
+    image is a simple closed curve and this decides membership without any
+    inversion.  The points are taken row by row (one horizontal scan line
+    per distinct ``py``, the field grid's rows): the polygon's crossings of
+    the line, sorted, and a point is inside when an odd number of them lie
+    to its right."""
+    from scipy.ndimage import map_coordinates
+    n_v, n_u = XOf.shape
+    m = max(512, 8 * max(n_u, n_v))
+    th = np.linspace(0.0, 2.0 * np.pi, m, endpoint=False)
+    crd = np.stack([(r_ap * np.sin(th) - v0) / dstep,
+                    (r_ap * np.cos(th) - u0) / dstep])
+    qx = map_coordinates(XOf, crd, order=1, mode='nearest')
+    qy = map_coordinates(YOf, crd, order=1, mode='nearest')
+    qx2 = np.roll(qx, -1)
+    qy2 = np.roll(qy, -1)
+    dy = np.where(qy2 != qy, qy2 - qy, 1e-300)
+    px = np.asarray(px, dtype=np.float64).reshape(-1)
+    py = np.asarray(py, dtype=np.float64).reshape(-1)
+    inside = np.zeros(px.size, dtype=bool)
+    if not px.size:
+        return inside
+    ys, inv = np.unique(py, return_inverse=True)
+    order = np.argsort(inv, kind='stable')
+    starts = np.searchsorted(inv[order], np.arange(ys.size))
+    ends = np.append(starts[1:], order.size)
+    for k, y in enumerate(ys):
+        sel = order[starts[k]:ends[k]]
+        cr = (qy > y) != (qy2 > y)
+        if not bool(cr.any()):
+            continue
+        xs = np.sort((qx2 - qx)[cr] * (y - qy[cr]) / dy[cr] + qx[cr])
+        right = xs.size - np.searchsorted(xs, px[sel], side='right')
+        inside[sel] = (right % 2) == 1
+    return inside
+
+
+def _project_to_disc(u, v, r):
+    """Project the points ``(u, v)`` lying beyond radius ``r`` radially
+    onto it, in place."""
+    r2 = u * u + v * v
+    over = r2 > r * r
+    if bool(over.any()):
+        s = r / np.sqrt(r2[over])
+        u[over] *= s
+        v[over] *= s
+
 
 #: Backends for the 2-D remap's scattered-exit -> field-grid step.
 _VALID_DISP_REMAP_INTERP = ('structured', 'delaunay')
@@ -2386,6 +2617,8 @@ def _build_displaced_ray_map_2d(surfaces, thicknesses, wavelength, r_max,
 def _remap2d_interp_delaunay(XO, YO, amp_out, OPL, m, Xg, Yg):
     """Scattered exit points -> field grid by QHull Delaunay barycentric
     interpolation, the SCATTERED backend of :func:`_apply_displaced_remap_2d`.
+    A named legacy route: it is NOT the library's complex-field resampler
+    (lumenairy._math.field_resample) and is not judged by its guard.
 
     ONE ``LinearNDInterpolator`` (3-column value array) does the barycentric
     interpolation for the transported complex amplitude AND the OPL in one
@@ -2467,7 +2700,7 @@ def _remap2d_affine_seed(XOf, YOf, dstep, u0, v0, Xt, Yt):
 
 
 def _remap2d_interp_structured(XOf, YOf, amp_src, opl_src, box_mask,
-                               u0, v0, dstep, r_ap, Xg, Yg):
+                               u0, v0, dstep, r_ap, Xg, Yg, amp_fn=None):
     """Launch->exit map INVERTED on its own structured launch grid, the
     default backend of :func:`_apply_displaced_remap_2d`.
 
@@ -2499,11 +2732,21 @@ def _remap2d_interp_structured(XOf, YOf, amp_src, opl_src, box_mask,
     exact -- the scattered path's hull is empty out there too -- and it is what
     keeps a heavily padded grid cheap.
 
-    A field point the lattice does not reach keeps amplitude 0: Newton either
-    walks out of the launch rectangle, whereupon the clipped coordinate fails
-    the aperture cut because the fan is launched 3 % wider than the aperture,
-    or it stalls at a residual the ``_DISP_REMAP_2D_INV_TOL_FRAC`` bar
-    refuses."""
+    The search is kept inside the kept aperture's launch disc plus one
+    launch cell (:data:`_DISP_REMAP_2D_INV_REACH`); a point that does not
+    converge restarts from its nearest converged neighbour's solution
+    (:data:`_DISP_REMAP_2D_INV_RESEED_ROUNDS`).  A point keeps amplitude 0
+    when its converged solution lies outside the aperture, or when it has
+    no converged solution AND lies outside the aperture's image -- decided
+    against the forward-mapped aperture rim (:func:`_inside_mapped_rim`),
+    never from where a stalled search ended.  Points inside the image with
+    no converged solution are counted, and on the 'inverse' route refused
+    above :data:`_DISP_REMAP_2D_NONCONV_POWER` of the power.
+
+    ``amp_fn(u, v, keep)`` (the 'inverse' route): the complex amplitude at
+    the inverted launch coordinates, read by the caller from the INPUT grid
+    (``keep``: the points the aperture and the inversion keep; the others
+    are zeroed here and need not be read); ``amp_src`` is then not read."""
     from scipy.ndimage import map_coordinates
     n_v, n_u = XOf.shape
     amp_grid = np.zeros(Xg.shape, dtype=np.complex128)
@@ -2539,6 +2782,12 @@ def _remap2d_interp_structured(XOf, YOf, amp_src, opl_src, box_mask,
     u, v = _remap2d_affine_seed(XOf, YOf, dstep, u0, v0, Xt, Yt)
     np.clip(u, u0, u_hi, out=u)
     np.clip(v, v0, v_hi, out=v)
+    # the search stays inside the kept aperture's launch region (plus a
+    # margin): the fan's corners lie beyond it, where a map that is
+    # monotonic over the aperture may fold, and a point whose answer lies
+    # outside the aperture is cut by it anyway
+    r_reach = r_ap + _DISP_REMAP_2D_INV_REACH * dstep
+    _project_to_disc(u, v, r_reach)
     crd = np.stack([(v - v0) / dstep, (u - u0) / dstep])
     # The local exit cell, read once at the seed: it is a SCALE for the two
     # bars, and the seed is already a fraction of a cell from the answer, so
@@ -2546,54 +2795,168 @@ def _remap2d_interp_structured(XOf, YOf, amp_src, opl_src, box_mask,
     # three decades from either bar.
     cell = map_coordinates(cell_lat, crd, order=1, mode='nearest')
     tol = _DISP_REMAP_2D_INV_TOL_FRAC * cell
-    # Sweep only the points not yet converged.  A converged point's further
-    # sweeps are pure cost, and the RESIDUAL is what decides -- see
-    # _DISP_REMAP_2D_INV_TOL_FRAC for why this loop cannot stop on a bitwise
-    # fixed point the way the surface-intersection Newtons do.
-    resid = np.empty(Xt.size)
-    act = np.arange(Xt.size)
-    ua = u[act]
-    va = v[act]
-    for _ in range(_DISP_REMAP_2D_INV_MAX_ITERS):
-        rx = Xt[act] - map_coordinates(XOf, crd, order=1, mode='nearest')
-        ry = Yt[act] - map_coordinates(YOf, crd, order=1, mode='nearest')
-        r = np.hypot(rx, ry)
-        resid[act] = r
-        run = r > tol[act]
-        if not bool(run.any()):
-            act = act[:0]
-            break
-        if not bool(run.all()):
-            act = act[run]
-            ua = ua[run]
-            va = va[run]
-            rx = rx[run]
-            ry = ry[run]
-            crd = np.stack([(va - v0) / dstep, (ua - u0) / dstep])
-        a = map_coordinates(dXO_du, crd, order=1, mode='nearest')
-        b = map_coordinates(dXO_dv, crd, order=1, mode='nearest')
-        c = map_coordinates(dYO_du, crd, order=1, mode='nearest')
-        d = map_coordinates(dYO_dv, crd, order=1, mode='nearest')
-        det = a * d - b * c
-        det = np.where(np.abs(det) < 1e-30, 1e-30, det)
-        ua = np.clip(ua + (d * rx - b * ry) / det, u0, u_hi)
-        va = np.clip(va + (-c * rx + a * ry) / det, v0, v_hi)
-        u[act] = ua
-        v[act] = va
-        crd = np.stack([(va - v0) / dstep, (ua - u0) / dstep])
-    if act.size:
+    resid = np.full(Xt.size, np.inf)
+
+    def _sweep(act):
+        # Newton on the points ``act`` from their current (u, v) until each
+        # residual is below its bar or the sweep cap.  Sweep only the points
+        # not yet converged: a converged point's further sweeps are pure
+        # cost, and the RESIDUAL is what decides -- see
+        # _DISP_REMAP_2D_INV_TOL_FRAC for why this loop cannot stop on a
+        # bitwise fixed point the way the surface-intersection Newtons do.
+        ua = u[act]
+        va = v[act]
+        crd_a = np.stack([(va - v0) / dstep, (ua - u0) / dstep])
+        for _ in range(_DISP_REMAP_2D_INV_MAX_ITERS):
+            rx = Xt[act] - map_coordinates(XOf, crd_a, order=1, mode='nearest')
+            ry = Yt[act] - map_coordinates(YOf, crd_a, order=1, mode='nearest')
+            r = np.hypot(rx, ry)
+            resid[act] = r
+            run = r > tol[act]
+            if not bool(run.any()):
+                return
+            if not bool(run.all()):
+                act = act[run]
+                ua = ua[run]
+                va = va[run]
+                rx = rx[run]
+                ry = ry[run]
+                crd_a = np.stack([(va - v0) / dstep, (ua - u0) / dstep])
+            a = map_coordinates(dXO_du, crd_a, order=1, mode='nearest')
+            b = map_coordinates(dXO_dv, crd_a, order=1, mode='nearest')
+            c = map_coordinates(dYO_du, crd_a, order=1, mode='nearest')
+            d = map_coordinates(dYO_dv, crd_a, order=1, mode='nearest')
+            det = a * d - b * c
+            det = np.where(np.abs(det) < 1e-30, 1e-30, det)
+            ua = np.clip(ua + (d * rx - b * ry) / det, u0, u_hi)
+            va = np.clip(va + (-c * rx + a * ry) / det, v0, v_hi)
+            _project_to_disc(ua, va, r_reach)
+            u[act] = ua
+            v[act] = va
+            crd_a = np.stack([(va - v0) / dstep, (ua - u0) / dstep])
         # The cap, not the bar, stopped the loop: re-score the stragglers at
         # the coordinates they actually reached.
         resid[act] = np.hypot(
-            Xt[act] - map_coordinates(XOf, crd, order=1, mode='nearest'),
-            Yt[act] - map_coordinates(YOf, crd, order=1, mode='nearest'))
-    ok = resid <= _DISP_REMAP_2D_INV_MISS_FRAC * cell
-    ok &= (u * u + v * v) <= (r_ap * (1.0 + 1e-9)) ** 2
+            Xt[act] - map_coordinates(XOf, crd_a, order=1, mode='nearest'),
+            Yt[act] - map_coordinates(YOf, crd_a, order=1, mode='nearest'))
+
+    _sweep(np.arange(Xt.size))
+    miss = _DISP_REMAP_2D_INV_MISS_FRAC * cell
+    conv = resid <= miss
+    # Whether a point that has no converged solution lies inside the kept
+    # aperture's IMAGE is decided first, against the forward-mapped aperture
+    # rim, never from where its search stopped (a stalled iterate projected
+    # onto the search region's rim reads as "outside the aperture"); the
+    # search box holds many points outside the image, which never converge
+    # and are not searched again
+    _stall = np.flatnonzero(~conv)
+    _in_img = np.zeros(Xt.size, dtype=bool)
+    if _stall.size:
+        _in_img[_stall] = _inside_mapped_rim(
+            XOf, YOf, u0, v0, dstep, r_ap, Xt[_stall], Yt[_stall])
+    # Stragglers inside the image start again from the solution of their
+    # nearest converged neighbour: a seed one field pixel from the answer
+    # (the global affine seed can sit far from it on a strongly non-affine
+    # map, a swirl, and the search then stalls on the rim of its region)
+    for _round in range(_DISP_REMAP_2D_INV_RESEED_ROUNDS):
+        bad = np.flatnonzero((~conv) & _in_img)
+        if not bad.size or not bool(conv.any()):
+            break
+        from scipy.spatial import cKDTree
+        good = np.flatnonzero(conv)
+        _nb = cKDTree(np.column_stack([Xt[good], Yt[good]])).query(
+            np.column_stack([Xt[bad], Yt[bad]]))[1]
+        u[bad] = u[good[_nb]]
+        v[bad] = v[good[_nb]]
+        _sweep(bad)
+        newly = resid[bad] <= miss[bad]
+        if not bool(newly.any()):
+            break
+        conv[bad[newly]] = True
+    # a converged point is kept when its preimage lies inside the aperture.
+    # A field point whose true preimage lies ON the rim can land just past
+    # it on the lattice and is cut (a stated limit: a tolerance matched to
+    # the lattice's inversion error removed those ties but let a band of
+    # the field just outside the aperture in, up to 2e-3 of the power on a
+    # swirled map)
+    ok = conv & ((u * u + v * v) <= (r_ap * (1.0 + 1e-9)) ** 2)
     crd = np.stack([(v - v0) / dstep, (u - u0) / dstep])
-    _ar = map_coordinates(amp_src.real, crd, order=1, mode='nearest')
-    _ai = map_coordinates(amp_src.imag, crd, order=1, mode='nearest')
+    if amp_fn is not None:
+        from .._math.field_resample import one_logical_read
+        # the two reads below cover disjoint parts of the aperture: judged
+        # together, as one read of the input
+        with one_logical_read():
+            _amp = amp_fn(u, v, ok)
+            # Points inside the aperture's image whose inversion did not
+            # converge (after re-seeding) are holes in an invertible map's
+            # image; carrying power, they are a wrong answer, refused like a
+            # fold (counted in the record either way).  The power is read at
+            # the launch coordinate each was last searched from.
+            _ncv = (~conv) & _in_img
+            _n_ncv = int(_ncv.sum())
+            _share = 0.0
+            if _n_ncv:
+                _a = amp_fn(u[_ncv], v[_ncv], None)
+                _pk = float(np.sum(np.abs(_amp[ok]) ** 2))
+                _share = (float(np.sum(np.abs(_a) ** 2)) / _pk if _pk > 0.0
+                          else float('inf'))
+        from .. import _fingerprint as _fpr
+        _fpr.note_resolved(displaced_remap_2d_nonconverged=_n_ncv,
+                           displaced_remap_2d_nonconverged_power=_share)
+        if _share > _DISP_REMAP_2D_NONCONV_POWER:
+            raise ValueError(
+                f"apply_real_lens: the 2-D displaced remap REFUSES: "
+                f"{_n_ncv} field points inside the aperture's image did not "
+                f"invert onto the {n_v} x {n_u} launch lattice (residual "
+                f"above {_DISP_REMAP_2D_INV_MISS_FRAC:g} of the exit cell, "
+                f"also after re-seeding from converged neighbours) and "
+                f"carry {_share:.3g} of the power the inverted points "
+                f"carry, so the field at those points is not represented.  "
+                f"Use apply_real_lens_traced for this prescription (or "
+                f"surface_model='tangent_facet', or apply_real_lens_maslov, "
+                f"caustic-safe).")
+        # the OPL is smooth but enters as k0 * OPL: a bilinear read of it
+        # between launch nodes is a phase error of k0 * curvature * pitch^2 / 8
+        # (0.2 rad at a 91 lattice on the decentred singlet); the cubic
+        # spline's is fourth order in the pitch.  Its constant extension past
+        # the lattice is a slope kink the prefilter carries inwards (9.2e-3
+        # of the peak at the rim on a tilted plate, lattice 91 against 361),
+        # so the best-fit plane over the lattice is taken out first and
+        # added back exactly: an affine map's OPL is then read exactly at
+        # any lattice (1.1e-11).  The plane is fitted to the lens trace's
+        # OPL, never to the field, so the remap stays linear in the field
+        _jj, _ii = np.meshgrid(np.arange(n_u, dtype=np.float64),
+                               np.arange(n_v, dtype=np.float64))
+        _A = np.column_stack([np.ones(_ii.size), _ii.ravel(), _jj.ravel()])
+        _pl = np.linalg.lstsq(_A, opl_src.ravel(), rcond=None)[0]
+        _op = (map_coordinates(opl_src - (_A @ _pl).reshape(opl_src.shape),
+                               crd, order=3, mode='nearest')
+               + _pl[0] + _pl[1] * crd[0] + _pl[2] * crd[1])
+        amp_grid[box] = np.where(ok, _amp, 0.0)
+        opl_grid[box] = np.where(ok, _op, 0.0)
+        return amp_grid, opl_grid
+    # Stage 2: the transported complex amplitude through the ONE resampler
+    # (lumenairy._math.field_resample) on the launch lattice, at the order
+    # DISPLACED_REMAP_2D_INTERP names (bilinear by default, bit for bit the
+    # historical step; see the constant for why).  The lattice's
+    # surroundings are not dark -- the fan simply stops -- so it is continued
+    # linearly past its edge; the record holds the phase step per LAUNCH
+    # cell, which is what the lattice can carry.
+    from .._math.field_resample import (
+        prepare_field_spline,
+        sample_field_spline_index,
+    )
+    _amp = sample_field_spline_index(
+        prepare_field_spline(
+            amp_src, dx=dstep, dy=dstep,
+            order=_displaced_remap_order('DISPLACED_REMAP_2D_INTERP',
+                                         DISPLACED_REMAP_2D_INTERP,
+                                         'apply_real_lens'),
+            extend='linear',
+            where='apply_real_lens (2-D displaced remap, launch lattice)'),
+        crd[0], crd[1])
     _op = map_coordinates(opl_src, crd, order=1, mode='nearest')
-    amp_grid[box] = np.where(ok, _ar + 1j * _ai, 0.0)
+    amp_grid[box] = np.where(ok, _amp, 0.0)
     opl_grid[box] = np.where(ok, _op, 0.0)
     return amp_grid, opl_grid
 
@@ -2628,8 +2991,46 @@ def _apply_displaced_remap_2d(E_in, ray_map_2d, wavelength, dx, dy,
       regular launch lattice (:func:`_remap2d_interp_structured`).
     * ``'delaunay'`` -- the scattered QHull backend
       (:func:`_remap2d_interp_delaunay`), retained as that inversion's oracle.
+
+    Validity.  The remap is GEOMETRIC: it carries the input along the traced
+    rays and does not model diffraction inside the element.  A ripple of
+    period ``P`` in the input diffracts over the in-glass path ``t`` by the
+    Fresnel phase ``theta = pi lambda_glass t / P^2`` of its sidebands, which
+    the remap leaves out; it holds for ``theta << 1``.  Measured on a ripple
+    across a Gaussian against the traced element
+    (``validation/probe_field_resampler/measure_remap2d_ripple.py``): the
+    ripple component's relative L2 error is 0.067 / 0.31 / 0.98 at
+    ``theta`` = 0.06 / 0.3 / 1.0 rad, close to ``|1 - exp(i theta)|`` =
+    0.06 / 0.30 / 0.96 (the phase the remap leaves out), and 1.2 at 4.8
+    rad, while the ripple's amplitude is carried in full (transfer 0.996 -
+    1.001, the traced element 0.996 - 1.005).  For finer structure use the
+    traced element (:func:`apply_real_lens_traced`).
+
+    Folds and caustics.  On the default route the launch->exit Jacobian is
+    gated in three parts: (1) a map that FOLDS inside the aperture (its
+    Jacobian changes sign) is refused; (2) one whose Jacobian, where the
+    light is, falls below :data:`_DISP_REMAP_2D_JAC_NEAR_ZERO` of its
+    median there is refused outright -- near a zero of the Jacobian the
+    error depends on where the zero sits within a launch cell (a dip
+    measured -1.09e-2 with its zero on a node and +3.1e-4 half a cell off),
+    which no lattice resolves; (3) elsewhere the lattice's own error in
+    representing the Jacobian is predicted as a power change
+    (:func:`_lattice_jacobian_power_change`) and judged against the
+    resampler's bar and disposition (``on_resample``); its cures are a
+    finer launch lattice (``apply_real_lens(displaced_n_side=...)``) or the
+    traced element.  Stated limits: on Jacobian dips the sign of the
+    predicted change is not predicted (a loss where the measured change is
+    a gain, 0.3 - 1.0x its size; the verdicts measured held), and at a 91
+    lattice the prediction on dips is unreliable in size and sign (it can
+    refuse a map a finer lattice returns); a
+    beam bright at the aperture rim loses the few field pixels whose
+    preimage lies ON the rim, because the lattice's inversion puts them
+    just past it and the cut removes them (a rim-heavy barrel: power
+    -5.5e-4 at lattice 361, rel L2 2.5e-2; the gate does not model it); a
+    fold narrower than a launch cell is not seen by the lattice and passes
+    (a fold half a launch cell wide returned 0.997 - 0.999 of the power).
     """
-    from scipy.ndimage import distance_transform_edt, map_coordinates
+    from scipy.ndimage import distance_transform_edt
     if interp_method not in _VALID_DISP_REMAP_INTERP:
         raise ValueError(
             f"_apply_displaced_remap_2d: interp_method must be one of "
@@ -2637,7 +3038,8 @@ def _apply_displaced_remap_2d(E_in, ray_map_2d, wavelength, dx, dy,
     X0, Y0, XO, YO, OPL, ALIVE, dstep, r_ap = ray_map_2d
     Ny, Nx = E_in.shape
     k0 = 2.0 * np.pi / wavelength
-    # Input field at each ray's entrance position (bilinear), DEMODULATED by
+    # Input field at each ray's entrance position (the one resampler, see
+    # DISPLACED_REMAP_INTERP), DEMODULATED by
     # the traced congruence so the residual input phase rides along with the
     # amplitude instead of being discarded.  ``|F| == |E_in|``, so the modulus
     # of this sample is exactly the amplitude the legacy code took.
@@ -2651,17 +3053,29 @@ def _apply_displaced_remap_2d(E_in, ray_map_2d, wavelength, dx, dy,
     _F = _residual_input_field(E_in, _Wg, wavelength)
     cx = X0.ravel() / dx + Nx / 2.0
     cy = Y0.ravel() / dy + Ny / 2.0
-    # 2026-12-05 (audit D3): DISPLACED_REMAP_INTERP='spline' selects the
-    # library's ONE complex resampler (quintic B-spline, exactly linear); the
-    # default is still the historical bilinear resample (see the constant).
-    from .._math.complex_resample import complex_resample
-    _spl = DISPLACED_REMAP_INTERP == 'spline'
-    amp_in = (map_coordinates(_F.real, [cy, cx], order=1,
-                              mode='constant', cval=0.0)
-              + 1j * map_coordinates(_F.imag, [cy, cx], order=1,
-                                     mode='constant', cval=0.0)
-              ).reshape(X0.shape) if not _spl else \
-        complex_resample(_F, cy, cx, X0.shape)
+    # 2026-12-05 (audit D3) / stage 2: the library's ONE complex resampler
+    # (exactly linear) at the order DISPLACED_REMAP_2D_INTERP names (see the
+    # constant).
+    from .._math.field_resample import sample_field_spline_index
+    _mode = DISPLACED_REMAP_2D_INTERP
+    _displaced_remap_order('DISPLACED_REMAP_2D_INTERP', _mode,
+                           'apply_real_lens')
+    _inverse = _mode == 'inverse' and interp_method == 'structured'
+    from .. import _fingerprint as _fpr
+    _fpr.note_resolved(displaced_remap_2d_interp=(
+        _mode if interp_method == 'structured' else f'{_mode} (delaunay)'))
+    _fs_in = _displaced_remap_spline(_F, dx, dy,
+                                     'apply_real_lens (2-D displaced remap)',
+                                     two_d=True)
+    if _inverse:
+        # which launch points carry pupil amplitude: the nearest input
+        # sample decides (no interpolation; the field itself is read at the
+        # inverted launch coordinates below)
+        _ix = np.clip(np.rint(cx).astype(np.int64), 0, Nx - 1)
+        _iy = np.clip(np.rint(cy).astype(np.int64), 0, Ny - 1)
+        amp_in = np.abs(_F[_iy, _ix]).reshape(X0.shape).astype(np.complex128)
+    else:
+        amp_in = sample_field_spline_index(_fs_in, cy, cx, X0.shape)
     del _F
     # The carried envelope is the input field over the largest CENTRED window
     # the caller's grid holds: |x| <= x[-1] = (Nx/2 - 1) dx, and the same in y.
@@ -2698,6 +3112,95 @@ def _apply_displaced_remap_2d(E_in, ray_map_2d, wavelength, dx, dy,
     dXO_dy, dXO_dx = np.gradient(XOf, dstep, dstep)   # axis0=y_in, axis1=x_in
     dYO_dy, dYO_dx = np.gradient(YOf, dstep, dstep)
     det = dXO_dx * dYO_dy - dXO_dy * dYO_dx
+    if _inverse:
+        # The launch->exit map must be invertible over the kept aperture:
+        # a sign change or a zero of its Jacobian there is a fold, and the
+        # field at the folded exit points is a sum over branches that one
+        # inverse cannot represent -- refused, as the tangent-facet remap
+        # refuses its folds (same remedies).
+        _ap = ALIVE & ((X0 * X0 + Y0 * Y0) <= (r_ap * (1.0 + 1e-9)) ** 2)
+        _d = det[_ap]
+        if _d.size:
+            _folds = (bool((_d > 0.0).any()) and bool((_d < 0.0).any()))
+            # the floor is judged where the light is: the dimmest launch
+            # points that together carry no more than
+            # _DISP_REMAP_2D_JAC_DARK of the aperture's input power are
+            # left out (an error there cannot reach the bar)
+            _pw = np.abs(amp_in[_ap]) ** 2
+            _lit = np.ones(_d.size, dtype=bool)
+            if float(_pw.sum()) > 0.0:
+                _o = np.argsort(_pw, kind='stable')
+                _cs = np.cumsum(_pw[_o]) / float(_pw.sum())
+                _lit[_o[_cs <= _DISP_REMAP_2D_JAC_DARK]] = False
+            _dl = np.abs(_d[_lit])
+            _dmed = float(np.median(_dl))
+            _jmin = float(np.min(_dl))
+            _ratio = _jmin / _dmed if _dmed > 0.0 else 0.0
+            # the lattice's own error in representing the Jacobian, as a
+            # predicted power change (see _lattice_jacobian_power_change)
+            _gain = _lattice_jacobian_power_change(
+                XOf, YOf, det, dXO_dx, dXO_dy, dYO_dx, dYO_dy, dstep,
+                np.where(_ap, np.abs(amp_in) ** 2, 0.0))
+            from .. import _fingerprint as _fpr
+            _fpr.note_resolved(
+                displaced_remap_2d_jacobian_min_over_median=_ratio,
+                displaced_remap_2d_jacobian_deficit=-_gain)
+            _ns = int(X0.shape[0])
+            # 1. a fold: the Jacobian changes sign inside the aperture
+            if _folds:
+                raise ValueError(
+                    f"apply_real_lens: the 2-D displaced remap REFUSES: the "
+                    f"launch->exit map folds inside the aperture (its "
+                    f"Jacobian over the launch lattice runs from "
+                    f"{float(_d.min()):.3g} to {float(_d.max()):.3g}, "
+                    f"changing sign), so the field at some exit point is a "
+                    f"sum over two or more ray branches that a remap cannot "
+                    f"represent.  This model is for caustic-free element "
+                    f"interiors; use apply_real_lens_traced for this "
+                    f"prescription (or surface_model='tangent_facet', or "
+                    f"apply_real_lens_maslov, caustic-safe).")
+            # 2. near a zero of the Jacobian where the light is
+            if not (_ratio >= _DISP_REMAP_2D_JAC_NEAR_ZERO):
+                raise ValueError(
+                    f"apply_real_lens: the 2-D displaced remap REFUSES: the "
+                    f"launch->exit map's Jacobian falls to {_ratio:.3g} of "
+                    f"its median where the light is, inside the aperture "
+                    f"(refused below {_DISP_REMAP_2D_JAC_NEAR_ZERO:g}): the "
+                    f"map compresses the beam towards a caustic inside the "
+                    f"lit aperture.  Near a zero of the Jacobian the "
+                    f"remap's answer depends on where the zero sits within "
+                    f"a launch cell (measured: 35x between two placements), "
+                    f"so no lattice resolves it.  This model is for "
+                    f"caustic-free element interiors: use "
+                    f"apply_real_lens_traced for this prescription (or "
+                    f"surface_model='tangent_facet', or "
+                    f"apply_real_lens_maslov, caustic-safe).")
+            # 3. everywhere else: the predicted power change of the
+            # lattice's representation of the Jacobian, against the
+            # resampler's bar and disposition
+            from .._math import field_resample as _frm
+            _def = -_gain
+            if not (abs(_def) <= _frm.DEFICIT_BAR):
+                _pol = _frm.scoped_policy() or _frm.ON_UNDERSAMPLED
+                _fpr.note_resolved(
+                    displaced_remap_2d_jacobian_disposition=_pol)
+                _msg = (
+                    f"apply_real_lens: the 2-D displaced remap's launch "
+                    f"lattice ({_ns} x {_ns}) represents the launch->exit "
+                    f"map's Jacobian predicted to "
+                    f"{'lose' if _def >= 0.0 else 'GAIN'} {abs(_def):.3g} of "
+                    f"the power (bar {_frm.DEFICIT_BAR:g} either way): "
+                    f"the Jacobian varies too fast between launch nodes "
+                    f"where the light is (its minimum there is {_ratio:.3g} "
+                    f"of its median).  Cures: a finer launch lattice "
+                    f"(apply_real_lens(displaced_n_side=...), now {_ns}; "
+                    f"the error falls with the square of its pitch), or "
+                    f"apply_real_lens_traced for this prescription.  "
+                    f"on_resample='warn' / 'ignore' accepts it (recorded).")
+                if _pol == 'error':
+                    raise ValueError(_msg)
+                if _pol == 'warn':
+                    _warnings.warn(_msg, RuntimeWarning, _caller_stacklevel())
     jac_amp = 1.0 / np.sqrt(np.maximum(np.abs(det), 1e-30))
     amp_out = amp_in * jac_amp
     # Enforce the aperture on the ENTRANCE footprint: the 3%-wider fan only
@@ -2731,10 +3234,29 @@ def _apply_displaced_remap_2d(E_in, ray_map_2d, wavelength, dx, dy,
             _fi = tuple(distance_transform_edt(
                 ~_good, return_distances=False, return_indices=True))
             opl_src = opl_src[_fi]
+        _amp_fn = None
+        if _inverse:
+            from scipy.ndimage import map_coordinates as _mc
+            # the smooth part from the lattice: the Jacobian factor, 0 on a
+            # dead ray (so its neighbourhood fades as the lattice route did)
+            _w_lat = np.where(_good & np.isfinite(jac_amp), jac_amp, 0.0)
+            _u0, _v0, _ds = float(X0[0, 0]), float(Y0[0, 0]), float(dstep)
+
+            def _amp_fn(u, v, keep):
+                w = _mc(_w_lat, np.stack([(v - _v0) / _ds, (u - _u0) / _ds]),
+                        order=1, mode='nearest')
+                # the aperture and the inversion's own cut are the kernel's
+                # ``keep``; a read past the input grid's symmetric window is
+                # judged as a read outside the sampled field
+                z = sample_field_spline_index(_fs_in, v / dy + Ny / 2.0,
+                                              u / dx + Nx / 2.0, keep=keep)
+                win = ((np.abs(u) <= (Nx / 2.0 - 1.0) * dx)
+                       & (np.abs(v) <= (Ny / 2.0 - 1.0) * dy))
+                return np.where(win, z * w, 0.0)
         amp_grid, opl_grid = _remap2d_interp_structured(
             XOf, YOf, amp_src, opl_src, m,
             float(X0[0, 0]), float(Y0[0, 0]), float(dstep), float(r_ap),
-            Xg, Yg)
+            Xg, Yg, amp_fn=_amp_fn)
     opl_ref = float(np.median(OPL[m]))
     E_out = amp_grid * np.exp(1j * k0 * (opl_grid - opl_ref))
     out_dtype = E_in.dtype if np.iscomplexobj(E_in) else np.complex128
@@ -2815,6 +3337,20 @@ def _split_step_fan_opl(surfaces, thicknesses, wavelength, h_fan):
     return x, opl
 
 
+def _gap_back_reference(thickness, lam_medium, shape, dx, dy):
+    """The reference for the spline leg of the resample back onto the lens
+    grid after a single-FFT gap ('fresnel' / 'sas'): the kernels' output
+    chirp ``exp(i k (x^2 + y^2) / (2 z))`` (``k`` in the medium, ``z`` the
+    gap) in the far field of the lens window, ``None`` in its near field --
+    decided from the geometry, never from the field
+    (:func:`~lumenairy._math.field_resample.far_field_chirp_reference`).
+    The chirp-Z leg takes no reference."""
+    from .._math.field_resample import far_field_chirp_reference
+    return far_field_chirp_reference(
+        thickness, lam_medium, int(shape[-1]) * float(dx),
+        int(shape[-2]) * float(dy))
+
+
 def _propagate_through_glass(E: Any, thickness: float, wavelength: float,
                              n_medium_r: float, n_medium_kappa: float,
                              dx: float, dy: float, bandlimit: bool,
@@ -2879,7 +3415,13 @@ def _propagate_through_glass(E: Any, thickness: float, wavelength: float,
                         if (E.shape[-1] * dx
                             <= min(E.shape[-2], E.shape[-1]) * dx_new
                             * (1.0 + 1e-9))
-                        else 'spline'))
+                        else 'spline'),
+                reference=(None
+                           if (E.shape[-1] * dx
+                               <= min(E.shape[-2], E.shape[-1]) * dx_new
+                               * (1.0 + 1e-9))
+                           else _gap_back_reference(thickness, lam_medium,
+                                                    E.shape, dx, dy)))
     elif wave_propagator == 'fresnel':
         from ..propagators.propagation import fresnel_propagate, resample_field
         # ``fresnel_propagate`` returns a distinct output pitch per axis
@@ -2923,7 +3465,13 @@ def _propagate_through_glass(E: Any, thickness: float, wavelength: float,
                         if (E.shape[-1] * dx
                             <= min(E.shape[-2], E.shape[-1]) * dx_new
                             * (1.0 + 1e-9))
-                        else 'spline'))
+                        else 'spline'),
+                reference=(None
+                           if (E.shape[-1] * dx
+                               <= min(E.shape[-2], E.shape[-1]) * dx_new
+                               * (1.0 + 1e-9))
+                           else _gap_back_reference(thickness, lam_medium,
+                                                    E.shape, dx, dy)))
     elif wave_propagator in ('rayleigh_sommerfeld', 'rs'):
         from ..propagators.propagation import rayleigh_sommerfeld_propagate
         E = rayleigh_sommerfeld_propagate(
@@ -4598,9 +5146,8 @@ def _tangent_facet_remap_apply(E, wx, wy, pox, poy, dx, dy, k0, order, xp,
     # DEMODULATE by the analytic quadratic eikonal first: a lens-interior field
     # runs at a few pixels per fringe, and a spline through that is where the
     # model's accuracy would go.  Phi is analytic, so the remodulation at the
-    # pulled-back point is exact and costs no second interpolation.
-    x_src = x_ax[0] + ix * dx
-    y_src = y_ax[0] + iy * dy
+    # pulled-back point is exact and costs no second interpolation (the
+    # kernel evaluates it at ``x_ax[0] + ix dx``, ``y_ax[0] + iy dy``).
     # Inside the support ``det > _TF_REMAP_MIN_DET`` by the guard above, so the
     # clamp is a no-op there and ``jac`` is bit-identical.  Outside it a folded
     # (negative) det would make ``sqrt`` NaN and poison the resample, so the
@@ -4623,18 +5170,23 @@ def _tangent_facet_remap_apply(E, wx, wy, pox, poy, dx, dy, k0, order, xp,
     # Phi)``; getting this backwards DOUBLES the fringe rate instead of
     # flattening it, and was caught by the power it destroyed (0.944 against
     # 0.9999 of the input, on the biconvex fixture at 4 um sampling).
-    f = E * jac if coef is None else (
-        E * (jac * np.exp(-1j * k0 * _tf_remap_phi(
-            coef, x_ax[None, :], y_ax[:, None]))))
+    # Stage 2: the ONE kernel (lumenairy._math.field_resample) does the
+    # de-chirp, the order-``order`` spline and the analytic remodulation, and
+    # scores the residual it interpolates (guard resample:residual_step).
+    from .._math.field_resample import (
+        prepare_field_spline,
+        quadratic_reference,
+        sample_field_spline_index,
+    )
+    _fs = prepare_field_spline(
+        E * jac, dx=dx, dy=dy, x0=float(x_ax[0]), y0=float(y_ax[0]),
+        reference=None if coef is None else quadratic_reference(
+            c0=coef[0], c1=coef[1], c2=coef[2], d0=coef[3], d2=coef[4], k0=k0),
+        order=order, where='apply_real_lens (tangent_facet_remap)')
     del jac
     crd = np.stack([iy.ravel(), ix.ravel()])
-    del ix, iy
-    e_out = map_coordinates(f, crd, order=order, mode='constant',
-                            cval=0.0).reshape(ny, nx)
-    del f
-    if coef is not None:
-        e_out *= np.exp(1j * k0 * _tf_remap_phi(coef, x_src, y_src))
-    del x_src, y_src
+    e_out = sample_field_spline_index(_fs, iy, ix)
+    del _fs, ix, iy
     if e_out.dtype != E.dtype:
         e_out = e_out.astype(E.dtype)
     # the momentum accumulator rides the same coordinates, with NO Jacobian
@@ -5261,6 +5813,7 @@ def apply_real_lens(
     accumulator_store: str = 'ram',
     scratch_dir: Optional[str] = None,
     stream_transfer_function: bool = False,
+    on_resample: Optional[str] = None,
     geometry: Optional['LensGeometry'] = None,
     numerics: Optional['LensNumerics'] = None,
     resources: Optional['LensResources'] = None,
@@ -6050,6 +6603,19 @@ def apply_real_lens(
         which also builds ``_obl_total``).  The correction also routes the
         surface loop to the whole-grid path for its gradient halo when the
         band cannot carry one.
+    on_resample : {None, 'error', 'warn', 'ignore'}, default None
+        What to do when the library's complex-field resampler
+        (lumenairy._math.field_resample), on any route this call takes that
+        moves the field onto new samples (the rotationally symmetric
+        displaced remap; the 2-D displaced remap's read of the input at the
+        inverted launch coordinates, or on its legacy routes its input read
+        and launch-lattice read; the tangent-facet remap; the resample back
+        from a 'sas' / 'fresnel' in-glass gap), predicts from the spectrum
+        of what it interpolates, for its own targets, a change of power (a
+        loss or a gain) larger than its bar (5e-4).  ``None`` = the resampler's default, ``'error'``
+        (refuse); ``'warn'``; ``'ignore'`` (recorded only).  The same value
+        applies at every route.  Recorded with the guard
+        ``resample:residual_step``.
     on_screen_obliquity : {'warn', 'error', 'silent'}, default 'warn'
         Policy for the accuracy guard.  With a ``carrier`` supplied, the same
         closed form is read as an ERROR ESTIMATOR: the piston-and-tilt-free
@@ -6199,7 +6765,12 @@ def apply_real_lens(
         return apply_real_lens(E_in, **_resolve_lens_config(
             apply_real_lens, locals(), geometry=geometry, numerics=numerics,
             resources=resources, config=config, physics=physics))
-    with _AccumulatorStore(accumulator_store, scratch_dir) as _store:
+    from .._guards import guard_policy as _gp
+    if on_resample is not None:
+        on_resample = _gp('on_resample', on_resample, 'apply_real_lens')
+    from .._math.field_resample import policy_scope as _resample_scope
+    with _AccumulatorStore(accumulator_store, scratch_dir) as _store, \
+            _resample_scope(on_resample):
         return _apply_real_lens_impl(
             E_in,
             prescription=prescription,
@@ -6522,7 +7093,10 @@ def _apply_real_lens_impl(
             _dir2, _eik2 = _displaced_carrier_dir_eik_fn(
                 conjugate, E_in, wavelength, dx, dy, Nx, Ny)
             _disp_eik_fn = _eik2
-            _warn_if_remap_lattice_smooths(_r_max, dx, dy, _disp_n_side)
+            # the launch lattice carries the field only on the legacy routes;
+            # the 'inverse' default reads the field from the input grid
+            if DISPLACED_REMAP_2D_INTERP != 'inverse':
+                _warn_if_remap_lattice_smooths(_r_max, dx, dy, _disp_n_side)
             _disp_ray_map_2d = _build_displaced_ray_map_2d(
                 surfaces, thicknesses, wavelength, _r_max,
                 n_side=_disp_n_side,
@@ -7208,7 +7782,9 @@ def _apply_real_lens_impl(
     # Entrance aperture (only if no explicit stop surface specified)
     # Dtype-aware zero to preserve complex64
     # E (the ``0.0 + 0.0j`` literal silently upcast to complex128).
-    if aperture is not None and stop_index is None:
+    # (the rotationally symmetric remap applies this stop itself, in target
+    # coordinates after its interpolation -- see _apply_displaced_remap)
+    if aperture is not None and stop_index is None and not _remap_mode:
         if _chunk_grids:
             _r_ap_sq = (aperture / 2) ** 2
             _cr = int(sag_chunk_rows)
@@ -7233,7 +7809,10 @@ def _apply_real_lens_impl(
         _h_in_map, _h_out_map, _opl_map = _disp_ray_map
         E = _apply_displaced_remap(
             E, _h_in_map, _h_out_map, wavelength, dx, dy, _opl_map,
-            eikonal_fn=_disp_eik_fn)
+            eikonal_fn=_disp_eik_fn,
+            stop_radius=(aperture / 2.0 if (aperture is not None
+                                            and stop_index is None)
+                         else None))
         call_progress(progress, 'apply_real_lens', 1.0, 'done')
         return E
 

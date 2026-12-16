@@ -1,0 +1,6 @@
+grid limit exp(i pi j): node 0.0  (-1)**j: node 0.0
+plane wave at pi - 1e-6: node - (pi - 1e-6) = 8.881784197001252e-16
+M2 on 1.5:1 grid: M2-1 = -3.782e-09, -2.220e-15
+M2 square, edge step 0.5: M2-1 = 9.237e-14
+M2 square, edge step 1.0: M2-1 = 6.253e-13
+M2 square, edge step 1.5: M2-1 = 6.669e-09

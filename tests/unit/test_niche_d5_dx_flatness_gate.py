@@ -122,6 +122,7 @@ import pytest
 
 import lumenairy as la
 from lumenairy import get_glass_index
+from lumenairy._math.field_resample import policy_scope
 
 # Slow lane (audit 2026-09-11, V5).  MEASURED from the committed
 # ``.test_durations``: this file totals 194.0 s across 13 tests, over the
@@ -436,6 +437,7 @@ def _run(N, rs, tag='defaults', chain_kwargs=None, traced_kwargs=None):
         kw['traced_kwargs'] = traced_kwargs
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
+        warnings.filterwarnings('always', message='.*the complex residual is under-resolved')
         res = la.propagate_traced_carrier_chain(env, groups, _WL, dx, **kw)
     val = (_metrics(res.field, P_in), list(res.stages))
     _CACHE[key] = val
@@ -902,10 +904,14 @@ def test_dx_flatness_alone_is_not_sufficient():
     # on_poly_fit_residual='ignore' (refactor 1b poly-fit guard): the 2.5 bar
     # was calibrated on the forward POLYNOMIAL path; 'auto' swaps in the
     # spline where that fit misses and reads 2.06 there.
-    rows_fwd = _ladder('parabola_fwd', {'carrier_reference': 'parabola',
-                                        **_PARABOLA_GAP},
-                       {'inverse_map': False, 'on_poly_fit_residual': 'ignore'},
-                       ((1024, 4),))
+    # the deliberately wrong forward arm is the subject; its read's outside charge only warns
+    with policy_scope('warn'), pytest.warns(
+            RuntimeWarning, match=r'apply_real_lens_traced: the complex residual is under-resolved'
+                                  r'(?s:.*)OUTSIDE THE SAMPLED FIELD'):
+        rows_fwd = _ladder('parabola_fwd', {'carrier_reference': 'parabola',
+                                            **_PARABOLA_GAP},
+                           {'inverse_map': False, 'on_poly_fit_residual': 'ignore'},
+                           ((1024, 4),))
     assert rows_fwd[-1]['fwhm'] / oracle['fwhm'] > 2.5, (rows_fwd, oracle)
 
 
@@ -1023,7 +1029,8 @@ def _level_gap_case():
     n = _n_glass()
     w = 0.9665e-3
     f = w / 0.20
-    N, dx = 1024, 3.0e-3 / 1024
+    # 1536 cells at the same pitch: the beam fits the grid (at 1024 its edge carries 0.09 of peak)
+    N, dx = 1536, 3.0e-3 / 1024
     presc = {'name': 'fast', 'aperture_diameter': 6e-3, 'thicknesses': [3e-3],
              'surfaces': [_surface(np.inf, 'air', _GLASS, 0.0),
                           _surface(-(n - 1.0) * f, _GLASS, 'air', -n * n)]}

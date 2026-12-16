@@ -297,7 +297,7 @@ def test_a_saturated_angle_term_is_judged_by_both_models():
 _NODD = 255                          # odd N: the saturated angle term is (N-1)/N
 
 
-def _chain_odd(fd, noise=0.0, **kw):
+def _chain_odd(fd, noise=0.0, _seen=None, **kw):
     """The same singlet on an ODD grid (N = 255, same span), w = 0.50 mm,
     optionally with a white complex noise floor that fills the angular box
     to the grid's band edge."""
@@ -307,11 +307,14 @@ def _chain_odd(fd, noise=0.0, **kw):
         rng = np.random.default_rng(0)
         g = g + noise * (rng.standard_normal(g.shape)
                          + 1j * rng.standard_normal(g.shape))
-    with warnings.catch_warnings():
-        warnings.simplefilter('ignore')
-        return la.propagate_traced_carrier_chain(
+    with warnings.catch_warnings(record=True) as rec:
+        warnings.simplefilter('always')
+        out = la.propagate_traced_carrier_chain(
             g, [{'prescription': _lens(), 'gap_before': 0.0}], LAM, dx,
             final_distance=fd, n_workers=1, **kw)
+    if _seen is not None:
+        _seen.extend(rec)
+    return out
 
 
 def test_an_odd_n_saturated_chirp_z_leg_is_judged_by_both_models():
@@ -323,9 +326,16 @@ def test_an_odd_n_saturated_chirp_z_leg_is_judged_by_both_models():
     models.  Measured: frac 0.9999, K1 0.99663 (space 5.5e-4), chirp-z,
     model 'max' 2.63e-2 (runs); at frac 0.999 the same box gives K1 1.0016
     and the leg takes tf."""
-    R = float(_chain_odd(0.0, noise=1e-2, on_input_sampling='ignore').R)
+    from lumenairy._math.field_resample import policy_scope
+    seen = []
+    # the noise floor is aliased by construction; this test checks the model
+    with policy_scope('warn'):
+        R = float(_chain_odd(0.0, noise=1e-2, on_input_sampling='ignore',
+                             _seen=seen).R)
+    assert any(issubclass(m.category, RuntimeWarning)
+               and 'in the SAMPLES themselves' in str(m.message) for m in seen)
     for frac, route in ((0.999, 'tf'), (0.9999, 'chirp-z')):
-        with la.recording_numerics() as recs:
+        with la.recording_numerics() as recs, policy_scope('warn'):
             st = _chain_odd(frac * -R, noise=1e-2, on_input_sampling='ignore',
                             on_final_leg_focus='warn').stages[-1]
         v = [x for x in recs[-1]['guards']

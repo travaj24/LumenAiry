@@ -790,7 +790,7 @@ def test_the_local_tilt_estimator_says_when_it_is_at_its_sampling_limit():
         with warnings.catch_warnings(record=True) as rec:
             warnings.simplefilter('always')
             L, _M = _sample_local_tilts(E, lam, dx, X, Y, max_sin=max_sin,
-                                        smooth_sigma_px=sigma)
+                                        smooth_sigma_px=sigma, dy=dx)
         return L, [str(w.message) for w in rec
                    if 'local-tilt estimator' in str(w.message)]
 

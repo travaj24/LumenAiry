@@ -164,10 +164,14 @@ def test_auto_routes_decentered_to_remap():
     N, dx = 384, 10e-6
     p = _singlet(dec=(0.4e-3, 0.0))
     E0 = _gauss(N, dx, 3e-3)
-    a = la.apply_real_lens(E0, prescription=p, wavelength=_WL, dx=dx,
-                           surface_model='displaced')            # default 'auto'
-    b = la.apply_real_lens(E0, prescription=p, wavelength=_WL, dx=dx,
-                           surface_model='displaced', displaced_mode='remap')
+    # the 3 mm beam reaches the grid edge; this test checks routing
+    with pytest.warns(RuntimeWarning, match='OUTSIDE THE SAMPLED FIELD'):
+        a = la.apply_real_lens(E0, prescription=p, wavelength=_WL, dx=dx,
+                               surface_model='displaced',
+                               on_resample='warn')               # default 'auto'
+        b = la.apply_real_lens(E0, prescription=p, wavelength=_WL, dx=dx,
+                               surface_model='displaced', displaced_mode='remap',
+                               on_resample='warn')
     assert np.max(np.abs(np.asarray(a) - np.asarray(b))) <= \
         1e-10 * float(np.max(np.abs(np.asarray(b))))            # auto == remap
     c = _disp(E0, p, dx, obliq='pointwise')                      # the screen peer
@@ -192,7 +196,10 @@ def test_validation_errors():
                            displaced_obliquity='pointwise')
     # displaced_mode='remap' + decenter is now VALID (the P10 2-D walk-off
     # remap); only 'split' has no 2-D generalisation and still raises.
-    _disp(E0, _singlet(dec=(0.4e-3, 0.0)), dx, displaced_mode='remap')
+    # the 1 mm beam is read outside the 1.28 mm grid; this test checks validation
+    with pytest.warns(RuntimeWarning, match='OUTSIDE THE SAMPLED FIELD'):
+        _disp(E0, _singlet(dec=(0.4e-3, 0.0)), dx, displaced_mode='remap',
+              on_resample='warn')
     with pytest.raises(ValueError, match='split'):
         _disp(E0, _singlet(dec=(0.4e-3, 0.0)), dx, displaced_mode='split')
     # sag_callable must be callable
@@ -317,9 +324,14 @@ def test_tilt_linear_and_mirrored():
     N, dx = 512, 8e-6
     E0 = _gauss(N, dx, 3e-3)
     t = 1e-3
-    x1, _, _, _ = _psf_metrics(_disp(E0, _singlet(tilt=(t, 0.0)), dx), dx)
-    x2, _, _, _ = _psf_metrics(_disp(E0, _singlet(tilt=(2 * t, 0.0)), dx), dx)
-    xm, _, _, _ = _psf_metrics(_disp(E0, _singlet(tilt=(-2 * t, 0.0)), dx), dx)
+    # the 3 mm beam reaches the grid edge; this test checks linearity and the mirror
+    with pytest.warns(RuntimeWarning, match='OUTSIDE THE SAMPLED FIELD'):
+        x1, _, _, _ = _psf_metrics(_disp(E0, _singlet(tilt=(t, 0.0)), dx,
+                                         on_resample='warn'), dx)
+        x2, _, _, _ = _psf_metrics(_disp(E0, _singlet(tilt=(2 * t, 0.0)), dx,
+                                         on_resample='warn'), dx)
+        xm, _, _, _ = _psf_metrics(_disp(E0, _singlet(tilt=(-2 * t, 0.0)), dx,
+                                         on_resample='warn'), dx)
     assert abs(x2 / x1 - 2.0) < 0.05                  # linear in tilt
     assert abs(x2 + xm) / abs(x2) < 0.02              # mirror
 
@@ -333,8 +345,12 @@ def test_sign_mirror_decenter():
     N, dx = 512, 8e-6
     E0 = _gauss(N, dx, 3e-3)
     d = 0.6e-3
-    xp, _, Ip, _ = _psf_metrics(_disp(E0, _singlet(dec=(d, 0.0)), dx), dx)
-    xm, _, Im, _ = _psf_metrics(_disp(E0, _singlet(dec=(-d, 0.0)), dx), dx)
+    # the 3 mm beam reaches the grid edge; this test checks the mirror
+    with pytest.warns(RuntimeWarning, match='OUTSIDE THE SAMPLED FIELD'):
+        xp, _, Ip, _ = _psf_metrics(_disp(E0, _singlet(dec=(d, 0.0)), dx,
+                                          on_resample='warn'), dx)
+        xm, _, Im, _ = _psf_metrics(_disp(E0, _singlet(dec=(-d, 0.0)), dx,
+                                          on_resample='warn'), dx)
     # centroid mirrors
     assert abs(xp + xm) / abs(xp) < 5e-3
     # intensity mirrors (even grid centered at N/2 -> flip then roll by 1)

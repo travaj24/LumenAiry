@@ -137,18 +137,21 @@ def _field(out):
     return np.asarray(out[0] if isinstance(out, tuple) else out)
 
 
-def _call(fn, e_in, base, **extra):
-    with warnings.catch_warnings():
+def _call(fn, e_in, base, _seen=None, **extra):
+    with warnings.catch_warnings(record=True) as rec:
         # the fixture is deliberately non-collimated, off-centre and clipped,
         # so several arms emit the library's (correct) advisories.
-        warnings.simplefilter('ignore')
+        warnings.simplefilter('always')
         if fn is apply_real_lens_fga:
             # The passivity guard (on_power_gain, default 'error') refuses FGA
             # on this off-centre diverging anamorphic fixture (unscaled
             # P_out/P_in up to 885x).  This file tests config/keyword identity,
             # not the answer, so the guard records only here.
             extra = dict(extra, on_power_gain='ignore')
-        return _field(fn(e_in, **base, **extra))
+        out = _field(fn(e_in, **base, **extra))
+    if _seen is not None:
+        _seen.extend(rec)
+    return out
 
 
 #: ``(id, entry point, dtype, decentred, settings)``.  ``dy`` is anamorphic on
@@ -195,8 +198,16 @@ def test_configured_call_equals_the_keyword_call_on_an_independent_fixture(
     if 'dy' in inspect.signature(fn).parameters:
         settings = dict(settings, dy=dy)
     cfg = LensConfig.from_kwargs(entry_point=ep, **settings)
+    seen = []
+    if ep in ('apply_real_lens', 'apply_real_lens_maslov'):
+        # the fixture is aliased on its coarse grid; this test checks bit identity
+        base = dict(base, on_resample='warn')
 
-    by_kwargs = _call(fn, e_in, base, **settings)
+    by_kwargs = _call(fn, e_in, base, _seen=seen, **settings)
+    if 'on_resample' in base:
+        assert any(issubclass(m.category, RuntimeWarning)
+                   and 'in the SAMPLES themselves' in str(m.message)
+                   for m in seen), [str(m.message)[:120] for m in seen]
     by_config = _call(fn, e_in, base, config=cfg)
     by_triple = _call(fn, e_in, base, geometry=cfg.geometry,
                       numerics=cfg.numerics, resources=cfg.resources)

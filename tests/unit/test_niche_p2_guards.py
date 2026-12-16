@@ -202,7 +202,9 @@ def test_chain_threads_ram_budget_into_the_focus_readout():
     env0 = np.exp(-(X ** 2 + Y ** 2) / w0 ** 2).astype(np.complex128)
     groups = [{'prescription': _singlet(6e-3, -6e-3, 3e-3, 'N-BK7', 3e-3),
                'gap_before': 0.0}]
-    with warnings.catch_warnings(record=True) as wl:
+    from lumenairy._math.field_resample import policy_scope
+    # the beam is read outside the element's grid; this test checks the budget plumbing
+    with warnings.catch_warnings(record=True) as wl, policy_scope('warn'):
         warnings.simplefilter('always')
         res = la.propagate_traced_carrier_chain(
             env0, groups, _WL, dx, r_in=np.inf, ray_subsample=4, n_workers=1,
@@ -215,6 +217,8 @@ def test_chain_threads_ram_budget_into_the_focus_readout():
             on_tilt_exact_grid='warn',
             focus_readout=dict(dx_out=0.1e-6, N_out=256,
                                ram_budget=16 * 1024 ** 2))
+    assert any(issubclass(w.category, RuntimeWarning)
+               and 'OUTSIDE THE SAMPLED FIELD' in str(w.message) for w in wl)
     assert res.field.shape == (256, 256)
     capped = [w for w in wl if 'MEMORY-LIMITED' in str(w.message)]
     assert capped, [str(w.message)[:80] for w in wl]

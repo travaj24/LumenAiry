@@ -15,6 +15,7 @@ default transport is exactly linear AND keeps the residual tilt's power
 (cubic: 0.9857 on this fixture).
 See validation/probe_fastpath_field_curvature/traced_linearity.py.
 """
+import re
 import warnings
 
 import numpy as np
@@ -29,6 +30,9 @@ X0 = 1.5e-3
 N, DX = 448, 102e-6
 KW = dict(amplitude_model='ray_density', preserve_input_phase='remap',
           remap_sampling='full', ray_subsample=1, on_noncollimated='ignore')
+# The complex resampler's verdict on this fixture's read: site and cause.
+INTERP = (r'^apply_real_lens_traced: the complex residual is under-resolved'
+          r'(?s:.*)Most of it is lost by the INTERPOLATOR')
 
 
 def _lens():
@@ -45,18 +49,23 @@ def _beam(L, x0):
     return (gy[:, None] * g[None, :]).astype(np.complex128)
 
 
-def _T(E, quintic=True, **kw):
+def _T(E, quintic=True, warns=None, **kw):
+    """``warns``: a pattern a RuntimeWarning of the call must match."""
     import lumenairy.elements._lens_traced as LT
     old = LT.REMAP_RESIDUAL_QUINTIC
     LT.REMAP_RESIDUAL_QUINTIC = quintic
     try:
-        with warnings.catch_warnings():
-            warnings.simplefilter('ignore')
-            return np.asarray(la.apply_real_lens_traced(
+        with warnings.catch_warnings(record=True) as rec:
+            warnings.simplefilter('always')
+            out = np.asarray(la.apply_real_lens_traced(
                 E, prescription=_lens(), wavelength=LAM, dx=DX,
                 carrier=la.TiltedCarrier(np.inf, 0.0, 0.0), **KW, **kw))
     finally:
         LT.REMAP_RESIDUAL_QUINTIC = old
+    if warns is not None:
+        assert any(issubclass(m.category, RuntimeWarning)
+                   and re.search(warns, str(m.message)) for m in rec), warns
+    return out
 
 
 def _P(F):
@@ -68,7 +77,9 @@ def fields():
     """The DEFAULT path (quintic field transport)."""
     E1 = _beam(+TH, -X0)
     E2 = _beam(-TH, +X0)
-    return E1, E2, _T(E1), _T(E2), _T(E1 + E2)
+    # 4.5 samples per residual fringe IS this fixture's subject; the resampler warns on it
+    T = [_T(E, on_resample='warn', warns=INTERP) for E in (E1, E2, E1 + E2)]
+    return (E1, E2, *T)
 
 
 def test_chain_config_traced_element_is_linear(fields):
@@ -93,7 +104,11 @@ def test_cubic_transport_is_linear_but_lossier():
     but keeps 0.9857 of the power at this sampling."""
     E1 = _beam(+TH, -X0)
     E2 = _beam(-TH, +X0)
-    T1, T2, T12 = (_T(E, quintic=False) for E in (E1, E2, E1 + E2))
+    with pytest.raises(ValueError, match=INTERP):
+        _T(E1, quintic=False)
+    # the cubic's loss at this sampling is what the resampler refuses; under 'warn' it is measured
+    T1, T2, T12 = (_T(E, quintic=False, on_resample='warn', warns=INTERP)
+                   for E in (E1, E2, E1 + E2))
     assert np.sqrt(_P(T12 - T1 - T2) / _P(T1 + T2)) < 1e-12
     assert 0.98 < _P(T1) / _P(E1) < 0.99
 

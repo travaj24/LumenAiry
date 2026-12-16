@@ -1,0 +1,32 @@
+[
+{
+"fixture": "affine plate, input reaching the grid edge",
+"mode": "inverse",
+"max_change_over_peak": 1.190480321957577e-11
+},
+{
+"fixture": "affine plate, input reaching the grid edge",
+"mode": "spline",
+"max_change_over_peak": 0.04418359743324535
+},
+{
+"fixture": "affine plate, input reaching the grid edge",
+"mode": "bilinear",
+"max_change_over_peak": 1.624700940555557e-11
+},
+{
+"fixture": "decentred singlet",
+"mode": "inverse",
+"max_change_over_peak": 0.0002007202880677402
+},
+{
+"fixture": "decentred singlet",
+"mode": "spline",
+"max_change_over_peak": 0.5102760837135449
+},
+{
+"fixture": "decentred singlet",
+"mode": "bilinear",
+"max_change_over_peak": 0.46756943990748406
+}
+]

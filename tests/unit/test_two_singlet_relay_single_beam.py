@@ -37,6 +37,7 @@ name GAP-FOCUS among its readings (condition 1c).
 """
 from __future__ import annotations
 
+import contextlib
 import warnings
 
 import numpy as np
@@ -44,6 +45,7 @@ import pytest
 from scipy.interpolate import CubicSpline
 
 import lumenairy as la
+from lumenairy._math.field_resample import policy_scope
 
 pytestmark = pytest.mark.slow
 
@@ -75,6 +77,16 @@ def _singlet(R, name):
 _GAP_GUARDS_WARN = dict(on_gap_focus='warn', on_gap_q_eff='warn',
                         on_gap_spread='warn')
 
+# The complex resampler at the first singlet's read: site and cause.  Only the
+# 3 mm beam reaches the grid edge (0.055 of peak there).
+OUTSIDE = (r'^apply_real_lens_traced: the complex residual is under-resolved'
+           r'(?s:.*)Most of it is OUTSIDE THE SAMPLED FIELD')
+
+
+def _edge_warns(w):
+    return (pytest.warns(RuntimeWarning, match=OUTSIDE) if w >= 3e-3
+            else contextlib.nullcontext())
+
 
 def _run(R, gap, w, **kw):
     x = (np.arange(N) - N / 2) * DX
@@ -84,6 +96,7 @@ def _run(R, gap, w, **kw):
               {'prescription': _singlet(R, 'g2'), 'gap_before': gap}]
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
+        warnings.filterwarnings('always', message='.*the complex residual is under-resolved')
         return la.propagate_traced_carrier_chain(
             E, groups, LAM, DX, r_in=np.inf, ray_subsample=4, n_workers=1,
             final_distance=0.0, **kw)
@@ -96,7 +109,8 @@ def _run(R, gap, w, **kw):
 def test_refused_geometries_are_refused_at_the_gap_naming_gap_focus(
         R, gap, w, behaviour, exit_err):
     assert behaviour == 'refused'
-    with pytest.raises(RuntimeError) as ei:
+    # the subject is the gap guard; the resampler's edge charge on the 3 mm beam only warns
+    with pytest.raises(RuntimeError) as ei, policy_scope('warn'), _edge_warns(w):
         _run(R, gap, w)
     msg = str(ei.value)
     assert 'groups[1]' in msg and 'CROSSES the focus' in msg, msg[:300]
@@ -113,7 +127,8 @@ def test_past_the_gap_guards_the_second_singlet_still_refuses(
     guards set to 'warn', the element's one-congruence check at the second
     singlet refuses, naming GAP-FOCUS among its readings."""
     assert behaviour == 'refused'
-    with pytest.raises(ValueError) as ei:
+    # the subject is the one-congruence check; the resampler's edge charge only warns
+    with pytest.raises(ValueError) as ei, policy_scope('warn'), _edge_warns(w):
         _run(R, gap, w, **_GAP_GUARDS_WARN)
     msg = str(ei.value)
     # the element's one-congruence check at the second group, not the

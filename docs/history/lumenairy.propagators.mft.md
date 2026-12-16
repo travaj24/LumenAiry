@@ -1,7 +1,7 @@
 <!-- lumenairy-history-doc
 module: lumenairy/propagators/mft.py
-ast_sha256: 5c4dd3acb6f3fb0993f3a56281efc1c51fb37f2cf358f8a8994a4c21c5af1d45
-token_sha256: 4a29df6451537b5c6fdd0289bc3ba27b267db829353d24f14caa84041aaf3996
+ast_sha256: 9ee30a4fe29c3d2d2f5f909925336efd68384032fd8a3c37f7be16757298ea61
+token_sha256: a50eb95f960600ec6f35004f1fc0be3d3ef0942503348c247ac3c38ec621b60b
 pre_relocation_lines: 1073
 recorded_by: WP-A17 SWEEP-1 (audit AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11, finding P2-4 / sec. 14 V6)
 checker: tests/unit/test_audit2609_a17_history_relocation.py
@@ -12,6 +12,8 @@ re_recorded: 2026-09-20 -- WP-C4 round 2 (VERIFY-WP-C4 D2): mft_method= added an
 re_recorded: 2026-09-20 -- WP-C4 round 3 (VERIFY-WP-C4 round 2, V-R2-3): resample_field refuses mft_method= on the spline leg, which reaches no matrix Fourier transform, with the same ValueError the other three doors carry; docstring updated to match
 re_recorded: 2026-12-04 -- perf/traced-pipeline: readout prefix/zoom split + multi-window readout (code motion), threaded row-band evaluation of elementwise phase builders (bit-identical), narrowed two broad excepts
 re_recorded: 2026-12-05 -- refactor 1b: refusing guards (multi-congruence detector C at every group, stationary-phase launch refusal, source-window refusal, announced retrace cap / exact n_fine_retrace, on_aliased / on_aperture_beam fatal, real_lens element key validation, pyFFTW import fallback)
+re_recorded: 2026-12-13 -- complex-field interpolation routed through the one resampler (lumenairy._math.field_resample)
+re_recorded: 2026-12-14 -- resampler round 2: per-call on_resample, output references for the resample-back, stop applied after the remap's interpolation
 -->
 
 # Version history -- `lumenairy/propagators/mft.py`

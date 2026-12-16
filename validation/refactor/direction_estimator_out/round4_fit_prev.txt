@@ -1,0 +1,21 @@
+carrier_referenced_fit_radius: R_fit / R - 1 (on_aliased="ignore") and what the DEFAULT call (guard on) returns; alias = the guard's measure, bar 5 % (this tree: fraction of usable bright pairs at or above 0.7 pi; the released tree: of every bright pair at or above its own 0.5 pi)
+  two beams +-0.01, amp 1+0 | R -50 mm         ignore +7.920e-03   default returns +7.920e-03                       alias 0.0000
+  two beams +-0.01, amp 1+0.001 | R -50 mm     ignore +3.072e-04   default returns +3.072e-04                       alias 0.0000
+  two beams +-0.01, amp 1+0.1 | R -50 mm       ignore -6.519e-13   default returns -6.519e-13                       alias 0.0000
+  two beams +-0.05, amp 1+0 | R -50 mm         ignore -3.528e+01   default returns -3.528e+01                       alias 0.0259
+  two beams +-0.05, amp 1+0.001 | R -50 mm     ignore +1.063e+01   default returns +1.063e+01                       alias 0.0259
+  two beams +-0.05, amp 1+0.1 | R -50 mm       ignore -2.262e-11   default returns -2.262e-11                       alias 0.0278
+  3x3 array 20 mrad | R -50 mm                 ignore -3.308e-05   default returns -3.308e-05                       alias 0.0001
+  one beam h 0.5 | R -50 mm                    ignore +0.000e+00   default returns +0.000e+00                       alias 0.0000
+  one beam h 1.0 | R -50 mm                    ignore +2.220e-16   default returns +2.220e-16                       alias 0.0000
+  one beam h 1.5 | R -50 mm                    ignore +6.661e-16   default returns +6.661e-16                       alias 0.0000
+  two beams +-0.01, amp 1+0 | R -5 mm          ignore +7.864e-04   default returns +7.864e-04                       alias 0.0000
+  two beams +-0.01, amp 1+0.001 | R -5 mm      ignore +7.868e-04   default returns +7.868e-04                       alias 0.0000
+  two beams +-0.01, amp 1+0.1 | R -5 mm        ignore -6.506e-14   default returns -6.506e-14                       alias 0.0000
+  two beams +-0.05, amp 1+0 | R -5 mm          ignore +1.147e-01   default returns +1.147e-01                       alias 0.0259
+  two beams +-0.05, amp 1+0.001 | R -5 mm      ignore +1.147e-01   default returns +1.147e-01                       alias 0.0259
+  two beams +-0.05, amp 1+0.1 | R -5 mm        ignore +3.190e-03   default returns +3.190e-03                       alias 0.0283
+  3x3 array 20 mrad | R -5 mm                  ignore +1.513e-04   default returns +1.513e-04                       alias 0.0001
+  one beam h 0.5 | R -5 mm                     ignore +2.220e-16   default returns +2.220e-16                       alias 0.0000
+  one beam h 1.0 | R -5 mm                     ignore +0.000e+00   default returns +0.000e+00                       alias 0.0000
+  one beam h 1.5 | R -5 mm                     ignore +0.000e+00   default returns +0.000e+00                       alias 0.0000

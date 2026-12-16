@@ -884,13 +884,21 @@ class TestVerifyC2:
         """WP-A6 asserts byte-identity of the default branch against its OWN
         ``centre='origin'`` path.  That is circular; here the comparison is
         against ``_prefix_fit_inv``, a transcription of the pre-C2 source, so a
-        regrouping inside the new branch would show.  No tolerance: equality."""
+        regrouping inside the new branch would show.  No tolerance: equality.
+
+        RE-RECORDED (refactor stage 2, one local-direction estimator): the
+        central-difference 'gradient' arithmetic is removed (it read a phase
+        step h as sin(h): -24.5 % of 1/R at 1.5 rad per pixel, measured in
+        validation/refactor/direction_estimator_out/fit_vs_pitch_base.txt) and
+        'gradient' is now a legacy NAME for the increment reading, so both
+        names are pinned, bit for bit, to the transcribed INCREMENT arithmetic
+        (the comparison used to take ``estimator=est`` on both sides)."""
         for r in (50e-3, -20e-3):
             e = self._field(r=r, x0=x0f * self.W)
             assert (C._fit_carrier_inv(e, self.LAM, self.DX, self.DX,
                                        estimator=est)
                     == _prefix_fit_inv(e, self.LAM, self.DX, self.DX,
-                                       estimator=est)), (est, x0f, r)
+                                       estimator='increment')), (est, x0f, r)
 
     @pytest.mark.parametrize('x0f', [0.5, 1.0, 2.0])
     @pytest.mark.parametrize('tilt', [0.0, 0.002, 0.02])

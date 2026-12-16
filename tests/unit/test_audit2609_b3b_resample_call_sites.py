@@ -126,7 +126,10 @@ class _ResampleSpy:
         self._real = resample_field
 
     def __call__(self, E_in, dx_in, dx_out, N_out=None, order=3, *,
-                 method='spline'):
+                 method='spline', **kw):
+        # ``**kw``: the keyword-only arguments resample_field gained in
+        # stage 2 (``reference=`` on the spline leg, ``wavelength=``,
+        # ``on_resample=``), forwarded unchanged
         n_in = int(np.asarray(E_in).shape[-1])
         n_out = int(N_out) if N_out is not None else int(
             round(n_in * dx_in / dx_out))
@@ -136,10 +139,12 @@ class _ResampleSpy:
             dx_in=float(dx_in), dx_out=float(dx_out), N_out=n_out,
             pitch_ratio=float(dx_in) / float(dx_out),
             window=n_out * float(dx_out),
-            period=min(np.asarray(E_in).shape[-2:]) * float(dx_in)))
+            period=min(np.asarray(E_in).shape[-2:]) * float(dx_in),
+            reference=kw.get('reference') is not None))
         if self._force is not None:
             method = self._force
-        return self._real(E_in, dx_in, dx_out, N_out, order, method=method)
+        return self._real(E_in, dx_in, dx_out, N_out, order, method=method,
+                          **kw)
 
     def install(self, monkeypatch):
         monkeypatch.setattr(_system, 'resample_field', self)
@@ -307,11 +312,17 @@ class TestK6TheChirpZGate:
     def test_the_system_sas_leg_gates_on_window_against_period(
             self, label, n, z, monkeypatch):
         spy = _ResampleSpy().install(monkeypatch)
-        with warnings.catch_warnings():
-            warnings.simplefilter('ignore')
+        with warnings.catch_warnings(record=True) as rec:
+            warnings.simplefilter('always')
+            # the tophat's far field leaves the window; this test checks routing
             propagate_through_system(_tophat(n, 2e-6),
                                      [{'type': 'propagate', 'z': z}],
-                                     LAM, 2e-6, method='sas')
+                                     LAM, 2e-6, method='sas',
+                                     on_resample='warn')
+        if label.startswith('sas_refines'):
+            assert any(issubclass(m.category, RuntimeWarning)
+                       and 'OUTSIDE THE SAMPLED FIELD' in str(m.message)
+                       for m in rec)
         assert len(spy.calls) == 1, spy.calls
         c = spy.calls[0]
         fits = c['window'] <= c['period'] * (1.0 + 1e-9)
@@ -356,11 +367,16 @@ class TestK6TheChirpZGate:
             self, label, pres, dx, prop, monkeypatch):
         spy = _ResampleSpy().install(monkeypatch)
         E = np.ones((64, 64), dtype=np.complex128)
-        with warnings.catch_warnings():
-            warnings.simplefilter('ignore')
+        with warnings.catch_warnings(record=True) as rec:
+            warnings.simplefilter('always')
+            # the uniform field fills its grid; this test checks routing
             apply_real_lens(E, prescription=getattr(self, pres),
                             wavelength=LAM, dx=dx, dy=dx,
-                            wave_propagator=prop)
+                            wave_propagator=prop, on_resample='warn')
+        if label != 'plate_fine_grid_fresnel':
+            assert any(issubclass(m.category, RuntimeWarning)
+                       and 'OUTSIDE THE SAMPLED FIELD' in str(m.message)
+                       for m in rec)
         assert spy.calls, f"{label} did not reach the gap resample-back"
         for c in spy.calls:
             fits = c['window'] <= c['period'] * (1.0 + 1e-9)
@@ -375,10 +391,15 @@ class TestK6TheChirpZGate:
         spy = _ResampleSpy().install(monkeypatch)
         dx = 1.2 * 6.0e-3 / 64
         E = np.ones((64, 64), dtype=np.complex128)
-        with warnings.catch_warnings():
-            warnings.simplefilter('ignore')
+        with warnings.catch_warnings(record=True) as rec:
+            warnings.simplefilter('always')
+            # the uniform field fills its grid; this test checks routing
             apply_real_lens(E, prescription=self.DOUBLET, wavelength=632.8e-9,
-                            dx=dx, dy=dx, wave_propagator='fresnel')
+                            dx=dx, dy=dx, wave_propagator='fresnel',
+                            on_resample='warn')
+        assert any(issubclass(m.category, RuntimeWarning)
+                   and 'OUTSIDE THE SAMPLED FIELD' in str(m.message)
+                   for m in rec)
         assert len(spy.calls) == 2, spy.calls
         assert [c['method'] for c in spy.calls] == ['spline', 'spline'], (
             spy.calls)
@@ -475,15 +496,20 @@ class TestK6ByteIdentityWhereTheGateSelectsTheSpline:
     the diverging arm proves the comparison is not vacuous."""
 
     def _run(self, fn, force):
+        from lumenairy._math.field_resample import policy_scope
         spy = _ResampleSpy(force_method=force)
         old_sys = _system.resample_field
         old_prop = _propagation.resample_field
         _system.resample_field = spy
         _propagation.resample_field = spy
         try:
-            with warnings.catch_warnings():
-                warnings.simplefilter('ignore')
-                out = fn()
+            with warnings.catch_warnings(record=True) as rec:
+                warnings.simplefilter('always')
+                # the fixtures fill their grids; these tests check bit identity
+                with policy_scope('warn'):
+                    out = fn()
+            spy.warned = [str(m.message) for m in rec
+                          if issubclass(m.category, RuntimeWarning)]
         finally:
             _system.resample_field = old_sys
             _propagation.resample_field = old_prop
@@ -517,6 +543,7 @@ class TestK6ByteIdentityWhereTheGateSelectsTheSpline:
                                                                 fn):
         gated, spy_a = self._run(fn, None)
         forced, spy_b = self._run(fn, 'spline')
+        assert any('OUTSIDE THE SAMPLED FIELD' in t for t in spy_a.warned)
         assert spy_a.calls, f"{label} reached no resample-back"
         assert all(c['method'] == 'spline' for c in spy_a.calls), spy_a.calls
         assert gated.dtype == forced.dtype and gated.shape == forced.shape
@@ -545,35 +572,58 @@ class TestK6ByteIdentityWhereTheGateSelectsTheSpline:
         show a DIFFERENCE -- otherwise the identity above would pass on a
         build where the selector had no effect at all."""
         gated, spy_a = self._run(fn, None)
-        forced, _ = self._run(fn, 'spline')
+        forced, spy_b = self._run(fn, 'spline')
+        assert any('in the SAMPLES themselves' in t for t in spy_b.warned)
         assert all(c['method'] == 'chirpz' for c in spy_a.calls), spy_a.calls
         assert gated.tobytes() != forced.tobytes(), (
             f"{label}: the chirp-Z leg produced the spline's bits")
 
     def test_the_default_resampler_leg_is_untouched(self):
-        """``resample_field``'s own default is still the cubic
-        ``map_coordinates`` interpolation this work package did not
-        touch: driven directly with the documented coordinate map it is
-        bit-identical."""
-        from scipy.ndimage import map_coordinates
+        """``resample_field``'s own default is the cubic B-spline of the
+        complex field, zero outside the input grid, on the documented
+        coordinate map.
+
+        Oracle (stage 2 re-record): an INDEPENDENT construction
+        (tests/support/spline_oracle.py: a banded collocation solve on a wide
+        zero pad and an explicit tensor sum), agreement to 1e-13 of the
+        peak, plus node reproduction; and, bit for bit, that the leg is the
+        library's one resampler.  The arithmetic before stage 2 (prefilter
+        with the MIRROR boundary, sampled as if zero outside) differs from
+        this on the edge-reaching random fixture by up to 1.67 (peak |E|
+        3.27) within the outer pixels and by at most 1.4e-4 six or more
+        pixels in.
+        """
+        from lumenairy._math.field_resample import (
+            prepare_field_spline,
+            sample_field_spline_grid,
+        )
+        from tests.support import spline_oracle as SO
         rng = np.random.default_rng(7)
         E = (rng.standard_normal((33, 21))
              + 1j * rng.standard_normal((33, 21))).astype(np.complex128)
         dx_in, dx_out, n_out = 2e-6, 1.4e-6, 45
-        out, dx_ret = resample_field(E, dx_in, dx_out, n_out)
+        out, dx_ret = resample_field(E, dx_in, dx_out, n_out,
+                                     on_resample='ignore')
         ny_in, nx_in = E.shape
         scale = dx_out / dx_in
         ix = (np.arange(n_out) - n_out / 2) * scale + nx_in / 2
         iy = (np.arange(n_out) - n_out / 2) * scale + ny_in / 2
         IX, IY = np.meshgrid(ix, iy)
-        coords = np.array([IY.ravel(), IX.ravel()])
-        ref = (map_coordinates(E.real, coords, order=3, mode='constant',
-                               cval=0.0)
-               + 1j * map_coordinates(E.imag, coords, order=3,
-                                      mode='constant', cval=0.0)
-               ).reshape(n_out, n_out)
         assert dx_ret == dx_out
-        assert out.tobytes() == ref.tobytes()
+        ref = SO.interpolate(E, 3, IY, IX)
+        assert np.max(np.abs(out - ref)) < 1e-13 * np.max(np.abs(E))
+        R, C = np.meshgrid(np.arange(ny_in, dtype=float),
+                           np.arange(nx_in, dtype=float), indexing='ij')
+        assert np.max(np.abs(SO.interpolate(E, 3, R, C) - E)) < (
+            1e-13 * np.max(np.abs(E)))
+        leg = sample_field_spline_grid(
+            prepare_field_spline(E, dx=dx_in, dy=dx_in,
+                                 x0=-(nx_in / 2) * dx_in,
+                                 y0=-(ny_in / 2) * dx_in, order=3,
+                                 on_undersampled='ignore',
+                                 where='resample_field'),
+            iy, ix)
+        assert out.tobytes() == leg.tobytes()
 
 
 # ---------------------------------------------------------------------------

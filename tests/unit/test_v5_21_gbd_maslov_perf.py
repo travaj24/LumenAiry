@@ -7,6 +7,10 @@ import numpy as np
 import pytest
 
 LAM = 0.633e-6
+# The complex resampler's verdict on the Maslov input read of a 6 mm lens over a
+# sub-millimetre grid (its targets lie past the grid): site and cause.
+_OUTSIDE = (r'^apply_real_lens_maslov \(input read\): the complex residual is under-resolved'
+            r'(?s:.*)Most of it is OUTSIDE THE SAMPLED FIELD')
 
 
 def _singlet(last_gap):
@@ -43,13 +47,16 @@ def test_maslov_output_plane_distance_matches_baked_prescription():
     # returns 19.3x the input power (refused by default); the test compares
     # two routes to the same plane, not the answer.
     for d in (20e-3, 40e-3):
-        F_compose = apply_real_lens_maslov(
-            E, prescription=_singlet(base), wavelength=LAM, dx=dx,
-            integration_method='quadrature', n_v2=48, output_plane_distance=d,
-            on_power_gain='ignore')
-        F_baked = apply_real_lens_maslov(
-            E, prescription=_singlet(base + d), wavelength=LAM, dx=dx,
-            integration_method='quadrature', n_v2=48, on_power_gain='ignore')
+        # the subject is two routes to one plane; the chart-only grid's outside charge only warns
+        with pytest.warns(RuntimeWarning, match=_OUTSIDE):
+            F_compose = apply_real_lens_maslov(
+                E, prescription=_singlet(base), wavelength=LAM, dx=dx,
+                integration_method='quadrature', n_v2=48, output_plane_distance=d,
+                on_power_gain='ignore', on_resample='warn')
+            F_baked = apply_real_lens_maslov(
+                E, prescription=_singlet(base + d), wavelength=LAM, dx=dx,
+                integration_method='quadrature', n_v2=48, on_power_gain='ignore',
+                on_resample='warn')
         assert _relerr(F_compose, F_baked) < 1e-7
 
 
@@ -63,17 +70,21 @@ def test_maslov_focus_roi_equals_full_grid_crop():
     base, d = 2e-3, 40e-3
     # passivity guard off: this small quadrature chart returns 14.2x the
     # input power (refused by default); the test checks ROI == full-grid crop.
+    # the subject is ROI == crop; the chart-only grid's outside charge only warns
     kw = dict(prescription=_singlet(base), wavelength=LAM, dx=dx,
               integration_method='quadrature', n_v2=48,
-              output_plane_distance=d, on_power_gain='ignore')
-    F_full = apply_real_lens_maslov(E, normalize_output='none', **kw)
+              output_plane_distance=d, on_power_gain='ignore', on_resample='warn')
+    with pytest.warns(RuntimeWarning, match=_OUTSIDE):
+        F_full = apply_real_lens_maslov(E, normalize_output='none', **kw)
     # on-axis window
-    F_roi = apply_real_lens_maslov(E, roi=(0.0, 0.0, 10 * dx), **kw)
+    with pytest.warns(RuntimeWarning, match=_OUTSIDE):
+        F_roi = apply_real_lens_maslov(E, roi=(0.0, 0.0, 10 * dx), **kw)
     rn, c, h = F_roi.shape[0], N // 2, F_roi.shape[0] // 2
     assert _relerr(F_roi, F_full[c - h:c - h + rn, c - h:c - h + rn]) < 1e-12
     # off-axis window
     off = 30
-    F_off = apply_real_lens_maslov(E, roi=(off * dx, 0.0, 6 * dx), **kw)
+    with pytest.warns(RuntimeWarning, match=_OUTSIDE):
+        F_off = apply_real_lens_maslov(E, roi=(off * dx, 0.0, 6 * dx), **kw)
     rn2 = F_off.shape[0]
     crop = F_full[c - rn2 // 2:c - rn2 // 2 + rn2,
                   c + off - rn2 // 2:c + off - rn2 // 2 + rn2]

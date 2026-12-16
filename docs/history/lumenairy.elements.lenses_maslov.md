@@ -1,7 +1,7 @@
 <!-- lumenairy-history-doc
 module: lumenairy/elements/lenses_maslov.py
-ast_sha256: 2b40ce28650d56eb6d2b35fe5b28939e756dadb892c52c06e7c703c1e16ff993
-token_sha256: 8aaeb58d078df8e8f13cfad81bf06fe9e9e83d7362adff4cd1a859ef5bd86801
+ast_sha256: e3a0a695abbccd5f199cac83c26e135012bd36c891fa96b157c22f3ef1713cc4
+token_sha256: 5cfc3e432e2be25c5219ae98ceecc91936e737449ee66c9fcd484702e5152563
 pre_relocation_lines: 4484
 recorded_by: WP-A17 SWEEP-4 (audit AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11, finding P2-4 / sec. 14 V6)
 checker: tests/unit/test_audit2609_a17_history_relocation.py
@@ -26,6 +26,16 @@ re_recorded: 2026-12-06 -- merge of refactor/option-c 848d87f8 (numba cache) int
 re_recorded: 2026-12-06 -- aperture-spill guard on_aperture_spill (refuse > 1 % of the input power outside the clear aperture, warn > 0.01 %, always recorded); fold_split records the composite power ratio; refused calls record what happened
 re_recorded: 2026-12-06 -- Maslov applies the element's entrance clear aperture (power-area-weighted mask on the field the integral samples, removed fraction recorded, entrance_aperture='ignore' for the old behaviour); stops the mask cannot represent keep the spill guard (refuse above 5e-5, measured)
 re_recorded: 2026-12-06 -- decentred entrance stop refused outright (the shared ray trace clips semi-diameters about the axis, so it cannot be applied); later-surface stops judged about their own centre and the axis; spill-guard advice corrected
+re_recorded: 2026-12-13 -- complex-field interpolation routed through the one resampler (lumenairy._math.field_resample)
+re_recorded: 2026-12-13 -- 2-D displaced remap keeps bilinear by default under its own switch; continued extensions are linear
+re_recorded: 2026-12-14 -- resampler round 2: per-call on_resample, output references for the resample-back, stop applied after the remap's interpolation
+re_recorded: 2026-12-14 -- stage 2 round 2: resample-back gate inline again with the output reference; Maslov upsample covers the fine grid and reads against the output sphere
+re_recorded: 2026-12-14 -- stage 2 round 3: resample guard judged on the predicted power deficit for the actual targets; references decided from geometry or the caller, never the field; Maslov input read through the resampler; on_resample at the remaining entry points
+re_recorded: 2026-12-14 -- stage 2 round 3: the input read continues the grid by the linear extension and passes the entrance stop to the resampler as keep
+re_recorded: 2026-12-14 -- stage 2 round 4: the GPU integrators read the input only through the element's input reader; the bilinear fallbacks are removed
+re_recorded: 2026-12-13 -- refactor stage 2, one local-direction estimator: every local direction / wavevector / curvature reading off a sampled field goes through lumenairy._math.local_direction (angle form, each axis on its own pitch); the biased central-difference forms and the y-with-x-pitch and half-pixel-offset copies are replaced; see the CHANGELOG entry and validation/refactor/direction_estimator_table.py
+re_recorded: 2026-12-14 -- merge of refactor/stage2 (one local-direction estimator) into the resampler package: both sides' changes kept, both sides' re_recorded lines kept
+re_recorded: 2026-12-14 -- stage 2 round 5: the reads of one prepared field that split one logical read are judged together, once per call (one_logical_read)
 -->
 
 # Version history -- `lumenairy/elements/lenses_maslov.py`

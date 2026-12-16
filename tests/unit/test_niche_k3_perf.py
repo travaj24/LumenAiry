@@ -265,8 +265,13 @@ def test_remap_2d_builds_no_triangulation_since_the_structured_inversion():
     def _old():
         return _remap_2d_reference(E_in, rmap, _WL, dx, dx)
 
+    from lumenairy._math.field_resample import policy_scope
+
     t0 = time.perf_counter()
-    c_new, out_new = _count_triangulations(_new)
+    # the beam fills its grid; this test counts triangulations
+    with policy_scope('warn'), pytest.warns(
+            RuntimeWarning, match='OUTSIDE THE SAMPLED FIELD'):
+        c_new, out_new = _count_triangulations(_new)
     t_new = time.perf_counter() - t0
     t0 = time.perf_counter()
     c_old, out_old = _count_triangulations(_old)

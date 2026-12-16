@@ -1,0 +1,12 @@
+z = 0.5 mm  (auto picks n/a; shapes (96, 96) (96, 96) (96, 96) (96, 96); 36.0s)
+   refs agree? phase_screen(two) vs fga(b+)+fga(b-): relL2 1.310e-01  cut 9.540e-02  overlap 0.98313
+   gbd vs fga (two-beam input):                 relL2 3.282e-01  cut 5.499e-01  overlap 0.99657
+   gbd vs ref phase_screen: relL2 3.361e-01  cut 5.443e-01  overlap 0.98213 | vs ref fga-per-beam: relL2 3.282e-01  cut 5.499e-01  overlap 0.99657
+   fga vs ref phase_screen: relL2 1.324e-01  cut 9.740e-02  overlap 0.98313 | vs ref fga-per-beam: relL2 1.749e-14  cut 2.877e-14  overlap 1.00000
+z = 2.0 mm  (auto picks n/a; shapes (96, 96) (96, 96) (96, 96) (96, 96); 34.8s)
+   refs agree? phase_screen(two) vs fga(b+)+fga(b-): relL2 2.841e-01  cut 1.787e-01  overlap 0.92129
+   gbd vs fga (two-beam input):                 relL2 3.929e-01  cut 5.508e-01  overlap 0.91306
+   gbd vs ref phase_screen: relL2 3.742e-01  cut 5.759e-01  overlap 0.93335 | vs ref fga-per-beam: relL2 3.929e-01  cut 5.508e-01  overlap 0.91306
+   fga vs ref phase_screen: relL2 2.835e-01  cut 1.719e-01  overlap 0.92129 | vs ref fga-per-beam: relL2 8.594e-15  cut 1.387e-14  overlap 1.00000
+z 0.5 mm: gbd(two) vs gbd(b+)+gbd(b-) 3.286e-01;  gbd per-beam sum vs fga(two) 3.546e-02;  gbd(two) vs fga(two) 3.282e-01
+z 2.0 mm: gbd(two) vs gbd(b+)+gbd(b-) 3.307e-01;  gbd per-beam sum vs fga(two) 3.009e-01;  gbd(two) vs fga(two) 3.929e-01

@@ -98,12 +98,15 @@ def _gauss(N, dx, w0):
     return np.exp(-(X ** 2 + Y ** 2) / w0 ** 2).astype(np.complex128)
 
 
-def _disp(E0, presc, dx, **kw):
-    with warnings.catch_warnings():
-        warnings.simplefilter('ignore')
-        return np.asarray(la.apply_real_lens(
+def _disp(E0, presc, dx, _seen=None, **kw):
+    with warnings.catch_warnings(record=True) as rec:
+        warnings.simplefilter('always')
+        out = np.asarray(la.apply_real_lens(
             E0, prescription=presc, wavelength=_WL, dx=dx,
             surface_model='displaced', **kw))
+    if _seen is not None:
+        _seen.extend(rec)
+    return out
 
 
 def _psf(E_exit, dx, z=_Z_IMG, win=110e-6):
@@ -143,15 +146,24 @@ def test_symmetric_remap_is_the_p2_1d_remap_byte_identical():
     N, dx = 512, 6e-6
     p = _singlet()                                      # symmetric, stop_index=0
     E0 = _gauss(N, dx, 3e-3)
-    got = _disp(E0, p, dx, displaced_mode='remap')
+    seen = []
+    # the 3 mm beam reaches the grid edge; this test pins bits
+    got = _disp(E0, p, dx, displaced_mode='remap', on_resample='warn',
+                _seen=seen)
+    assert any(issubclass(m.category, RuntimeWarning)
+               and 'OUTSIDE THE SAMPLED FIELD' in str(m.message) for m in seen)
     # Reproduce the exact internal sequence apply_real_lens runs for a symmetric
     # element with stop_index set (entrance-aperture mask skipped; the fan extent
     # enforces the aperture): build the 1-D ray map + apply the 1-D remap.
     rm = _build_displaced_ray_map(
         p['surfaces'], p['thicknesses'], _WL, p['aperture_diameter'] / 2.0,
         carrier_slope=None, eikonal_fn=None)
-    ref = _apply_displaced_remap(
-        E0.astype(np.complex128).copy(), rm[0], rm[1], _WL, dx, dx, rm[2])
+    from lumenairy._math.field_resample import policy_scope
+    # the same read as ``got`` above, so the same policy
+    with policy_scope('warn'), pytest.warns(
+            RuntimeWarning, match='OUTSIDE THE SAMPLED FIELD'):
+        ref = _apply_displaced_remap(
+            E0.astype(np.complex128).copy(), rm[0], rm[1], _WL, dx, dx, rm[2])
     assert np.array_equal(got, np.asarray(ref))
 
 
@@ -187,9 +199,13 @@ def test_default_decentered_routes_to_2d_remap():
     N, dx = 384, 10e-6
     p = _singlet(dec=(0.4e-3, 0.0))
     E0 = _gauss(N, dx, 3e-3)
-    a = _disp(E0, p, dx)                                        # default 'auto'
-    b = _disp(E0, p, dx, displaced_mode='remap')
+    seen = []
+    # the 3 mm beam reaches the grid edge; this test checks routing
+    a = _disp(E0, p, dx, on_resample='warn', _seen=seen)        # default 'auto'
+    b = _disp(E0, p, dx, displaced_mode='remap', on_resample='warn')
     c = _disp(E0, p, dx, displaced_obliquity='pointwise')      # screen peer
+    assert any(issubclass(m.category, RuntimeWarning)
+               and 'OUTSIDE THE SAMPLED FIELD' in str(m.message) for m in seen)
     # auto routes to remap (same model) -- numerical, not bit, identity (the
     # displaced-path cache floats ~1 ULP across cross-test ordering)
     assert np.max(np.abs(a - b)) <= 1e-10 * float(np.max(np.abs(b)))
@@ -209,7 +225,12 @@ def test_split_is_rejected_for_asymmetric():
     with pytest.raises(ValueError, match='split'):
         _disp(E0, _singlet(tilt=(1e-3, 0.0)), dx, displaced_mode='split')
     # remap on the same decentered element is fine.
-    _disp(E0, _singlet(dec=(0.4e-3, 0.0)), dx, displaced_mode='remap')
+    seen = []
+    # the 1 mm beam on a 1.28 mm grid is read outside it; this test checks validation
+    _disp(E0, _singlet(dec=(0.4e-3, 0.0)), dx, displaced_mode='remap',
+          on_resample='warn', _seen=seen)
+    assert any(issubclass(m.category, RuntimeWarning)
+               and 'OUTSIDE THE SAMPLED FIELD' in str(m.message) for m in seen)
 
 
 # ===========================================================================
@@ -266,8 +287,13 @@ def test_remap_sign_mirror_decenter():
     N, dx = 512, 8e-6
     E0 = _gauss(N, dx, 3e-3)
     d = 0.6e-3
-    mp = _psf(_disp(E0, _singlet(dec=(d, 0.0)), dx), dx)
-    mm = _psf(_disp(E0, _singlet(dec=(-d, 0.0)), dx), dx)
+    seen = []
+    # the 3 mm beam reaches the grid edge; this test checks the mirror
+    mp = _psf(_disp(E0, _singlet(dec=(d, 0.0)), dx, on_resample='warn',
+                    _seen=seen), dx)
+    mm = _psf(_disp(E0, _singlet(dec=(-d, 0.0)), dx, on_resample='warn'), dx)
+    assert any(issubclass(m.category, RuntimeWarning)
+               and 'OUTSIDE THE SAMPLED FIELD' in str(m.message) for m in seen)
     assert abs(mp['xc'] + mm['xc']) / abs(mp['xc']) < 1e-3
     assert abs(mp['ee80'] - mm['ee80']) / mp['ee80'] < 1e-3
     Im_flip = np.roll(mm['I'][:, ::-1], 1, axis=1)
@@ -320,7 +346,12 @@ def test_freeform_sag_callable_runs_via_remap():
         w = np.sqrt(np.maximum(1.0 - c * c * r2, 0.0))
         return c * r2 / (1.0 + w) + 1.5e3 * (xs ** 2 - ys ** 2) * xs
 
-    out = _disp(E0, _singlet(sag_callable=freeform), dx)
+    seen = []
+    # the 3 mm beam reaches the grid edge; this test checks the freeform route runs
+    out = _disp(E0, _singlet(sag_callable=freeform), dx, on_resample='warn',
+                _seen=seen)
+    assert any(issubclass(m.category, RuntimeWarning)
+               and 'OUTSIDE THE SAMPLED FIELD' in str(m.message) for m in seen)
     assert np.all(np.isfinite(out))
     p_in = float((np.abs(E0) ** 2).sum())
     p_out = float((np.abs(out) ** 2).sum())

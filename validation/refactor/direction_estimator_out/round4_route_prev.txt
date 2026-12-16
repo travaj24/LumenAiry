@@ -1,0 +1,17 @@
+two-beam ladder (+-0.05 rad, w 100 um, N 192, dx 2 um, fast singlet); planes (mm): 0.500, 0.900, 1.027, 1.200, 2.000, 3.000
+  exact symmetric        dispersion 0.3257 (bar 0.06)  auto: gbd fga fga gbd gbd gbd
+  one beam x (1+1e-12)   dispersion 0.3277 (bar 0.06)  auto: gbd fga fga gbd gbd gbd
+  one beam x (1+1e-09)   dispersion 0.3277 (bar 0.06)  auto: gbd fga fga gbd gbd gbd
+  one beam x (1+1e-06)   dispersion 0.3277 (bar 0.06)  auto: fga fga fga fga fga fga
+  one beam x (1+0.001)   dispersion 0.3273 (bar 0.06)  auto: fga fga fga fga fga fga
+  fft round trip         dispersion 0.3305 (bar 0.06)  auto: gbd fga fga gbd gbd gbd
+single-valued fixtures (fast singlet, same planes)
+  a4 beam on axis w 100      dispersion 0.0000  auto: gbd fga fga gbd gbd gbd
+  a4 beam tilt 0.02          dispersion 0.0003  auto: gbd fga fga gbd gbd gbd
+  a4 beam tilt 0.05          dispersion 0.0007  auto: gbd fga fga gbd gbd gbd
+  a4 tilt 0.05 dec 80 w 60   dispersion 0.0012  auto: gbd fga fga gbd gbd gbd
+  a4 beam dec 80 w 60        dispersion 0.0000  auto: gbd fga fga gbd gbd gbd
+  a4 slow singlet w 80       dispersion 0.0000  auto at 0 / 50 / 98 mm: gbd gbd fga
+  test_fga collimated        dispersion 0.0000  auto at 15 / 38 mm: gbd fga
+  history probe E            dispersion 0.0000  auto at 0 / 36 mm: gbd fga
+  history probe E2           dispersion 0.0000  auto at 0 / 36 mm: gbd fga

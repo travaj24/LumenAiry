@@ -107,6 +107,7 @@ def _resample_preserving_window_power(
     *,
     fn_name: str,
     order: int = 3,
+    on_resample: Optional[str] = None,
 ) -> Tuple[np.ndarray, float]:
     """Resample onto an ``(N_out, N_out)`` grid at ``dx_out`` and restore
     the L2 energy the TARGET WINDOW actually holds.
@@ -157,7 +158,8 @@ def _resample_preserving_window_power(
     from .mft import resample_field
 
     E_resampled, dx_resampled = resample_field(
-        E_native, dx_in, dx_out, int(N_out), order=order)
+        E_native, dx_in, dx_out, int(N_out), order=order,
+        on_resample=on_resample)
 
     Ny_in, Nx_in = int(E_native.shape[-2]), int(E_native.shape[-1])
     dx_in_f = float(dx_in)
@@ -239,9 +241,15 @@ def propagate_huygens_fresnel_freespace(
     dy: Optional[float] = None,
     output_shape: Optional[Tuple[int, int]] = None,
     output_dx: Optional[float] = None,
+    on_resample: Optional[str] = None,
     **kwargs: Any,
 ) -> np.ndarray:
     """Free-space Huygens-Fresnel propagation.
+
+    ``on_resample`` (``None`` = the resampler's default, ``'error'``; or
+    ``'warn'`` / ``'ignore'``) is the policy of the library's complex-field
+    resampler on the ``output_shape`` / ``output_dx`` resample (guard
+    ``resample:residual_step``); it is not passed to the kernel.
 
     This IS :func:`lumenairy.propagation.rayleigh_sommerfeld_propagate`
     -- a thin delegation, re-exported here for API consistency with the
@@ -340,7 +348,8 @@ def propagate_huygens_fresnel_freespace(
     # K11: restore the interpolation drift, not the cropped light.
     return _resample_preserving_window_power(
         E_native, dx, target_dx, N_out,
-        fn_name='propagate_huygens_fresnel_freespace')
+        fn_name='propagate_huygens_fresnel_freespace',
+        on_resample=on_resample)
 
 
 def propagate_huygens_fresnel_with_opl_callable(

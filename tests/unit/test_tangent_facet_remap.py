@@ -82,9 +82,15 @@ def _field(N, dx, w=None, tilt=0.0):
     return E.astype(np.complex128)
 
 
+# The complex resampler's verdict at this model's pull-back: site and cause.
+_UNDER = r'^apply_real_lens \(tangent_facet_remap\): the complex residual is under-resolved'
+_INTERP = _UNDER + r'(?s:.*)Most of it is lost by the INTERPOLATOR'
+
+
 def _rm(E, presc, dx, **kw):
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
+        warnings.filterwarnings('always', message='.*the complex residual is under-resolved')
         return apply_real_lens(E, prescription=presc, wavelength=LAM, dx=dx,
                                surface_model='tangent_facet_remap', **kw)
 
@@ -494,7 +500,7 @@ def test_a_linear_walk_is_remapped_exactly_with_the_derived_jacobian():
     N, dx = 256, 4.0e-6
     a = (np.arange(N) - N // 2) * dx
     X, Y = np.meshgrid(a, a)               # axis 0 is y, axis 1 is x
-    w0 = 24.0 * dx
+    w0 = 32.0 * dx    # resolved for the order-1 rung (at 24 dx it loses 5.1e-4, over the bar)
     E = np.exp(-(X ** 2 + Y ** 2) / w0 ** 2).astype(np.complex128)
     m = (X ** 2 + Y ** 2) <= (0.25 * N * dx) ** 2
     for c in (-0.20, 0.15, 0.35):
@@ -557,7 +563,11 @@ def test_the_demodulation_is_what_makes_the_resampling_faithful():
     saved = LR._tf_remap_quadratic_eikonal
     LR._tf_remap_quadratic_eikonal = lambda *a, **k: None
     try:
-        off = float(np.sum(np.abs(_rm(E, presc, dx)) ** 2)) / p_in
+        with pytest.raises(ValueError, match=_INTERP):
+            _rm(E, presc, dx)
+        # the undemodulated loss is what the resampler refuses; under 'warn' it is measured
+        with pytest.warns(RuntimeWarning, match=_INTERP):
+            off = float(np.sum(np.abs(_rm(E, presc, dx, on_resample='warn')) ** 2)) / p_in
     finally:
         LR._tf_remap_quadratic_eikonal = saved
     assert abs(on - p_ref) * 10.0 < abs(off - p_ref), (p_ref, on, off)
@@ -646,14 +656,16 @@ def test_a_folding_walk_is_refused_and_a_gentle_one_is_not():
     X, _Y = np.meshgrid(a, a)   # axis 0 is y, axis 1 is x
     E = _field(N, dx, w=1.0e-4)
     # (a) gentle: it runs, and the answer is finite
-    for amp_um in (0.4, 1.6, 6.0):
-        out = _rm(E, _corrugated(amp_um * 1e-6, X), dx)
-        assert np.all(np.isfinite(out)), amp_um
+    # the subject is the fold guard; the resampler's loss on the corrugation only warns
+    with pytest.warns(RuntimeWarning, match=_UNDER):
+        for amp_um in (0.4, 1.6, 6.0):
+            out = _rm(E, _corrugated(amp_um * 1e-6, X), dx, on_resample='warn')
+            assert np.all(np.isfinite(out)), amp_um
     # (b) steep: the ladder must reach a refusal that NAMES the fold
     fold_amp = None
     for amp_um in (8.0, 10.0, 11.0, 12.0, 14.0, 18.0, 24.0):
         try:
-            _rm(E, _corrugated(amp_um * 1e-6, X), dx)
+            _rm(E, _corrugated(amp_um * 1e-6, X), dx, on_resample='warn')
         except ValueError as exc:
             if 'folds' in str(exc):
                 fold_amp = amp_um * 1e-6
@@ -668,11 +680,16 @@ def test_the_unguarded_arm_is_wrong_where_the_guard_refuses():
 
     A guard that declines a case the un-guarded code would have handled fine is
     a cost, not a safety property.  With both bars removed the same folding
-    prescription returns a NON-FINITE field (``1/sqrt(det)`` at ``det < 0``),
-    i.e. the field would be silently poisoned -- and independently, the map is
+    prescription produces a NON-FINITE field (``1/sqrt(det)`` at ``det < 0``),
+    i.e. the field would be poisoned -- and independently, the map is
     genuinely multi-valued there: ``x + W(x) = u`` has 4 roots at a sampled
     ``u``, so no pull-back of any interpolation order could be right.  Both are
-    exact structural claims, not tolerances."""
+    exact structural claims, not tolerances.
+
+    Since stage 2 the pull-back's resampler refuses a non-finite field
+    outright (the library's non-finite convention), so the un-guarded arm is
+    now REFUSED as non-finite instead of returning NaN: the poison is still
+    there, and it fires only with the fold guard removed."""
     N, dx = 256, 2.0e-6
     a = (np.arange(N) - N // 2) * dx
     X, _Y = np.meshgrid(a, a)   # axis 0 is y, axis 1 is x
@@ -684,10 +701,11 @@ def test_the_unguarded_arm_is_wrong_where_the_guard_refuses():
     LR._TF_REMAP_MIN_DET = -1e30
     LR._TF_REMAP_PULLBACK_TOL_PX = 1.0e30
     try:
-        bad = _rm(E, presc, dx)
+        with pytest.raises(ValueError, match='non-finite') as ex:
+            _rm(E, presc, dx)
     finally:
         (LR._TF_REMAP_MIN_DET, LR._TF_REMAP_PULLBACK_TOL_PX) = saved
-    assert not np.all(np.isfinite(bad)), 'the un-guarded arm was harmless'
+    assert 'folds' not in str(ex.value)
     # the map really is multi-valued there
     n1, n2, amp = 1.0, 1.847, 12.0e-6
     xs = np.linspace(-_FOLD_PERIOD, _FOLD_PERIOD, 200001)
@@ -842,9 +860,12 @@ def test_a_carrier_seeds_the_accumulator_and_a_zero_tilt_carrier_is_the_null():
     E = _field(N, dx, w=0.8e-3)
     presc = _singlet()
     zero_car = la.TiltedCarrier(float('inf'), 0.0, 0.0)
-    assert np.array_equal(_rm(E, presc, dx).view(np.uint8),
-                          _rm(E, presc, dx, carrier=zero_car).view(np.uint8))
-    tilted = _rm(E, presc, dx, carrier=la.TiltedCarrier(float('inf'), 0.05,
-                                                        0.0))
-    assert not np.array_equal(_rm(E, presc, dx).view(np.uint8),
-                              tilted.view(np.uint8))
+    # the subject is the carrier's bits; the resampler's interpolator loss on this singlet only warns
+    with pytest.warns(RuntimeWarning, match=_INTERP):
+        assert np.array_equal(_rm(E, presc, dx, on_resample='warn').view(np.uint8),
+                              _rm(E, presc, dx, carrier=zero_car,
+                                  on_resample='warn').view(np.uint8))
+        tilted = _rm(E, presc, dx, carrier=la.TiltedCarrier(float('inf'), 0.05,
+                                                            0.0), on_resample='warn')
+        assert not np.array_equal(_rm(E, presc, dx, on_resample='warn').view(np.uint8),
+                                  tilted.view(np.uint8))

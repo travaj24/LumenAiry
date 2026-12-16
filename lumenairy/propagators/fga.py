@@ -2690,10 +2690,12 @@ def _global_mean_tilt(E_in, dx, dy, wavelength):
     """Intensity-weighted mean direction cosines ``(tx, ty)`` of a field.
 
     The beam's own propagation direction, i.e. the global linear phase ramp
-    ``exp(i k0 (tx x + ty y))`` it carries.  Built from the same per-pixel
-    conjugate-product local wavevector :func:`_tilt_dispersion` uses -- so the
-    two agree by construction and neither needs an FFT or a global unwrap -- and
-    weighted by ``|E|^2``.
+    ``exp(i k0 (tx x + ty y))`` it carries.  Built from the library's one
+    local-direction estimator (node form: the circular mean of the two
+    conjugate-product steps either side of each pixel, so neither an FFT nor a
+    global unwrap is needed), weighted by ``|E|^2``.  :func:`_tilt_dispersion`
+    reads the same steps per PAIR instead (see there for why), so the two
+    differ by the half-pixel placement of the steps, not in the estimator.
 
     A radially symmetric converging or diverging beam returns ``(0, 0)``: its
     local tilts are ``+-NA`` and cancel in the intensity-weighted mean.  A
@@ -2712,14 +2714,15 @@ def _global_mean_tilt(E_in, dx, dy, wavelength):
     tot = float(a2.sum())
     if not np.isfinite(tot) or tot <= 0.0:
         return 0.0, 0.0
-    k0 = 2.0 * np.pi / float(wavelength)
-    px = np.zeros_like(a2)
-    py = np.zeros_like(a2)
-    px[:, :-1] = np.angle(E[:, 1:] * np.conj(E[:, :-1])) / (k0 * float(dx))
-    py[:-1, :] = np.angle(E[1:, :] * np.conj(E[:-1, :])) / (k0 * float(dy))
-    # The forward-difference columns/rows above leave one edge at 0; weight the
-    # mean by the same a2 so that edge contributes its (zero) slope with its
-    # own tiny amplitude, exactly as _tilt_dispersion does.
+    # The library's one local-direction estimator, NODE form (the mean of
+    # the two steps either side of each pixel), weighted by the pixel's a2.
+    # It replaced a forward difference stored at the lower pixel with the last
+    # column / row left at 0, which read a uniform tilted plane wave 1/N low
+    # (0.78 % at N 128) and a centred converging beam as tilted by dx/(2R)
+    # (up to 11 mrad on the measurement table's NA fields).
+    from .._math.local_direction import local_direction_cosines
+    px, py = local_direction_cosines(E, float(dx), float(dy), wavelength,
+                                     at='node', xp=np)
     return (float(np.sum(a2 * px) / tot), float(np.sum(a2 * py) / tot))
 
 
@@ -2784,8 +2787,12 @@ def _caustic_zone(E_in, dx, prescription, wavelength, n_rays=25):
     # metric but is NOT bit-identical on any input, so it is left for a
     # deliberate metric-definition pass rather than folded into a hygiene fix.
     # local slope u = (1/k) d(arg E)/dx on the illuminated support (+x half)
-    phase = np.unwrap(np.angle(np.where(amp > 1e-6 * amp.max(), row, 1.0)))
-    slope = np.gradient(phase, dx) / k
+    # (the library's one local-direction estimator, node form, on the row; a
+    # dark pixel is zeroed so its pairs drop out.  Same reading as the former
+    # np.unwrap + np.gradient of the row phase wherever that unwrap held.)
+    from .._math.local_direction import local_phase_slope
+    slope = local_phase_slope(np.where(amp > 1e-6 * amp.max(), row, 0.0),
+                              dx, axis=-1, at='node', xp=np) / k
     half = slice(cx, N)
     xs_h = xgrid[half]
     amp_h = amp[half]
@@ -2865,6 +2872,8 @@ def apply_real_lens_auto(
     caustic_pad_dof: float = 3.0,
     fga_kwargs: Optional[Dict[str, Any]] = None,
     gbd_kwargs: Optional[Dict[str, Any]] = None,
+    multivalued: Optional[bool] = None,
+    multivalued_threshold: float = 0.06,
 ):
     """GBD / FGA auto-dispatching lens propagator.
 
@@ -2900,12 +2909,35 @@ def apply_real_lens_auto(
     ``fga_kwargs={'w0_factor': 4.0, 'n_p': 21}``).  ``dy`` (anamorphic y pitch)
     is forwarded to whichever propagator is chosen.
 
+    A MULTI-VALUED input (several wave components crossing the same region:
+    beam pairs, diffraction orders, speckle) goes to ``'fga'`` at every plane,
+    decided before the caustic zone with the detector, threshold and override
+    of :func:`apply_real_lens_universal`: ``multivalued=None`` (default)
+    detects it (:func:`_tilt_dispersion` above ``multivalued_threshold``),
+    ``True`` / ``False`` force it.  See :func:`_auto_route`.  The detector
+    can also flag a strongly aberrated SINGLE beam, which then takes
+    ``'fga'`` at every plane too: a Gaussian (w 100 um, N 192, dx 2 um,
+    1 um) with two waves of spherical aberration, ``exp(i 2 pi 2 (r/w)^4)``,
+    scores 0.090 through the fast singlet of the routing tests and now takes
+    ``'fga'`` at 0.5 / 0.9 mm, where the router without the detector chose
+    ``'gbd'``.  The route changed because the detector flags the field,
+    not because ``'fga'`` was shown better there.  The comparison on that
+    field is INCONCLUSIVE: the two references differ from each other by
+    0.62 / 0.59 relative L2, more than either member differs from them
+    (against the traced member 0.587 / 0.569 for gbd and 0.582 / 0.560 for
+    fga, centre-row intensity profile 0.204 / 0.237 and 0.210 / 0.248;
+    against the phase screen 0.250 / 0.223 and 0.249 / 0.223), and the
+    traced member refuses this input's sampling by default and was run with
+    ``on_input_sampling='warn'``, so neither member is shown better or worse
+    (validation/refactor/direction_estimator_round6.py 'routen1').
+
     Notes
     -----
     The caustic zone is detected geometrically (a meridional ray fan whose
     directions follow the input wavefront); ``caustic_pad_dof`` widens it by that
     many diffraction depth-of-focus units ``lambda / NA^2`` so the frozen method
-    also covers the wave boundary layer around the geometric caustic.
+    also covers the wave boundary layer around the geometric caustic.  It is
+    read only for a single-valued field.
     """
     from .._validation import _check_2d_scalar_field
     _check_2d_scalar_field(E_in, 'apply_real_lens_auto', input_kind='field')
@@ -2916,18 +2948,10 @@ def apply_real_lens_auto(
 
     chosen = method
     if method == "auto":
-        chosen = "gbd"
-        zone = _caustic_zone(np.asarray(E_in), float(dx), prescription,
-                             float(wavelength))
-        if zone is not None:
-            z_near, z_far = zone
-            # depth-of-focus pad from the marginal NA (aperture / focal distance)
-            na = _default_p_max(prescription, wavelength) / 1.6   # undo the pad
-            na = max(na, 1e-3)
-            dof = float(wavelength) / (na * na)
-            pad = caustic_pad_dof * dof
-            if (z_near - pad) <= float(output_plane_distance) <= (z_far + pad):
-                chosen = "fga"
+        chosen = _auto_route(
+            np.asarray(E_in), prescription, float(wavelength), float(dx),
+            float(dx if dy is None else dy), float(output_plane_distance),
+            caustic_pad_dof, multivalued, multivalued_threshold)
 
     if chosen == "fga":
         out = apply_real_lens_fga(
@@ -2939,6 +2963,50 @@ def apply_real_lens_auto(
             E_in, prescription=prescription, wavelength=wavelength, dx=dx, dy=dy,
             output_plane_distance=output_plane_distance, **gbd_kwargs)
     return (out, chosen) if return_method else out
+
+
+def _auto_route(E_in, prescription, wavelength, dx, dyg, opd, caustic_pad_dof,
+                multivalued, multivalued_threshold):
+    """Pure routing decision of :func:`apply_real_lens_auto` (no propagation):
+    ``'fga'`` or ``'gbd'``.
+
+    Multi-valuedness is decided FIRST, with the detector, the threshold and the
+    override of :func:`_universal_route` (``multivalued=None``: the field is
+    multi-valued when :func:`_tilt_dispersion` exceeds
+    ``multivalued_threshold``; ``True`` / ``False`` force it), and a
+    multi-valued field takes ``'fga'`` at every plane.  The caustic zone
+    (:func:`_caustic_zone`, which launches ONE direction per pupil point) is
+    read only for a single-valued field.
+
+    Why: the zone of a field that carries two directions at each point is not
+    defined, and on a symmetric two-beam field it read either a narrow zone
+    or a wide one depending on a rounding-level imbalance between the beams,
+    so the plane went to 'gbd' or 'fga' by accident.  'gbd' is not linear on
+    such a field: two Gaussian beams at +-0.05 rad through a fast singlet,
+    N 96, dx 4 um, read by 'gbd' differ from 'fga' by 0.33 relative L2 at
+    0.5 mm and 0.39 at 2.0 mm past the lens, and 'gbd' of the sum differs
+    from the sum of 'gbd' of each beam by 0.33, where 'fga' is linear to
+    1.7e-14 (and the per-beam 'gbd' sum agrees with 'fga' of the sum to
+    0.035 at 0.5 mm, 0.30 at 2.0 mm)."""
+    if multivalued is None:
+        na = _system_na(prescription, wavelength)
+        mv = (_tilt_dispersion(E_in, dx, dyg, wavelength, na)
+              > float(multivalued_threshold))
+    else:
+        mv = bool(multivalued)
+    if mv:
+        return "fga"
+    zone = _caustic_zone(E_in, dx, prescription, wavelength)
+    if zone is not None:
+        z_near, z_far = zone
+        # depth-of-focus pad from the marginal NA (aperture / focal distance)
+        na = _default_p_max(prescription, wavelength) / 1.6   # undo the pad
+        na = max(na, 1e-3)
+        dof = float(wavelength) / (na * na)
+        pad = caustic_pad_dof * dof
+        if (z_near - pad) <= float(opd) <= (z_far + pad):
+            return "fga"
+    return "gbd"
 
 
 def _system_na(prescription, wavelength):
@@ -2986,13 +3054,24 @@ def _tilt_dispersion(E_in, dx, dyg, wavelength, na):
     tot = float(a2.sum())
     if not np.isfinite(tot) or tot <= 0.0:
         return 0.0
+    # per-pair phase steps from the library's one local-direction estimator
+    # (wraps once to (-pi, pi] per pair, no unwrap); direction cosine
+    # p = d(arg E)/(k0*d), each axis on its own pitch.  Deliberately the
+    # PER-PAIR step stored at its lower pixel (last column / row 0), not the
+    # node mean: this score measures the pixel-to-pixel swing of the step
+    # across interference nulls, which the node mean of two steps halves, and
+    # its cutoff and the chain's canonical form (``3.5 theta^1.5``) are
+    # calibrated on the per-pair reading.  Measured on the +-10 / 23 / 46 mrad
+    # crossing-beam oracle (N 512, dx 1 um, w 60 um): the node mean reads 0.70
+    # of the per-pair score (2.09e-3 / 7.35e-3 / 2.11e-2 against 2.97e-3 /
+    # 1.05e-2 / 3.00e-2), which would move the chain's stated ~19 mrad
+    # detection floor to ~24 mrad.
+    from .._math.local_direction import phase_steps
     k0 = 2.0 * np.pi / float(wavelength)
-    # per-pixel local wavevector via the conjugate-product trick (wraps once to
-    # (-pi, pi] without a global unwrap); direction cosine p = d(arg E)/(k0*d).
     px = np.zeros_like(a2)
     py = np.zeros_like(a2)
-    px[:, :-1] = np.angle(E[:, 1:] * np.conj(E[:, :-1])) / (k0 * float(dx))
-    py[:-1, :] = np.angle(E[1:, :] * np.conj(E[:-1, :])) / (k0 * float(dyg))
+    px[:, :-1] = phase_steps(E, -1, xp=np) / (k0 * float(dx))
+    py[:-1, :] = phase_steps(E, -2, xp=np) / (k0 * float(dyg))
     sig = 2.0
 
     def _wmean(f):                      # amplitude-weighted local Gaussian mean
@@ -3027,8 +3106,10 @@ def _input_marginal_slope(E, a2, X, Y, dx, dyg, wavelength, r_beam):
 
         1/R  = sum(a2 * (px*X + py*Y)) / sum(a2 * (X^2 + Y^2)),   u_in = r_beam / R
 
-    with ``px, py`` the wrapping-safe per-pixel direction cosines
-    (``angle(E_i * conj(E_{i-1})) / (k*d)``).  Returns ``0.0`` **exactly** for a
+    with ``px, py`` the wrapping-safe direction cosines at each pixel from the
+    library's one local-direction estimator (node form: the circular mean of
+    ``angle(E_{i+1} conj(E_i))`` and ``angle(E_i conj(E_{i-1}))``, over
+    ``k*d``).  Returns ``0.0`` **exactly** for a
     real / globally-phased (flat-wavefront / collimated) field, so a collimated
     input leaves the paraxial height trace at ``h = r_beam`` -- byte-identical to
     the historical "input beam radius at every surface" for a single powered
@@ -3045,11 +3126,9 @@ def _input_marginal_slope(E, a2, X, Y, dx, dyg, wavelength, r_beam):
     """
     if not np.iscomplexobj(E):
         return 0.0
-    k = 2.0 * np.pi / float(wavelength)
-    px = np.zeros_like(a2)
-    py = np.zeros_like(a2)
-    px[:, :-1] = np.angle(E[:, 1:] * np.conj(E[:, :-1])) / (k * float(dx))
-    py[:-1, :] = np.angle(E[1:, :] * np.conj(E[:-1, :])) / (k * float(dyg))
+    from .._math.local_direction import local_direction_cosines
+    px, py = local_direction_cosines(E, float(dx), float(dyg), wavelength,
+                                     at='node', xp=np)
     den = float(np.sum(a2 * (X * X + Y * Y)))
     if den <= 0.0:
         return 0.0
@@ -3453,7 +3532,8 @@ def _universal_route(E_in, prescription, wavelength, dx, dyg, opd, na_threshold,
     # converging wavefront at 4.056e-02.  A global tilt is a change of reference
     # direction, not a divergence: see :func:`_remove_global_tilt`.
     spread = _carrier_residual_rms(
-        _remove_global_tilt(E_in, dx, dyg, wavelength), None, wavelength, dx)
+        _remove_global_tilt(E_in, dx, dyg, wavelength), None, wavelength, dx,
+        dyg)
     if spread > _NONCOLLIMATED_RESID_THRESH and not aberrated:
         return "phase_screen"
     return "traced"

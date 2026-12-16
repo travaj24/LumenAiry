@@ -153,6 +153,10 @@ import numpy as np
 
 from .. import _fingerprint as _fpr
 from .._guards import guard_policy
+
+# the row-thread pool lives in a neutral module (the numerical kernels use it
+# without importing the propagators); these names are rebindings of it
+from .._row_pool import _row_threads, _rows_map, register_count as _register_row_count  # noqa: F401
 from ..elements._lens_kernels import caller_stacklevel as _caller_stacklevel
 from .fresnel import fresnel_tf_propagate
 
@@ -1148,7 +1152,10 @@ _ROW_POOL = None
 _ROW_POOL_N = 0
 
 
-def _row_threads():
+def _configured_row_threads():
+    """The configured row-thread count, :data:`ROW_THREADS` resolved on
+    first use; registered with :mod:`lumenairy._row_pool`, whose
+    ``_row_threads`` (rebound here) returns it."""
     global ROW_THREADS
     if ROW_THREADS is None:
         try:
@@ -1157,6 +1164,9 @@ def _row_threads():
         except (ImportError, OSError, ValueError, TypeError):
             ROW_THREADS = 1
     return int(ROW_THREADS)
+
+
+_register_row_count(_configured_row_threads)
 
 
 def _rows_eval(shape, fn):
@@ -1206,31 +1216,6 @@ def _rows_eval(shape, fn):
     for f in [_ROW_POOL.submit(_one, r0) for r0 in starts[1:]]:
         f.result()
     return out
-
-
-def _rows_map(fn, starts, max_threads=None):
-    """Call ``fn(r0)`` for every band start, in threads when allowed.
-
-    For band loops that WRITE disjoint row slices of a preallocated array
-    in place and are elementwise within the band (perf/traced-pipeline).
-    Each band runs exactly the code the serial loop runs on exactly the same
-    slice, so the result is bit-identical; only the wall time moves.
-    ``max_threads`` caps the width for loops whose per-band temporaries are
-    large.  Exceptions propagate.  With one thread (or one band) this IS the
-    serial loop."""
-    starts = list(starts)
-    nt = _row_threads()
-    if max_threads is not None:
-        nt = min(nt, int(max_threads))
-    if nt <= 1 or len(starts) <= 1:
-        for r0 in starts:
-            fn(r0)
-        return
-    from concurrent.futures import ThreadPoolExecutor
-    with ThreadPoolExecutor(max_workers=nt,
-                            thread_name_prefix='lum_rowmap') as ex:
-        for f in [ex.submit(fn, r0) for r0 in starts]:
-            f.result()
 
 
 def _mul_into_temp(a, tmp):
@@ -3702,7 +3687,7 @@ def _predicted_beam_landing(env, R, z, wavelength, dx, dy=None):
     dy = dx if dy is None else dy
     R_x, R_y, _ = _parse_carrier(R, '_predicted_beam_landing')
     cx, cy = _envelope_amp_centroid(env, dx, dy)
-    tx, ty = _envelope_mean_direction(env, dx, wavelength)
+    tx, ty = _envelope_mean_direction(env, dx, wavelength, dy=dy)
     from ..backend import to_numpy
     _E = np.asarray(to_numpy(env))
     _st = int(max(1, int(np.ceil(max(_E.shape[-2], _E.shape[-1])
@@ -3931,22 +3916,27 @@ def _sphere_phase(n, d, wavelength, R):
     return np.exp(1j * k * np.sign(R) * (np.sqrt(rr2 + R * R) - abs(R)))
 
 
-def _ray_crossings(E_env, R, wavelength, dx, sphere, frac=1e-6):
+def _ray_crossings(E_env, R, wavelength, dx, sphere, frac=1e-6, *, dy):
     """Rays of the beam from its envelope: position (x, y), direction tangents from the TOTAL phase
     gradient (carrier slope + the envelope's own, wrapping-safe), the distance z* of closest approach to
-    the carrier axis, and the intensity weight, over the bright support."""
+    the carrier axis, and the intensity weight, over the bright support.
+
+    The envelope's own direction is the library's one local-direction estimator
+    (:mod:`lumenairy._math.local_direction`, node form), each axis on its own pitch (``dy`` is
+    required; pass ``dx`` for a square grid).  It replaced a two-pixel difference ``angle(E[i+1] conj(E[i-1]))`` that
+    wrapped at HALF the grid's own limit (measured: 157 % error at 2 rad per pixel, exact below
+    1.5) and divided the y difference by the x pitch (27.7 % at dy = 1.5 dx)."""
+    from .._math.local_direction import local_direction_cosines
     E = np.asarray(E_env)
-    n = E.shape[-1]
-    k = 2.0 * np.pi / wavelength
+    ny, n = E.shape[-2], E.shape[-1]
+    _dy = float(dy)
     x = (np.arange(n) - n // 2) * dx
+    y = (np.arange(ny) - ny // 2) * _dy
     I = np.abs(E) ** 2
     ok = I > frac * I.max()
     ok[:, 0] = ok[:, -1] = ok[0, :] = ok[-1, :] = False
-    gx = np.zeros_like(I)
-    gy = np.zeros_like(I)
-    gx[:, 1:-1] = np.angle(E[:, 2:] * np.conj(E[:, :-2])) / (2 * dx * k)
-    gy[1:-1, :] = np.angle(E[2:, :] * np.conj(E[:-2, :])) / (2 * dx * k)
-    X, Y = np.meshgrid(x, x)
+    gx, gy = local_direction_cosines(E, dx, _dy, wavelength, at='node', xp=np)
+    X, Y = np.meshgrid(x, y)
     if sphere:
         den = np.sqrt(X * X + Y * Y + R * R)
         cx, cy = np.sign(R) * X / den, np.sign(R) * Y / den
@@ -4004,7 +3994,8 @@ def _focus_crossing_caustic(E_env, R, z, wavelength, dx, dy, gap_kernel='auto', 
     w0 = wavelength * abs(R) / (np.pi * w_in)
     zR = np.pi * w0 * w0 / wavelength
     d0 = _BRIDGE_ZR_FACTOR * zR
-    x0, y0, tx, ty, zs, wgt, na_max, wz = _ray_crossings(E, R, wavelength, dx, sphere)
+    x0, y0, tx, ty, zs, wgt, na_max, wz = _ray_crossings(
+        E, R, wavelength, dx, sphere, dy=(dx if dy is None else dy))
     conv = ((zs * sgn) > 0) & (wz > 0)
     if conv.sum() < 16:
         raise ValueError("focus crossing (CHAIN_BRIDGE_FIX): fewer than 16 converging rays read from the "
@@ -4585,13 +4576,44 @@ _FIT_CARRIER_NYQUIST_FRAC = 0.5
 # Fraction of the BRIGHT support that must read aliased before the fit's
 # reliability guard fires (mirrors ``_AUTO_CARRIER_ALIAS_FRAC``).
 _FIT_CARRIER_ALIAS_FRAC = 0.05
+# carrier_referenced_fit_radius's own refusal (on_aliased) reads the same
+# fraction of the bright support (above 5 %), at a step of this fraction of
+# pi, counting only pairs that carry a direction (a real field's sign-less
+# pi steps are not counted).  CALIBRATED ON GAUSSIAN BEAMS ONLY (refactor
+# stage 2, validation/refactor/direction_estimator_round2.py 'sweep'): on
+# five Gaussian families (w 200 um / R -2 mm, w 100 um / R +5 mm, the first
+# with a 20 mrad tilt, an astigmatic Rx -2 / Ry -4 mm beam on a 1.5:1 grid,
+# w 400 um / R -20 mm) the last accepted pitch had an error in R of at most
+# 1.12e-3 and the first refused one at least 8.97e-4.  It is NOT a 1e-3
+# promise for other beams.  Measured on further families
+# (direction_estimator_round3.py 'refuse'; tables in
+# validation/refactor/direction_estimator_out/round3_refuse_select.txt): a
+# Gaussian on a 3 % amplitude pedestal is ACCEPTED with errors up to 7.2
+# (725 %; the pedestal is below the 5 % bright mask and carries the moment),
+# an astigmatic beam with a 20 mrad tilt is accepted at 3.6e-3, and a
+# super-Gaussian, a hard disc and two separated lobes are REFUSED while the
+# fit is right to 2e-6, 4e-16 and 4e-8.  A measure built on the fit's own
+# weight (pair weight times moment arm, every pair) was tried in round 3:
+# no step fraction and bar met "none accepted above 3e-3, none refused
+# below 1e-4" on all eleven families (closest: 6 violating pitches), because
+# once the steps wrap past pi they read small again.  So the bar stays here,
+# and the refusal says only that the answer may be unreliable.
+# Rounds 5-6 (rulings V1, V2): the fit leaves out a pair that steps against
+# its own neighbours by more than a quarter turn (an interference null);
+# on every family above it reads as before, so the calibration stands.
+_FIT_RADIUS_REFUSE_STEP_FRAC = 0.7
 
 
-def _carrier_fit_alias_fraction(E, bright_frac=0.05):
+def _carrier_fit_alias_fraction(E, bright_frac=0.05, step_frac=None,
+                                usable_only=False):
     """Fraction of the BRIGHT support whose wrapping-safe nearest-neighbour
-    phase increment reads at/above ``_FIT_CARRIER_NYQUIST_FRAC * pi`` rad/px --
-    i.e. how much of the beam sits at or beyond the grid's ability to represent
-    its own carrier tilt.  Returns 0.0 when it cannot be formed."""
+    phase increment reads at/above ``step_frac * pi`` rad/px (default
+    ``_FIT_CARRIER_NYQUIST_FRAC``) -- i.e. how much of the beam sits at or
+    beyond the grid's ability to represent its own carrier tilt.
+    ``usable_only`` leaves out the pairs that carry no direction
+    (:func:`lumenairy._math.local_direction.pair_usable`: zero or sign-less
+    products), as the curvature fit itself does.  Returns 0.0 when it cannot
+    be formed."""
     from ..backend import to_numpy
     E = np.asarray(to_numpy(E))
     mag = np.abs(E)
@@ -4603,13 +4625,18 @@ def _carrier_fit_alias_fraction(E, bright_frac=0.05):
     bright = mag > bright_frac * mx
     if not bright.any():
         return 0.0
-    thr = _FIT_CARRIER_NYQUIST_FRAC * np.pi
+    thr = (_FIT_CARRIER_NYQUIST_FRAC if step_frac is None
+           else float(step_frac)) * np.pi
     n_tot = 0
     n_bad = 0
-    for g, mk in ((np.abs(np.angle(E[:, 1:] * np.conj(E[:, :-1]))),
-                   bright[:, 1:] & bright[:, :-1]),
-                  (np.abs(np.angle(E[1:, :] * np.conj(E[:-1, :]))),
-                   bright[1:, :] & bright[:-1, :])):
+    from .._math.local_direction import pair_usable, phase_steps
+    mx_ = bright[:, 1:] & bright[:, :-1]
+    my_ = bright[1:, :] & bright[:-1, :]
+    if usable_only:
+        mx_ = mx_ & pair_usable(E, -1, xp=np)
+        my_ = my_ & pair_usable(E, -2, xp=np)
+    for g, mk in ((np.abs(phase_steps(E, -1, xp=np)), mx_),
+                  (np.abs(phase_steps(E, -2, xp=np)), my_)):
         n_tot += int(mk.sum())
         n_bad += int((g[mk] >= thr).sum())
     if n_tot == 0:
@@ -5019,7 +5046,7 @@ def _fit_carrier_diag_stride(shape):
     return max(1, int(n // _FIT_CARRIER_DIAG_MAX_LINES))
 
 
-def _fit_carrier_inv(E, wavelength, dx, dy, axis=None, estimator='gradient',
+def _fit_carrier_inv(E, wavelength, dx, dy, axis=None, estimator='increment',
                      centre=(0.0, 0.0), stride=1, project_tilt=None):
     """Intensity-weighted mean wavefront inverse-curvature ``1/R`` of a field
     (0.0 for a flat/collimated wavefront).
@@ -5056,18 +5083,27 @@ def _fit_carrier_inv(E, wavelength, dx, dy, axis=None, estimator='gradient',
 
     ``estimator``:
 
-    * ``'gradient'`` (default, historical) -- ``dE/dx`` from
-      :func:`numpy.gradient`.  On a pure carrier the central difference reads
-      the per-pixel phase step ``h = k*dx*r/|R|`` as ``sin(h)`` rather than
-      ``h``, so ``1/R`` comes out LOW by ``sin(h)/h`` -- a GRID-PITCH-dependent
-      bias (measured table in :func:`carrier_referenced_fit_radius`).
-    * ``'increment'`` -- the wrapping-safe nearest-neighbour phase increment
-      ``angle(E[i+1] conj(E[i]))`` taken at the sample MIDPOINTS (the estimator
-      ``carrier='auto'`` and the element-side collimation guards already use).
-      For a parabolic carrier the midpoint increment is ``k*x_mid/R`` EXACTLY,
-      so the fit is dx-INDEPENDENT for every ``|h| < pi``.
+    * ``'increment'`` (default) -- the wrapping-safe nearest-neighbour phase
+      increment ``angle(E[i+1] conj(E[i]))`` taken at the sample MIDPOINTS,
+      read through the library's one local-direction estimator
+      (:func:`lumenairy._math.local_direction.phase_steps`).  For a parabolic
+      carrier the midpoint increment is ``k*x_mid/R`` EXACTLY, so the fit is
+      dx-INDEPENDENT for every ``|h| < pi``.  Only the pairs the kernel's
+      usable-pair mask keeps enter, with its LOCAL half-plane
+      (:func:`lumenairy._math.local_direction.pair_usable`,
+      ``local_half_plane=True``): a pair whose product is more than a
+      quarter turn from the sum of its neighbouring products is left out
+      -- the step of about pi across an interference null -- while a steep
+      but smooth wavefront keeps every pair.
+    * ``'gradient'`` -- LEGACY NAME, now the same reading as ``'increment'``.
+      It used to take ``dE/dx`` from :func:`numpy.gradient`, which reads the
+      per-pixel phase step ``h`` as ``sin(h)``, so ``1/R`` came out LOW by
+      ``sin(h)/h`` -- a GRID-PITCH-dependent bias (-24.5 % at 1.5 rad/px; the
+      measured table is in :func:`carrier_referenced_fit_radius`).  That
+      central-difference arithmetic is removed; the name is accepted so that
+      existing calls keep working (the public entry points warn).
 
-    ``stride`` (``'increment'`` only) reads every ``stride``-th ROW for the x
+    ``stride`` reads every ``stride``-th ROW for the x
     moment and every ``stride``-th COLUMN for the y moment.  It does NOT touch
     the pitch along the differenced axis -- which is the whole basis of the
     increment estimator's exactness -- only how many lines the weighted average
@@ -5125,81 +5161,71 @@ def _fit_carrier_inv(E, wavelength, dx, dy, axis=None, estimator='gradient',
         return num_c - (mom / tot) * float(np.sum(w * C))
 
     stride = max(1, int(stride))
-    if stride != 1 and estimator != 'increment':
-        raise ValueError(
-            f"_fit_carrier_inv: stride={stride!r} is only defined for "
-            f"estimator='increment' (the 'gradient' isotropic form shares one "
-            f"denominator across both axes, so a per-axis stride would change "
-            f"it), got estimator={estimator!r}.")
-    if estimator == 'increment':
-        # Midpoint coordinates + midpoint |A| weights, per axis.  ``num`` sums
-        # exactly the axes ``den`` does, so the isotropic form reduces to 1/R
-        # on a parabola (each axis contributes ``(k/R) * sum w x_mid^2``).
-        num = 0.0
-        den = 0.0
-        # ``stride == 1`` makes both views ``E`` itself, so the default path
-        # is the historical arithmetic on the historical arrays.
-        Ex = E if stride == 1 else E[::stride, :]
-        Ey = E if stride == 1 else E[:, ::stride]
-        if axis is None or axis == 1:
-            E = Ex
-            dphi = np.angle(E[:, 1:] * np.conj(E[:, :-1]))
-            wgt = np.abs(E[:, 1:]) * np.abs(E[:, :-1])
-            xm = 0.5 * (X[:, 1:] + X[:, :-1])
-            # The default branch keeps the historical ASSOCIATION
-            # ``(wgt*xm)*slope``, not merely the same operands: re-grouping it
-            # moves the answer by a few ulp, which a deterministic-fit pin
-            # would see.
-            num += (_tilt_free_moment(wgt * (dphi / dx), wgt, xm) if project
-                    else float(np.sum(wgt * xm * (dphi / dx))))
-            den += k * float(np.sum(wgt * xm * xm))
-        if axis is None or axis == 0:
-            E = Ey
-            dphi = np.angle(E[1:, :] * np.conj(E[:-1, :]))
-            wgt = np.abs(E[1:, :]) * np.abs(E[:-1, :])
-            ym = 0.5 * (Y[1:, :] + Y[:-1, :])
-            num += (_tilt_free_moment(wgt * (dphi / dy), wgt, ym) if project
-                    else float(np.sum(wgt * ym * (dphi / dy))))
-            den += k * float(np.sum(wgt * ym * ym))
-    elif estimator == 'gradient':
-        inten = np.abs(E) ** 2
-        if project:
-            # ``Im[conj(E) dE/dx]`` IS the intensity-weighted phase slope
-            # ``|E|^2 dphi/dx`` (that identity is what makes this estimator
-            # unwrap-free), so it is exactly the ``q = w * slope`` the tilt
-            # projection needs -- no phase unwrap and no second pass.
-            num = 0.0
-            den = 0.0
-            if axis is None or axis == 1:
-                q = np.imag(np.conj(E) * np.gradient(E, dx, axis=1))
-                num += _tilt_free_moment(q, inten, X)
-                den += k * float(np.sum(inten * X * X))
-            if axis is None or axis == 0:
-                q = np.imag(np.conj(E) * np.gradient(E, dy, axis=0))
-                num += _tilt_free_moment(q, inten, Y)
-                den += k * float(np.sum(inten * Y * Y))
-        elif axis is None:
-            dE = np.gradient(E, dx, axis=1)
-            num = np.imag(np.sum(np.conj(E) * X * dE))
-            dE = np.gradient(E, dy, axis=0)
-            num += np.imag(np.sum(np.conj(E) * Y * dE))
-            den = k * float(np.sum(inten * (X * X + Y * Y)))
-        elif axis == 1:
-            dE = np.gradient(E, dx, axis=1)
-            num = np.imag(np.sum(np.conj(E) * X * dE))
-            den = k * float(np.sum(inten * X * X))
-        else:
-            dE = np.gradient(E, dy, axis=0)
-            num = np.imag(np.sum(np.conj(E) * Y * dE))
-            den = k * float(np.sum(inten * Y * Y))
-    else:
+    if estimator not in ('gradient', 'increment'):
         raise ValueError(
             "_fit_carrier_inv: estimator must be 'gradient' or 'increment', "
             f"got {estimator!r}.")
+    # 'gradient' is a legacy NAME for the same reading (see the docstring):
+    # one estimator, the library's local-direction kernel.
+    from .._math.local_direction import pair_usable, phase_steps
+    # Midpoint coordinates + midpoint |A| weights, per axis.  A pair with no
+    # direction (product exactly zero, or real and negative: the sign-less pi
+    # step a real field makes at each zero crossing) gets weight 0, so a real
+    # field reads exactly 1/R = 0 (it read a finite radius, e.g. -47.8 m on a
+    # decentred real first-order Hermite-Gaussian).  ``num`` sums
+    # exactly the axes ``den`` does, so the isotropic form reduces to 1/R
+    # on a parabola (each axis contributes ``(k/R) * sum w x_mid^2``).
+    num = 0.0
+    den = 0.0
+    # ``stride == 1`` makes both views ``E`` itself, so the default path
+    # is the historical arithmetic on the historical arrays.
+    Ex = E if stride == 1 else E[::stride, :]
+    Ey = E if stride == 1 else E[:, ::stride]
+    if axis is None or axis == 1:
+        E = Ex
+        dphi = phase_steps(E, -1, xp=np)
+        wgt = np.where(pair_usable(E, -1, xp=np,
+                                   local_half_plane=True),
+                       np.abs(E[:, 1:]) * np.abs(E[:, :-1]), 0.0)
+        xm = 0.5 * (X[:, 1:] + X[:, :-1])
+        # The default branch keeps the historical ASSOCIATION
+        # ``(wgt*xm)*slope``, not merely the same operands: re-grouping it
+        # moves the answer by a few ulp, which a deterministic-fit pin
+        # would see.
+        num += (_tilt_free_moment(wgt * (dphi / dx), wgt, xm) if project
+                else float(np.sum(wgt * xm * (dphi / dx))))
+        den += k * float(np.sum(wgt * xm * xm))
+    if axis is None or axis == 0:
+        E = Ey
+        dphi = phase_steps(E, -2, xp=np)
+        wgt = np.where(pair_usable(E, -2, xp=np,
+                                   local_half_plane=True),
+                       np.abs(E[1:, :]) * np.abs(E[:-1, :]), 0.0)
+        ym = 0.5 * (Y[1:, :] + Y[:-1, :])
+        num += (_tilt_free_moment(wgt * (dphi / dy), wgt, ym) if project
+                else float(np.sum(wgt * ym * (dphi / dy))))
+        den += k * float(np.sum(wgt * ym * ym))
     num = float(num)
     if den == 0.0 or not (np.isfinite(num) and np.isfinite(den)):
         return 0.0
     return num / den
+
+
+def _warn_legacy_fit_estimator(fn, kw, value):
+    """``'gradient'`` is a deprecated NAME for the one local-direction
+    estimator (the central difference it used to select is removed): warn,
+    and record in the numerics fingerprint that the legacy name was used."""
+    if value != 'gradient':
+        return
+    import warnings
+    _fpr.note_resolved(**{'legacy_' + kw: value})
+    warnings.warn(
+        f"{fn}: {kw}='gradient' is deprecated.  It selected a central-"
+        f"difference phase reading that is biased low by sin(h)/h at a phase "
+        f"step of h rad per pixel (-24.5 % of 1/R at 1.5 rad/px); that reading "
+        f"is removed and 'gradient' now runs the same estimator as the default "
+        f"'increment'.  Drop the keyword (or pass 'increment') to silence this.",
+        DeprecationWarning, stacklevel=_caller_stacklevel())
 
 
 def carrier_referenced_fit_radius(
@@ -5209,7 +5235,7 @@ def carrier_referenced_fit_radius(
     dy: Optional[float] = None,
     astigmatic: bool = False,
     *,
-    estimator: str = 'gradient',
+    estimator: str = 'increment',
     on_aliased: str = 'error',
     centre: Union[str, Tuple[float, float]] = 'auto',
 ) -> Union[float, Tuple[float, float]]:
@@ -5235,7 +5261,7 @@ def carrier_referenced_fit_radius(
     the returned value as an exact-sphere radius at a non-trivial NA; convert
     explicitly (:func:`_sphere_parab_conversion`) if the two must agree.
 
-    GRID-PITCH DEPENDENCE of the default estimator (measured 2026-07-25 on a
+    GRID-PITCH DEPENDENCE of the former default estimator (measured 2026-07-25 on a
     FIXED physical field: Gaussian ``w = 200 um``, ``R = -2 mm`` (NA 0.10),
     fixed 1.6 mm window, ``lambda = 1.31 um``; only the pitch is swept).
     ``h = k*dx*w/|R|`` is the per-pixel carrier phase step at the beam edge;
@@ -5252,7 +5278,7 @@ def carrier_referenced_fit_radius(
     12.50  5.995   -0.0473   89.57         -37.12       92.14      -33.04
     ====== ======== ========= ============ ============ ========== =========
 
-    i.e. the ``'gradient'`` estimator reads ``sin(h)`` where the physics has
+    i.e. the former ``'gradient'`` estimator read ``sin(h)`` where the physics has
     ``h`` (a pure GRID artefact: the same physical field reads +0.4% at
     dx = 0.39 um and +32% at dx = 3.1 um), and past ``h = pi`` BOTH estimators
     alias and the answer is meaningless.  ``'increment'`` is exact to 1e-5 for
@@ -5260,7 +5286,10 @@ def carrier_referenced_fit_radius(
     convention offset on a sphere -- so it separates the two error classes
     instead of mixing them.  This is the ``carrier_referenced_*`` sibling of
     the F-B "entrance-tilt finite differencing vs the per-pixel carrier phase
-    step" suspect (audit AUDIT_TRACED_CHAIN_DX_SCALING_2026_07_22).
+    step" suspect (audit AUDIT_TRACED_CHAIN_DX_SCALING_2026_07_22).  The
+    ``parab:grad`` / ``sph:grad`` columns are HISTORICAL: since the single
+    local-direction estimator replaced the central difference, every
+    estimator name reads the ``incr`` columns.
 
     Parameters
     ----------
@@ -5271,28 +5300,91 @@ def carrier_referenced_fit_radius(
         Defaults to ``dx``.
     astigmatic : bool, default False
         If True, fit ``R_x`` and ``R_y`` independently.
-    estimator : {'gradient', 'increment'}, default 'gradient'
-        ``'gradient'`` is the historical central-difference estimator (kept as
-        the default so existing results are unchanged), with the ``sin(h)/h``
-        bias tabulated above.  ``'increment'`` uses the wrapping-safe
-        nearest-neighbour phase increment at the sample MIDPOINTS, where the
-        parabola's increment is ``k*x_mid/R`` exactly -- dx-independent to 1e-5
-        while the beam's step stays under ~1 rad/px, vs the 0.4%-32% drift of
-        ``'gradient'`` over the same pitches.
+    estimator : {'increment', 'gradient'}, default 'increment'
+        ``'increment'`` uses the wrapping-safe nearest-neighbour phase
+        increment at the sample MIDPOINTS (the library's one local-direction
+        estimator), where the parabola's increment is ``k*x_mid/R`` exactly --
+        dx-independent to 1e-5 while the beam's step stays under ~1.2 rad/px.
+        ``'gradient'`` is DEPRECATED: it named the historical central-difference
+        estimator (the former default, with the ``sin(h)/h`` bias tabulated
+        above: -0.44 % of ``1/R`` at 0.19 rad/px, -24.5 % at 1.5); it now runs
+        the same estimator as ``'increment'`` and warns.
     on_aliased : {'error', 'warn', 'ignore'}, default 'error'
         Disposition when more than ``_FIT_CARRIER_ALIAS_FRAC`` (5%) of the
         BRIGHT support reads a per-pixel phase step at/above
-        ``_FIT_CARRIER_NYQUIST_FRAC*pi`` (i.e. the grid cannot represent the
-        beam's own carrier tilt, so NEITHER estimator can recover ``R`` --
-        measured ``R_fit/R = 92`` at ~6 rad/px).  The returned radius is then
-        meaningless, so refactor 1b made this REFUSE by default (it could not
-        be made fatal at all before: census H13).  Measured on the table's
-        field: the first refused pitch (dx 2.5 um, 13.5 % of the support)
-        returns ``R_fit/R = 1.197`` with the default estimator, 3.08 at h 3,
-        89.6 at h 6.  With ``estimator='increment'`` the refusal is
-        CONSERVATIVE up to h ~ 1.9 rad/px (1e-5 .. 2.5 % there).  ``'warn'`` returns the
-        number with a ``RuntimeWarning``; ``'ignore'`` skips the check
-        (``'silent'`` / ``'off'`` are accepted aliases).
+        ``_FIT_RADIUS_REFUSE_STEP_FRAC*pi`` (0.7 pi), counting only pairs that
+        carry a direction.  The answer MAY then be unreliable: the bar is
+        calibrated on Gaussian beams only.  On five Gaussian families it
+        refuses from where the default estimate's error in ``R`` first exceeds
+        about 1e-3 (within a factor 1.15 either side; on the table's field it
+        accepts dx 2.92 um, h 1.40 rad/px, error 2.9e-4, and refuses dx
+        3.13 um, h 1.50, error 1.03e-3).  It is not a 1e-3 promise for other
+        beams: a Gaussian on a 3 % pedestal is accepted with errors up to
+        725 %, while a super-Gaussian, a hard disc or two separated lobes can
+        be refused where the fit is right to better than 1e-5 (measured; see
+        the constant).  Past ``h = pi`` the fit aliases outright
+        (``R_fit/R = 92`` at ~6 rad/px).  Refactor 1b made this REFUSE by
+        default (census H13); refactor stage 2 moved the step from 0.5 pi,
+        which refused Gaussians from h 1.2 rad/px where the default estimate is
+        right to 1e-5 (the former 'gradient' default was 19.7 % off there).  ``'warn'`` returns the number with a
+        ``RuntimeWarning``; ``'ignore'`` skips the check (``'silent'`` /
+        ``'off'`` are accepted aliases).
+
+        Interference fields with deep nulls plus a curvature.  The pair
+        across an amplitude null steps by about pi, and the sign of that
+        step follows whatever small phase rides on it -- the curvature step,
+        on a balanced beam pair -- so a fit that read those pairs got a term
+        of the wrong sign on each side of the axis.  Rounds 1-4 read them:
+        two Gaussian beams at +-0.05 rad, equal amplitudes, w 150 um, 2 um
+        pitch, R -50 mm, returned ``R_fit`` +1.71 m (the WRONG SIGN) from
+        the default call, unrefused.  The fit therefore leaves out a pair
+        whose product is more than a quarter turn from the sum of its
+        neighbouring products on that axis (the kernel's LOCAL half-plane:
+        the null's jump against its brighter neighbours), and keeps every
+        pair of a steep but smooth wavefront.  A half-plane about the
+        field's MEAN step (round 5) also fixed the beam pairs but dropped the
+        outer pairs of an aberrated single beam and fitted its inner region
+        only (Gaussian w 150 um, phase k (r^2/2R + c r^4), R -5 mm, c 5e9:
+        1/R 200.1 /m against 229.7 over every pair).  Measured
+        (validation/refactor/direction_estimator_round6.py, 402 rows;
+        ``R_fit / R - 1`` of the default call, released / rounds 1-4 / now):
+        +-0.05 rad e 0, R -50 mm: 6.0e-2 / -35.3 / 2e-16; e 1e-3: 6.0e-2 /
+        +10.6 / 8e-14; e 0.1: 6.0e-2 / -2e-11 / -8e-12; +-0.01 e 0: 2.5e-3 /
+        7.9e-3 / 0; R -5 mm, +-0.05 e 0: 7.1e-2 / 0.115 / 0; random beam
+        arrays (3x3 and 5x5, four seeds) at R -50 mm: 1.0e-2 to 3.9e-2 /
+        2e-5 to 4.1e-3 / 9e-6 to 4.2e-3.  Every single beam, aberrated or
+        not, and every round-3 family reads exactly as in rounds 1-4.
+
+        THE DEFINITION, with its switch.  The fit measures the curvature of
+        the wavefront BETWEEN JUMPS: a pair that jumps by more than a
+        quarter turn against its neighbours is treated as a discontinuity
+        (a null crossing or a phase step) and left out; a smaller step is
+        part of the wavefront.  So a phase step on a bright beam switches at
+        a quarter turn: Gaussian w 150 um under R -50 mm with a step of
+        s rad at x = 30 um reads 1/R -15.79 /m at s 1.5 (the step kept, in
+        the moment) and -20.00 /m at s 1.6 (the step dropped, the bare
+        parabola), a 27 % jump; against the increment moment of the true
+        phase that is 0.289 / 0.390 off at s 1.6 / 2.0, where the released
+        code was 0.107 / 0.211 off.
+
+        Stated margins (measured, 402 rows plus the review's rows).
+        Interference rows: within 2e-4 in ``R/R`` of the round-5 reading
+        (half-plane about the mean step) without noise, 6e-4 with complex
+        noise at 1e-3 of the peak, 6e-3 at 1e-2 (an aberrated beam: 1.9e-2
+        against 1.3e-2; released 4.5e-2), or better.  FLAT multi-beam arrays
+        (truth: no curvature): STRICTLY WORSE than the released code, which
+        read about 1e-10 rad -- a wavefront error at the beam's 1/e radius
+        of 9e-6 to 4.4e-3 rad over 13 measured arrays (the review measured
+        2.5e-3 and 9.3e-4), within a stated margin of 5e-3 rad.  That is a
+        trade against the released code's own error on the same arrays
+        under R -50 mm: 1.1e-2 to 4.3e-2 rad of wavefront at the 1/e radius.
+
+        Known conservative refusal: the default guard counts every bright
+        pair at or above 0.7 pi, including the null pairs the fit leaves
+        out, so it refuses beam pairs with 2 and 3 px fringes that the fit
+        reads exactly under ``on_aliased='ignore'``.  The same refusal
+        protects a pair at +-0.18 rad (R -50 mm), which ``'ignore'`` reads
+        with the wrong sign (R_fit / R - 1 = -1.63).
     centre : {'auto', 'origin'} or (float, float), default 'auto'
         Point the PARABOLA IS FITTED ABOUT (m).  The estimator is a moment,
         so fitting a decentred beam about the grid origin reads
@@ -5324,6 +5416,8 @@ def carrier_referenced_fit_radius(
         raise ValueError(
             "carrier_referenced_fit_radius: estimator must be 'gradient' or "
             f"'increment', got {estimator!r}.")
+    _warn_legacy_fit_estimator('carrier_referenced_fit_radius', 'estimator',
+                               estimator)
     from .._guards import guard_policy
     on_aliased = guard_policy('on_aliased', on_aliased,
                               'carrier_referenced_fit_radius')
@@ -5349,7 +5443,8 @@ def carrier_referenced_fit_radius(
                 f"finite, got {centre!r}.")
         _proj = True
     if on_aliased != 'ignore':
-        _af = _carrier_fit_alias_fraction(E_full)
+        _af = _carrier_fit_alias_fraction(
+            E_full, step_frac=_FIT_RADIUS_REFUSE_STEP_FRAC, usable_only=True)
         _fpr.note_guard('on_aliased:measurement',
                         fired=bool(_af > _FIT_CARRIER_ALIAS_FRAC),
                         disposition=on_aliased, value=float(_af),
@@ -5359,12 +5454,12 @@ def carrier_referenced_fit_radius(
                 on_aliased,
                 f"carrier_referenced_fit_radius: {100.0 * _af:.1f}% of the "
                 f"bright support reads a per-pixel phase step at/above "
-                f"{_FIT_CARRIER_NYQUIST_FRAC:g}*pi rad/px on this grid "
-                f"(dx={dx * 1e6:.4f} um), so the field's own carrier tilt is "
-                f"at or beyond the grid Nyquist and the fitted R is NOT "
-                f"recoverable from it -- the default 'gradient' estimator "
-                f"reads sin(h) for h and past h=pi aliases outright (measured: "
-                f"R_fit/R = 92 at h ~ 6 rad/px).  Refine dx, or reference the "
+                f"{_FIT_RADIUS_REFUSE_STEP_FRAC:g}*pi rad/px on this grid "
+                f"(dx={dx * 1e6:.4f} um): the field's own carrier tilt is "
+                f"close to the grid Nyquist, and the fitted R may be "
+                f"unreliable (this bar is calibrated on Gaussian beams only; "
+                f"it is not a measurement of this fit's error).  Refine dx, "
+                f"or reference the "
                 f"field to a known carrier first (carrier_referenced_envelope) "
                 f"and fit only the residual.  Pass on_aliased='warn' to "
                 f"accept the number anyway, 'ignore' to skip this check.",
@@ -5445,7 +5540,7 @@ def carrier_referenced_aperture(
     refit_carrier: bool = False,
     new_carrier: Optional[Union[float, Tuple[float, float]]] = None,
     return_transmission: bool = False,
-    refit_estimator: str = 'gradient',
+    refit_estimator: str = 'increment',
 ):
     """Apply a hard aperture to a carrier-referenced field on its co-moving
     grid, removing the clipped power exactly (Task 2).
@@ -5510,13 +5605,15 @@ def carrier_referenced_aperture(
     return_transmission : bool, default False
         If True, return ``(field, transmitted_fraction)`` instead of just the
         field.
-    refit_estimator : {'gradient', 'increment'}, default 'gradient'
+    refit_estimator : {'increment', 'gradient'}, default 'increment'
         Estimator used by ``refit_carrier=True`` (see
-        :func:`carrier_referenced_fit_radius`).  The default is the historical
-        central-difference reading, whose ``sin(h)/h`` bias makes the refitted
-        ``R`` GRID-PITCH dependent (measured +0.4% at 0.4 um pitch to +32% at
-        3.1 um on one fixed NA-0.10 field); ``'increment'`` is dx-independent.
-        Ignored unless ``refit_carrier=True``.
+        :func:`carrier_referenced_fit_radius`): the library's one
+        local-direction estimator, dx-independent.  ``'gradient'`` is
+        DEPRECATED: it named the former default, a central-difference reading
+        whose ``sin(h)/h`` bias made the refitted ``R`` GRID-PITCH dependent
+        (measured +0.4% at 0.4 um pitch to +32% at 3.1 um on one fixed NA-0.10
+        field); it now runs the same estimator and warns.  Ignored unless
+        ``refit_carrier=True``.
 
     Returns
     -------
@@ -5548,6 +5645,9 @@ def carrier_referenced_aperture(
         raise ValueError(
             "carrier_referenced_aperture: refit_estimator must be 'gradient' "
             f"or 'increment', got {refit_estimator!r}.")
+    if refit_carrier:
+        _warn_legacy_fit_estimator('carrier_referenced_aperture',
+                                   'refit_estimator', refit_estimator)
     xp, is_jax, bld = _backend_of(E_env)
     env = E_env
     Ny, Nx = env.shape[-2], env.shape[-1]
@@ -5747,6 +5847,9 @@ def _check_field_kind(E, R_carrier, wavelength, dx, *, expect, fn, action,
         centre, tilt = (0.0, 0.0), (0.0, 0.0)
     if not all(np.isfinite(v) for v in centre + tilt):
         centre, tilt = (0.0, 0.0), (0.0, 0.0)
+    # sign-less pairs counted deliberately (usable_only False): this asks a
+    # sampling question -- a step of magnitude pi is at the grid limit
+    # whatever its sign -- and its bar was calibrated on that full count.
     a_in = _carrier_fit_alias_fraction(E)
     a_out = _carrier_fit_alias_fraction(_field_kind_carrier_removed(
         E, R, wavelength, dx, dy, centre, tilt, sphere=(expect == 'full')))
@@ -6833,7 +6936,7 @@ def _angular_power_spectrum(E, dx, dy, marginal=False, band_rows=None):
     return (px, py), fx, fy
 
 
-def _envelope_mean_direction(env, dx, wavelength):
+def _envelope_mean_direction(env, dx, wavelength, *, dy):
     """Power-weighted mean direction ``(theta_x, theta_y)`` (rad) of an
     envelope RELATIVE to its carrier, from its one-pixel wrapped phase
     increments on rows / columns strided to ``_PARAXIAL_MEASURE_MAX_SIDE``,
@@ -6843,7 +6946,10 @@ def _envelope_mean_direction(env, dx, wavelength):
     reading uses), per axis, no tilt removed (the tilt is what is read).
     Unwrapped by construction while the local increments stay under pi (the
     envelope's own grid resolves it), which is the regime the input of a
-    readout is in -- it is the STOP plane that wraps, not the input."""
+    readout is in -- it is the STOP plane that wraps, not the input.
+
+    Each axis is divided by its OWN pitch (``dy`` is required); the y reading
+    used to be divided by ``dx`` (27.7 % wrong at dy = 1.5 dx)."""
     from ..backend import to_numpy
     E = np.asarray(to_numpy(env))
     if E.ndim != 2:
@@ -6854,9 +6960,10 @@ def _envelope_mean_direction(env, dx, wavelength):
     k = 2.0 * np.pi / float(wavelength)
     a = _phase_increment_sums(E, ('w_inc', 'w'), line_stride=st)
     th = []
-    for ax, n_along in (('x', nx), ('y', ny)):
+    _dy = float(dy)
+    for ax, n_along, d_ in (('x', nx, float(dx)), ('y', ny, _dy)):
         s = a[ax]['w']
-        th.append(a[ax]['w_inc'] / (k * float(dx) * s)
+        th.append(a[ax]['w_inc'] / (k * d_ * s)
                   if (n_along >= 2 and s > 0.0) else 0.0)
     return th[0], th[1]
 
@@ -6894,7 +7001,8 @@ def _unwrapped_centre_check(fn, action, env_in, R, z_stop, wavelength, dx,
     containment refusal; the knob that silences it is still
     ``on_focus_containment``."""
     try:
-        tx, ty = _envelope_mean_direction(env_in, dx, wavelength)
+        # the readout input is on one pitch (this check takes only ``dx``)
+        tx, ty = _envelope_mean_direction(env_in, dx, wavelength, dy=dx)
     except (ValueError, TypeError):                 # pragma: no cover
         return
     Rf = float(R) if np.isfinite(R) else np.inf
@@ -8885,7 +8993,8 @@ def _chain_entry_congruence_stats(env, dx, wavelength, dy=None):
     # ``_collins_power_marginals`` does.
     E = np.asarray(to_numpy(env))
     try:
-        resid = float(_carrier_residual_rms(E, None, wavelength, dx, dy))
+        resid = float(_carrier_residual_rms(E, None, wavelength, dx,
+                                            dx if dy is None else dy))
     except (ValueError, RuntimeError, FloatingPointError, ImportError):
         resid = 0.0
     try:
@@ -12357,7 +12466,8 @@ def _paraxial_readout_measure(env, R, z_par, wavelength, dx, dy=None,
     out['dir_span_px'] = (Lx, Ly)
 
     def _mean_slope(rows, n_along, L, d_, ix):
-        inc = np.angle(rows[:, 1:] * np.conj(rows[:, :-1]))
+        from .._math.local_direction import phase_steps
+        inc = phase_steps(rows, -1, xp=np)
         C = np.concatenate([np.zeros((inc.shape[0], 1)), np.cumsum(inc, axis=1)], axis=1)
         a = np.clip(ix - L // 2, 0, max(n_along - 1 - L, 0))
         b = np.minimum(a + L, n_along - 1)
@@ -18879,7 +18989,12 @@ def _multi_capture_worker_state(n_workers=1):
         # behaviour -- degraded, not wrong.  A TypeError/ValueError from
         # ``int(n_workers)`` is a CALLER bug and is deliberately not caught.
         pass
-    return {'flags': flags, 'glass': glass, 'ram_budget': budget}
+    # The complex resampler's disposition in force for this call
+    # (``policy_scope``): a context variable, which a worker process does not
+    # inherit, so it travels with the snapshot and the worker re-enters it.
+    from .._math.field_resample import _SCOPED_POLICY
+    return {'flags': flags, 'glass': glass, 'ram_budget': budget,
+            'resample_policy': _SCOPED_POLICY.get()}
 
 
 def _multi_unpicklable_glass(state):
@@ -18965,6 +19080,7 @@ def _multi_worker_init(fields, groups_k, common, state=None):
     per-congruence group lists, the invariant chain kwargs and the caller's
     runtime module state ONCE."""
     _multi_apply_worker_state(state)
+    _MULTI_WORKER_STATE['resample_policy'] = (state or {}).get('resample_policy')
     _MULTI_WORKER_STATE['fields'] = fields
     _MULTI_WORKER_STATE['groups_k'] = groups_k
     _MULTI_WORKER_STATE['common'] = common
@@ -18982,7 +19098,9 @@ def _multi_worker_run(task):
     k, fld_idx, carrier, fr = task
     _S = _MULTI_WORKER_STATE
     _empty = None
-    with _w.catch_warnings(record=True) as _caught:
+    from .._math.field_resample import policy_scope as _policy_scope
+    with _w.catch_warnings(record=True) as _caught, _policy_scope(
+            _S.get('resample_policy')):
         _w.simplefilter('always')
         try:
             res = propagate_traced_carrier_chain(

@@ -780,10 +780,15 @@ class TestSasRefusesAnAnamorphicPitch:
 
     def test_square_sas_still_runs(self):
         E = np.ones((64, 64), dtype=np.complex128)
-        with warnings.catch_warnings():
-            warnings.simplefilter('ignore')
+        with warnings.catch_warnings(record=True) as rec:
+            warnings.simplefilter('always')
+            # the uniform field fills its grid; this test checks that sas runs
             out = apply_real_lens(E, prescription=self.RX, wavelength=LAM,
-                                  dx=6e-6, dy=6e-6, wave_propagator='sas')
+                                  dx=6e-6, dy=6e-6, wave_propagator='sas',
+                                  on_resample='warn')
+        assert any(issubclass(m.category, RuntimeWarning)
+                   and 'OUTSIDE THE SAMPLED FIELD' in str(m.message)
+                   for m in rec)
         assert out.shape == E.shape and np.all(np.isfinite(out))
 
 

@@ -469,8 +469,13 @@ class TestTheSymmetricRemapInputWindow:
         interpolation's own rounding, since ``fl(q + N/2)`` and ``fl(N/2 - q)``
         round independently.  The bar is 1e-12, four decades above that and ten
         below the unwindowed reading the next test takes."""
-        a = np.abs(_remap_1d(N, dx, +d)) ** 2
-        b = np.abs(_remap_1d(N, dx, -d)) ** 2
+        from lumenairy._math.field_resample import policy_scope
+
+        # the offset beam reaches its grid edge; this test checks the mirror
+        with policy_scope('warn'), pytest.warns(
+                RuntimeWarning, match='OUTSIDE THE SAMPLED FIELD'):
+            a = np.abs(_remap_1d(N, dx, +d)) ** 2
+            b = np.abs(_remap_1d(N, dx, -d)) ** 2
         res = np.linalg.norm(a - _mirror_x(b)) / np.linalg.norm(a)
         assert res <= 1e-12, f'mirror residual {res:.3e}'
 
@@ -509,10 +514,15 @@ class TestTheSymmetricRemapInputWindow:
             _P10_RX['aperture_diameter'] / 2.0,
             carrier_slope=None, eikonal_fn=None)
         E = _offset_gauss(N, dx, 1.2e-3, 0.0)
-        a = _apply_displaced_remap(E.copy(), rm[0], rm[1], _P10_WL, dx, dx,
-                                   rm[2])
-        b = _apply_displaced_remap(E.copy(), rm[0], rm[1], _P10_WL, dx, dx,
-                                   rm[2])
+        from lumenairy._math.field_resample import policy_scope
+
+        # the beam reaches its grid edge; this test checks byte identity
+        with policy_scope('warn'), pytest.warns(
+                RuntimeWarning, match='OUTSIDE THE SAMPLED FIELD'):
+            a = _apply_displaced_remap(E.copy(), rm[0], rm[1], _P10_WL, dx,
+                                       dx, rm[2])
+            b = _apply_displaced_remap(E.copy(), rm[0], rm[1], _P10_WL, dx,
+                                       dx, rm[2])
         assert np.array_equal(a.view(np.uint8), b.view(np.uint8))
 
 

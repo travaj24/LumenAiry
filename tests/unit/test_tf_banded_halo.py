@@ -137,21 +137,23 @@ def _field(N, dx, dy=None, w=None, dtype=np.complex128):
     return np.exp(-(X ** 2 + Y ** 2) / w ** 2).astype(dtype)
 
 
-def _run(E, presc, dx, model, cr, dy=None, **kw):
+def _run(E, presc, dx, model, cr, dy=None, _seen=None, **kw):
     with warnings.catch_warnings(record=True) as wl:
         warnings.simplefilter('always')
         out = apply_real_lens(E, prescription=presc, wavelength=LAM, dx=dx,
                               dy=dy, surface_model=model,
                               sag_chunk_rows=cr, **kw)
+    if _seen is not None:
+        _seen.extend(wl)
     return out, tuple(sorted(str(w.message)[:80] for w in wl))
 
 
-def _same(E, presc, dx, model, crs, dy=None, **kw):
+def _same(E, presc, dx, model, crs, dy=None, _seen=None, **kw):
     """Whole grid (``cr=0``) against every band size in ``crs``, on the
     returned field's BYTES, its dtype and the warning set."""
-    ref, ref_w = _run(E, presc, dx, model, 0, dy=dy, **kw)
+    ref, ref_w = _run(E, presc, dx, model, 0, dy=dy, _seen=_seen, **kw)
     for cr in crs:
-        got, got_w = _run(E, presc, dx, model, cr, dy=dy, **kw)
+        got, got_w = _run(E, presc, dx, model, cr, dy=dy, _seen=_seen, **kw)
         assert got.dtype == ref.dtype, (model, cr)
         assert got_w == ref_w, (model, cr, ref_w, got_w)
         assert np.array_equal(ref.view(np.uint8), got.view(np.uint8)), (
@@ -180,7 +182,14 @@ def test_core_matrix_byte_identical(model, presc_name, carrier_name):
         kw['carrier'] = la.TiltedCarrier(np.inf, 0.05, 0.0)
     elif carrier_name == 'sphere':
         kw['carrier'] = la.TiltedCarrier(-40e-3, 0.03, 0.02)
-    _same(_field(N, dx), presc, dx, model, [1, 3, N, N + 7], **kw)
+    seen = []
+    if model == 'tangent_facet_remap' and carrier_name == 'sphere':
+        # the remap's read is aliased on this 96-sample grid; this test pins bytes
+        kw['on_resample'] = 'warn'
+    _same(_field(N, dx), presc, dx, model, [1, 3, N, N + 7], _seen=seen, **kw)
+    if 'on_resample' in kw:
+        assert any(issubclass(m.category, RuntimeWarning)
+                   and 'in the SAMPLES themselves' in str(m.message) for m in seen)
 
 
 @pytest.mark.parametrize('model', MODELS)
@@ -226,10 +235,17 @@ def test_odd_n_and_anisotropic_grid_byte_identical(model):
     odd grids for the remap model without a measured error and replaced the
     odd cases here by that refusal; the refusal is removed (review condition
     3: odd and even grids are equally accurate) and this coverage restored."""
+    seen = []
+    # the remap's read is under-resolved on these small grids; this test pins bytes
+    kw = {'on_resample': 'warn'} if model == 'tangent_facet_remap' else {}
     for N, dx, dy in ((65, 31e-6, 31e-6), (65, 18e-6, 25e-6),
                       (72, 25e-6, 19e-6)):
         _same(_field(N, dx, dy), _biconvex(), dx, model, [1, 3, 7, N, N + 7],
-              dy=dy, carrier=la.TiltedCarrier(np.inf, 0.05, 0.0))
+              dy=dy, carrier=la.TiltedCarrier(np.inf, 0.05, 0.0), _seen=seen,
+              **kw)
+    if kw:
+        assert any(issubclass(m.category, RuntimeWarning)
+                   and 'lost by the INTERPOLATOR' in str(m.message) for m in seen)
 
 
 @pytest.mark.parametrize('model', MODELS)
@@ -302,7 +318,12 @@ def test_below_the_fold_the_corrugation_still_runs_byte_identically():
     banded and whole-grid fields are byte-identical -- so the refusal above is
     the guard firing, not the corrugation breaking the band."""
     dx, presc = _folding(amp=1.6e-6)
-    _same(_field(129, dx), presc, dx, 'tangent_facet_remap', [1, 7, 129, 136])
+    seen = []
+    # the corrugation is under-resolved for the remap's read; this test pins bytes
+    _same(_field(129, dx), presc, dx, 'tangent_facet_remap', [1, 7, 129, 136],
+          _seen=seen, on_resample='warn')
+    assert any(issubclass(m.category, RuntimeWarning)
+               and 'lost by the INTERPOLATOR' in str(m.message) for m in seen)
     _same(_field(129, dx), presc, dx, 'tangent_facet', [1, 7, 129, 136])
 
 
@@ -638,12 +659,18 @@ def test_the_screen_obliquity_block_is_dead_under_this_family():
     E = _field(N, dx)
     car = la.TiltedCarrier(-40e-3, 0.03, 0.02)
     LR._screen_obliquity_delta = spy
+    seen = []
     try:
         for model in MODELS:
+            # the remap's read is aliased on this 96-sample grid; this test counts calls
+            kw = {'on_resample': 'warn'} if model == 'tangent_facet_remap' else {}
             for cr in (0, 8):
                 calls['n'] = 0
-                _run(E, _biconvex(), dx, model, cr, carrier=car)
+                _run(E, _biconvex(), dx, model, cr, carrier=car, _seen=seen,
+                     **kw)
                 assert calls['n'] == 0, (model, cr)
+        assert any(issubclass(m.category, RuntimeWarning)
+                   and 'in the SAMPLES themselves' in str(m.message) for m in seen)
         # ...and the control: with the default 'thin' screen it IS called
         calls['n'] = 0
         with warnings.catch_warnings():

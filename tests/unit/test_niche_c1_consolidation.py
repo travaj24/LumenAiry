@@ -53,6 +53,8 @@ import re
 import tempfile
 import warnings
 
+import contextlib
+
 import numpy as np
 import pytest
 
@@ -62,6 +64,7 @@ pytestmark = pytest.mark.slow
 
 import lumenairy as la
 import lumenairy.elements._lens_traced as _lt
+from lumenairy._math.field_resample import policy_scope
 from lumenairy.elements._lens_traced import _Cheb2DEvaluator
 from lumenairy.io.prescriptions_zemax import load_zemax_zmx
 from lumenairy.propagators import carrier as _c
@@ -420,6 +423,10 @@ def _power_near_oracle(F, dxo, r=_S_NEAR_R):
     return float(I[rr <= r].sum() * dxo * dxo)
 
 
+# The complex resampler's verdict at the traced element's read: site and cause.
+_UNDER = r'^apply_real_lens_traced: the complex residual is under-resolved(?s:.*)Most of it is '
+
+
 def _run_skew(r_in, cx, cy, nout=_S_NOUT, broken=False):
     """``broken=True`` waives the paraxial readout's beam-vs-grid containment
     guard (WP-A6 / C1).
@@ -437,6 +444,7 @@ def _run_skew(r_in, cx, cy, nout=_S_NOUT, broken=False):
         fr['on_focus_containment'] = 'ignore'
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
+        warnings.filterwarnings('always', message='.*the complex residual is under-resolved')
         return la.propagate_traced_carrier_chain(
             _gauss(_S_N, _S_DX, _S_W), _S_GROUPS, _WL, _S_DX, r_in=r_in,
             ray_subsample=8, n_workers=1, final_distance=_SK['fd'],
@@ -609,9 +617,12 @@ def test_breaking_the_tilted_path_moves_the_skew_spot_off_the_oracle(
     orig = getattr(_c, attr)
     try:
         setattr(_c, attr, repl)
-        broken = _run_skew(la.TiltedCarrier(np.inf, _S_L, _S_M),
-                           _skew_runs['xe'], _skew_runs['ye'], nout=2048,
-                           broken=True)
+        # the field with its tilt ramp removed is aliased by construction: it IS this fail-before
+        with policy_scope('warn'), (pytest.warns(RuntimeWarning, match=_UNDER + 'content above(?s:.*)in the SAMPLES themselves')
+                                    if attr == '_tilt_ramp' else contextlib.nullcontext()):
+            broken = _run_skew(la.TiltedCarrier(np.inf, _S_L, _S_M),
+                               _skew_runs['xe'], _skew_runs['ye'], nout=2048,
+                               broken=True)
     finally:
         setattr(_c, attr, orig)
     ship = _skew_runs['spot']
@@ -1052,33 +1063,36 @@ def test_the_readout_window_remedy_is_reachable_from_the_multi_orchestrator():
     _ram_guard()
     for k in ('on_readout_window', 'readout_window_tol'):
         assert k in _OUTPUT_GRID_PASSTHROUGH
-    # the DEFAULT is still the hard refusal
-    with pytest.raises(RuntimeError, match='TRUNCATES'):
-        with warnings.catch_warnings():
-            warnings.simplefilter('ignore')
-            _multi5()
-    # the prescribed remedy now works, and says what it accepted
-    with warnings.catch_warnings(record=True) as wl:
-        warnings.simplefilter('always')
-        r = _multi5(on_readout_window='warn')
-    assert np.isfinite(np.asarray(r.field)).all()
-    hits = [str(w.message) for w in wl if 'TRUNCATES' in str(w.message)]
-    assert hits, [str(w.message)[:80] for w in wl]
-    assert '%' in hits[0]
-    # the OTHER prescribed remedy -- raise the tolerance above the loss
-    with warnings.catch_warnings(record=True) as wl2:
-        warnings.simplefilter('always')
-        _multi5(readout_window_tol=0.05)
-    assert not [w for w in wl2 if 'TRUNCATES' in str(w.message)]
-    # explicit 'error' and 'ignore' both reach the readout too
-    with pytest.raises(RuntimeError, match='TRUNCATES'):
-        with warnings.catch_warnings():
-            warnings.simplefilter('ignore')
-            _multi5(on_readout_window='error')
-    with warnings.catch_warnings(record=True) as wl3:
-        warnings.simplefilter('always')
-        _multi5(on_readout_window='ignore')
-    assert not [w for w in wl3 if 'TRUNCATES' in str(w.message)]
+    # the subject is the readout-window guard; the resampler's outside charge only warns
+    with policy_scope('warn'):
+        # the DEFAULT is still the hard refusal
+        with pytest.raises(RuntimeError, match='TRUNCATES'):
+            with warnings.catch_warnings():
+                warnings.simplefilter('ignore')
+                _multi5()
+        # the prescribed remedy now works, and says what it accepted
+        with warnings.catch_warnings(record=True) as wl:
+            warnings.simplefilter('always')
+            r = _multi5(on_readout_window='warn')
+        assert [w for w in wl if re.search(_UNDER + 'OUTSIDE THE SAMPLED FIELD', str(w.message))]
+        assert np.isfinite(np.asarray(r.field)).all()
+        hits = [str(w.message) for w in wl if 'TRUNCATES' in str(w.message)]
+        assert hits, [str(w.message)[:80] for w in wl]
+        assert '%' in hits[0]
+        # the OTHER prescribed remedy -- raise the tolerance above the loss
+        with warnings.catch_warnings(record=True) as wl2:
+            warnings.simplefilter('always')
+            _multi5(readout_window_tol=0.05)
+        assert not [w for w in wl2 if 'TRUNCATES' in str(w.message)]
+        # explicit 'error' and 'ignore' both reach the readout too
+        with pytest.raises(RuntimeError, match='TRUNCATES'):
+            with warnings.catch_warnings():
+                warnings.simplefilter('ignore')
+                _multi5(on_readout_window='error')
+        with warnings.catch_warnings(record=True) as wl3:
+            warnings.simplefilter('always')
+            _multi5(on_readout_window='ignore')
+        assert not [w for w in wl3 if 'TRUNCATES' in str(w.message)]
 
 
 def test_a_typo_in_focus_readout_raises_instead_of_keeping_the_default():

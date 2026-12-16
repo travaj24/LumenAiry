@@ -1,0 +1,23 @@
+GBD tilt warning (_GBD_TILT_WARN_COS = 0.02)
+  tilt 0.015 at 0.5 rad/px: reads 0.01500 -> quiet
+  tilt 0.025 at 0.5 rad/px: reads 0.02500 -> warn
+  tilt 0.025 at 1.5 rad/px: reads 0.02500 -> warn
+  tilt 0.040 at 2.0 rad/px: reads 0.04000 -> warn
+FGA router collimation residual (threshold 0.02)
+  tilted plane 0.05 rad              1.15330e-16 -> collimated
+  converging R 3 mm                  8.03012e-03 -> collimated
+  converging R 6 mm + tilt 0.03      4.01506e-03 -> collimated
+  converging R 12 mm                 2.00753e-03 -> collimated
+field-kind guard (expect full field; fires = judged an envelope)
+  h 0.5 rad/px, full     -> accepted
+  h 0.5 rad/px, envelope -> refused
+  h 1.0 rad/px, full     -> accepted
+  h 1.0 rad/px, envelope -> refused
+  h 1.5 rad/px, full     -> accepted
+  h 1.5 rad/px, envelope -> refused
+  h 2.0 rad/px, full     -> accepted
+  h 2.0 rad/px, envelope -> refused
+  h 2.5 rad/px, full     -> accepted
+  h 2.5 rad/px, envelope -> refused
+recommend_gbd_sampling on a hard-apertured tilted beam
+   {'sample_step': 1, 'waist_factor': 1.5, 'n_beamlets': 16384}

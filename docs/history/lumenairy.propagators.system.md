@@ -1,7 +1,7 @@
 <!-- lumenairy-history-doc
 module: lumenairy/propagators/system.py
-ast_sha256: 2d4f3a9c78132e2f6ed9ea852d3ea0d644a4f27542330833c73dfa9dd2e3a921
-token_sha256: c424c2911467032f8470822acc00c0200c3ff9646fce3031a60601a264100dde
+ast_sha256: 5c15049386481d6373079b4a080af5d2788899f94449e5b995bed808b88eb2fe
+token_sha256: 495680a77773eb29a96e0267924d7bb6a16e9fee65ffa911637c7e9da3196fec
 pre_relocation_lines: 1919
 recorded_by: WP-A17 SWEEP-1 (audit AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11, finding P2-4 / sec. 14 V6)
 checker: tests/unit/test_audit2609_a17_history_relocation.py
@@ -17,6 +17,9 @@ re_recorded: 2026-12-05 -- refactor 1a: numerics fingerprint instrumentation (re
 re_recorded: 2026-12-05 -- refactor 1b: refusing guards (multi-congruence detector C at every group, stationary-phase launch refusal, source-window refusal, announced retrace cap / exact n_fine_retrace, on_aliased / on_aperture_beam fatal, real_lens element key validation, pyFFTW import fallback)
 re_recorded: 2026-12-05 -- refactor 1c: public entry point(s) record a numerics fingerprint with their internal resolutions (review F11); values unchanged
 re_recorded: 2026-12-05 -- merge of the integration head (numerics record 1c, config-block order, stationary-phase launch slope span and beam fit disc, GPU ring on host) into refactor 1b
+re_recorded: 2026-12-14 -- resampler round 2: per-call on_resample, output references for the resample-back, stop applied after the remap's interpolation
+re_recorded: 2026-12-14 -- stage 2 round 2: resample-back gate inline again with the output reference; Maslov upsample covers the fine grid and reads against the output sphere
+re_recorded: 2026-12-14 -- stage 2 round 3: resample guard judged on the predicted power deficit for the actual targets; references decided from geometry or the caller, never the field; Maslov input read through the resampler; on_resample at the remaining entry points
 -->
 
 # Version history -- `lumenairy/propagators/system.py`

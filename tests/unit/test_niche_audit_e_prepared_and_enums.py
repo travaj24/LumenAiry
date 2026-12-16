@@ -552,8 +552,8 @@ def test_h3_prepared_analytic_lens_freezes_the_wave_propagator(restore_globals):
     presc = _singlet()
     E, dx = _gauss()
     set_default_wave_propagator('asm')
-    with warnings.catch_warnings():
-        warnings.simplefilter('ignore')
+    with warnings.catch_warnings(record=True) as rec:
+        warnings.simplefilter('always')
         prep_asm = prepare_real_lens(prescription=presc, wavelength=_WL,
                                      dx=dx, N=E.shape[0])
         assert prep_asm.wave_propagator == 'asm'
@@ -565,8 +565,12 @@ def test_h3_prepared_analytic_lens_freezes_the_wave_propagator(restore_globals):
         set_default_wave_propagator('fresnel')
         prep_fresnel = prepare_real_lens(prescription=presc, wavelength=_WL,
                                          dx=dx, N=E.shape[0])
+        # the Fresnel leg reads outside its grid; this test checks frozen settings
         direct_fresnel = apply_real_lens(E, prescription=presc,
-                                         wavelength=_WL, dx=dx)
+                                         wavelength=_WL, dx=dx,
+                                         on_resample='warn')
+    assert any(issubclass(m.category, RuntimeWarning)
+               and 'OUTSIDE THE SAMPLED FIELD' in str(m.message) for m in rec)
 
     # the global flip is a REAL change (guards the fixture)
     assert _maxabs(direct_asm, direct_fresnel) > 1.0
@@ -578,7 +582,11 @@ def test_h3_prepared_analytic_lens_freezes_the_wave_propagator(restore_globals):
         wave_propagator='asm')) == 0.0
     # 3. a freshly prepared object adopts the new live default
     assert prep_fresnel.wave_propagator == 'fresnel'
-    assert _maxabs(prep_fresnel(E), direct_fresnel) == 0.0
+    from lumenairy._math.field_resample import policy_scope
+    # the same Fresnel read as direct_fresnel above, so the same policy
+    with policy_scope('warn'), pytest.warns(
+            RuntimeWarning, match='OUTSIDE THE SAMPLED FIELD'):
+        assert _maxabs(prep_fresnel(E), direct_fresnel) == 0.0
 
 
 def test_h3_prepared_analytic_lens_resolves_sag_dtype_and_dy(restore_globals):
@@ -847,8 +855,8 @@ def test_the_delegate_branch_refuses_a_carrier_that_does_not_describe_it():
     Wc, _l, _m = LT._tilted_carrier_parts(anti, *np.meshgrid(
         (np.arange(E.shape[1]) - E.shape[1] / 2) * dx,
         (np.arange(E.shape[0]) - E.shape[0] / 2) * dx))
-    assert (LT._carrier_residual_rms(E, Wc, _WL, dx)
-            > LT._input_tilt_stats(E, _WL, dx)[0])
+    assert (LT._carrier_residual_rms(E, Wc, _WL, dx, dx)
+            > LT._input_tilt_stats(E, _WL, dx, dy=dx)[0])
 
 
 def test_the_amp_legs_do_not_forward_the_carrier():

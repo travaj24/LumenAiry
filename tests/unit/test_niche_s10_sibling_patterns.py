@@ -148,20 +148,24 @@ def test_exact_sphere_eikonal_collimated_limit():
 # ===========================================================================
 # Pattern 3 -- pixel-unit / grid-dependent curvature estimator.
 # ===========================================================================
-_FIT_ROWS = [                       # (N, h rad/px, gradient R/R, increment R/R)
-    (4096, 0.187, 1.00440, 1.00000),
-    (2048, 0.375, 1.01771, 1.00000),
-    (1024, 0.749, 1.07276, 1.00000),
+_FIT_ROWS = [                       # (N, h rad/px at the 1/e radius)
+    (4096, 0.187),
+    (2048, 0.375),
+    (1024, 0.749),
 ]
 
 
-@pytest.mark.parametrize('N,h_exp,g_exp,i_exp', _FIT_ROWS)
-def test_fit_radius_gradient_is_dx_dependent_increment_is_not(N, h_exp, g_exp,
-                                                              i_exp):
+@pytest.mark.parametrize('N,h_exp', _FIT_ROWS)
+def test_fit_radius_default_reads_the_exact_radius_at_every_pitch(N, h_exp):
     """FIXED physical field (Gaussian w=200 um, parabola R=-2 mm, 1.6 mm
-    window), pitch swept: the default 'gradient' estimator drifts +0.4% ->
-    +7.3% purely with the grid (it reads sin(h) for h), while 'increment' is
-    exact to 1e-5 at every pitch."""
+    window), pitch swept: the default estimate is the exact parabola radius
+    to 2e-5 at every pitch, and bit for bit the estimator='increment' one.
+
+    History: this test was "test_fit_radius_gradient_is_dx_dependent_
+    increment_is_not".  The former default 'gradient' estimator read sin(h)
+    for h and drifted with the grid alone: R_fit/R = 1.00440 / 1.01771 /
+    1.07276 at these three pitches (measured; the central difference is
+    removed in refactor stage 2, so those values are no longer reachable)."""
     w, R, extent = 200e-6, -2.0e-3, 8 * 200e-6
     dx = extent / N
     E = _gauss(N, dx, w, R, sphere=False)
@@ -170,10 +174,8 @@ def test_fit_radius_gradient_is_dx_dependent_increment_is_not(N, h_exp, g_exp,
     g = carrier_referenced_fit_radius(E, _WL, dx, on_aliased='silent') / R
     i = carrier_referenced_fit_radius(E, _WL, dx, estimator='increment',
                                       on_aliased='silent') / R
-    assert g == pytest.approx(g_exp, rel=2e-4), (N, g)
-    assert i == pytest.approx(i_exp, abs=2e-5), (N, i)
-    # the drift the grid alone introduces, vs the increment's flatness
-    assert abs(g - 1.0) > 20 * abs(i - 1.0) or abs(g - 1.0) > 4e-3
+    assert g == i, (N, g, i)
+    assert abs(g - 1.0) < 2e-5, (N, g)
 
 
 def test_fit_radius_sphere_offset_is_the_convention_not_the_grid():
@@ -296,9 +298,11 @@ def test_smooth_sigma_px_is_pixel_unit_but_core_tilt_is_dx_invariant():
     two = []
     for N in (256, 512, 1024):
         dx = extent / N
-        L, _M = _sample_local_tilts(_field(N, dx, False), _WL, dx, XL, YL)
+        L, _M = _sample_local_tilts(_field(N, dx, False), _WL, dx, XL, YL,
+                                    dy=dx)
         core.append(float(L[2, 2]))
-        L2, _ = _sample_local_tilts(_field(N, dx, True), _WL, dx, XL, YL)
+        L2, _ = _sample_local_tilts(_field(N, dx, True), _WL, dx, XL, YL,
+                                    dy=dx)
         two.append(float(np.sqrt(np.mean(L2 ** 2))))
     for c in core:
         assert c == pytest.approx(tilt, abs=1e-6), core
@@ -587,9 +591,16 @@ def test_chain_partial_override_of_the_default_triple_reports_its_own_default():
                            'preserve_input_phase': True})
         assert np.isfinite(np.asarray(res.field)).all()
         # ... and so are the shipping defaults
-        res = la.propagate_traced_carrier_chain(
-            env, groups, common['wavelength'], common['dx'],
-            r_in=common['r_in'], ray_subsample=common['ray_subsample'])
+        from lumenairy._math.field_resample import policy_scope
+        # the 128-sample grid's read leaves it; this test checks the defaults are accepted
+        with warnings.catch_warnings(record=True) as rec, policy_scope('warn'):
+            warnings.simplefilter('always')
+            res = la.propagate_traced_carrier_chain(
+                env, groups, common['wavelength'], common['dx'],
+                r_in=common['r_in'], ray_subsample=common['ray_subsample'])
+        assert any(issubclass(m.category, RuntimeWarning)
+                   and 'OUTSIDE THE SAMPLED FIELD' in str(m.message)
+                   for m in rec)
         assert np.isfinite(np.asarray(res.field)).all()
 
 

@@ -11,6 +11,12 @@ import numpy as np
 import pytest
 
 
+# The complex resampler's verdict on the Maslov input read of a lens wider than
+# the sub-millimetre grid (its targets lie past the grid): site and cause.
+_OUTSIDE = (r'^apply_real_lens_maslov \(input read\): the complex residual is under-resolved'
+            r'(?s:.*)Most of it is OUTSIDE THE SAMPLED FIELD')
+
+
 def _jax_ok():
     try:
         import jax  # noqa: F401
@@ -126,7 +132,9 @@ def test_maslov_integration_method_auto_matches_and_is_fast():
     N, dx = 64, 4e-6
     xs = (np.arange(N) - N // 2) * dx
     X, Y = np.meshgrid(xs, xs)
-    E = np.exp(-(X ** 2 + Y ** 2) / (2.0e-3) ** 2).astype(np.complex128)
+    # a beam dark at the grid edge: w 50 um on the 0.256 mm grid (edge 1.4e-3 of peak); the
+    # former w 2 mm filled it (edge 0.996), where stationary phase quantises the hard edge
+    E = np.exp(-(X ** 2 + Y ** 2) / (0.05e-3) ** 2).astype(np.complex128)
     for ap, back in [(3e-3, 40e-3), (10e-3, 48e-3)]:
         Fa = apply_real_lens_maslov(E, prescription=_singlet(back, ap),
                                     wavelength=lam, dx=dx,
@@ -201,16 +209,19 @@ def test_maslov_fold_split_matches_manual_chain():
     xs = (np.arange(N) - N // 2) * dx
     X, Y = np.meshgrid(xs, xs)
     E = np.exp(-(X ** 2 + Y ** 2) / (2.0e-3) ** 2).astype(np.complex128)
-    kw = dict(wavelength=lam, dx=dx, integration_method='auto')
+    # the subject is the fold plumbing; the grid's outside charge only warns
+    kw = dict(wavelength=lam, dx=dx, integration_method='auto', on_resample='warn')
 
     folded = _folded_rx(float('inf'))
-    Ff = apply_real_lens_maslov(E, prescription=folded, fold_split=True, **kw)
+    with pytest.warns(RuntimeWarning, match=_OUTSIDE):
+        Ff = apply_real_lens_maslov(E, prescription=folded, fold_split=True, **kw)
     assert np.isfinite(Ff).all()
     # manual documented chain, same method
     Em = E
     for lg in split_prescription_at_mirrors(folded):
         if lg['kind'] == 'refractive':
-            Em = apply_real_lens_maslov(Em, prescription=lg['prescription'], **kw)
+            with pytest.warns(RuntimeWarning, match=_OUTSIDE):
+                Em = apply_real_lens_maslov(Em, prescription=lg['prescription'], **kw)
         else:
             m = lg['element']
             Em = angular_spectrum_propagate(Em, lg['distance_in'], lam, dx)
@@ -219,8 +230,9 @@ def test_maslov_fold_split_matches_manual_chain():
             Em = angular_spectrum_propagate(Em, lg['distance_out'], lam, dx)
     assert np.max(np.abs(Ff - Em)) < 1e-12          # faithful to the pattern
     # a curved fold (R=-100mm, f=50mm) applies the mirror focus
-    Fc = apply_real_lens_maslov(E, prescription=_folded_rx(-100e-3),
-                                fold_split=True, **kw)
+    with pytest.warns(RuntimeWarning, match=_OUTSIDE):
+        Fc = apply_real_lens_maslov(E, prescription=_folded_rx(-100e-3),
+                                    fold_split=True, **kw)
     assert np.isfinite(Fc).all()
     assert np.max(np.abs(Fc - Ff)) > 1e-2           # focus phase changed it
 
@@ -238,10 +250,12 @@ def test_maslov_fold_split_noop_on_unfolded():
     xs = (np.arange(N) - N // 2) * dx
     X, Y = np.meshgrid(xs, xs)
     E = np.exp(-(X ** 2 + Y ** 2) / (1.8e-3) ** 2).astype(np.complex128)
-    F0 = apply_real_lens_maslov(E, prescription=presc, wavelength=0.633e-6,
-                                dx=dx, fold_split=False)
-    F1 = apply_real_lens_maslov(E, prescription=presc, wavelength=0.633e-6,
-                                dx=dx, fold_split=True)
+    # the subject is the no-op; the grid's outside charge only warns
+    with pytest.warns(RuntimeWarning, match=_OUTSIDE):
+        F0 = apply_real_lens_maslov(E, prescription=presc, wavelength=0.633e-6,
+                                    dx=dx, fold_split=False, on_resample='warn')
+        F1 = apply_real_lens_maslov(E, prescription=presc, wavelength=0.633e-6,
+                                    dx=dx, fold_split=True, on_resample='warn')
     assert np.array_equal(F0, F1)
 
 
@@ -265,15 +279,18 @@ def test_maslov_vector_polarization():
     X, Y = np.meshgrid(xs, xs)
     E0 = np.exp(-(X ** 2 + Y ** 2) / (2.0e-3) ** 2).astype(np.complex128)
     Evec = np.stack([E0, np.zeros_like(E0)])       # x-polarized
-    out = apply_real_lens_maslov_vector(
-        Evec, prescription=singlet, wavelength=lam, dx=dx,
-        integration_method='auto')
+    # the subject is the Jones transfer; the grid's outside charge only warns
+    with pytest.warns(RuntimeWarning, match=_OUTSIDE):
+        out = apply_real_lens_maslov_vector(
+            Evec, prescription=singlet, wavelength=lam, dx=dx,
+            integration_method='auto', on_resample='warn')
     assert out.shape == (2, N, N) and np.isfinite(out).all()
     Px = float(np.sum(np.abs(out[0]) ** 2))
     Py = float(np.sum(np.abs(out[1]) ** 2))
     assert Py < 1e-6 * Px                          # cross-pol at symmetry floor
-    scal = apply_real_lens_maslov(E0, prescription=singlet, wavelength=lam,
-                                  dx=dx, integration_method='auto')
+    with pytest.warns(RuntimeWarning, match=_OUTSIDE):
+        scal = apply_real_lens_maslov(E0, prescription=singlet, wavelength=lam,
+                                      dx=dx, integration_method='auto', on_resample='warn')
     ng = 1.515
     T1 = ng * (2.0 / (1.0 + ng)) ** 2
     T2 = (1.0 / ng) * (2.0 * ng / (ng + 1.0)) ** 2

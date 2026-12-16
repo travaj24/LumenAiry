@@ -46,12 +46,14 @@ def singlet():
                            aperture=1.6e-3)
 
 
-def _one(fn, *a, **k):
+def _one(fn, *a, _seen=None, **k):
     """``(result, record)`` of exactly one top-level instrumented call."""
-    with warnings.catch_warnings():
-        warnings.simplefilter('ignore')
+    with warnings.catch_warnings(record=True) as rec:
+        warnings.simplefilter('always')
         with la.recording_numerics() as recs:
             out = fn(*a, **k)
+    if _seen is not None:
+        _seen.extend(rec)
     assert len(recs) == 1, [r['entry'] for r in recs]
     return out, recs[0]
 
@@ -475,8 +477,13 @@ def test_evaluate_records_that_it_ignores_the_wave_propagator_knob(singlet):
     """Census H4: ``evaluate`` passes its own ``method='asm'`` where the
     walker's default ``None`` follows ``default_wave_propagator``."""
     src = la.Source(E=_gauss(64, 32e-6, 0.4e-3), dx=32e-6, wavelength=_WL)
-    with la.override(default_wave_propagator='fresnel'):
-        _o, r = _one(la.evaluate, singlet, src)
+    from lumenairy._math.field_resample import policy_scope
+    seen = []
+    # the 64-sample source is read outside its grid; this test checks the record
+    with la.override(default_wave_propagator='fresnel'), policy_scope('warn'):
+        _o, r = _one(la.evaluate, singlet, src, _seen=seen)
+    assert any(issubclass(m.category, RuntimeWarning)
+               and 'OUTSIDE THE SAMPLED FIELD' in str(m.message) for m in seen)
     assert r['resolved']['method'] == 'asm'
     assert r['resolved']['prescription_shape'] == 'factory'
     assert r['resolved']['aperture_elements'] == 0

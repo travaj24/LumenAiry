@@ -565,13 +565,17 @@ def test_config_and_an_explicit_component_compose_by_replacement():
     # this geometry -- and the library correctly says so (the 3 mm in-glass hop
     # under-samples the Fresnel chirp on an 8 x 8 grid).  That advisory is the
     # library working, not the subject of this test, so it is silenced here.
-    with warnings.catch_warnings():
-        warnings.simplefilter('ignore')
+    with warnings.catch_warnings(record=True) as rec:
+        warnings.simplefilter('always')
+        # the 8 x 8 Fresnel leg reads outside its grid; this test checks composition
         got = apply_real_lens(e, config=cfg,
                               numerics=LensNumerics(wave_propagator='fresnel'),
-                              **kwargs)
-        want = apply_real_lens(e, wave_propagator='fresnel', **kwargs)
+                              on_resample='warn', **kwargs)
+        want = apply_real_lens(e, wave_propagator='fresnel',
+                               on_resample='warn', **kwargs)
         rs_only = apply_real_lens(e, wave_propagator='rs', **kwargs)
+    assert any(issubclass(m.category, RuntimeWarning)
+               and 'OUTSIDE THE SAMPLED FIELD' in str(m.message) for m in rec)
     assert np.array_equal(got, want)
     assert not np.array_equal(got, rs_only), (
         "the two propagators produce the same field on this fixture, so this "

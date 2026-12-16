@@ -166,11 +166,14 @@ def test_origin_zero_is_byte_identical(n, extra):
     # (refactor rule): the default REFUSES these calls -- measured centroid
     # 2.21 beam radii from the carrier's (x0, y0) at n = 192 -- which is the
     # correct verdict for a beam that is mostly off its grid.
-    kw = _carrier_kw(on_carrier_frame='ignore', **extra)
-    with warnings.catch_warnings():
-        warnings.simplefilter('ignore')
+    # the off-grid beam is read outside its grid; this test pins bits
+    kw = _carrier_kw(on_carrier_frame='ignore', on_resample='warn', **extra)
+    with warnings.catch_warnings(record=True) as rec:
+        warnings.simplefilter('always')
         without = apply_real_lens_traced(E, **kw)
         with_zero = apply_real_lens_traced(E, origin=(0.0, 0.0), **kw)
+    assert any(issubclass(m.category, RuntimeWarning)
+               and 'OUTSIDE THE SAMPLED FIELD' in str(m.message) for m in rec)
     assert np.array_equal(without, with_zero), (
         'origin=(0,0) is not byte-identical: max |dE| = '
         f'{float(np.abs(without - with_zero).max()):.3e}')
@@ -256,8 +259,8 @@ def test_the_oracle_would_catch_a_missed_site():
     # beam-position check (on_carrier_frame, default 'error') now refuses.
     with pytest.raises(ValueError, match='disagree about where the beam is'):
         apply_real_lens_traced(E_wrong, origin=(_XC, _YC), **_carrier_kw())
-    with warnings.catch_warnings():
-        warnings.simplefilter('ignore')
+    with warnings.catch_warnings(record=True) as rec:
+        warnings.simplefilter('always')
         # the mis-framed input, de-chirped by the carrier, carries most of its
         # power far outside the one-congruence check's band (0.655 of the
         # main lobe, 2026-12-06 band fix; plain sub-sampling had folded it in
@@ -265,7 +268,11 @@ def test_the_oracle_would_catch_a_missed_site():
         # the origin oracle, so the check only records here
         Eb = apply_real_lens_traced(E_wrong, origin=(_XC, _YC),
                                     _c6_congruence_policy='record',
-                                    **_carrier_kw(on_carrier_frame='ignore'))
+                                    **_carrier_kw(on_carrier_frame='ignore',
+                                                  # the mis-framed read leaves the grid, as intended
+                                                  on_resample='warn'))
+    assert any(issubclass(m.category, RuntimeWarning)
+               and 'OUTSIDE THE SAMPLED FIELD' in str(m.message) for m in rec)
     off_x = int(round(_XC / _DX)) + n_a // 2 - n_b // 2
     off_y = int(round(_YC / _DX)) + n_a // 2 - n_b // 2
     shared = Ea[off_y:off_y + n_b, off_x:off_x + n_b]

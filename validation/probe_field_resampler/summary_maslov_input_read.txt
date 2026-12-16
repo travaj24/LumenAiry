@@ -1,0 +1,45 @@
+Maslov element input read (measure_maslov_input_read.py), n 96, pitch 6 um,
+Gaussian waist 11.5 px, focusing singlet; tilt in rad per input sample along x,
+curvature as the phase step per sample at r = 2 waists.
+bilinear = the former read (hand-written bilinear of the raw input);
+library = the element now (the shared resampler, order 5, no reference,
+entrance stop after the read).  read: relative L2 of the read itself at
+the query points against the analytic input; out: relative L2 of the
+element output against the run with the exact read; power: output power
+over the exact-read run.  Times include the probe's own accounting.
+
+== quadrature
+              case | bilinear read       out   power | library read       out   power
+tilt t=0.0  c=0.0  |      1.89e-03  1.62e-03  0.9977 |     1.49e-05  8.14e-06  1.0000
+tilt t=0.5  c=0.0  |      2.50e-02  2.25e-02  0.9580 |     1.49e-05  1.24e-05  1.0000
+tilt t=1.0  c=0.0  |      9.08e-02  8.81e-02  0.8354 |     9.77e-05  7.44e-05  0.9999
+tilt t=1.25 c=0.0  |      1.41e-01  1.10e-01  0.7996 |     4.46e-04  2.69e-04  0.9995
+curv t=0.0  c=1.0  |      1.75e-02  1.65e-02  0.9772 |     1.50e-05  8.63e-06  1.0000
+both t=0.5  c=0.5  |      3.01e-02  2.96e-02  0.9484 |     1.57e-05  1.09e-05  1.0000
+
+== stationary_phase
+              case | bilinear read       out   power | library read       out   power
+tilt t=0.0  c=0.0  |      1.19e-03  1.19e-03  0.9999 |     1.52e-05  1.48e-05  1.0000
+tilt t=0.5  c=0.0  |      1.55e-02  1.55e-02  0.9776 |     1.50e-05  1.45e-05  1.0000
+tilt t=1.0  c=0.0  |      6.77e-02  6.77e-02  0.8931 |     6.83e-05  6.82e-05  1.0000
+tilt t=1.25 c=0.0  |      1.62e-01  1.62e-01  0.7135 |     5.20e-04  5.20e-04  0.9991
+curv t=0.0  c=1.0  |      1.75e-02  1.75e-02  0.9773 |     9.07e-06  8.61e-06  1.0000
+both t=0.5  c=0.5  |      3.01e-02  3.01e-02  0.9523 |     1.34e-05  1.30e-05  1.0000
+
+== local_quadrature
+              case | bilinear read       out   power | library read       out   power
+tilt t=0.0  c=0.0  |      1.75e-03  1.68e-03  0.9978 |     1.54e-05  1.05e-05  1.0000
+tilt t=0.5  c=0.0  |      2.66e-02  3.17e-02  0.9400 |     1.54e-05  1.05e-05  1.0000
+tilt t=1.0  c=0.0  |      9.71e-02  1.09e-01  0.7998 |     1.05e-04  1.16e-04  0.9998
+tilt t=1.25 c=0.0  |      1.34e-01  1.20e-01  0.8089 |     4.20e-04  3.73e-04  0.9996
+curv t=0.0  c=1.0  |      1.78e-02  1.64e-02  0.9769 |     1.21e-05  6.86e-06  1.0000
+both t=0.5  c=0.5  |      3.02e-02  2.84e-02  0.9515 |     1.45e-05  9.50e-06  1.0000
+
+== levin
+              case | bilinear read       out   power | library read       out   power
+tilt t=0.0  c=0.0  |      1.99e-03  1.71e-03  0.9975 |     3.25e-05  8.10e-06  1.0000
+tilt t=0.5  c=0.0  |      2.54e-02  2.24e-02  0.9578 |     1.77e-05  1.31e-05  1.0000
+tilt t=1.0  c=0.0  |      8.77e-02  8.25e-02  0.8440 |     9.40e-05  8.49e-05  0.9999
+tilt t=1.25 c=0.0  |      1.25e-01  1.25e-01  0.7674 |     4.43e-04  3.39e-04  0.9994
+curv t=0.0  c=1.0  |      1.87e-02  1.68e-02  0.9771 |     1.80e-05  1.24e-05  1.0000
+both t=0.5  c=0.5  |      3.23e-02  2.95e-02  0.9480 |     1.51e-05  1.30e-05  1.0000

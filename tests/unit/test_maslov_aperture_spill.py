@@ -161,9 +161,12 @@ def test_removal_above_one_percent_warns_below_is_silent():
 
 def test_ignore_restores_the_unstopped_behaviour_and_records_it():
     E = _beam(0.9e-3, 0.9e-3)
-    with warnings.catch_warnings():
-        warnings.simplefilter('ignore')
-        out = _maslov(E, entrance_aperture='ignore')
+    with warnings.catch_warnings(record=True) as rec:
+        warnings.simplefilter('always')
+        # the unmasked off-axis beam reaches its grid edge; this test checks the record
+        out = _maslov(E, entrance_aperture='ignore', on_resample='warn')
+    assert any(issubclass(w.category, RuntimeWarning)
+               and 'OUTSIDE THE SAMPLED FIELD' in str(w.message) for w in rec)
     r = _fp()['resolved']
     assert r['entrance_aperture_removed'] == 0.0 and 0.53 < r['entrance_aperture_outside'] < 0.54
     assert _fp()['params']['entrance_aperture'] == 'ignore'
@@ -242,11 +245,14 @@ def test_no_aperture_is_recorded_as_such():
 
 def test_vector_wrapper_masks_once_on_the_raw_pair():
     E = _beam(0.9e-3, 0.9e-3)
-    with warnings.catch_warnings():
-        warnings.simplefilter('ignore')
+    with warnings.catch_warnings(record=True) as rec:
+        warnings.simplefilter('always')
+        # the masked beam's hard edge is aliased; this test checks the mask is applied once
         out = np.asarray(la.apply_real_lens_maslov_vector(
             np.stack([E, 0.2 * E]), prescription=_singlet(), wavelength=LAM, dx=DX,
-            integration_method='stationary_phase'))
+            integration_method='stationary_phase', on_resample='warn'))
+    assert any(issubclass(w.category, RuntimeWarning)
+               and 'in the SAMPLES themselves' in str(w.message) for w in rec)
     r = _fp()['resolved']
     assert 0.53 < r['entrance_aperture_removed'] < 0.54
     # Fresnel transmission ~0.92 of what passes the stop (0.466): a single mask

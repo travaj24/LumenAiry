@@ -1,0 +1,33 @@
+  bars: k1 fit residual 0.5, k1 slope error 1.2
+  chart 1 (test_audit2609_b1 fixture)
+    row                                  k1 resid  slope err  engaged
+    pure tilt (1 x NA)                  1.110e-11  1.150e-10  True
+    converging f +40 mm                 1.070e-05  4.560e-06  True
+    diverging f -25 mm                  1.270e-05  5.590e-06  True
+    coma 10 waves + tilt                6.930e-01  1.610e+01  False
+    astigmatism 10 waves + tilt         3.360e-01  5.000e+00  False
+    trefoil 10 waves + tilt             5.780e-01  2.260e+01  False
+    spherical 10 waves + tilt           1.280e+00  3.920e+00  False
+    hard aperture 0.40 + tilt           2.920e-01  3.090e+00  False
+    hard aperture 0.60 + tilt           2.660e-01  2.860e+00  False
+    hard aperture 0.80 + tilt           7.300e-02  2.130e+00  False
+    hard aperture 0.95 + tilt           1.500e-01  3.090e+00  False
+    speckle 0.002 rad on tilt           1.430e-02  2.240e-02  True
+    speckle 0.005 rad on tilt           3.580e-02  5.620e-02  True
+    speckle 0.010 rad on tilt           7.140e-02  1.130e-01  True
+    speckle 0.020 rad on tilt           1.410e-01  2.290e-01  True
+    speckle 0.050 rad on tilt           3.320e-01  5.910e-01  True
+    speckle 0.100 rad on tilt           5.610e-01  1.210e+00  False
+    speckle 0.300 rad on tilt           8.470e-01  2.840e+00  False
+    white-noise phase                   9.390e-01  4.930e+00  False
+  chart 2 (test_audit2609_b7 fixture)
+    clean tilt 30 mrad                  9.660e-11  1.390e-09  True
+    converging f +40 mm                 1.220e-05  4.140e-06  True
+    diverging f -25 mm                  1.450e-05  5.120e-06  True
+    hard edge 0.60 + tilt 30 mrad       2.200e-01  1.370e+00  False
+    hard edge 0.80 + tilt 30 mrad       1.060e-01  2.030e+00  False
+    hard edge 0.95 + tilt 30 mrad       1.240e-01  4.200e+00  False
+    speckle 0.002 on tilt               1.670e-03  9.670e-03  True
+    speckle 0.010 on tilt               8.380e-03  4.890e-02  True
+    speckle 0.050 on tilt               4.220e-02  2.710e-01  True
+    speckle 0.100 on tilt               8.500e-02  6.130e-01  True

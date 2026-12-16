@@ -1,7 +1,7 @@
 <!-- lumenairy-history-doc
 module: lumenairy/propagators/gbd.py
-ast_sha256: 9556e95bfab672ea281f417dc4d6449dac3702bd25104d407b735649a70651ac
-token_sha256: 1c37a6dcf09cc1b01baf33c9c39ba4a7b698085000792eed1ff66818b77614d8
+ast_sha256: 49c59fb613da442cf80ea5090c4dcdc3bf334754f6e80f4d3d811d640a059492
+token_sha256: adc0cd009b12f519d6547808c2d38a8957acef89f96d7cbdbd2e20174cf0d40c
 pre_relocation_lines: 3845
 recorded_by: WP-A17 SWEEP-4 (audit AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11, finding P2-4 / sec. 14 V6)
 checker: tests/unit/test_audit2609_a17_history_relocation.py
@@ -19,6 +19,8 @@ re_recorded: 2026-12-05 -- Husimi launch direction from wrapping-safe phase incr
 re_recorded: 2026-12-05 -- refactor 1b, conventions audit: field-kind guard on the two focus readouts (#4), odd-N refusal in the tangent-facet remap and one pixel-centre convention in the fga estimators (#11), dy honoured by the GBD sampling helpers (#16)
 re_recorded: 2026-12-05 -- refactor 1c: public entry point(s) record a numerics fingerprint with their internal resolutions (review F11); values unchanged
 re_recorded: 2026-12-05 -- merge of the integration head (numerics record 1c, config-block order, stationary-phase launch slope span and beam fit disc, GPU ring on host) into refactor 1b
+re_recorded: 2026-12-13 -- refactor stage 2, one local-direction estimator: every local direction / wavevector / curvature reading off a sampled field goes through lumenairy._math.local_direction (angle form, each axis on its own pitch); the biased central-difference forms and the y-with-x-pitch and half-pixel-offset copies are replaced; see the CHANGELOG entry and validation/refactor/direction_estimator_table.py
+re_recorded: 2026-12-14 -- the mean input tilt reads the local-momentum mean of the one direction estimator (kind='momentum'): the angle-form mean over-read beam pairs across interference nulls (83x on a 1e-3 imbalanced pair)
 -->
 
 # Version history -- `lumenairy/propagators/gbd.py`

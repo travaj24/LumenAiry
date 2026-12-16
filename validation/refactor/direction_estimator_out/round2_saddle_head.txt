@@ -1,0 +1,11 @@
+  input                                    3-sigma NA    vs 1e-3 bar
+  uniform tilt 3.00e-04 rad                 9.0000e-04   below
+  uniform tilt 3.20e-04 rad                 9.6000e-04   below
+  uniform tilt 3.40e-04 rad                 1.0200e-03   above
+  uniform tilt 3.60e-04 rad                 1.0800e-03   above
+  converging R -1.00 m                      3.1691e-04   below
+  converging R -0.60 m                      5.2819e-04   below
+  converging R -0.40 m                      7.9229e-04   below
+  white phase noise 0.002 rad (no tilt)     6.2143e-04   below
+  white phase noise 0.004 rad (no tilt)     1.2429e-03   above
+  white phase noise 0.008 rad (no tilt)     2.4857e-03   above

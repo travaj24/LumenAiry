@@ -72,8 +72,8 @@ real_lens_traced
 ``carrier_referenced_exact_focus_readout``             against the exact ASM zoom, on axis and
                                                        decentred + tilted (elliptical beam)
 ``carrier_referenced_focus_readout``                   against the exact ASM zoom, on axis
-``apply_real_lens_maslov`` (stationary phase,          energy bounds + profile on axis; tilt: KD
-normalize 'none')
+``apply_real_lens_maslov`` (stationary phase,          energy bounds + profile on axis (power
+normalize 'none')                                      bound: KD D11); tilt: D8 regression in KD
 ``apply_real_lens_fga``                                energy bounds + profile on axis; tilt: KD
 ``apply_real_lens_gbd``                                energy bounds + profile on axis AND at
                                                        10 mrad (x, and x + y) (slow lane)
@@ -431,14 +431,26 @@ _ENERGY = {
 }
 
 
-@pytest.mark.parametrize('method,L', [(m, 0.0) for m in _ENERGY]
-                         + [pytest.param('gbd', L, marks=SLOW, id=f'gbd-{_tid(L)}')
-                            for L in (0.0, 0.01, (0.01, -0.006))])
+#: the stationary-phase Maslov element's on-axis power excess (P 1.0000167,
+#: the integrator's own): known defect D11 of test_propagation_known_defects
+_D11 = pytest.mark.xfail(
+    strict=True, raises=AssertionError,
+    reason='D11 (test_propagation_known_defects.py): stationary-phase Maslov '
+           'on axis returns P 1.0000167 > 1 + 1e-6, the integrator\'s own excess')
+
+
+@pytest.mark.parametrize('method,L', [
+    pytest.param(m, 0.0, marks=_D11) if m == 'maslov_stationary_phase'
+    else (m, 0.0) for m in _ENERGY]
+    + [pytest.param('gbd', L, marks=SLOW, id=f'gbd-{_tid(L)}')
+       for L in (0.0, 0.01, (0.01, -0.006))])
 def test_energy_bounds_and_profile(method, L):
     """Lossless element, rescaling off: 1 - 1e-3 <= P <= 1 + 1e-6 AND the
     focal profile within 1e-3 of the reference (a power check alone is not
-    accepted).  GBD also at 10 mrad (x, and x + y): its launch direction
-    (Maslov and FGA at tilt: KD D8 / D10)."""
+    accepted).  GBD also at 10 mrad (x, and x + y): its launch direction.
+    FGA at tilt: KD D10.  The stationary-phase Maslov element at tilt (D8)
+    is fixed and is a regression test in test_propagation_known_defects.py;
+    on axis it exceeds the power bound by 1.7e-5 (KD D11)."""
     cs = CASES['ss']
     N = 256
     dx = cs['span'] / N

@@ -196,7 +196,7 @@ def test_remap_split_conserve_energy():
     """The remap's energy Jacobian and the split's reduced-distance propagation
     conserve throughput -- total exit power matches the screen path (all three
     are lossless within the traced pupil) to <2%."""
-    N, dx = 1024, 6e-6
+    N, dx = 2048, 6e-6   # the 3 mm beam fits the grid (at 1024 its edge carries 0.35 of peak)
     R_in, w0 = 150e-3, 3e-3
     p = _singlet()
     E0 = _gaussian(N, dx, w0, R_in)

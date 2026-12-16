@@ -86,12 +86,11 @@ def _model_chief_exit(prescription, carrier, wavelength, surface_model, N,
     I = np.abs(o) ** 2
     xc = float((I * X).sum() / I.sum())
     yc = float((I * Y).sum() / I.sum())
-    gx = np.angle(o[:, 1:] * np.conj(o[:, :-1])) / (k * dx)
-    gy = np.angle(o[1:, :] * np.conj(o[:-1, :])) / (k * dx)
-    wx = np.abs(o[:, 1:]) * np.abs(o[:, :-1])
-    wy = np.abs(o[1:, :]) * np.abs(o[:-1, :])
-    return (xc, yc, float((gx * wx).sum() / wx.sum()),
-            float((gy * wy).sum() / wy.sum()))
+    # pair-weighted mean direction from the library's one local-direction
+    # estimator (the fixture grid is square: dx on both axes)
+    from .._math.local_direction import mean_wavevector
+    kx, ky = mean_wavevector(o, dx, dx, kind='weighted', xp=np)
+    return (xc, yc, kx / k, ky / k)
 
 
 def _extrapolated_exit(prescription, carrier, wavelength, surface_model, N,

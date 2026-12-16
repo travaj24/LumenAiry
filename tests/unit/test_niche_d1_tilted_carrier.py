@@ -928,7 +928,7 @@ def test_per_order_residual_stays_inside_the_documented_envelope(_relay):
             if not (carr is None
                     or (np.isscalar(carr) and not np.isfinite(carr))):
                 W, _, _ = _compute_carrier(carr, E_f, _WL, dxg, Xg, Yg)
-            out.append(_carrier_residual_rms(E_f, W, _WL, dxg))
+            out.append(_carrier_residual_rms(E_f, W, _WL, dxg, dxg))
         seen[tag] = out
 
     _measure('tilted', _relay['env'], la.TiltedCarrier(np.inf, _TILT, 0.0),

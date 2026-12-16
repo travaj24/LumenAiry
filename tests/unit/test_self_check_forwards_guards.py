@@ -91,20 +91,23 @@ def test_self_check_forwards_every_argument_with_the_callers_value(
     assert seen['groups'] == groups and seen['groups'] is not groups
 
 
-def _decision(call):
+def _decision(call, _seen=None):
     """'ran', or (exception type, message) of the refusal."""
     try:
-        with warnings.catch_warnings():
-            warnings.simplefilter('ignore')
+        with warnings.catch_warnings(record=True) as rec:
+            warnings.simplefilter('always')
             call()
     except (RuntimeError, ValueError) as e:
         return type(e).__name__, str(e)
+    finally:
+        if _seen is not None:
+            _seen.extend(rec)
     return 'ran'
 
 
-def _same_decision_both_ways(run, **kw):
-    plain = _decision(lambda: run(**kw))
-    checked = _decision(lambda: run(self_check='dx', **kw))
+def _same_decision_both_ways(run, _seen=None, **kw):
+    plain = _decision(lambda: run(**kw), _seen)
+    checked = _decision(lambda: run(self_check='dx', **kw), _seen)
     assert checked == plain, (kw, plain, checked)
     return plain
 
@@ -231,9 +234,15 @@ def test_input_sampling_knob_reaches_the_self_checked_run():
     # the aliased input trips the gap guards too (relay's gap: Q_eff 0.556,
     # spread fraction 1.31 against F 0.303, both refused); they record only,
     # so the input-sampling knob decides
-    assert _same_decision_both_ways(
-        _aliased_input, on_input_sampling='warn', on_gap_spread='ignore',
-        on_gap_q_eff='ignore') == 'ran'
+    from lumenairy._math.field_resample import policy_scope
+    seen = []
+    # the resampler refuses the aliased input too; this test checks the knob reaches the run
+    with policy_scope('warn'):
+        assert _same_decision_both_ways(
+            _aliased_input, _seen=seen, on_input_sampling='warn',
+            on_gap_spread='ignore', on_gap_q_eff='ignore') == 'ran'
+    assert any(issubclass(m.category, RuntimeWarning)
+               and 'in the SAMPLES themselves' in str(m.message) for m in seen)
 
 
 def test_gap_frame_knob_reaches_the_self_checked_run():
@@ -254,6 +263,12 @@ def test_gap_frame_knob_reaches_the_self_checked_run():
             n_workers=1, traced_kwargs=dict(parallel_amp=False),
             final_distance=0.0, on_multi_congruence='ignore',
             on_gap_spread='ignore', on_gap_q_eff='ignore', **kw)
-    assert _same_decision_both_ways(run) == 'ran'
-    d = _same_decision_both_ways(run, on_gap_frame='error')
+    from lumenairy._math.field_resample import policy_scope
+    seen = []
+    # the relay's beam reaches the grid edge; this test checks the knob reaches the run
+    with policy_scope('warn'):
+        assert _same_decision_both_ways(run, _seen=seen) == 'ran'
+        d = _same_decision_both_ways(run, on_gap_frame='error')
+    assert any(issubclass(m.category, RuntimeWarning)
+               and 'OUTSIDE THE SAMPLED FIELD' in str(m.message) for m in seen)
     assert d != 'ran' and 'on_gap_frame' in d[1], d

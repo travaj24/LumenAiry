@@ -1,0 +1,8 @@
+t 0.05 imb 1e-09: truth -5.00e-11  gbd |tilt| 4.95e-11  fga tilt -5.32e-11  R -1.927e+15
+t 0.05 imb 1e-08: truth -5.00e-10  gbd |tilt| 4.95e-10  fga tilt -5.32e-10  R -1.927e+14
+t 0.05 imb 1e-03: truth -5.00e-05  gbd |tilt| 4.94e-05  fga tilt -1.55e-03  R -1.979e+07
+t 0.05 imb 1e-01: truth -4.75e-03  gbd |tilt| 4.70e-03  fga tilt -6.18e-03  R -1.076e+07
+t 0.01 imb 1e-09: truth -1.00e-11  gbd |tilt| 6.12e-12  fga tilt -6.14e-12  R -2.813e+16
+t 0.01 imb 1e-08: truth -1.00e-10  gbd |tilt| 6.12e-11  fga tilt -6.14e-11  R -2.813e+15
+t 0.01 imb 1e-03: truth -1.00e-05  gbd |tilt| 6.12e-06  fga tilt -6.40e-06  R -2.496e+10
+t 0.01 imb 1e-01: truth -9.50e-04  gbd |tilt| 5.83e-04  fga tilt -5.85e-04  R -2.957e+08

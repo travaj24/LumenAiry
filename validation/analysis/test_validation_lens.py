@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import os
 import sys
+import warnings
 import numpy as np
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -379,11 +380,22 @@ def test_lens_operator_agreement():
     # planes, not lens exit), but it should at least run without
     # error and produce a non-zero output.
     try:
-        E_ms = la.apply_real_lens_maslov(
-            E_in, prescription=rx, wavelength=wavelength, dx=dx,
-            ray_field_samples=8, ray_pupil_samples=8,
-            integration_method='stationary_phase',
-            collimated_input=True, verbose=False)
+        # beam fills the grid: its read outside only warns (a larger grid trips the power guard)
+        with warnings.catch_warnings(record=True) as w_ms:
+            warnings.simplefilter('always')
+            E_ms = la.apply_real_lens_maslov(
+                E_in, prescription=rx, wavelength=wavelength, dx=dx,
+                ray_field_samples=8, ray_pupil_samples=8,
+                integration_method='stationary_phase',
+                collimated_input=True, verbose=False, on_resample='warn')
+        outside = [str(m.message) for m in w_ms
+                   if issubclass(m.category, RuntimeWarning)
+                   and str(m.message).startswith(
+                       'apply_real_lens_maslov (input read): the complex residual '
+                       'is under-resolved')
+                   and 'OUTSIDE THE SAMPLED FIELD' in str(m.message)]
+        _check("apply_real_lens_maslov reports its input read outside the grid",
+               len(outside) >= 1, f"{len(outside)} warning(s)")
         I_ms = np.abs(E_ms) ** 2
         _check("apply_real_lens_maslov produces non-zero output",
                I_ms.max() > 1e-20,

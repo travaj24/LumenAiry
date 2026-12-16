@@ -54,10 +54,13 @@ def singlet():
                            aperture=1.6e-3)
 
 
-def _quiet(fn, *a, **k):
-    with warnings.catch_warnings():
-        warnings.simplefilter('ignore')
-        return fn(*a, **k)
+def _quiet(fn, *a, _seen=None, **k):
+    with warnings.catch_warnings(record=True) as rec:
+        warnings.simplefilter('always')
+        out = fn(*a, **k)
+    if _seen is not None:
+        _seen.extend(rec)
+    return out
 
 
 def _chain(singlet, **kw):
@@ -249,11 +252,11 @@ def test_module_switch_flip_is_recorded_and_keyed(singlet):
 # ---------------------------------------------------------------------------
 # 3. the FFT backend that ran
 # ---------------------------------------------------------------------------
-def _analytic(singlet, n=256):
+def _analytic(singlet, n=256, _seen=None, **kw):
     E = _gauss(n, 8e-6, 0.3e-3)
     with la.recording_numerics() as recs:
         _quiet(la.apply_real_lens, E, prescription=singlet, wavelength=_WL,
-               dx=8e-6)
+               dx=8e-6, _seen=_seen, **kw)
     return recs[0]
 
 
@@ -293,9 +296,13 @@ def test_fft_backend_pyfftw_failure_is_recorded(singlet, monkeypatch):
 # ---------------------------------------------------------------------------
 def test_knob_override_recorded_and_keyed(singlet):
     k0 = la.numerics_cache_key()
+    seen = []
     with la.override(default_wave_propagator='fresnel'):
-        fp = _analytic(singlet, n=128)
+        # the Fresnel leg reads outside the 128 grid; this test checks the knob record
+        fp = _analytic(singlet, n=128, on_resample='warn', _seen=seen)
         k1 = la.numerics_cache_key()
+    assert any(issubclass(m.category, RuntimeWarning)
+               and 'OUTSIDE THE SAMPLED FIELD' in str(m.message) for m in seen)
     assert fp['environment']['knobs']['default_wave_propagator'] == 'fresnel'
     assert fp['resolved']['wave_propagator'] == 'fresnel'
     assert k1 != k0
@@ -941,15 +948,21 @@ def test_parallel_multi_chain_keeps_the_worker_records():
     congr = [{'field': E0, 'carrier': float('inf'), 'name': 'c0'},
              {'field': E1, 'carrier': float('inf'), 'name': 'c1'}]
 
+    seen = []
+
     def run(cw):
         return _quiet(la.propagate_traced_carrier_chain_multi, congr,
                       [presc], _WL, dx,
                       output_grid=dict(dx_out=1e-6, N_out=64, n_fine_cap=512),
                       final_distance=36e-3, ray_subsample=2, n_workers=1,
                       final_leg='exact', on_multi_congruence='ignore',
-                      congruence_workers=cw)
+                      congruence_workers=cw,
+                      # beams read outside the grid; this test checks worker records
+                      traced_kwargs=dict(on_resample='warn'), _seen=seen)
 
     serial = la.numerics_fingerprint(run(None))
+    assert any(issubclass(m.category, RuntimeWarning)
+               and 'OUTSIDE THE SAMPLED FIELD' in str(m.message) for m in seen)
     par = la.numerics_fingerprint(run(2))
     chains = lambda fp: [c for c in fp['children']                # noqa: E731
                          if c['entry'].endswith('propagate_traced_carrier_chain')]
@@ -1037,7 +1050,13 @@ def test_key_mismatch_is_logged_with_the_differing_part(tmp_path):
 
 def test_all_warnings_flattens_children(singlet):
     E, presc, dx = _guard_case()
-    res = _chain_with(E, presc, dx)
+    from lumenairy._math.field_resample import policy_scope
+    seen = []
+    # the guard case's read leaves its grid; this test checks warning flattening
+    with policy_scope('warn'):
+        res = _chain_with(E, presc, dx, _seen=seen)
+    assert any(issubclass(m.category, RuntimeWarning)
+               and 'OUTSIDE THE SAMPLED FIELD' in str(m.message) for m in seen)
     fp = la.numerics_fingerprint(res)
     flat = F.all_warnings(fp)
     nested = sum(len(c.get('warnings', [])) for c in fp['children'])
@@ -1045,8 +1064,9 @@ def test_all_warnings_flattens_children(singlet):
     assert all('entry' in w for w in flat)
 
 
-def _chain_with(E, presc, dx):
+def _chain_with(E, presc, dx, _seen=None):
     return _quiet(la.propagate_traced_carrier_chain, E, [presc], _WL, dx,
+                  _seen=_seen,
                   ray_subsample=2, n_workers=1)
 
 
