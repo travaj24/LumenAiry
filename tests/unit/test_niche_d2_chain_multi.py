@@ -400,16 +400,33 @@ def test_k1_reduces_to_the_single_congruence_chain():
     groups = [{'prescription': presc, 'gap_before': 20e-3},
               {'prescription': presc, 'gap_before': 10e-3}]
     fr = dict(dx_out=0.5e-6, N_out=256)
-    with warnings.catch_warnings():
-        warnings.simplefilter('ignore')
-        single = la.propagate_traced_carrier_chain(
-            env, groups, _WL, dx, r_in=R_in, ray_subsample=_RS, n_workers=1,
-            final_distance=8e-3, traced_kwargs=_TKW, final_leg='paraxial',
-            focus_readout=fr)
-        multi = la.propagate_traced_carrier_chain_multi(
-            [{'field': env, 'carrier': R_in}], groups, _WL, dx,
-            output_grid=fr, final_distance=8e-3, ray_subsample=_RS,
-            n_workers=1, traced_kwargs=_TKW, final_leg='paraxial')
+    # THE FIRST GAP WRAPS (2026-12-16): the window reaches 1.7 beam radii and
+    # the gap before groups[0] reads 0.018, so the default chain refuses it
+    # (test_the_k1_relay_is_refused_by_default).  This test compares two
+    # entry points on the same input, so both run under
+    # on_comoving_window='warn' with the warning and its reading (under twice
+    # today's) asserted.
+    for fn, a, kw in (
+            (la.propagate_traced_carrier_chain, (env, groups, _WL, dx),
+             dict(r_in=R_in, ray_subsample=_RS, n_workers=1,
+                  final_distance=8e-3, traced_kwargs=_TKW,
+                  final_leg='paraxial', focus_readout=fr)),
+            (la.propagate_traced_carrier_chain_multi,
+             ([{'field': env, 'carrier': R_in}], groups, _WL, dx),
+             dict(output_grid=fr, final_distance=8e-3, ray_subsample=_RS,
+                  n_workers=1, traced_kwargs=_TKW, final_leg='paraxial'))):
+        with warnings.catch_warnings(record=True) as rec:
+            warnings.simplefilter('always')
+            res = fn(*a, on_comoving_window='warn', **kw)
+        reads = [float(str(w.message).split('predicted field error ')[1]
+                       .split(' ')[0]) for w in rec
+                 if 'on_comoving_window' in str(w.message)
+                 and 'predicted field error ' in str(w.message)]
+        assert reads and 1e-3 < max(reads) < 3.6e-2, reads
+        if fn is la.propagate_traced_carrier_chain:
+            single = res
+        else:
+            multi = res
     A, B = np.asarray(single.field), np.asarray(multi.field)
     assert A.shape == B.shape and A.dtype == B.dtype
     margin = float(np.abs(A - B).max())
@@ -418,6 +435,26 @@ def test_k1_reduces_to_the_single_congruence_chain():
     assert multi.centre == (0.0, 0.0)
     assert len(multi.congruences) == 1
     assert multi.congruences[0]['stages'] == single.stages
+
+
+def test_the_k1_relay_is_refused_by_default():
+    """The K=1 relay above (window 1.7 beam radii) reads 0.018 on its first
+    gap: the default chain refuses it before the leg runs, naming
+    on_comoving_window."""
+    n, dx, w, R_in = 512, 30e-6, 4.5e-3, 60e-3
+    presc = _singlet(60e-3, -60e-3, 3e-3, 'N-BK7', 14e-3, 'p')
+    groups = [{'prescription': presc, 'gap_before': 20e-3},
+              {'prescription': presc, 'gap_before': 10e-3}]
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        with pytest.raises(RuntimeError,
+                           match=r'gap before groups\[0\](?s:.*)'
+                                 r'on_comoving_window'):
+            la.propagate_traced_carrier_chain(
+                _gauss(n, dx, w), groups, _WL, dx, r_in=R_in,
+                ray_subsample=_RS, n_workers=1, final_distance=8e-3,
+                traced_kwargs=_TKW, final_leg='paraxial',
+                focus_readout=dict(dx_out=0.5e-6, N_out=256))
 
 
 # ===========================================================================

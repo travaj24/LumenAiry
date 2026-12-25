@@ -1272,3 +1272,171 @@ def test_d_larch_g4_corner_order_tangent_facet_pointing():
                              on_screen_obliquity='silent')
     fc = focus_compare(np.asarray(out), dx, rays)
     assert fc['dpoint'] < 0.1e-3, fc['dpoint']
+
+
+# ---------------------------------------------------------------------------
+# A strongly diffracting envelope on the transfer-function step: its exact
+# kernel acts on the reduced frame and leaves part of the envelope's own
+# non-paraxial phase (one leg in 3488 measured)
+# ---------------------------------------------------------------------------
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
+    'the transfer-function (Sziklas) step applies its exact kernel to the '
+    'envelope over the reduced distance in the co-moving frame; for an '
+    'envelope with large angles of its own it carries only part of the '
+    'envelope\'s non-paraxial phase, silently (an open limitation)'))
+def test_a_small_clipped_spot_on_the_transfer_function_step_is_exact():
+    """A 100 um hard-clipped spot (Gaussian w 50 um clipped at 1.7 w) on a
+    NA 0.02 carrier (R -2.5 mm), 0.25 mm onward, N 256 on a window of 8 w.
+    The default Collins leg takes the transfer-function route (Kelly K1
+    2.449, K3 6.870) and applies the reduced-frame exact kernel; MEASURED
+    against the exact angular spectrum of the same input (parabolic carrier,
+    self-check 2.5e-5): 3.60e-3 with 'auto' and 'exact', 5.67e-3 with
+    'fresnel'.  The full field's non-paraxial expectation is 4.8e-3, the
+    carrier reading 2.4e-5 (the error is the envelope's, not the carrier's),
+    and the window guard reads it under its bar.  A paraxial direct-sum
+    reference has no valid self-check on this leg, so there is no
+    same-kernel number.  The leg is returned at defaults with no warning.
+    The correct behaviour asserted: within 1e-3 of the exact reference."""
+    from lumenairy.propagators import carrier as C
+    from tests.unit import test_chain_y_pitch as TY
+    lam = TY.LAM
+    w, na, n = 50e-6, 0.02, 256
+    R = -w / na
+    z = 0.1 * abs(R)
+    dx = 16 * w / n
+    x = (np.arange(n) - n / 2) * dx
+    X, Y = np.meshgrid(x, x)
+    env = (np.exp(-(X ** 2 + Y ** 2) / w ** 2)
+           * (X ** 2 + Y ** 2 <= (1.7 * w) ** 2)).astype(complex)
+    assert C._paraxial_carrier_reading(env, R, z, lam, dx, dx) < 1e-4
+    with warnings.catch_warnings():
+        warnings.simplefilter('error')
+        cr = la.propagate_carrier_referenced(env, R, z, lam, dx)
+    p = cr.dx
+    dxo, dyo = (p if isinstance(p, tuple) else (p, p))
+    F = np.asarray(la.carrier_referenced_reconstruct(
+        cr.env, cr.R, lam, float(dxo), float(dyo)))
+    ref, sc = TY._exact_xy_parabolic_carrier(env, R, z, dx, n, float(dxo),
+                                             float(dyo))
+    assert sc < 1e-4, sc
+    c = np.vdot(ref, F) / np.vdot(ref, ref)
+    err = float(np.linalg.norm(F - c * ref) / np.linalg.norm(c * ref))
+    assert err < 1e-3, err
+
+
+# ---------------------------------------------------------------------------
+# Two carrier-step limitations no guard reads (measured, previous release the
+# same): an astigmatic carrier's step past one of its foci, and an envelope
+# pointed off its carrier
+# ---------------------------------------------------------------------------
+def _fresnel_1d(g, d, z, xo, R, lam, up=None, pad=4):
+    """Paraxial reference on one axis: the direct Fresnel sum, over ``z``, of
+    the band-limited interpolant of the zero-padded samples ``g`` times the
+    parabolic carrier ``exp(i k x^2 / 2R)``, at the output points ``xo``.
+    Sampled so the integrand's phase moves under 0.7 rad per fine sample."""
+    from scipy.signal import resample
+    n = g.size
+    k = 2 * np.pi / lam
+    inv = (1 / R if np.isfinite(R) else 0.0) + 1 / z
+    xs_in = 0.5 * n * d + 3 * d
+    rate = k * abs(inv) * xs_in + k * np.abs(xo).max() / abs(z) + np.pi / d
+    up = up or int(min(4096, max(4, np.ceil(rate * d / 0.7))))
+    gp = np.zeros(n * pad, complex)
+    o = (n * pad - n) // 2
+    gp[o:o + n] = g
+    gf = resample(gp, n * pad * up)
+    df = d / up
+    xf = (np.arange(n * pad * up) - n * pad * up / 2) * df
+    keep = np.abs(xf) <= xs_in
+    xf, gf = xf[keep], gf[keep]
+    out = np.empty(xo.size, complex)
+    blk = max(1, 2 ** 21 // xf.size)
+    for i0 in range(0, xo.size, blk):
+        xs = xo[i0:i0 + blk]
+        ph = 0.5 * k * (xf[None, :] ** 2 * inv - 2 * xs[:, None] * xf[None, :] / z
+                        + xs[:, None] ** 2 / z)
+        out[i0:i0 + blk] = (np.exp(1j * ph) * gf[None, :]).sum(axis=1)
+    return out * df / np.sqrt(1j * lam * z), up
+
+
+def _rel(F, ref):
+    c = np.vdot(ref, F) / np.vdot(ref, ref)
+    return float(np.linalg.norm(F - c * ref) / np.linalg.norm(c * ref))
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
+    'on an astigmatic carrier the step past one of its foci is off its own '
+    'paraxial model by more than 1e-3 while no guard reads it (an open '
+    'limitation; the previous release gives the same numbers)'))
+def test_an_astigmatic_step_past_its_x_focus_is_right_or_read():
+    """A round Gaussian (w 3 mm) on an astigmatic carrier (R_x -100 mm,
+    R_y -120 mm, NA 0.03), carried 103.5 mm, i.e. ten Rayleigh ranges past
+    the x focus and before the y focus; N 128 on a window of 8 w.  Graded
+    against the same model's own reference (the separable paraxial direct
+    sum of the same input, kernel 'fresnel' on both sides), so the carrier's
+    non-paraxial term is not part of the comparison.  MEASURED: 8.2e-3 off
+    (the same at N 256), with no warning.  The correct behaviour asserted:
+    within 1e-3 of its own paraxial model, or a warning."""
+    lam, w, R, n = 1e-6, 3e-3, -0.1, 128
+    Ry = 1.2 * R
+    w0 = lam * abs(R) / (np.pi * w)
+    z = abs(R) + 10 * np.pi * w0 * w0 / lam
+    dx = 8 * w / n
+    x = (np.arange(n) - n / 2) * dx
+    g = np.exp(-x ** 2 / w ** 2)
+    env = (g[:, None] * g[None, :]).astype(complex)
+    with warnings.catch_warnings():
+        warnings.simplefilter('error')
+        # graded against a paraxial direct sum on purpose: the carrier's own
+        # non-paraxial term is not what this test is about
+        a = la.propagate_carrier_referenced(env, (R, Ry), z, lam, dx,
+                                            gap_kernel='fresnel',
+                                            on_paraxial_carrier='ignore')
+    p = a.dx
+    dxa, dya = (p if isinstance(p, tuple) else (p, p))
+    xo = (np.arange(n) - n / 2) * float(dxa)
+    yo = (np.arange(n) - n / 2) * float(dya)
+    F = np.asarray(la.carrier_referenced_reconstruct(
+        a.env, a.R, lam, float(dxa), float(dya)))
+    ry, uy = _fresnel_1d(g, dx, z, yo, Ry, lam)
+    rx, ux = _fresnel_1d(g, dx, z, xo, R, lam)
+    # the reference's own self-check: twice the fine sampling
+    ry2, _ = _fresnel_1d(g, dx, z, yo, Ry, lam, up=2 * uy)
+    rx2, _ = _fresnel_1d(g, dx, z, xo, R, lam, up=2 * ux)
+    ref = ry[:, None] * rx[None, :]
+    assert _rel(ref, ry2[:, None] * rx2[None, :]) < 1e-6
+    err = _rel(F, ref)
+    assert err < 1e-3, err
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
+    'the envelope\'s own direction is not read: a beam pointed off its '
+    'carrier is returned off the exact propagation with no warning (an open '
+    'limitation; the previous release gives the same numbers)'))
+def test_an_envelope_pointed_off_its_collimated_carrier_is_right_or_read():
+    """A 20 um Gaussian pointed 0.05 rad by a phase ramp in its envelope, on
+    a collimated carrier, carried 2 mm by the default public step; N 128.
+    MEASURED against the exact angular spectrum of the same input (self-check
+    3.8e-8): 8.0e-3 off, with no warning.  The correct behaviour asserted:
+    within 1e-3 of the exact reference, or a warning."""
+    from tests.unit import test_chain_y_pitch as TY
+    lam = TY.LAM
+    k = 2 * np.pi / lam
+    n, w, tilt, z = 128, 20e-6, 0.05, 2e-3
+    dx = 12 * w / n
+    x = (np.arange(n) - n / 2) * dx
+    gx = np.exp(-x ** 2 / w ** 2) * np.exp(1j * k * tilt * x)
+    gy = np.exp(-x ** 2 / w ** 2)
+    env = (gy[:, None] * gx[None, :]).astype(complex)
+    with warnings.catch_warnings():
+        warnings.simplefilter('error')
+        cr = la.propagate_carrier_referenced(env, np.inf, z, lam, dx)
+    p = cr.dx
+    dxo, dyo = (p if isinstance(p, tuple) else (p, p))
+    F = np.asarray(la.carrier_referenced_reconstruct(
+        cr.env, cr.R, lam, float(dxo), float(dyo)))
+    ref, sc = TY._exact_xy_parabolic_carrier(env, np.inf, z, dx, n,
+                                             float(dxo), float(dyo))
+    assert sc < 1e-6, sc
+    err = _rel(F, ref)
+    assert err < 1e-3, err

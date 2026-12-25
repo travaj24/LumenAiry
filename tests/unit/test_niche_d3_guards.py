@@ -432,7 +432,11 @@ def test_the_verdict_is_identical_through_a_slow_and_a_fast_chain():
                     # relay's by the focus guard (W_rms 0.67 waves); same
                     # subject.
                     on_gap_spread='ignore', on_gap_q_eff='ignore',
-                    on_gap_focus='ignore')
+                    on_gap_focus='ignore',
+                    # on_comoving_window='warn': the relays' legs wrap
+                    # (9.8e-2 measured on gB, m 0.95) and are refused by
+                    # default; same subject, the verdict recorded
+                    on_comoving_window='warn')
             msgs = _p3_msgs(rec)
             # measured: only the clipped single beam behind the slow relay is charged outside its grid
             slow_clipped = groups[0]['prescription']['name'] == 'slowA' and want == 0
@@ -617,7 +621,44 @@ OUTSIDE = (r'^apply_real_lens_traced: the complex residual is under-resolved'
            r'(?s:.*)Most of it is OUTSIDE THE SAMPLED FIELD')
 
 
+#: on_comoving_window='warn' (2026-12-16, the window reading judged on every
+#: leg): the fan's relay legs wrap -- measured 1.6 at the gap (m 0.58) and
+#: 9.8e-2 on the slow/fast chains' gB leg (m 0.95), against the input read as
+#: zero outside its window -- and the default chain refuses them
+#: (test_the_fan_chain_is_refused_by_the_window_guard_by_default).  Every
+#: assertion in this file is about a GUARD firing or its wording, so the
+#: chains run under 'warn'; where the fan runs, the warning and its reading
+#: are asserted (_assert_wraps).
+_WINDOW_WARN = {'on_comoving_window': 'warn'}
+
+
+def _assert_wraps(rec, at_least):
+    """The window guard spoke on this run, with a reading at or above the
+    leg's measured error ``at_least``."""
+    hit = [str(w.message) for w in rec
+           if 'on_comoving_window' in str(w.message)]
+    assert hit, 'the chain no longer wraps: retire _WINDOW_WARN here'
+    reads = [float(m.split('Predicted field error ')[1].split(' ')[0])
+             for m in hit if 'Predicted field error ' in m]
+    reads += [float(m.split('predicted field error ')[1].split(' ')[0])
+              for m in hit if 'predicted field error ' in m]
+    assert reads and max(reads) >= at_least, (reads, at_least)
+
+
+def test_the_fan_chain_is_refused_by_the_window_guard_by_default():
+    """The multiplexed fan's chain (_mux_chain_field's call) wraps at its
+    relay gap (measured 1.6, m 0.58): the default window guard refuses it,
+    naming on_comoving_window."""
+    with pytest.raises(RuntimeError, match='on_comoving_window'):
+        _chain(_mux_fan(0.023), quiet=True, focus_readout=None,
+               on_multi_congruence='ignore', traced_kwargs=_TKW_REC,
+               transport='sziklas', on_final_leg_focus='ignore',
+               on_gap_spread='ignore', on_comoving_window='error')
+
+
 def _chain(field, *, groups=None, quiet=False, **kw):
+    for _k, _v in _WINDOW_WARN.items():
+        kw.setdefault(_k, _v)
     kw.setdefault('ray_subsample', 8)
     kw.setdefault('n_workers', 4)
     kw.setdefault('final_distance', _CFD)
@@ -1244,7 +1285,8 @@ def test_the_multiplexed_fan_final_leg_is_refused_by_the_spread_guard():
       and the message says so and names the remedy.  That refusal record
       carries the bound and the extrapolated flag and equals the record of
       the same leg run with ``on_gap_spread='warn'`` (only ``refused_by`` /
-      ``dispositions`` differ)."""
+      ``dispositions`` differ, and ``kernel_applied``, which a leg records
+      once it has run)."""
     kw = dict(focus_readout=None, on_multi_congruence='ignore',
               traced_kwargs=_TKW_REC, transport='sziklas')
     # the subject is the final-leg guards; the resampler's outside charge only warns
@@ -1285,7 +1327,11 @@ def test_the_multiplexed_fan_final_leg_is_refused_by_the_spread_guard():
     fin_w = [g for g in la.numerics_fingerprint(res)['resolved']['gap_legs']
              if g['leg'] == 'final'][-1]
     assert fin_w['refused_by'] is None, fin_w
-    drop = {'refused_by', 'dispositions'}
+    # the envelope kernel the returned field ran on is recorded once the leg
+    # has run: the refused leg never ran, so its record has none
+    assert 'kernel_applied' not in fin, fin
+    assert fin_w['kernel_applied'] == 'exact', fin_w
+    drop = {'refused_by', 'dispositions', 'kernel_applied'}
     assert ({k: v for k, v in fin.items() if k not in drop}
             == {k: v for k, v in fin_w.items() if k not in drop})
 

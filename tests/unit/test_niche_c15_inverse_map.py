@@ -742,18 +742,33 @@ def test_an_ordinary_chain_leg_is_scoped_out_even_on_the_shipped_default():
     env = np.exp(-(X ** 2 + Y ** 2) / w ** 2).astype(np.complex128)
     old = IM.TRACED_INVERSE_MAP
     EL.apply_real_lens_traced = spy
+    # on_comoving_window='warn' (2026-12-16): the relay's first gap wraps
+    # (window reading 0.023, a fraction 4.3e-5 of the power beyond the
+    # transfer-function window) and the default chain refuses it before any
+    # element runs (asserted below); the subject is the keyword the chain
+    # hands each element, so the chain runs under 'warn', the warning and
+    # its reading (under twice today's) asserted
+    kw = dict(r_in=60e-3, ray_subsample=8, n_workers=1, final_distance=8e-3,
+              final_leg='paraxial',
+              traced_kwargs=dict(on_undersample='silent',
+                                 on_noncollimated='silent'))
     try:
         IM.TRACED_INVERSE_MAP = True
+        with warnings.catch_warnings(record=True) as rec:
+            warnings.simplefilter('always')
+            la.propagate_traced_carrier_chain(
+                env, groups, _WL, dx, on_comoving_window='warn', **kw)
         with warnings.catch_warnings():
             warnings.simplefilter('ignore')
-            la.propagate_traced_carrier_chain(
-                env, groups, _WL, dx, r_in=60e-3, ray_subsample=8,
-                n_workers=1, final_distance=8e-3, final_leg='paraxial',
-                traced_kwargs=dict(on_undersample='silent',
-                                   on_noncollimated='silent'))
+            with pytest.raises(RuntimeError, match='on_comoving_window'):
+                la.propagate_traced_carrier_chain(env, groups, _WL, dx, **kw)
     finally:
         EL.apply_real_lens_traced = real
         IM.TRACED_INVERSE_MAP = old
+    reads = [float(str(w.message).split('field error ')[1].split(' ')[0])
+             for w in rec if 'on_comoving_window' in str(w.message)
+             and 'field error ' in str(w.message)]
+    assert reads and 1e-3 < max(reads) < 0.046, reads
     assert len(seen) >= 2, seen
     assert all(v is False for v in seen), (
         'an ordinary chain leg no longer scopes the inverse-characteristic '

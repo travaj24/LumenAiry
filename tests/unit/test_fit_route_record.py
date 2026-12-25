@@ -43,6 +43,42 @@ def _traced_children(rec):
     return out
 
 
+def _window_reads(rec):
+    """The predicted field errors the window guard quoted in ``rec``."""
+    out = []
+    for w in rec:
+        m = str(w.message)
+        if 'on_comoving_window' not in m:
+            continue
+        for key in ('Predicted field error ', 'predicted field error '):
+            if key in m:
+                out.append(float(m.split(key)[1].split(' ')[0]))
+    return out
+
+
+def _relay_input():
+    n, dx = 1024, 10e-6
+    x = (np.arange(n) - n / 2) * dx
+    X, Y = np.meshgrid(x, x)
+    E = np.exp(-(X ** 2 + Y ** 2) / 2.25e-3 ** 2).astype(complex)
+    return E, dx
+
+
+def test_the_relay_is_refused_by_the_window_guard_by_default():
+    """The relay below wraps at its gap (reading 2.8): with every other knob
+    as the record tests run it, the default window guard refuses it."""
+    E, dx = _relay_input()
+    groups = [{'prescription': _singlet('g1'), 'gap_before': 0.0},
+              {'prescription': _singlet('g2'), 'gap_before': 26e-3}]
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        with pytest.raises(RuntimeError, match='on_comoving_window'):
+            la.propagate_traced_carrier_chain(
+                E, groups, LAM, dx, r_in=np.inf, ray_subsample=4,
+                n_workers=1, final_distance=0.0, on_multi_congruence='warn',
+                on_gap_focus='warn', on_gap_spread='warn')
+
+
 def _relay(group1_kw=None):
     """Two R 12 mm singlets, one on-axis w 2.25 mm beam (the 1b review's
     relay): group 1's order-6 polynomial misses the traced rays by 0.135
@@ -54,8 +90,8 @@ def _relay(group1_kw=None):
     groups = [{'prescription': _singlet('g1'), 'gap_before': 0.0,
                **(group1_kw or {})},
               {'prescription': _singlet('g2'), 'gap_before': 26e-3}]
-    with warnings.catch_warnings():
-        warnings.simplefilter('ignore')
+    with warnings.catch_warnings(record=True) as rec:
+        warnings.simplefilter('always')
         # 'warn': the element's one-congruence check refuses this relay at
         # groups[1] by default (GAP-FOCUS); the subject here is the record
         # on_gap_focus / on_gap_spread='warn' (s1-gap-guard): the gap crosses
@@ -64,10 +100,18 @@ def _relay(group1_kw=None):
         # refuse by default (the GAP-FOCUS relays of this family are 0.56-0.87
         # off); its Q_eff 9.64 only warns on a focus-crossing gap, so that
         # guard runs at its default.  The subject here is the record.
+        # on_comoving_window='warn' (2026-12-16): the same gap leg wraps on
+        # either quadrature (window reading 2.8, a fraction 0.62 of the
+        # power beyond the transfer-function window) and the default chain
+        # refuses it (test_the_relay_is_refused_by_the_window_guard_by_
+        # default); the warning and its reading are asserted below.
         res = la.propagate_traced_carrier_chain(
             E, groups, LAM, dx, r_in=np.inf, ray_subsample=4, n_workers=1,
             final_distance=0.0, on_multi_congruence='warn',
-            on_gap_focus='warn', on_gap_spread='warn')
+            on_gap_focus='warn', on_gap_spread='warn',
+            on_comoving_window='warn')
+    reads = _window_reads(rec)
+    assert reads and 1e-3 < max(reads) < 5.6, reads
     kids = _traced_children(la.numerics_fingerprint(res))
     assert len(kids) == 2, [k['entry'] for k in kids]
     return [k['resolved'] for k in kids]

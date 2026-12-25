@@ -189,6 +189,8 @@ def _run(label, **kw):
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
         warnings.filterwarnings('always', message='.*the complex residual is under-resolved')
+        # the window guard's warning reaches the caller, who asserts it
+        warnings.filterwarnings('always', message='.*on_comoving_window')
         if label == 'element':
             return la.apply_real_lens_traced(
                 E, prescription=PRESC, wavelength=WL, dx=DX, ray_subsample=4,
@@ -335,10 +337,18 @@ def test_warn_runs_and_records_and_ignore_skips():
             _run('element', on_input_sampling=pol)
         assert not _guards(recs)
     # the subject is the input-sampling guard; the resampler's verdict on the aliased chain input only warns
+    # on_comoving_window='warn' (2026-12-16): the relay's gap wraps on
+    # this input (window reading 3.2, a fraction 0.82 of the power beyond
+    # the transfer-function window) and the default chain refuses it there
+    # (test_the_relay_gap_is_refused_by_the_window_guard_by_default); the
+    # subject is the input-sampling record, so the gap runs under 'warn',
+    # its warning and reading asserted
     with la.recording_numerics() as recs, policy_scope('warn'), pytest.warns(
-            RuntimeWarning, match=_UNDER + 'content above(?s:.*)in the SAMPLES themselves'):
-        _run('chain', on_input_sampling='ignore')
+            RuntimeWarning, match=_UNDER + 'content above(?s:.*)in the SAMPLES themselves') as wc:
+        _run('chain', on_input_sampling='ignore', on_comoving_window='warn')
     assert not _guards(recs)
+    reads = _window_reads(wc)
+    assert reads and 1e-3 < max(reads) < 6.4, reads
 
 
 @pytest.mark.parametrize('label', ['element', 'multi_prepared', 'chain',
@@ -399,11 +409,52 @@ def test_refused_side_is_refused_and_is_wrong():
     assert e > 2e-2, e
 
 
+def _window_reads(rec):
+    """The predicted field errors the window guard quoted in ``rec``."""
+    out = []
+    for w in rec:
+        m = str(w.message)
+        if 'on_comoving_window' not in m:
+            continue
+        for key in ('Predicted field error ', 'predicted field error '):
+            if key in m:
+                out.append(float(m.split(key)[1].split(' ')[0]))
+    return out
+
+
+def test_the_relay_gap_is_refused_by_the_window_guard_by_default():
+    """The relay's gap wraps on the resolved quartic input (reading 1.7, a
+    fraction 0.23 of the power beyond the transfer-function window): the
+    default chain refuses it, naming on_comoving_window."""
+    with policy_scope('warn'), pytest.raises(RuntimeError,
+                                             match='on_comoving_window'):
+        _run('chain', a=_RESOLVED)
+
+
+def test_the_aliased_relay_gap_is_refused_by_the_window_guard_by_default():
+    """The relay's gap on the NON-resolved quartic input (reading 3.2, a
+    fraction 0.82 of the power beyond the transfer-function window) is
+    refused by the window guard at its default.  At every default the
+    input-sampling guard refuses this input first, at the chain's entry
+    (test_the_aliased_fixture_is_refused_at_every_entry_point[chain]); here
+    it is set aside, as in test_warn_runs_and_records_and_ignore_skips, so
+    the call reaches the gap."""
+    with policy_scope('warn'), pytest.raises(RuntimeError,
+                                             match='on_comoving_window'):
+        _run('chain', on_input_sampling='ignore')
+
+
 def test_the_chain_records_every_group_front_and_skips_the_element_copy():
     # the subject is the guard's per-group record; the resampler's outside charge only warns
+    # on_comoving_window='warn' (2026-12-16): the relay's gap wraps (reading
+    # 1.7) and is refused by default (test_the_relay_gap_is_refused_by_the_
+    # window_guard_by_default); the record is the subject, so the gap runs
+    # under 'warn', its warning and reading asserted
     with la.recording_numerics() as recs, policy_scope('warn'), pytest.warns(
-            RuntimeWarning, match=_UNDER + 'OUTSIDE THE SAMPLED FIELD'):
-        _run('chain', a=_RESOLVED)
+            RuntimeWarning, match=_UNDER + 'OUTSIDE THE SAMPLED FIELD') as wc:
+        _run('chain', a=_RESOLVED, on_comoving_window='warn')
+    reads = _window_reads(wc)
+    assert reads and 1e-3 < max(reads) < 3.4, reads
     g = _guards(recs)
     wh = [x['detail']['where'] for x in g]
     assert len(g) == 2, wh

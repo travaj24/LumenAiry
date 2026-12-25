@@ -369,6 +369,59 @@ def _metrics(E, P_in):
     return out
 
 
+#: THE WINDOW GUARD AND THIS CHAIN (2026-12-16).  The window / route guard
+#: (on_comoving_window) refuses this chain at its defaults, on two gaps
+#: (test_the_gate_chain_is_refused_by_the_window_guard_by_default).  Measured
+#: against the exact angular spectrum of each leg's own input (sphere
+#: carrier) at N = 512 / 768 / 1024 and on the pip / remap variants:
+#:
+#: * the 2 mm fast-focus gap before G4 is 3.4e-4 .. 5.2e-4 off in total, all
+#:   of it window wrap (the same leg on its input zero-padded to twice the
+#:   window differs by the same amount), and reads 1.1e-3 .. 1.8e-3: the
+#:   reading is an upper estimate of the wrap, 3.3 - 3.4x high here, so the
+#:   leg is refused although its error is under 1e-3;
+#: * the 50 mm re-collimate gap before G3 is 1.6e-3 .. 2.1e-3 off in total,
+#:   of which the wrap is 3.7e-4 .. 5.4e-4 and the chain's envelope /
+#:   carrier cross term (0.2 Q_eff) 4.5e-5; the rest is not attributed (it
+#:   is unchanged with gap_kernel='fresnel'), and the leg reads 1.3e-3 ..
+#:   1.9e-3.
+#:
+#: The gate's assertions are on focal-plane profile measures downstream of
+#: those legs: level tolerance 2 % on FWHM.  The legs' measured field errors
+#: (relative L2 against the exact reference) are the ones above, at most
+#: 2.1e-3.  The gate runs its chains under
+#: on_comoving_window='warn' (every other guard as before), the warning and
+#: each reading asserted under twice today's largest reading of that
+#: configuration (_WINDOW_TODAY; a leg that degrades fails here).  The
+#: parabola and legacy arms exist to be wrong; their readings are bounded the
+#: same way.  Today's largest reading per configuration, over the grids each
+#: test runs it on (2026-12-16; 'parabola' over both its transports;
+#: 'parabola_fwd' as quoted in the warning, two figures):
+_WINDOW_TODAY = {
+    'defaults': 1.64e-3,
+    'lattice': 1.64e-3,
+    'paraxial_leg': 1.64e-3,
+    'pip_true': 1.91e-3,
+    'pip_false': 1.65e-3,
+    'parabola': 3.18e-2,
+    'parabola_fwd': 3.2e-2,
+    'legacy': 2.94e-2,
+}
+
+
+def _window_reads(rec):
+    """The predicted field errors the window guard quoted in ``rec``."""
+    out = []
+    for w in rec:
+        m = str(w.message)
+        if 'on_comoving_window' not in m:
+            continue
+        for key in ('Predicted field error ', 'predicted field error '):
+            if key in m:
+                out.append(float(m.split(key)[1].split(' ')[0]))
+    return out
+
+
 _CACHE: dict = {}
 
 
@@ -431,14 +484,25 @@ def _run(N, rs, tag='defaults', chain_kwargs=None, traced_kwargs=None):
                              'on_replica': 'ignore',
                              'on_focus_containment': 'ignore'},
               final_leg='auto')
+    # the window guard warns on this chain's gaps (see _WINDOW_TODAY); every
+    # other guard keeps its setting
+    kw['on_comoving_window'] = 'warn'
     if chain_kwargs:
         kw.update(chain_kwargs)
     if traced_kwargs:
         kw['traced_kwargs'] = traced_kwargs
-    with warnings.catch_warnings():
+    with warnings.catch_warnings(record=True) as rec:
         warnings.simplefilter('ignore')
         warnings.filterwarnings('always', message='.*the complex residual is under-resolved')
+        warnings.filterwarnings('always', message='.*on_comoving_window')
         res = la.propagate_traced_carrier_chain(env, groups, _WL, dx, **kw)
+    reads = _window_reads(rec)
+    assert reads, (f'{tag} N {N}: the window guard no longer speaks on this '
+                   f'chain; retire the warn in _run')
+    assert max(reads) < 2.0 * _WINDOW_TODAY[tag], (tag, N, reads)
+    for w in rec:
+        if 'on_comoving_window' not in str(w.message):
+            warnings.warn_explicit(w.message, w.category, w.filename, w.lineno)
     val = (_metrics(res.field, P_in), list(res.stages))
     _CACHE[key] = val
     return val
@@ -788,6 +852,33 @@ def test_the_reverted_parabola_frame_is_refused_at_the_gap_by_default():
                                'on_focus_containment': 'ignore'},
                 final_leg='auto')
     assert 'G3 recollimate' in str(ei.value), str(ei.value)[:300]
+
+
+def test_the_gate_chain_is_refused_by_the_window_guard_by_default():
+    """The shipped-defaults chain at N = 512 is refused by the window / route
+    guard at its first wrapping gap (the re-collimate gap before G3, reading
+    1.27e-3; see _WINDOW_TODAY for what the legs measure)."""
+    _need_ram()
+    env, dx, R1, _P_in = _launch(512)
+    groups, _w_c, _w_last, f4 = _stand_in()
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        with pytest.raises(RuntimeError, match='on_comoving_window') as ei:
+            la.propagate_traced_carrier_chain(
+                env, groups, _WL, dx, r_in=R1, ray_subsample=2, n_workers=1,
+                final_distance=f4,
+                focus_readout={'dx_out': _DXO, 'N_out': _NOUT,
+                               'n_fine_cap': _NFC, 'window_factor': _WFAC,
+                               'on_replica': 'ignore',
+                               'on_focus_containment': 'ignore'},
+                final_leg='auto')
+    msg = str(ei.value)
+    assert 'G3 recollimate' in msg, msg[:300]
+    reading = float(msg.split('field error ')[1].split(' ')[0])
+    # Margin: the reading sits 1.27x over the tolerance.  If, after a library
+    # change, this fails with DID NOT RAISE, the reading moved; the test is
+    # not wrong.
+    assert 1e-3 < reading < 2.0 * 1.27e-3, reading
 
 
 def test_dx_flatness_alone_is_not_sufficient():

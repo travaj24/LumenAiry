@@ -564,7 +564,23 @@ _REANCHOR = _REPO_ROOT / 'scripts' / 'reanchor_citations.py'
 #: target otherwise: a base moves only when the overrides answering it expire.
 #: Moved a SECOND time at 5.50.1, to ``768f04f8`` (the 5.50.1 release commit, which
 #: re-points the two citations the expired 5.50.0 overrides answered).
-_V547_BASE = '768f04f8'
+#: Moved a THIRD time in the 2026-12 defect follow-up, to ``9d8c9b4d`` (the
+#: published one-resampler commit).  Not because an override expired: the
+#: tool grew stricter (a bare citation's file is carried through its
+#: paragraph, repeated sentences are paired in order) and that showed many of
+#: the block's citations had been WRONG at ``768f04f8`` already, so anchoring
+#: them by that base's content would have certified them.  The move was
+#: made only after the stricter tool, run against ``768f04f8`` on the
+#: published text, was reconciled item by item: of its 55 re-anchorings and
+#: 4 notes (59 citations), 37 are corrections
+#: recorded in the tool's ``CORRECTED_AT_BASE``, 21 are copies of the
+#: block's ten repeated carrier sentences (now one copy each; ``REWRITTEN``)
+#: and 1 is right as published (the stage-2 in-place read at
+#: ``_lens_real.py:3078``, whose ``EDITED_IN_PLACE`` entry retired with the
+#: move).  Every other citation of the block was also read against the code
+#: (173; 53 were wrong, all corrected and recorded; with the 49 found
+#: first and the en-dash range, 103 citations of the block in all).
+_V547_BASE = '9d8c9b4d'
 _V547_BLOCK = '[5.47.0]'
 
 

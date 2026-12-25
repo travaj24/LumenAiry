@@ -13,6 +13,27 @@ Wrapper merits (``MultiWavelengthMerit`` / ``MultiFieldMerit`` /
 ``make_lg_aberration_merit_jax``) live in their own submodules.  All
 public names are re-exported from ``optimize/core.py``, which remains
 the documented import path.
+
+THE PUPIL MASK OF THE WAVEFRONT MERITS.  The merits that read
+``ctx.opd_map`` (``RMSWavefrontMerit``, ``MatchIdealThinLensMerit``,
+``MatchIdealSystemMerit``, ``MatchTargetOPDMerit``,
+``ZernikeCoefficientMerit``) read the map of
+:func:`~lumenairy.analysis.wave_opd_2d`, whose mask is the aperture
+samples above its amplitude floor (``OPD_AMPLITUDE_FLOOR`` = 1e-6 of the
+peak amplitude), and they weight every sample in it equally.  With a
+filled pupil, or one apodised to 1e-5 of its peak or more at the rim, the
+mask does not move with the design.  With an UNDER-FILLED beam it does:
+samples cross the floor as the design moves, so the merit steps.
+Measured (Gaussian beam of 1/e^2 radius w, fixed wavefront 0.3 waves
+defocus + 0.15 waves spherical, w scanned over +3 % in 120 steps): at
+w = 0.25 / 0.20 / 0.15 of the aperture radius the mask changed on
+104 / 84 / 60 steps and the unweighted map RMS jumped by up to
+6.0e-4 / 2.6e-4 / 3.0e-5 waves (4.0e-3 / 5.7e-3 / 4.1e-3 of the RMS);
+filled and apodised pupils: no change on any step.  Before the floor the
+mask was ``|E| > 0`` and the same beams' dark tails carried FFT noise
+into the map (whole-wave slips).  A gradient-based optimizer on an
+under-filled beam therefore sees a piecewise-constant mask; an
+amplitude-weighted merit would remove the steps.
 """
 
 from __future__ import annotations
@@ -172,6 +193,10 @@ class StrehlMerit(MeritTerm):
 class RMSWavefrontMerit(MeritTerm):
     """Penalise RMS wavefront error above a target (waves).
 
+    The OPD map's pupil mask moves with an under-filled beam, so this
+    merit steps as a design variable moves; measured sizes in the module
+    docstring ("THE PUPIL MASK OF THE WAVEFRONT MERITS").
+
     Uses Zernike decomposition to exclude the first
     ``exclude_low_order`` OSA/ANSI-ordered modes.
 
@@ -260,6 +285,10 @@ class SpotSizeMerit(MeritTerm):
 class MatchIdealThinLensMerit(MeritTerm):
     """Penalise deviation of the actual exit-pupil OPD from an
     idealised thin-lens wavefront with the same target focal length.
+
+    The OPD map's pupil mask moves with an under-filled beam, so this
+    merit steps as a design variable moves; measured sizes in the module
+    docstring ("THE PUPIL MASK OF THE WAVEFRONT MERITS").
 
     This is the merit term you want when you're asking "make this real
     lens behave as much like an ideal thin lens of focal length f as
@@ -362,6 +391,10 @@ class MatchIdealThinLensMerit(MeritTerm):
 class MatchIdealSystemMerit(MeritTerm):
     """Match the real system's output field to that of an idealised
     thin-lens reference system.
+
+    The OPD map's pupil mask moves with an under-filled beam, so this
+    merit steps as a design variable moves; measured sizes in the module
+    docstring ("THE PUPIL MASK OF THE WAVEFRONT MERITS").
 
     Native scale (audit S4-18 / :class:`NormalizedMerit`): a field-match
     residual whose magnitude depends on the chosen field metric and
@@ -839,6 +872,10 @@ class MatchTargetOPDMerit(MeritTerm):
     """Penalise deviation of the actual exit-pupil OPD from a
     user-supplied target OPD map (or callable returning one).
 
+    The OPD map's pupil mask moves with an under-filled beam, so this
+    merit steps as a design variable moves; measured sizes in the module
+    docstring ("THE PUPIL MASK OF THE WAVEFRONT MERITS").
+
     Use this when you have a desired wavefront -- not necessarily a
     perfect sphere -- that the lens should produce at its exit pupil.
     Examples: matching a measured wavefront, copying an existing
@@ -917,6 +954,10 @@ class MatchTargetOPDMerit(MeritTerm):
 class ZernikeCoefficientMerit(MeritTerm):
     """Penalise (or target) specific Zernike-mode coefficients of the
     actual exit-pupil OPD.
+
+    The OPD map's pupil mask moves with an under-filled beam, so this
+    merit steps as a design variable moves; measured sizes in the module
+    docstring ("THE PUPIL MASK OF THE WAVEFRONT MERITS").
 
     Lets you express design intents like:
     - "Eliminate spherical aberration" -- target mode 12 (Z_4^0) = 0

@@ -4,6 +4,528 @@ All notable changes to the core library are documented here.
 
 ## [Unreleased]
 
+### Fixed -- analysis, validation scripts and changelog citations
+
+* `wave_opd_2d` and `wave_opd_1d` no longer let FFT rounding noise into the
+  pupil.  The pupil mask was `|E| > 0`; every propagated field carries
+  rounding noise (about 1e-16 to 1e-13 of its peak in complex128, about 1e-7
+  in complex64) where it should be dark, and those samples, with random
+  phase, joined the unwrap and slipped whole waves into the bright pupil.
+  Measured on an annular pupil after one angular-spectrum round trip: 1.55
+  waves rms, 6.0 waves max error inside the annulus (map RMS 1.75 waves
+  against 0.19), with only a residue warning; a 1-D cut through it was 0.5
+  waves wrong in shape, and a cut through a plain disc one whole wave off in
+  piston.  The optimizer's Zernike merits and the wavefront, Zernike,
+  interferometry and field-browser docks read this map.  New keyword
+  `amplitude_floor` (default `OPD_AMPLITUDE_FLOOR` = 1e-6 of the peak
+  amplitude inside the aperture, i.e. intensity 1e-12): a sample at or below
+  it is out of the map.  The same annulus is now exact to 1e-15 waves
+  (complex64: 1e-7 waves).  `amplitude_floor=0` restores the old mask
+  for every finite sample.
+  `wave_opd_2d(..., return_diagnostics=True)` returns a fourth element
+  recording the floor, the absolute threshold, the peak, the number of
+  samples in the map and dropped by the floor, the residue and the number
+  of disconnected regions.  Default-behaviour change: samples between 0 and
+  1e-6 of the peak amplitude are now NaN in the map.  Pupils apodised down
+  to 1e-5 of the peak at the rim are unchanged; a strongly under-filled
+  Gaussian (amplitude at the aperture rim below 1e-6, i.e. a 1/e^2 radius
+  under 0.27 of the aperture radius) now returns its map only out to 3.7
+  beam radii, so an unweighted RMS or Zernike fit over the map covers that
+  smaller disc (measured on a singlet exit field with the rim at 3e-8:
+  12,060 of 49,077 samples dropped, map RMS 1.389 -> 1.055 waves, the
+  samples kept unchanged to 8e-16 waves).  With such a beam the mask also
+  MOVES with the design: samples cross the floor as the field changes, so an
+  unweighted RMS or Zernike merit of the map steps (measured with the
+  wavefront fixed and the beam radius scanned over +3 % in 120 steps: at a
+  1/e^2 radius of 0.25 / 0.20 / 0.15 of the aperture radius the mask
+  changed on 104 / 84 / 60 steps, the map RMS by up to 6.0e-4 / 2.6e-4 /
+  3.0e-5 waves); filled pupils and pupils apodised to 1e-5 or more at the
+  rim keep a constant mask.  `wave_opd_1d` takes the floor from the whole
+  field, so a cut through a dim part of a beam is short or empty (a
+  Gaussian of radius w: 229 of 256 samples through its centre, 135 at 3 w
+  off it, none at 4 w, which raises a `ValueError` naming the floor).
+  Non-finite samples (NaN, inf) never enter the map: one NaN anywhere in a
+  row that also held pupil samples used to raise `OverflowError` inside the
+  unwrap (published code, with or without an aperture, the NaN inside or
+  outside it); they are now left out without their values entering the
+  arithmetic, counted (`n_nonfinite`) and warned about when inside the
+  aperture.  `wave_opd_1d` does the same: a NaN in the cut used to turn
+  every later sample of the profile NaN and an inf was read as phase 0,
+  silently; such samples now come back as NaN, with a warning that counts
+  them, and the profile is bridged across each gap by its local slope: the
+  far side takes the whole-wave branch nearest the linear extrapolation from
+  the last two finite samples on each side (exact for a tilt of any slope).
+  Where the two sides' slopes predict values more than pi apart at the far
+  edge of a gap, or a side has fewer than 2 finite samples, the far side is
+  a separate piece whose piston is undetermined (any whole number of
+  waves), and the warning says so.  The 1-D floor no longer copies
+  the whole field's amplitude (rows are read on demand; results bitwise
+  unchanged on 1996 compared arrays).  `OPD_AMPLITUDE_FLOOR` is exported from `lumenairy.analysis`
+  and `lumenairy`.
+  Because the floor is referred to the peak, one corrupted sample far above
+  the field raises it over the whole pupil (one sample 1e7 above a uniform
+  pupil left 1 of 41,689 samples in the map).  Such a sample -- above 1e3
+  times each of its 8 neighbours -- is now an isolated peak: when the floor
+  referred to it keeps less than 99 % of what a floor referred to the
+  brightest non-isolated sample would keep, both functions warn, and the
+  diagnostics carry `outlier_ratio`, `kept_fraction`, `n_valid_robust` and
+  `isolated_peak_warned`.  Measured with no false alarm on hard, annular,
+  apodised and under-filled Gaussian pupils (complex128 and complex64),
+  focused spots of 1/e^2 radius 0.4 to 3 pixels, an Airy spot, a bright
+  ring and hot regions of 4 and 100 samples; it does warn on a spot of
+  radius 0.3 pixel, whose peak is a single sample.  By design it does not
+  recognise two or more adjacent hot samples (they look like a small focal
+  spot): two adjacent samples 1e7 above a pupil leave 2 of 16384 samples in
+  the map without a warning; `kept_fraction` shows it.
+* Designer GUI: dock worker threads are stopped at close and at exit.  The
+  close-time sweep looked only at the attributes `_worker` and
+  `_analysis_worker`, so the wave-optics dock's startup calibration thread
+  (`_calib_worker`) was never stopped, and a script that exits without
+  closing the window never ran the sweep at all; the thread could then be
+  destroyed while running ("QThread: Destroyed while thread is still
+  running", an abort at exit seen on a loaded machine after a GUI check had
+  passed).  The sweep now stops a running thread held under any attribute
+  of a dock or of the window, and the main window joins its workers at
+  interpreter exit when it was never closed.
+* `validation/probe_fastpath_field_curvature/gapf_caustic_probe.py` ran
+  again: it unpacked seven values from the ray-crossing helper, which
+  returns eight, and did not pass the y pitch the helper now requires.  It
+  prints the crossing statistics under both the intensity weights it was
+  written for and the weights the bridge sizes with.
+* Source-line citations in this file.  `scripts/reanchor_citations.py`
+  attributed a bare sibling citation (`` `:N` ``) only to a file named on the
+  same line, so a citation list that wrapped onto a second line was never
+  checked; it skipped every sentence that occurs more than once in a block;
+  it read only the first number of `a.py:1/2/3` and of a range written with
+  an en dash; and it matched file names by raw string suffix, so
+  `jax_trace.py` was checked against `raytrace/trace.py`, `vectorial_hfpi.py`
+  against `hfpi.py` and a file that does not exist against `rs.py`.  On the
+  published text its gate over the 5.47.0 block read "0 re-anchored".  The
+  tool now carries a citation's file through its paragraph, reports a bare
+  citation with no file before it and a file name that is missing or
+  ambiguous as needing a human, matches names on path components, pairs
+  repeated sentences in order and reads en-dash ranges.  Every citation of
+  the 5.47.0 block was then READ against the code: 103 citations (112 line
+  numbers) were wrong, most of them already at the gate's base -- for
+  example the K6 file list's ranges, `_band_in_halo` cited at a `return E`,
+  `_collins_transport` cited 400 lines from its definition -- and the
+  block's ten repeated carrier sentences (three copies each, each copy with
+  its own stale numbers) are now one copy each.  These, 16 citations
+  (30 line numbers) of the [5.46.0] and [5.48.0] file lists and 3 citations
+  of older entries that a content re-anchor had renumbered without reading
+  are recorded in the tool's `CORRECTED_AT_BASE` (the cited line's content
+  and its enclosing definition, located in the current file) or, where the
+  sentence itself changed, in `REWRITTEN` with every citation pinned the
+  same way; the 5.47.0 gate's base moved to `9d8c9b4d`.  Lines that record
+  a citation's past refresh or drift (`X -> Y`) are history and are never
+  renumbered (`NARRATIVE`); citations of `optimize/core.py` and
+  `elements/lenses.py` in the releases that split them are classified as
+  history (`HISTORICAL_SPLITS`).  The other citations of entries older than
+  5.47.0 were NOT read: a test runs the tool over the whole file, which
+  proves only that none of them has moved since `9d8c9b4d`, not that it is
+  right (a sample of them found about half pointing at unrelated lines), and
+  the tool labels any re-anchoring there "followed by content, UNREAD".
+  Citations of sites that no longer exist (a stacklevel shim, a removed
+  read, two flags removed in v5.30, the GUI's old version markers) now name
+  the file without a number.
+
+### Fixed -- traced carrier chain: per-axis pitch and near-focus legs
+
+* `propagate_traced_carrier_chain` (and `_multi`) kept the y pitch of a
+  Collins leg that returns one and then dropped it.  A Collins leg sizes its
+  output pitch per axis, so near a focus an elliptical beam, or a beam
+  decentred from its carrier axis, comes back on a non-square lattice.  The
+  plain final leg rebuilt its carrier with `dy = dx` and the result stated
+  one pitch; a gap leg's envelope went on to the next group as if square.
+  Measured against the exact angular spectrum of the leg's own input on the
+  leg's own lattice (default calls): an elliptical Gaussian (1.0 x 0.5 mm)
+  2 mm / 0.64 mm before the focus of an R 100 mm singlet 1.21 / 2.81
+  relative L2 before, 6.1e-5 / 9.7e-5 now; a Gaussian on a NA 0.01 carrier
+  decentred 0.5 / 1.0 / 1.5 beam radii, 0.3 Rayleigh ranges before its focus,
+  0.107 / 0.236 / 0.364 before, 3.4e-5 now (the record said "applied: exact
+  transfer" throughout; the chirp-z quadrature itself agrees with the
+  Fresnel integral to 1e-7, the error was the rebuild).  Now:
+  * the field is rebuilt on both pitches and `TracedCarrierChainResult.dy`
+    states the y pitch.  It is an attribute, not a tuple field: `len`,
+    unpacking, equality and pickling are unchanged, and a result built by
+    hand reads `dy == dx`.  Stage entries carry `dy` beside `dx`, and the
+    stage power is `sum |env|^2 dx dy`.  A call whose field comes back on
+    two pitches warns once, naming `result.dx` and `result.dy`: a consumer
+    reading `dx` alone would place the y samples wrongly.
+  * a gap leg's non-square output is put on the square lattice of its
+    coarser pitch before the next group, by whichever of two ways is
+    predicted the smaller error: the finer axis RESAMPLED by the library's
+    band-limited chirp-Z resampler (which now takes a pitch per axis;
+    nothing cropped, dark beyond the old window), predicted from its content
+    near the new Nyquist frequency and its field at the old window's edge;
+    or its samples RELABELLED at the coarser pitch, predicted (ratio - 1)
+    ||y dE/dy|| / ||E||.  The smaller prediction is taken whatever the
+    ratio, so a near-square leg is resampled whenever the resample reads
+    smaller (a clean beam at a pitch ratio of 1.0001 is resampled); and the
+    relabel keeps the chain's earlier field only when x is the coarser axis
+    (the chain called both pitches dx; the relabel takes the coarser one).
+    The group's stage records `gap_square_lattice`; when the better one is
+    predicted above 1e-3 the chain refuses, naming both.  On 207 legs on two
+    pitches (decentred, elliptical, clipped, super-Gaussian, defocused;
+    pitch ratios 1.00003 - 14) checked against an independent Fresnel
+    quadrature neither prediction is below the error it stands for and no
+    leg passed adds over 1e-3; the legs still refused add 1.6e-4 .. 9.9e-4
+    or more (a first form of the bar, from the window's outer 2 %, refused
+    122 legs adding under 1e-3, among them near-square legs the chain had
+    carried at 5e-5 .. 1.5e-4).  On the decentred beam above with the leg as
+    a gap: the field handed to the next group 0.099 / 0.209 off before,
+    6.6e-5 / 7.1e-5 now.  The resample shares one forward transform with its
+    readings, peaks at about 240 bytes per sample (held to the fine grids'
+    share of the RAM budget through `on_ram_cap`), and refuses a CuPy or JAX
+    envelope by name.
+  * `propagate_traced_carrier_chain` and `_multi` take `dy=`, the y pitch of
+    a plain-array input (squared at the entrance the same way, recorded as
+    `input_square_lattice`).  TO CONTINUE A CHAIN, pass its result object:
+    `propagate_traced_carrier_chain(res, groups, wavelength)` takes the
+    field, both pitches and the carrier from it and equals the unsplit chain
+    (2.5e-15).  `res.field` is the full field, not an envelope: passed with
+    `r_in=res.R` it was 1.87 off, with `r_in` omitted 2.85e-3, and the
+    refusal's remedy text named exactly that.  A result read out at a focus,
+    or centred on a tilted carrier's chief ray, is refused.
+  * `self_check='dx'` refines an explicit `dy` with `dx` (an explicit
+    `dy = dx` entered its control run as a non-square input).
+  * `TracedCarrierChainResult._replace` keeps `dy`, `grid_centre` and
+    `frame`; the plain final leg's output pitches are on its stage
+    (`final_leg_dx` / `final_leg_dy`); readout stages carry `dy` too.
+  * the exact final leg's fine retrace takes the y pitch too.
+* New guard `on_comoving_window` (default `'error'`, also on `_multi` and
+  on `propagate_carrier_referenced`): a leg on the transfer-function
+  (Sziklas) step whose lattice cannot hold the beam wraps what lies outside
+  it, silently -- 1.4e-2 field error 0.3 Rayleigh ranges before a NA 0.01
+  focus on a window of 2 beam radii; 9.4e-2 / 6.6e-2 / 3.4e-2 / 0.21 on a
+  beam whose wavefront is 1 % off its carrier, astigmatic, super-Gaussian
+  or carrying a quarter wave of spherical aberration; 3.3e-2 on a bridged
+  leg; and AWAY from any focus as well: 118 of 364 legs measured silently
+  above 1e-3 on windows of 2 - 4 beam radii (0.21 / 3.3e-2 / 2.4e-3 worst
+  at 2 / 3 / 4 radii), 5.8e-3 .. 9.8e-2 on relay legs of shipped test
+  chains.  Every such leg -- collimated, far, diverging, crossing the focus
+  (bridged) or near it -- is now judged before it runs, by the power its
+  window cannot hold, computed EXACTLY for the input read as zero outside
+  its window (`_ps_spill`: the Fresnel step is separable and unitary per
+  axis, so each axis's output marginal is the sum of the rows' 1-D
+  propagated intensities over the reduced distance z/A, on a 2x-padded
+  transfer function or in the Fraunhofer form, whichever is sampled; a
+  bridged leg is read at its hand-off, target and re-attach planes and for
+  the full field's angle against the hand-off lattice's Nyquist angle).
+  Predicted field error 3.5 sqrt(power fraction), against 1e-3.  Checked
+  on 2431 legs against an independent reference that reads the sampled
+  input as zero outside its window (504 near-focus and 364
+  far legs of an independent check, earlier Gaussian families, residual-phase /
+  clipped / two-lobe / decentred / pointed / spot-array beams, hard-clipped
+  beams at NA 0.01 / 0.03 / 0.1): no leg over 1e-3 passes, no leg
+  measuring under 1e-4 is refused (the smallest refused measures 2.6e-4),
+  180 legs measuring 2.6e-4 .. 1e-3 are refused (read at most 4.9x over),
+  and 8 legs read under their error, all over 1e-3 and refused.  The first
+  two forms of the reading (the envelope's marginals drawn independently;
+  a local spectrum) smoothed the phase space: they refused a Gaussian
+  decentred one radius on a five-radius window at 7e-7 (now read 2.0e-6)
+  and passed 1 m defocused legs at 1.3e-3 / 1.5e-3 (now read 4.8e-3 /
+  6.2e-3).  The reading is on every transfer-function leg's record (`wrap`
+  on the chain's gap records, `final_leg_wrap` on the last stage, the
+  guard's note in the numerics fingerprint).  THE PRICE: the exact reading
+  costs about one to two times the leg's own transport (N 1024: 0.13 s
+  against 0.08 - 0.11 s; N 4096: 2.4 - 2.7 s against 1.6 - 2.7 s), at a peak
+  memory under the leg's (16 / 256 MiB against 32 / 512) -- measured on
+  single Gaussian legs; no shipped test pins these figures; a cheap
+  marginal-bound screen was measured and rejected (it cleared legs reading
+  up to 5.6e-3).  `on_comoving_window='ignore'` removes the cost together
+  with the check.  At the level of a whole call (indicative, measured on a
+  shared, loaded machine): the default public Collins step is 1.3 - 2.2
+  times slower than in the previous release (0.27 s against 0.12 s at N 1024
+  far from a focus; 4.3 s against 2.0 s at N 4096; measured on a Gaussian
+  leg, pinned by no shipped test).  OPEN LIMITATION: on an
+  ASTIGMATIC carrier (R_y = 1.2 R_x, NA 0.03) 14 of 120 legs, mainly legs
+  crossing past the x focus, are 1.1e-3 .. 9.3e-3 off the same-kernel
+  reference while the reading says 5e-6 .. 8e-4: the error is the
+  astigmatic step's own, not wrap, and the previous release gives the same
+  numbers; no guard reads it.  These counts were measured by the
+  maintainers on a set of Gaussian legs on that carrier and are pinned by
+  no shipped test; one such leg (a round Gaussian ten Rayleigh
+  ranges past the x focus) is recorded as a strict expected failure in
+  `test_propagation_known_defects`.  THE READING IS AN UPPER ESTIMATE of
+  the wrap
+  term: on the measured legs of the four-group stand-in of
+  `test_niche_d5_dx_flatness_gate` it reads 3.3 - 3.5x above the wrap-only
+  error (the same leg run on its input zero-padded to twice the window), so
+  a leg whose wrap error lies between roughly 3e-4 and 1e-3 can be refused
+  by default: that chain's 2 mm fast-focus gap measures 3.4e-4 .. 5.2e-4 in
+  total against the exact angular spectrum, all of it wrap, reads 1.1e-3 ..
+  1.8e-3 and is refused.  The cure is a larger window, or
+  `on_comoving_window='warn'`, which runs the leg with the reading in the
+  record.  OPEN LIMITATION: a leg's total error can hold terms this reading
+  does not measure: the same chain's 50 mm re-collimate gap measures
+  1.6e-3 .. 2.1e-3 in total, of which the wrap is 3.7e-4 .. 5.4e-4 and the
+  chain's envelope / carrier cross term (0.2 `Q_eff`) 4.5e-5; the rest is
+  not attributed (it is unchanged with `gap_kernel='fresnel'`).  BEHAVIOUR CHANGE: legs away from a focus can now be
+  refused.  The chain's final-leg focus guard takes the larger of its
+  calibrated model and this reading.  The scalar Sziklas step warns when
+  handed a non-square lattice (it returns the x pitch only).
+* The Collins leg's route.  It fell back to the transfer-function step
+  where Kelly K1 / K3 read over 1, and otherwise ran the one-step chirp-Z.
+  Three changes, each measured: (1) the chirp-Z is taken only where K1 and
+  K3 are at or under 0.98 (`_COLLINS_ROUTE_K_BAR`): on 1671 legs the
+  quadrature on the paraxial kernel is over 1e-3 from K = 0.987 (1.21e-3)
+  and 0.9994 (1.16e-3), and under 0.98 at most 9.3e-4 but on four legs
+  (below); (2) a chirp-Z under the bar is also judged by its own output
+  period (the same exact reading, on the period lambda |B| / d), which on
+  the calibration legs reads none over the tolerance;
+  (3) a leg whose two routes both fail the tolerance --
+  the fallback's OWN reading over it, never Kelly's numbers alone -- is
+  refused through `on_comoving_window`, as is a chirp-Z over the bar with
+  no fallback (a caller-named lattice or reference, or an axis landing
+  exactly on its focus); the message names that keyword as the one that
+  governs.  Clipped 1.5 w beams near a NA 0.01 focus that the default
+  returned silently at 1.3e-2 / 9.8e-3 / 4.6e-3 are now refused.
+  BEHAVIOUR CHANGE: legs at K 0.98 - 1 take the fallback (and are refused
+  where it wraps: 65 legs whose chirp-Z was within 1e-3, 13 of them under
+  1e-4).  A leg far over the bar whose fallback holds runs as before: a
+  refusal comes from the fallback's own reading, never from the Kelly
+  numbers alone (pinned by `test_a_fallback_that_holds_is_taken_unchanged`,
+  a collimated Gaussian at K1 over 5 whose fallback reads under 1e-3).
+  An example of the known cost, measured on one calibration leg and pinned
+  by no shipped test: a leg at K1 0.987 whose
+  chirp-Z is 6.2e-5 off the same-kernel direct sum is refused because its
+  fallback wraps.
+  OPEN LIMITATION: four legs under the bar return 1.3e-3 .. 1.9e-3 off
+  (round and 1:3 elliptical Gaussians on windows of 1.7 - 2 radii at
+  m = 0.12, K 0.66 / 0.83, against the paraxial reference), read by no
+  guard.
+* The default kernel on a Collins chirp-Z leg ('auto', the exact-kernel
+  refinement) is no longer applied where the change it makes to the beam's
+  own spectrum exceeds tau = 1e-4 (`_collins_exact_kernel_change`; the
+  Gaussian departure law alone read band-edge beams under tau).  The
+  refinement applies the exact dispersion to the ENVELOPE's angles over
+  the reduced distance B / A: exact on a collimated leg, outside its
+  validity near a focus, where the non-paraxial phase belongs to the
+  full-field angle theta + x/R over z.  Measured against the exact angular
+  spectrum of the same input (parabolic carrier) on 108 band-edge legs
+  near a NA 0.01 focus (clipped 1.3 - 2.0 w, 0.25 - 1 wave of spherical
+  aberration, truncated; N 256 / 384 / 512; the chirp-Z forced), the worst
+  leg of every class is better or equal: clipped 1.3 w 2.38e-2 -> 7.34e-3,
+  1.5 w 1.37e-2 -> 4.60e-3, 1.7 w 6.92e-3 -> 2.34e-3; typical legs
+  2.38e-2 -> 2.92e-3 (clip 1.3 w, N 512, 0.1 Rayleigh ranges before the
+  focus), 1.28e-2 -> 1.93e-3 (clip 1.5 w, N 384), 9.25e-3 -> 6.3e-4 (half a
+  wave, N 512).  On 18 single legs the paraxial kernel is 1 % - 8 % worse
+  than the refinement was (largest 1.74e-3 -> 1.88e-3): legs 0.5 - 2
+  Rayleigh ranges out whose error is the CARRIER's non-paraxial term
+  (expected 1.0e-3 - 1.5e-3, see `on_paraxial_carrier`), which the
+  refinement does not carry and happened to cancel in part.  On 64 smooth,
+  clipped and aberrated legs at NA 0.002 - 0.2 the two rules agree to every
+  digit.  BEHAVIOUR CHANGE: band-edge legs keep the paraxial kernel.
+* New check `on_paraxial_carrier` on `propagate_carrier_referenced`
+  (default `'warn'`).  The public single step models the beam's carrier
+  as a PARABOLA, `exp(i k r^2 / 2R)`, and carries it paraxially on both
+  transports and both kernels; the exact-kernel refinement acts on the
+  envelope's angles only.  Against the exact angular spectrum of the same
+  input (a smooth Gaussian, half-way to / 0.3 Rayleigh ranges before its
+  focus) the step was, silently:
+
+  | NA | half-way | near the focus |
+  |---|---|---|
+  | 0.002 | 1.9e-6 | 3.7e-6 |
+  | 0.01 | 1.7e-4 | 3.3e-4 |
+  | 0.1 | 8.3e-2 | 0.158 (Sziklas 0.144) |
+  | 0.2 | 0.47 | 0.64 (Sziklas 0.70) |
+
+  The step now reads, before it runs and from the intensity alone, the
+  carrier's own non-paraxial phase over the beam as it is: the square root
+  of the intensity-weighted mean of `|exp(i phi) - 1|^2`, `phi = k z
+  (sqrt(1 - s) - 1 + s/2)`, `s` the carrier's squared direction at each
+  pixel.  It leaves out the envelope's own angles on purpose (that part is
+  the kernel's).  Over 1e-3 it warns; `on_paraxial_carrier='error'` refuses
+  over 1e-2; `'ignore'` skips it.  The message names the chain as the
+  sphere-referenced route.  A collimated, untilted input is not judged.
+  Measured against the exact angular spectrum, the step's error is 0.82 -
+  1.04 of the reading on every carrier-dominated leg (smooth and
+  hard-clipped beams, NA 0.01 - 0.2), it over-reads an aberrated beam
+  (0.45 - 0.91), and at NA 0.002 both are near 2e-6.  It is evaluated once
+  per block of pixels at the block's intensity centroid (within 0.3 % of
+  the per-pixel sum below a reading of 1.3) and costs 10 ms at N 1024 and
+  0.14 s at N 4096, 0.17 / 0.10 of a Sziklas step (measured on a Gaussian
+  leg on a loaded box; no shipped test pins these figures).  OPEN
+  LIMITATION: the transfer-function step's exact kernel acts on
+  the envelope over the reduced distance in the co-moving frame; for an
+  envelope with large angles of its own it carries only part of the
+  envelope's non-paraxial phase, silently (measured: a 100 um hard-clipped
+  spot on a NA 0.02 carrier, 3.6e-3 off with the exact kernel, 5.7e-3 with
+  the paraxial one; recorded as a strict expected failure in
+  `test_propagation_known_defects`).  The envelope's own angle is not read
+  either: a 20 um beam pointed 0.05 rad or 0.1 rad on a collimated carrier
+  comes back 8.0e-3 or 2.7e-2 off the exact propagation with no warning,
+  and a beam pointed half an NA off a NA 0.02 carrier 1.05e-3 and 1.67e-3;
+  the previous release gives the same numbers.  These errors were measured
+  on single Gaussian legs and are pinned by no shipped test, except the
+  0.05 rad case on a collimated carrier, recorded as a strict expected
+  failure in `test_propagation_known_defects`.
+  OPEN LIMITATION: `carrier_referenced_exact_focus_readout` takes its
+  default fine pitch, lambda / (3 NA), from the 1/e amplitude radius while
+  the field extends to several of those: an unclipped Gaussian read at its
+  focus is 1.35e-2 off the exact angular spectrum at NA 0.1 and 7.7e-3 at
+  NA 0.2 at the default pitch, 2e-6 at half of it.  Pass `dx_fine`
+  explicitly.
+  OPEN LIMITATION: refusal at 1e-2 is not the default.  Counted on the first half of
+  the test files that reach the step (with the full field's expectation,
+  the measure this reading replaced), it would move 49 tests (16 in
+  `test_carrier_leg_routes`, 8 in `test_carrier_referenced`, 10 in
+  `test_fix_v1_v8_readout_guard_and_standoff`, 7 in `test_chain_y_pitch`,
+  3 in `test_niche_c5_exact_tilted_reference`, 2 in
+  `test_niche_c3_gap_paraxial_guard`, 1 each in `test_audit2609_b11_hygiene`
+  and `test_c3_collins_default`), most of them grading the step against a
+  paraxial closed form on purpose; this release warns.  Tests that grade
+  the paraxial-carrier model on purpose pass `on_paraxial_carrier='ignore'`
+  with a comment saying so.  BEHAVIOUR CHANGE: wide-angle calls warn.
+* WHICH ENTRY CARRIES WHICH CARRIER, AND WHAT THAT COSTS.
+  * The chain's legs (`propagate_traced_carrier_chain` and `_multi`,
+    default `carrier_reference='sphere'`) carry the carrier as the exact
+    sphere and are not judged by `on_paraxial_carrier`.  Measured by the
+    maintainers against an exact solution of the Helmholtz equation (a
+    complex-source-point beam), with real `propagate_traced_carrier_chain`
+    calls at defaults: on eight gap legs with numerical apertures from 0.01
+    to 0.16 and lengths from 1 mm to 100 mm, converging, diverging and
+    collimated, the field is within 3e-5 of exact (worst leg 2.4e-5); peak
+    and power ratios 1.000000; `gap_kernel='fresnel'` and
+    `transport='sziklas'` give the same field to 1e-9.  The reference was
+    itself checked against an independent exact angular spectrum on fully
+    resolved grids (5e-9 and 2e-10 at NA 0.10 and 0.15, where a paraxial
+    kernel is 0.25 and 0.13 off).  With the carrier radius deliberately off
+    by one and by three waves of defocus at the beam radius the same legs
+    are up to 2.1e-3 and 1.9e-2 off (the long fast leg), with no warning in
+    the one-wave case (`Q_eff` about 0.008, under the 0.05 warn bound); the
+    envelope / carrier cross term the chain reads as `Q_eff` is what limits
+    a chain leg, not the carrier's non-paraxial term.  These figures were
+    measured on those eight Gaussian legs; no shipped test pins them.  NOT
+    COVERED by these legs: tilted carriers, the chirp-Z route on such
+    legs, legs crossing or
+    landing near a focus, astigmatic carriers, envelope content other than
+    defocus.
+  * With `carrier_reference='parabola'` the chain's legs carry a PARABOLIC
+    carrier paraxially, as the public step does, and are now judged as it
+    is, at its default: a gap or plain final leg whose carrier reading is
+    over 1e-3 warns, naming the leg and the sphere frame.  They were exempt
+    before whatever the frame: the transfer-function legs by a private
+    switch, and the Collins legs, which run the quadrature directly, never
+    reached any carrier check at all.  BEHAVIOUR CHANGE: wide-angle
+    parabola-frame chains warn.
+  * The public single step (`propagate_carrier_referenced`) carries a
+    PARABOLA, paraxially, on both transports and both kernels; its error
+    against the exact angular spectrum of the same input (a smooth Gaussian,
+    half-way to / 0.3 Rayleigh ranges before its focus) is the NA table
+    under `on_paraxial_carrier` above (1.7e-4 / 3.3e-4 at NA 0.01, 8.3e-2 /
+    0.158 at NA 0.1, 0.47 / 0.64 at NA 0.2), and it warns over 1e-3.  For a
+    wide-angle beam use the chain.
+  * `carrier_referenced_focus_readout`'s standoff leg carries the parabola
+    too and is judged by its own `on_paraxial_aberration`;
+    `carrier_referenced_exact_focus_readout` references the exact sphere
+    and propagates with the exact angular spectrum (its default fine pitch
+    is an open limitation, above).
+  * Every chain gap record names the envelope kernel its field ran on
+    (`kernel_applied`: `'exact'`, `'fresnel'`, `'exact angular spectrum'` or
+    the landing frame's conversion).
+* The Sziklas step refuses a leg that ends exactly on its carrier's focus
+  (`R + z == 0`, where its co-moving frame is singular) with a `ValueError`
+  naming that landing, before either reading (carrier or window) is taken.  It used to raise a
+  `ValueError` from deep inside the focus bridge (`R_carrier == 0`); with the
+  window reading judged on every leg, the default call had become a
+  `RuntimeError` from `on_comoving_window` about a window reading (0.004 on
+  a 1.2 mm Gaussian at NA 0.04) for a leg that cannot run under any policy.
+  The Collins transport carries `A = 0` and is unchanged.
+* The near-focus bridge stepped through the focal zone with the exact
+  angular spectrum whatever `gap_kernel` said: a leg asked for
+  `gap_kernel='fresnel'` was 1.45e-3 off a Fresnel reference at NA 0.03
+  (about 3 NA^2 rad over the zone).  It now takes the Fresnel transfer
+  function there under `'fresnel'` (the default `'auto'`, exact, is
+  unchanged).  The readout's standoff margin (3.2 beam radii) is now its
+  own constant rather than twice the bridge's threshold (same value).
+* Landing frame: when the exact-transfer conversion of a leg near a focus
+  does not fit the RAM budget, the leg could only keep the real-space
+  conversion (0.557 off on an R 100 mm singlet 128.5 um before its focus,
+  against 1.33e-4 converted), and whether it did depended on the box's free
+  memory.  `on_ram_cap` 'error' and now also the default 'warn' refuse
+  (`MemoryError`); only 'ignore' accepts the fallback, with a warning.  A
+  fault in a leg's second (paraxial-kernel) run that is not a guard's
+  refusal -- `NotImplementedError`, or an error naming no `on_*` policy --
+  now reaches the caller instead of becoming "second run refused" and the
+  0.557 fallback.
+* `carrier_referenced_fit_radius` accepted fits far off their truth with no
+  sign: a Gaussian on a 3 % pedestal read R 86 % off at 2.5 um pitch (680 %
+  at 3.5 um), as did noise at 1e-2 of the peak (16 %).  It now repeats the
+  fit on the bright core (intensity >= 1e-2 of the peak) and, when the two
+  `1/R` differ by more than 2e-2 (and by more than 0.2 rad of phase over
+  the core, so that flat and tilted fields are not judged on two near-zero
+  curvatures) and the fit carries weight on phase steps near the grid's
+  limit (the cause: wrapped steps in a dim pedestal or noise), warns (new
+  `on_fit_consistency`, default `'warn'`; `'error'` refuses; skipped under
+  `on_aliased='ignore'`); a difference above 0.3 counts with or without
+  such steps (a zero-phase 3 % amplitude pedestal has none and read 0.67,
+  the fit 209 % off).  Silent on plain / super-Gaussian / hard disc /
+  two-lobe beams and a beam pair at pitches 0.5 - 4.5 um, on noise at 1e-3,
+  and on well-sampled non-parabolic wavefronts (an exact sphere at NA 0.1
+  reads 0.148, two waves of spherical aberration), which fit differently on
+  their core but have no such steps.  The fit itself is unchanged.
+  STATED LIMIT: the core-against-whole difference cannot separate a dim
+  pedestal from an aberrated beam (measured on 945 fits: spherical
+  aberration of 0.25 - 2 waves reads up to 1.68, a flat-phase pedestal
+  whose fit is exact up to 1.08), so a zero-phase 3 % pedestal at a
+  0.5 um pitch (difference 0.104) passes with the fit 13 % off, silently.
+* The readouts' prediction of where the beam lands and their centre check
+  read the envelope's mean direction as a pair-weighted mean of wrapped
+  phase steps, which counts a step of about pi at every interference null:
+  two beams at +-0.05 rad with a 1e-3 power imbalance read 1.08e-2 rad for
+  a true 2.5e-5.  They now read the centroid of the envelope's angular
+  power spectrum (the module's one angular-power-spectrum routine): exact
+  on that pair, on a separated pair, and on a single tilt up to 2.8 rad per
+  pixel, where the neighbour-step estimators read sin(h)/h (momentum form)
+  or tan(h)/h (circular mean).  This changes BEHAVIOUR, not only records:
+  the reading feeds the readouts' centre check (a warning) and the
+  landing frame's decision to convert a pointed beam.
+* Landing frame: a beam pointed off its carrier was declined ("focal field
+  outside the window", the expected focal centroid took the carrier's tilt
+  only) and kept the real-space conversion: 8.1e-2 / 0.49 off at 5 / 10
+  mrad (NA 0.1, 2 Rayleigh ranges before the focus); the expected centroid
+  now includes the beam's own mean direction and the leg converts (1.2e-3 /
+  4.3e-3, measured with the final-leg guards off: the default call refuses
+  these legs through them).  A leg kept on the real-space conversion within 3 Rayleigh
+  ranges of the focus is announced without an error figure: the estimate
+  quoted there (0.25 lambda / |R_out|, valid from one Rayleigh range out)
+  read 2.6e-4 on a leg 1.4e-2 off and 3.9e-3 on one 0.15 off.
+* Numerics record: nested `excluded()` blocks took their FFT calls out of
+  the count twice (only the outermost now does); a leg already on the
+  paraxial kernel whose conversion then declined left that conversion's
+  FFT calls in its record (its readings are now taken outside the record,
+  as on the other path).
+* `carrier_referenced_fit_radius` returned `+inf` (a flat wavefront) for a
+  -50 mm beam holding one NaN or inf sample anywhere, and
+  `carrier_referenced_aperture(refit_carrier=True)` kept the old carrier on
+  such a field: the fit's moments went non-finite and read as "no
+  curvature".  Both now refuse the field (`ValueError` naming the count and
+  the first index, the library's one non-finite guard); the private fit
+  returns NaN, not 0.0, for a non-finite field.
+* Every other public carrier entry that takes a field returned a
+  non-finite result without a word for a field with one NaN or inf sample
+  (`propagate_carrier_referenced`, `carrier_referenced_reconstruct` /
+  `_envelope`, `carrier_referenced_aperture` without a refit, and the three
+  focus readouts), and `propagate_traced_carrier_chain_multi` refused only
+  inside its per-congruence chain call, under that function's name.  Each
+  now refuses such a field the same way before anything reads it (one sum
+  on the field's own backend in the finite case; a JAX tracer is not
+  checked).  The chain-entry congruence statistics read (0, 0, 0, 0), one
+  clean on-axis beam, for a field with one NaN in its dark tail, and the
+  envelope mean direction read (0, 0): both now read NaN (a dark field
+  still reads 0), and their callers refuse a NaN reading, naming the
+  first bad index, instead of comparing it against their bars.  Under
+  `jax.jit` no value can be read: the pointwise entries return a NaN in
+  place and the transfer-function step spreads it to an all-NaN output;
+  nothing returns a finite field.  Not changed: twelve private reductions
+  (envelope radii, centroids, angular spreads, the stop-plane evanescent
+  fraction and the chain's envelope statistics) still read a non-finite
+  power total as a dark field; every public entry refuses such a field
+  before they run.
+
 ### Changed -- one resampler for every complex field moved by interpolation
 
 Interpolating a sampled field whose phase turns quickly from pixel to pixel
@@ -9701,7 +10223,7 @@ determinism defect it was first raised as.
 | lumenairy entry points that move across the switch | **0 of 12** | **0 of 12** |
 
 Every in-library site that multiplies a dispatcher result NAMES the other operand
-(`asm.py:928/931/1400`, `carrier.py:1787/10390`, `fresnel.py:217` are all `_fft2(...) * H`),
+(`asm.py:928`, `:931`, `:1400`, `carrier.py:1909`, `fresnel.py:217` are all `_fft2(...) * H`, and `carrier.py:11638` is `_fft2(_e) * ramp`),
 so nothing is elided with the ping-pong on and only the LEFT operand is with it off -- and
 left-elided equals named on every build measured.  Four entry points x three shapes x both
 builds are byte-identical across the switch, so privatising every transform would cost
@@ -10617,7 +11139,7 @@ now inverted on that grid — Newton on the bilinear interpolant of `(x_out,
 y_out)` and of its lattice gradients, seeded from the map's own global affine
 part — and the transported amplitude and OPL are read at the launch coordinate
 that comes back (`_lens_real.py:2702` `_remap2d_interp_structured`,
-`:2347` `_remap2d_affine_seed`).
+`:2661` `_remap2d_affine_seed`).
 
 What that buys, measured:
 
@@ -10690,8 +11212,8 @@ anything below the 3-ray structural floor raises rather than being truncated or
 silently accepted.  A call that would DISCARD the setting — any
 `surface_model` other than `'displaced'`, a rotationally symmetric element, or
 `displaced_obliquity='pointwise'` — raises too, naming which of those it was
-(`_check_displaced_support`, `_lens_real.py:5572`).  The routing rule is now a
-single shared predicate `_routes_to_displaced_remap_2d` (`:1558`) so the guard
+(`_check_displaced_support`, `_lens_real.py:5547`).  The routing rule is now a
+single shared predicate `_routes_to_displaced_remap_2d` (`:1567`) so the guard
 and the dispatch cannot drift apart.
 
 Carried as `LensNumerics.displaced_n_side` (`lens_config.py:556`), floored
@@ -11146,7 +11668,7 @@ photometric amplitude at all, and said so in a `RuntimeWarning`.
 
 `z_output` (new, `float | None`, default `None` = today's behaviour)
 closes the walk with a `propagate_to_plane` hop to that plane
-(`hfpi.py:1957–1954`). The hop is taken in the medium the prescription
+(`hfpi.py:1957-1971`). The hop is taken in the medium the prescription
 puts after its last surface (`glass_after`, so an immersed image space is
 handled; a `'MIRROR'` marker resolves to the surface's own
 `glass_before`, which is what reflection does to the medium, and folds
@@ -11266,11 +11788,11 @@ balanced only on its `2**m` prefixes.
 ### Added -- propagators/rs: `kernel='spatial-integrated'`, the Shen--Wang pixel-integrated RS kernel (K9 second half, P2)
 
 `rayleigh_sommerfeld_propagate` gains a fourth `kernel` token
-(`rs.py:679`) that integrates the RS-I Green's function over each pixel
+(`rs.py:683`) that integrates the RS-I Green's function over each pixel
 instead of sampling it at the centre (reference [2], Shen & Wang 2006),
 by a folded 6-node tensor Gauss-Legendre rule
 (`_rs_pixel_integrated_kernel`, `rs.py:268`) built on one quadrant and
-mirrored, with its own `'RS_INT'` H-cache tag (`rs.py:812`). The alias
+mirrored, with its own `'RS_INT'` H-cache tag (`rs.py:816`). The alias
 guard now names whichever spatial kernel was asked for and covers both
 (`rs.py:783`), since the pixel integral narrows the kernel's spectrum by
 a sinc without band-limiting it.
@@ -11370,7 +11892,7 @@ its docstring rated at "< 0.1 %", and the single-FFT Fresnel output
 chirp sits at exactly Nyquist at the grid edge by construction.
 
 `method` (new, `{'spline', 'chirpz'}`, keyword-only, default `'spline'`;
-`mft.py:690`) adds the band-limited alternative: transform to the centred
+`mft.py:716`) adds the band-limited alternative: transform to the centred
 spectrum and inverse-transform it straight onto the output grid with
 `_bluestein_centred_2d` (`_resample_field_chirpz`, `mft.py:623`), which
 is the trigonometric (Dirichlet-kernel) interpolant of the samples. Its
@@ -11398,7 +11920,7 @@ reconstruction is **periodic** with period `N_in*dx_in`, so an output
 window wider than the input extent returns replicas rather than the
 zeros the spline pads with — measured power ratio exactly 4.000000 for a
 2× window, where the spline gives 1.000000. That case now warns, reusing
-the MFT family's faithful-zone diagnostic (`mft.py:969`), which grew a
+the MFT family's faithful-zone diagnostic (`mft.py:1001`), which grew a
 per-axis `N_out_y` for the non-square extent-preserving default
 (`mft.py:117`). And neither leg anti-aliases on down-sampling.
 
@@ -11453,8 +11975,8 @@ that ended at this surface ...`, a message naming a function the caller never in
 `object_distance = 0`, and a stop placed at a surface (two surfaces at zero thickness). Both work again
 and return the legacy sum with a warning. `lumenairy/propagators/hfpi.py:1224`
 (`_walk_zero_length_reemission`, which reads the axial gaps from the prescription before the walk starts),
-`:1688` (the diffractor list resolved above the estimator decision so both can use it), `:1713`
-(`'auto'`'s third condition), `:1718` (forcing `'physical'` there still refuses -- there is no factor to
+`:1772` (the diffractor list resolved above the estimator decision so both can use it), `:1800`
+(`'auto'`'s third condition), `:1802` (forcing `'physical'` there still refuses -- there is no factor to
 apply -- but now with the `CONVENTIONS.md` section 2 prefix, the offending surface index and four real
 remedies). The `'auto'` fallback is byte-identical to `normalisation='legacy'` spelled out. Every array
 this work package proved byte-identical stays byte-identical (60 comparisons re-run against both
@@ -11471,7 +11993,7 @@ want the field on>`". A caller who had passed `z_output` through a powered presc
 had. The warning is now assembled from the answers the estimator was resolved on and states the reasons
 that applied -- a missing output plane, an element with power (with the 4879x measurement), a
 zero-length re-emission (with the surface index) -- or, for an explicit `normalisation='legacy'`, that it
-was asked for. `lumenairy/propagators/hfpi.py:2056`. The `NOT photometric` phrase every existing matcher
+was asked for. `lumenairy/propagators/hfpi.py:2008`. The `NOT photometric` phrase every existing matcher
 uses is unchanged, and the returned field is untouched. **Migration note:** this warning's text moved in
 5.47.0 and moves again here; a caller filtering on the pre-5.47 wording (`since v5.46`, `Pass
 normalisation='physical' if your surface list ends`) or on 5.47.0's (`Pass z_output=<the plane you want
@@ -11538,12 +12060,12 @@ rescaled by the **x** ratio -- wrong by `Nx/Ny`, with no diagnostic.
 Because there is no resample left to crop, the leg no longer calls
 `_warn_system_resample_crop` (`system.py:415`); the `'sas'` leg still
 does, unchanged.  `fresnel_propagate_mft` carries the same K1
-chirp-sampling guard (`lumenairy/propagators/mft.py:1283`) plus its own
+chirp-sampling guard (`lumenairy/propagators/mft.py:1330`) plus its own
 faithful-zone warning with period `lambda*|z|/dx_in`, so no diagnostic
 is lost -- see Migration for the two messages whose wording moves.
 
-Files: `lumenairy/propagators/system.py:57`, `:867-902`, `:412-436`,
-`:160-173`, `:452-459`, `:1638-1646`, `:1771-1783`.
+Files: `lumenairy/propagators/system.py:57`, `:957-999`, `:415-443`,
+`:164-177`, `:592-599`, `:2018-2026`, `:2156-2168`.
 Tests: `tests/unit/test_audit2609_b3b_resample_call_sites.py::TestK6FresnelLegEvaluatesOntoTheChainGrid`
 (12 tests).
 
@@ -11579,8 +12101,8 @@ interpolant and the historical cubic spline:
     method=('chirpz' if N_out * dx_out <= N_in * dx_in else 'spline')
 ```
 
-per axis (`lumenairy/propagators/system.py:1039`,
-`lumenairy/elements/_lens_real.py:3549` and `:3463`).  The chirp-Z leg
+per axis (`lumenairy/propagators/system.py:1053`,
+`lumenairy/elements/_lens_real.py:3391` and `:3463`).  The chirp-Z leg
 has unit MTF at every frequency the grid represents, but its
 reconstruction is **periodic** with period `N_in*dx_in`, so a window
 wider than one period returns replicas rather than the zeros the spline
@@ -11619,7 +12141,7 @@ dx = 112.500 um, lambda = 632.8 nm) **both** gaps sit at `dx_new/dx` =
 Both directions occur in the shipped suite.
 
 Files: `lumenairy/propagators/system.py:1020-1053`,
-`lumenairy/elements/_lens_real.py:3485-3556`, `:3456-3475`.
+`lumenairy/elements/_lens_real.py:3391-3424`, `:3456-3475`.
 Tests: `tests/unit/test_audit2609_b3b_resample_call_sites.py::TestK6TheChirpZGate`
 (11), `::TestK6ByteIdentityWhereTheGateSelectsTheSpline` (7),
 `::TestK6TheImprovementWhereTheGateSelectsChirpZ` (2).
@@ -11660,7 +12182,7 @@ with a 0.30 cyc/px carrier, **0.993922** (x1.25), 0.998015 (x1.5),
 for a contained one.  With an exact-period `N_out` the reading is 1 to
 -1.1e-16 .. +6.7e-16.
 
-Docstring only: `lumenairy/propagators/mft.py:749-774`.  The module's
+Docstring only: `lumenairy/propagators/mft.py:775-800`.  The module's
 AST and token fingerprints are unchanged, which is
 `scripts/record_history_fingerprints.py --check` confirming it.
 Tests: `tests/unit/test_audit2609_b3b_resample_call_sites.py::TestF6TheUnitMtfIsAPropertyOfTheWindow`
@@ -11678,7 +12200,7 @@ message and the function's docstring say so.  Behaviour is unchanged --
 the JAX path is still ASM-only and still refuses both, and an
 `method='asm'` JAX chain is byte-identical.
 
-Files: `lumenairy/propagators/system.py:2154-2166`, `:1835-1843`.
+Files: `lumenairy/propagators/system.py:2154-2166`, `:2018-2026`.
 
 <!-- WP-VERIFY_WP-B3b: Propagator call sites: verifier follow-ups -->
 ### Fixed -- a `method='fresnel'` chain step warns again when the chain window holds only part of the beam (K6)
@@ -11717,7 +12239,7 @@ own replica regime at that pitch, so they bound the loss rather than
 measure it.)
 
 The leg now calls `_warn_system_fresnel_window`
-(`lumenairy/propagators/system.py:471`, called at `:995`), which measures
+(`lumenairy/propagators/system.py:471`, called at `:1000`), which measures
 the power the chain window keeps and raises the same `RuntimeWarning`
 class, at the same `1e-6` retained-power bar, as
 `_warn_system_resample_crop` -- naming the retained percentage, `z`
@@ -11766,7 +12288,7 @@ where the default lands on the period exactly.  The fixture the paragraph quotes
 exact, which is why it read as true.
 
 Corrected in place with that reading added
-(`lumenairy/propagators/mft.py:755-764`).  Docstring only:
+(`lumenairy/propagators/mft.py:781-790`).  Docstring only:
 `scripts/record_history_fingerprints.py --check` reports
 `lumenairy.propagators.mft` OK.
 
@@ -11837,9 +12359,7 @@ C1 and the WP-A25 replica regime).
 
 `'collins'` evaluates the same integral in the form Collins (1970, *JOSA* **60**,
 1168) gives for an arbitrary ABCD system, factored as chirp x chirp-Z x chirp
-(`lumenairy/propagators/carrier.py:2242` `_collins_transport`).  In this
-(`lumenairy/propagators/carrier.py:2266` `_collins_transport`).  In this
-(`lumenairy/propagators/carrier.py:2225` `_collins_transport`).  In this
+(`lumenairy/propagators/carrier.py:2949` `_collins_transport`).  In this
 library's `exp(-i omega t)` / `exp(+i k z)` convention (CONVENTIONS sec. 7 -- the
 complex conjugate of the form printed in Collins' paper, which uses the opposite
 time convention):
@@ -11848,9 +12368,7 @@ time convention):
                * integral u_in(u) exp(i k (A u^2 - 2 u x + D x^2)/(2 B)) du
 
 with the envelope-to-envelope system "attach the input carrier, fly `z`, remove
-the chosen output carrier" (`carrier.py:1824`):
-the chosen output carrier" (`carrier.py:1848`):
-the chosen output carrier" (`carrier.py:1807`):
+the chosen output carrier" (`carrier.py:2239`):
 
     A = 1 + z/R_in = m,   B = z,   C = 1/R_in - A/R_ref,   D = 1 - z/R_ref
 
@@ -11859,9 +12377,7 @@ so `det = AD - BC = 1` for every choice of `R_ref` (pinned as an identity over
 forward leg, converging or not: the carrier's sign lives in `A`, which shrinks to
 zero and past it as a leg crosses the geometric focus, and the transform carries
 `A <= 0` natively.  The three stages are the module's own separable screen
-(`_radial_carrier_phase`'s per-axis factor, `carrier.py:1886`), the separable
-(`_radial_carrier_phase`'s per-axis factor, `carrier.py:1910`), the separable
-(`_radial_carrier_phase`'s per-axis factor, `carrier.py:1869`), the separable
+(`_radial_carrier_phase`'s per-axis factor, `carrier.py:2323`), the separable
 centred Bluestein the readouts already run (`_bluestein_centred_2d`), and a
 second separable screen.  At `R_ref = R + z` and `dx_out = m*dx` the result is
 term for term `_carrier_step_fast` -- measured agreement 7.6e-12 and 3.2e-12 of
@@ -11870,9 +12386,7 @@ peak at two well-sampled legs, on both `gap_kernel` settings.
 What the free pitch buys, measured:
 
 * **the image-plane readout is one step.**  `transport='collins'` lands the
-  target plane directly on the caller's `(dx_out, N_out)` (`carrier.py:2740`),
-  target plane directly on the caller's `(dx_out, N_out)` (`carrier.py:2759`),
-  target plane directly on the caller's `(dx_out, N_out)` (`carrier.py:2926`),
+  target plane directly on the caller's `(dx_out, N_out)` (`carrier.py:3944`),
   with no standoff plane, no beam-containment resolution and no near-focus
   bridge.  Against an analytic Gaussian-ABCD oracle carrying the absolute piston
   and Gouy phase, over NA 0.03-0.45 x grid extents 1.5-10 beam radii (30 cells),
@@ -11897,9 +12411,7 @@ What the free pitch buys, measured:
 * **a near-focus gap leg no longer splits.**  The output pitch is the co-moving
   `|A| dx` floored by `2(|A| r + |B| theta)/N`, the ABCD image of the envelope's
   measured phase-space box, so it carries the leg's own diffraction and cannot
-  follow `A` to zero (`carrier.py:2106`); and where referencing to the
-  follow `A` to zero (`carrier.py:2130`); and where referencing to the
-  follow `A` to zero (`carrier.py:2089`); and where referencing to the
+  follow `A` to zero (`carrier.py:2650`); and where referencing to the
   collapsing ray sphere `R + z` would need more samples than the grid has, the
   output is referenced FLAT instead, which is the physical statement that the
   wavefront is flat at the waist.  Measured 0.1 mm before a 40 mm focus: pitch
@@ -11911,9 +12423,7 @@ What the free pitch buys, measured:
 
 **The sampling guard** (`on_collins_sampling={'error','warn','ignore'}`, default
 `'warn'`) is written against Kelly, *Appl. Opt.* **53**, 2861 (2014) rather than
-against a geometric margin (`carrier.py:1976`, `:2012`).  Three conditions, each
-against a geometric margin (`carrier.py:2000`, `:2036`).  Three conditions, each
-against a geometric margin (`carrier.py:1959`, `:1995`).  Three conditions, each
+against a geometric margin (`carrier.py:2455`, `:2519`).  Three conditions, each
 a ratio against the Nyquist rate itself with the bar at 1 and no margin,
 evaluated on the field's own measured `1 - 1e-6`-power support in BOTH domains
 rather than at the grid edge:
@@ -11929,8 +12439,7 @@ rather than at the grid edge:
   EXISTING `on_replica` on this transport's period, so the two guards cannot
   disagree.
 
-The tolerance is the one number `_COLLINS_TAIL_FRAC = 1e-6` (`carrier.py:1709`),
-The tolerance is the one number `_COLLINS_TAIL_FRAC = 1e-6` (`carrier.py:1691`),
+The tolerance is the one number `_COLLINS_TAIL_FRAC = 1e-6` (`carrier.py:2049`),
 the power allowed outside the support radii the ratios are formed from, so the
 aliased power is bounded by it and the field error by its square root.  Stated
 fail-before, as a ladder over four grids at A = 0.9, B = 3 mm: at K1 = 49.694 /
@@ -11939,9 +12448,7 @@ Gaussian by relL2 1.13e+02 / 5.52e+01 / 2.74e+01 / 1.33e+01 -- tracking K1, whic
 is what says it is the aliasing -- while the complementary quadrature sits at
 6.28e-11 on every grid.
 
-**Quadrature selection, and why it is not a threshold** (`carrier.py:2566`).  The
-**Quadrature selection, and why it is not a threshold** (`carrier.py:2587`).  The
-**Quadrature selection, and why it is not a threshold** (`carrier.py:2544`).  The
+**Quadrature selection, and why it is not a threshold** (`carrier.py:3502`).  The
 chirp-Z form needs `K1 <= 1`, which with `r` at the grid half-width is
 `N dx^2 <= lambda |z_eff|`; the transfer-function form (`_carrier_step_fast`)
 samples the kernel on the frequency lattice instead and needs the same
@@ -11958,16 +12465,12 @@ enough to trip `_near_focus_needs_bridge` has `|A| < 0.02` and therefore
 
 `gap_kernel` keeps its meaning on this transport: the Collins stage IS the
 ABCD-Fresnel integral, and `'exact'` pre-applies the diagonal exact/Fresnel
-kernel ratio on the input grid (`carrier.py:2182`), which is an exact operator
-kernel ratio on the input grid (`carrier.py:2206`), which is an exact operator
-kernel ratio on the input grid (`carrier.py:2165`), which is an exact operator
+kernel ratio on the input grid (`carrier.py:2895`), which is an exact operator
 identity because both kernels are diagonal in the same basis.  That refinement
 lives on the REDUCED frame `z_eff = B/A`, which is unbounded as a leg approaches
 the geometric focus, so it is applied only where its own group delay
 `|z_eff| theta (1/sqrt(1-theta^2) - 1)` fits inside the grid it is applied on
-(`carrier.py:2144`); an explicit `gap_kernel='exact'` there is REFUSED rather
-(`carrier.py:2168`); an explicit `gap_kernel='exact'` there is REFUSED rather
-(`carrier.py:2127`); an explicit `gap_kernel='exact'` there is REFUSED rather
+(`carrier.py:2657`); an explicit `gap_kernel='exact'` there is REFUSED rather
 than silently downgraded, and `'auto'` takes the ABCD-Fresnel integral and
 records `collins_kernel='fresnel'`.  Applying it anyway leaves the core right and
 destroys the halo: measured against a direct summation of the same integral on
@@ -12812,7 +13315,7 @@ wavelength, paying the per-call glass resolution and the Python surface loop
 four times over on bundles of 1, 1, `n_rays` and `n_rays` rays.  They now
 concatenate the four launches into one bundle, trace it once and slice the
 result (`raytrace/ray_fan.py:97` `_trace_fan_set`, `:80` `_bundle_slice`;
-applied at `:584`, `:639`, `:836`, `:897`).
+applied at `:617`, `:690`, `:901`, `:979`).
 
 This is EXACT, not an approximation: every step of `trace` is elementwise over
 rays, so a ray's trajectory cannot depend on what it is bundled with.  The two
@@ -12855,9 +13358,9 @@ prep was 5.2x the work of the call it preceded.
 
 The built `JaxPrescription` is now memoised (`raytrace/jax_trace.py:961`, LRU of
 32, guarded by its own lock, cleared by `clear_jax_prescription_cache()` at
-`:952` and registered with the central `_cache_registry` so `clear_asm_caches()`
-reaches it).  Leaf construction moved to `_build_jax_leaves` (`:1085`); the
-lookup happens after the cheap Python-float work at `:1066`.
+`:966` and registered with the central `_cache_registry` so `clear_asm_caches()`
+reaches it).  Leaf construction moved to `_build_jax_leaves` (`:1127`); the
+lookup happens after the cheap Python-float work at `:1089`.
 
 **The key is the `aux` tuple the builder assembles anyway, and it is complete by
 construction** (audit sec. 15.5): the leaves are `jnp.asarray` of `radii_py` /
@@ -12888,7 +13391,7 @@ remove ~1e-16 of rounding drift.  `trace` and `trace_world` gain
 `renormalize={'surface' (default), 'exit'}` (`raytrace/trace.py:60`,
 `world_trace.py:82`); `_refract` / `_reflect` gain the matching
 `renormalize: bool = True` (`intersection.py:543`, `:651`), and the single-pass
-form is `intersection._normalize_directions` (`:520`), applied once to the
+form is `intersection._normalize_directions` (`:522`), applied once to the
 bundle leaving the last surface (`trace.py:314`, `:425`, `world_trace.py:250`).
 
 The degenerate-direction DIAGNOSIS is not hoisted: the per-surface
@@ -12923,7 +13426,7 @@ for a vector that is available in closed form as
 
 -- five array operations, no Python calls, and no division by a small `h` near
 the vertex.  `raytrace/surface.py:679` `_sphere_normal`; selected by
-`_surface_normal(..., analytic_sphere=True)` (`:713`) and reachable from
+`_surface_normal(..., analytic_sphere=True)` (`:747`) and reachable from
 `trace(sphere_normal='analytic')` / `trace_world(...)` (`trace.py:61`,
 `world_trace.py:83`) and from `_refract` / `_reflect`'s `sphere_normal=` keyword.
 
@@ -12958,7 +13461,7 @@ restating those pins; see the WP-B9 report.
 `make_rings` is equal-radius / equal-count, so the pupil areal sampling density
 falls off as `~1/r` and every unweighted `spot_rms` built on it is centre-biased
 small.  It gains `pattern={'rings' (default), 'vogel'}` (`raytrace/trace.py:1288`,
-generator at `:1285`): the Vogel / Fibonacci sunflower `r_i = R sqrt(i/N)`,
+generator at `:1369`): the Vogel / Fibonacci sunflower `r_i = R sqrt(i/N)`,
 `theta_i = i pi (3 - sqrt(5))`, with `i = 1..N` so the outermost ray sits exactly
 on the rim as the outer ring does.  Threaded through
 `through_focus_rms(pattern=)` (`ray_fan.py:1120`) and
@@ -12987,9 +13490,9 @@ the opt-in for an area-true statistic.
 `aspheric_coeffs`, so every `jacobian='auto'` consumer silently fell back to the
 finite-difference primitive there -- 9 traced rays per base ray and ~4e-8 of
 truncation.  `_adrt_step` now carries the even-power polynomial departure
-(`raytrace/differential.py:629`): the exact conic root seeds a FIXED 6-step
+(`raytrace/differential.py:826`): the exact conic root seeds a FIXED 6-step
 Newton refinement onto `conic + polynomial`
-(`:477` `_adrt_aspheric_intersect`, `:445` `_adrt_poly_sag`, `:463`
+(`:780` `_adrt_aspheric_intersect`, `:748` `_adrt_poly_sag`, `:766`
 `_adrt_conic_sag`), and the normal comes from the implicit `F = z - S(u) - P(u)`
 with `grad F = (-2x D, -2y D, 1)`, `D = dS/du + dP/du`, all on `u = x^2 + y^2` so
 nothing divides by `h` at the vertex.  The step count is fixed because this runs
@@ -13010,11 +13513,11 @@ a `k = -0.6` base:
 | bit-identical from | 2 Newton steps (shipped budget: 6) |
 
 The numba forward-AD kernel is EXCLUDED for aspheric surfaces
-(`differential.py:820`): its inlined primitives replicate the CONIC arithmetic
+(`differential.py:1051`): its inlined primitives replicate the CONIC arithmetic
 only, so left eligible it would have traced an asphere as its base conic --
 right shape, wrong surface, silently.  Freeforms, biconics
 (`radius_y` / `conic_y` / `aspheric_coeffs_y`) and field-frame decenter / tilt
-still raise (`:1124`), with the message updated to say so.
+still raise (`:1437`), with the message updated to say so.
 
 Migration note: a `jacobian='auto'` consumer with an ASPHERIC prescription now
 gets the exact analytic Jacobian where it used to get the FD one.  The two agree
@@ -13124,8 +13627,8 @@ outright and the star reduces to
 -- seven mat-vecs, ONE `2N` product and ONE inverse.  Wired at
 `rcwa/oned.py:730` (planar TE/TM fast path), `rcwa/oned.py:765` (the 2N path of `rcwa_efficiency_1d`),
 `rcwa/oned.py:1169` (`rcwa_jones_1d` / `rcwa_jones_1d_segments`, both polarizations in one
-block), `rcwa/twod.py:2800` (`rcwa_efficiency_2d`), `rcwa/twod.py:1402` (`PreparedRCWA2D.solve`),
-`rcwa/twod.py:2101` (`rcwa_jones_2d`, in-plane and full-3x3), `rcwa/twod.py:2800`
+block), `rcwa/twod.py:1275` (`rcwa_efficiency_2d`), `rcwa/twod.py:1405` (`PreparedRCWA2D.solve`),
+`rcwa/twod.py:2108` (`rcwa_jones_2d`, in-plane and full-3x3), `rcwa/twod.py:2803`
 (`rcwa_efficiency_2d_shapes`) and `rcwa/_core.py:2675` (`_symmetric_solve_rt`, the single-layer
 even-parity fold).
 
@@ -13180,8 +13683,8 @@ and `pmm/twod_jones.py` fold their own cascades through it, and closing its last
 sources would move the PMM engines' last bits from inside the RCWA package.  Pinned by a
 test.
 
-Files: `lumenairy/elements/rcwa/_core.py:3139` (new `_redheffer_star_rt`), `:3019`,
-`:5067` (`__all__`); `rcwa/oned.py:42,:721,:756,:1153`; `rcwa/twod.py:40,:1253,:1377,:2105,:2418`.
+Files: `lumenairy/elements/rcwa/_core.py:3139` (new `_redheffer_star_rt`), `:2789`,
+`:6189` (`__all__`); `rcwa/oned.py:42,:721,:756,:1153`; `rcwa/twod.py:40,:1253,:1377,:2105,:2418`.
 Tests: `tests/unit/test_audit2609_b5_rcwa_eme_bor.py::test_d2_closed_form_matches_the_independent_star_oracle`,
 `::test_d2_closed_form_matches_the_oracle_on_the_metallic_chain`,
 `::test_d2_a_single_layer_solve_records_one_star_inverse_not_two`,
@@ -13202,12 +13705,12 @@ difference, and mirroring any cell did not mirror its Jones matrix.
 
 `_li_convolutions_2d_tensor_full` (`lumenairy/elements/rcwa/twod.py:545`) now returns the
 mean of the two orders, with the single order split out as `_li_tensor_full_l2l1`
-(`rcwa/twod.py:588`) and still reachable through `symmetrize=False`.  The 3x3 transpose is the
+(`rcwa/twod.py:591`) and still reachable through `symmetrize=False`.  The 3x3 transpose is the
 in-plane argument with the component permutation `(x, y, z) -> (y, x, z)`: `exx<->eyy`,
 `exy<->eyx`, `exz<->eyz`, `ezx<->ezy`, `ezz` alone, the pixel grid transposed and the
 order-label columns swapped, so that `T P L2L1(eps) P T = L1L2(P eps^T P)` and the nine
 blocks come back in the same retained-order basis.  The mean is taken on the RAW `ehat`
-blocks, which puts the caller's `l3-` `E_z` fold after it (`rcwa/twod.py:2023`) -- the mean of
+blocks, which puts the caller's `l3-` `E_z` fold after it (`rcwa/twod.py:2032`) -- the mean of
 two Schur complements is not the Schur complement of the mean.
 
 Measured on a uniaxial pillar (`n_o = 2.0`, `n_e = 2.6`, director polar 40 deg) in air,
@@ -13243,7 +13746,7 @@ The in-plane `_li_convolutions_2d_tensor` is untouched.  The extra cost is one m
 scalar-pivot factorization pass, the cheap half of the build.
 
 Files: `lumenairy/elements/rcwa/twod.py:545` (`_li_convolutions_2d_tensor_full`, now
-symmetrized, `+ n_orders_y` and `symmetrize=`), `:585` (`_li_tensor_full_l2l1`), `:2027`
+symmetrized, `+ n_orders_y` and `symmetrize=`), `:591` (`_li_tensor_full_l2l1`), `:2030`
 (the call site and its comment).
 Tests: `tests/unit/test_audit2609_b5_rcwa_eme_bor.py::test_d3_offplane_fff_nv_keeps_the_cells_own_mirror`,
 `::test_d3_offplane_fff_nv_is_mirror_covariant`,
@@ -13584,7 +14087,7 @@ Tests: `tests/unit/test_audit2609_b8_analysis_sources.py` (108 on this item).
 
 `compute_psf` gains a keyword-only `method='fft' | 'mft'` and, for `'mft'`, a
 `dx_psf=` focal-plane pitch (`lumenairy/analysis/psf_mtf_otf.py:161`,
-`:439`).  The `'mft'` path routes the Fraunhofer integral through
+`:397`).  The `'mft'` path routes the Fraunhofer integral through
 `lumenairy.propagators.fraunhofer_propagate_mft` (Soummer *et al.*,
 *Opt. Express* **15** (2007) 15935), which samples directly onto whatever
 pitch you name with **no padding at all**, so its cost scales with
@@ -13675,7 +14178,7 @@ re-ran `np.power(rho, k)` -- a libm `pow` per pixel -- for every term.  The
 first 21 modes ask for 34 such calls over 6 distinct exponents.  The build now
 shares one `{k: rho ** k}` memo and one hoisted `rho <= 1` mask across the
 modes, and accumulates each radial sum through one reused buffer
-(`lumenairy/analysis/zernike.py:107`, `:242`, `:441`).
+(`lumenairy/analysis/zernike.py:107`, `:250`, `:449`).
 
 | N | modes | before | after | |
 |---|---|---|---|---|
@@ -13762,8 +14265,8 @@ Tests: `tests/unit/test_audit2609_b8_analysis_sources.py`.
 
 `_schell_phase_realizations` gains `generator='fft' | 'modes'` and
 `n_pseudo_modes=`, forwarded by `create_gaussian_schell_source` and
-`create_schell_model_source` (`lumenairy/sources/core.py:2153`, `:2183`,
-`:2456`, `:2646`).  The default stays `'fft'` and is byte-identical.
+`create_schell_model_source` (`lumenairy/sources/core.py:2153`, `:2211`,
+`:2666`, `:2786`).  The default stays `'fft'` and is byte-identical.
 
 A stationary field with Gaussian correlation `exp(-|d|^2 / (2 sigma^2))` is
 exactly `phi(r) = M^(-1/2) sum_j exp(i(k_j . r + psi_j))` with
@@ -13896,8 +14399,8 @@ lengths and the endpoints". Only the shapes and the lengths were checked. A `pro
 `r_sorted` came back as `[0, 0, 1]`; an all-NaN `p_cum` was accepted. Nor was the profile's length
 compared with `E.size`, so a profile built on an 8x8 field was accepted by a 16x16 call and quietly
 answered the 8x8 question. Both checks are O(1) -- they cost nothing the argument was bought to avoid --
-and both now run: `lumenairy/analysis/psf_mtf_otf.py:938` (length against `E.size`, after the
-zero-power short circuit) and `:912` (the two endpoints). The endpoint slack is derived rather than
+and both now run: `lumenairy/analysis/psf_mtf_otf.py:948` (length against `E.size`, after the
+zero-power short circuit) and `:955` (the two endpoints). The endpoint slack is derived rather than
 chosen: `p_cum` is a `cumsum` over `len(p_cum)` positive terms divided by their exact total, so
 `len(p_cum) * eps` bounds its drift off 1 -- measured worst 8.8e-12 over N = 16...2048 x {Gaussian,
 noise, Airy, near-delta} against `n eps` = 9.3e-10 at N = 2048, two decades of headroom, while every
@@ -14061,9 +14564,9 @@ the grazing-cutoff reproducer's numbers.
 `_lens_real.py` built the band arithmetic -- `r0`, `r1`, the clipped halo
 `[h0:h1)` and the band's own slice `[lo:hi)` inside it -- in four places, in two
 different spellings.  It is now `_row_bands(n_rows, chunk_rows, halo)`
-(`elements/_lens_real.py:3508`) and `_band_in_halo(r0, r1, h0)` (`:3490`), read
-by `_band_any_sag` (`:6747`), the obliquity band (`:6768`), the plain chunked
-screen (`:7262`) and the slant/fresnel chunked screen (`:7409`).  The halo is
+(`elements/_lens_real.py:3508`) and `_band_in_halo(r0, r1, h0)` (`:3493`), read
+by `_band_any_sag` (`:7403`), the obliquity band (`:7424`), the plain chunked
+screen (`:7923`) and the slant/fresnel chunked screen (`:8070`).  The halo is
 clipped at the true grid edges by the generator, which is what keeps the first
 and last band's one-sided gradient stencils identical to the whole grid's -- the
 property the banded paths' byte-identity rests on.
@@ -14089,7 +14592,7 @@ config actually REQUESTS -- one whose value differs from its dataclass default -
 is not a keyword of the named entry point.  A field left at its default is not a
 request and is still dropped quietly, including under `include_defaults=True`,
 because dropping it changes no argument.  `strict=True` without an
-`entry_point` is refused (`:1159`), since nothing is narrowed there and nothing
+`entry_point` is refused (`:1399`), since nothing is narrowed there and nothing
 could be dropped.  `narrowed_to(ep).to_kwargs(entry_point=ep, strict=True)`
 therefore never raises, and remains the explicit "yes, drop them" route.
 Default behaviour is unchanged.
@@ -14112,7 +14615,7 @@ On an out-of-plane or slanted cell at normal incidence the even-parity fold
 probe ran the whole projected-operator assembly, answered `None` because the
 fold does not apply there, and the cascade then assembled it again.  The build
 is hoisted (`elements/pmm/twod_jones.py:1062`) and passed to both calls
-(`:1058`, `:1074`).  `_tensor_layer_modes` only reads that dict, so one build
+(`:1065`, `:1081`).  `_tensor_layer_modes` only reads that dict, so one build
 serves both and the answer is bit-identical by construction.
 
 ### Changed -- `PMM2DStackHybrid` keeps validating `formulation` / `cascade` / `symmetry`
@@ -14121,8 +14624,8 @@ serves both and the answer is bit-identical by construction.
 attribute, so `st.formulation = 'fff_nv'` was ACCEPTED and read through an
 `== 'li'` test that a typo silently fails -- the stack behaved as `'laurent'`
 and said nothing.  The three are properties now (`elements/pmm/stack2d.py:472`,
-`:467`, `:476`) sharing one vocabulary with the constructor
-(`_check_formulation` `:91`, `_check_cascade` `:103`, `_symmetry_on`), and
+`:500`, `:525`) sharing one vocabulary with the constructor
+(`_check_formulation` `:96`, `_check_cascade` `:108`, `_symmetry_on`), and
 `st.symmetry = 'auto'` resolves to `True` on assignment exactly as the
 constructor argument does.  The caches already keyed on these attributes
 correctly, so the only behaviour change is the new refusal.
@@ -14132,7 +14635,7 @@ correctly, so the only behaviour change is the new refusal.
 The memo was read four branches down, so it short-circuited only the closed-form
 evaluation and not the walk to it.  It is read once, immediately after the
 user-callable branch (`lumenairy/glass.py:1991`), and the live
-refractiveindex.info arm is memoised too (`:2138`) -- the arm that dominates,
+refractiveindex.info arm is memoised too (`:2137`) -- the arm that dominates,
 since a bundled-Sellmeier name reached a memo and a catalogue name never did.
 MEASURED on this box (20 000 calls each, threads pinned):
 
@@ -14190,7 +14693,7 @@ fixture, so its levels belong in a slow lane.
 
 ### Changed -- the Collins one-step readout's applicability window is on the public docstring
 
-`propagators/carrier.py:1484`.  The K1 condition
+`propagators/carrier.py:1490`.  The K1 condition
 `2 dx (|A| r/|B| + theta)/lambda` on the CHAIN'S OWN exit pitch was derived at
 length in `_collins_readout`'s docstring but nowhere a caller choosing
 `transport=` would read it.  The `transport` parameter now carries the window
@@ -17156,10 +17659,10 @@ budget uses to decide where the spot IS.
 
 `carrier_referenced_focus_readout` and `carrier_referenced_exact_focus_readout`
 take `replica_fill={'repeat', 'zero'}`, default `'repeat'`
-(`lumenairy/propagators/carrier.py:3833`), reachable through
+(`lumenairy/propagators/carrier.py:4240`), reachable through
 `propagate_traced_carrier_chain`'s `focus_readout` dict and
 `propagate_traced_carrier_chain_multi`'s `output_grid`
-(`lumenairy/propagators/carrier.py:9667`, `:9920`).  `'zero'` blanks the part
+(`lumenairy/propagators/carrier.py:10514`, `:10770`).  `'zero'` blanks the part
 of the window that lies outside one period; `'repeat'` is the historical
 answer and stays the default, because a caller deliberately reading the
 periodic reconstruction needs it -- the multi-congruence chain's `K == 1`
@@ -17230,7 +17733,7 @@ metric it takes ... is confined to the core").
 The refusal now reports whichever regime the request is in -- it knows the
 ratio -- with the measured counter-example, and names `replica_fill='zero'` as
 the way to keep the window without the replicas
-(`lumenairy/propagators/carrier.py:3754`).  The measured overshoot, the alias
+(`lumenairy/propagators/carrier.py:4148`).  The measured overshoot, the alias
 count per edge, the largest safe `N_out` and the `ALIASES` / `REPLICAS` tokens
 it already carried are unchanged.
 
@@ -17239,7 +17742,7 @@ it already carried are unchanged.
 `_period_out['faithful_samples']` on both public readouts, on either fill, and
 `readout_faithful_samples` on the chain's stage dict beside `readout_period` /
 `readout_containment` / `readout_window_energy`
-(`lumenairy/propagators/carrier.py:3909`, `:3514`): the `(nx, ny)` samples per
+(`lumenairy/propagators/carrier.py:4316`, `:3908`): the `(nx, ny)` samples per
 axis that lie inside one period.  `(N_out, N_out)` whenever the window is
 faithful; `(249, 249)` of 512 on the battery cell above.  The number was
 already computed inside the refusal message, where a waiving caller never saw
@@ -19398,8 +19901,8 @@ through cubic order in `v = ln u`, so the residual is the quartic term
 `B = const` and 1.3e-5 for `B = 1 − u²`.  Budget ~1e-5 for a broad smooth lobe
 — still four to five decades better than the grid this replaces.
 
-Files: `lumenairy/elements/bsdf.py:61` (`_TIS_U_MIN`), `:130-201` (base
-quadrature), `:503-528` (the closed form).
+Files: `lumenairy/elements/bsdf.py:61` (`_TIS_U_MIN`), `:130-233` (base
+quadrature), `:514-539` (the closed form).
 Tests: `tests/unit/test_audit2609_a8_thin_elements.py::test_e6_harvey_shack_tis_*`,
 `::test_e6_base_class_quadrature_*`, `::test_e6_shipped_model_tis_values_are_unchanged`.
 
@@ -19457,9 +19960,9 @@ n = 2e5, inside the 0.0030 95 % band).
 different random numbers than before for a given seed (a different algorithm and
 a different per-ray ordering); the sampled distributions are unchanged.
 
-Files: `lumenairy/elements/bsdf.py:113-127` (`_sample_local` contract),
-`:306-326`, `:407-426`, `:539-566` (the three local samplers), `:582-615`
-(`_rotate_local_to_specular`), `:753-771` (`sample_scatter_rays`).
+Files: `lumenairy/elements/bsdf.py:115-128` (`_sample_local` contract),
+`:319-328`, `:418-440`, `:550-577` (the three local samplers), `:593-625`
+(`_rotate_local_to_specular`), `:717-811` (`sample_scatter_rays`).
 
 ### Added -- thin_grating: a Klein-Cook / short-period validity guard (E6, P2)
 
@@ -19476,7 +19979,7 @@ coefficients are untouched and still exact (η₊₁ = 4/π² = 0.405285,
 docstring's garbled `t_m` formula is replaced with the correct expression.
 
 Files: `lumenairy/elements/thin_grating.py` (the first 108 lines: docstring, thresholds,
-`_warn_thin_grating_validity`), `:196` (the call).
+`_warn_thin_grating_validity`), `lumenairy/elements/thin_grating.py:196` (the call).
 Tests: `tests/unit/test_audit2609_a8_thin_elements.py::test_e6_klein_cook_guard_fires_in_the_bragg_regime`,
 `::test_e6_short_period_guard_fires_when_q_is_small`,
 `::test_e6_grating_fourier_coefficients_are_untouched`,
@@ -20547,7 +21050,7 @@ measured: `inv()` of a 163x163 complex matrix 2.29 s unpinned vs 0.0057 s at one
 The dependency declaration itself is requested from the tests/CI work package (exact line in
 `WP-A14_REPORT.md` section 5).
 
-Files: `lumenairy/elements/rcwa/_blas.py:135-263`.
+Files: `lumenairy/elements/rcwa/_blas.py:90-112`.
 
 ### Fixed -- RCWA / EME: documentation-vs-behaviour and aliasing hygiene (H6)
 
@@ -20573,7 +21076,7 @@ Files: `lumenairy/elements/rcwa/_blas.py:135-263`.
 * **EME `eme_2d.strip_x_modes`' dead `np.isrealobj` arm removed** -- `A` is built
   `dtype=complex` unconditionally, so the `.real` arm never ran.
 * **EME `ref_2d_modes` uses `np.conj(px)` / `np.conj(py)` for the Bloch wrap**, the same rule
-  `strip_x_modes` states at `:83-86` and for the same reason (for `|p| = 1` the two agree
+  `strip_x_modes` states at `eme/eme_2d.py:83-86` and for the same reason (for `|p| = 1` the two agree
   analytically but `1/p` carries a roundoff error that makes the operator only
   APPROXIMATELY Hermitian -- and this is the FD oracle that Hermitian operator is compared
   against).  Bit-identical at `kx0 = ky0 = 0`.
@@ -22561,9 +23064,9 @@ design from the designer produces a prescription that needs no repair
 and silences the warning. Nothing else changes: unfolded entries, modern
 entries and `.zmx`-shaped prescriptions are bit-identical to before.
 
-Files: `lumenairy/user_library.py:719-953` (`_FOLDED_SURFACE_KEYS`,
+Files: `lumenairy/user_library.py:719-926` (`_FOLDED_SURFACE_KEYS`,
 `_same_radius`, `_backfill_folded_surface_keys`,
-`_warn_lost_coord_break_gap`), `:955-989` (`load_lens`).
+`_warn_lost_coord_break_gap`), `:956-990` (`load_lens`).
 Tests: `tests/unit/test_audit2609_a20_user_library_and_rs.py::TestA20FoldedLibraryBackfill`
 (13 tests; 7 of them fail on the pre-migration load path).
 
@@ -22585,9 +23088,9 @@ alias, not a wrapper), so existing importers — including three audit
 regression files — are unaffected and monkeypatching either name patches
 one function.
 
-Files: `lumenairy/propagators/rs.py:40` (`__all__`), `:180-236` (the
-function, its `Examples`/`See Also` block and the alias), `:5-9` (module
-docstring), `:331`, `:541-548` (internal callers).
+Files: `lumenairy/propagators/rs.py:40` (`__all__`), `:209-265` (the
+function, its `Examples`/`See Also` block and the alias), `:5-13` (module
+docstring), `:430`, `:735-745` (internal callers).
 Tests: `tests/unit/test_audit2609_a20_user_library_and_rs.py::TestA20RsAliasFreeDistanceIsPublic`
 (7 tests: the closed form at four `(N, dx, lambda)` points, the `is`
 identity of the alias, and that `kernel='auto'` really is bit-identical
@@ -30993,7 +31496,7 @@ such in its class docstring).
   `MatchIdealSystemMerit(use_traced_lens=, focus_search=)` are documented
   public flags with live branches and ZERO callers anywhere (library, tests,
   validation, examples, UI).  Deprecated through the shared registry with
-  removal v5.32 (`optimize/driver.py:577`, `optimize/merit_terms.py:579`)
+  removal v5.32 (`optimize/driver.py`, `optimize/merit_terms.py`; both flags were removed in v5.30)
   — NOT deleted, since out-of-repo callers cannot be ruled out.  The
   warnings fire only on a non-default value, so the existing corpus stays
   silent.  The four consequently-unexercised penalty helpers keep their code
@@ -37660,7 +38163,7 @@ extension + dock simplification + regression tests.
 ### Designer GUI version bump
 
 Internal version markers in `lumenairy/ui/` were at v3.7.10 (per
-`main_window.py:2196` etc).  The Designer ships co-versioned
+`main_window.py` at the time; since removed).  The Designer ships co-versioned
 inside the library wheel and pulls its display version from
 `lumenairy.__version__` at runtime, so the v5.3.2 -> v5.4.0
 library bump automatically renders as "LumenAiry Designer 5.4.0"
@@ -38031,7 +38534,7 @@ audit-of-audits at `docs/audits/AUDIT_V5_3_2_2026_05_23.md` Part 2.)
   true.  Simplified to direct construction.
 * **`install_atexit_restore` -> `_install_atexit_restore`
   bootstrap migration** (P3-6).  v5.2.5 renamed the function but
-  left the library bootstrap (`lumenairy/__init__.py:682`) calling
+  left the library bootstrap (`lumenairy/__init__.py:958`) calling
   the legacy public name.  v5.3 migrates the bootstrap to the
   underscore form; the back-compat alias in `_context.py`
   remains for external callers.  "Private intent" is now a
@@ -40634,7 +41137,7 @@ entry points outside that scope.  v4.15.4 makes discovery
 * CHANGELOG stacklevel wording: "6 Source classmethod shims" → "5
   `Source.*` classmethod shims at `:2424, 2510, 2587, 2661, 2750`
   plus the module-level `create_led_source` factory shim at
-  `:1209`".
+  `sources/core.py` at the time; since removed".
 * `-W error::DeprecationWarning` test hygiene: 63 v4.15.3 tests
   previously failed under the strict flag (they exercised the
   documented Schell `return_kind` default-path warning without
@@ -40800,7 +41303,7 @@ counter-pin against accidentally-removed guards).
   5.  Library-wide sweep of `_warn_*` helpers found 6 additional
   off-by-one stacklevels in `sources/core.py` (5 `Source.*`
   classmethod shims at `:2424, 2510, 2587, 2661, 2750` plus the
-  module-level `create_led_source` factory shim at `:1209`); all
+  module-level `create_led_source` factory shim, since removed); all
   bumped 3 → 4.
 * **P1-NEW-F1-3 — 3 dead `optimize/core.py` sentinels wired.**
   v4.15.2 added `_InvalidFocalLengthSentinel`,
@@ -41810,7 +42313,7 @@ sites that relied on the silent rescale were migrated to
 ### P1 closures — under-examined modules (6)
 
 * **P1-MC (real physics error): `multiconfig.py` hardcoded `n=1.5`**
-  in the thin-lens / lensmaker formulae at `:265` and `:327`.
+  in the thin-lens / lensmaker formulae at `optimize/multiconfig.py:382` and `:451`.
   Beam-expander and Keplerian-telescope multi-config builders
   computed lens powers assuming BK7-ish refractive index for
   every glass, silently producing wrong focal lengths for
@@ -41937,7 +42440,7 @@ discovering the in-code coefficients were off by ±5.8% vs the Ohara
 catalog, intending to route them through `refractiveindex.info` —
 but `GLASS_REGISTRY` was never updated.  Both glasses remained
 flagged `'__sellmeier__'`, and the dispatcher in `get_glass_index`
-raised `ValueError` on every call.  `ui/main_window.py:1552`
+raised `ValueError` on every call.  `ui/main_window.py:1724`
 references S-LAH64 as a "known-good preset" — UI broken for 3
 releases.
 
@@ -41991,7 +42494,7 @@ if any `'__sellmeier__'` entry is missing from
   all caches the function now clears.  Pinning test populates each
   cache then calls `clear_asm_caches()` and asserts emptiness.
 * **P1-NEW-4: 2 P1-severity residual `0+0j` sites** swept
-  (`optimize/merit_terms.py:524` post v5.1.0 Agent E 6-file split;
+  (`optimize/merit_terms.py:643` post v5.1.0 Agent E 6-file split;
   was `optimize/core.py:987` pre-split via Agent B's P1-NEW-1 work
   + `analysis/phase_retrieval.py:402`; the optimize citation was
   refreshed `966 -> 987` in v4.15.0 to match the post-v4.14.2
@@ -42233,7 +42736,8 @@ p_max, ell_max` but different `dx` return distinct mode stacks.
   just `lumenairy_context()` as v4.14.0 had).  Same lazy-import
   pattern.  CHANGELOG claim from v4.14.0 now matches code.
 * **Final `0+0j`/`1+0j` literal sweep**: 2 sites caught by the
-  audit — `lenses_maslov.py:521` (in `sample_E_bilinear`) and
+  audit — `lenses_maslov.py` (in `sample_E_bilinear`, whose read now goes
+  through the shared field resampler) and
   `_lens_thin.py:173` (aplanatic branch, actually `1.0+0.0j` not
   `0.0+0.0j` — replaced with `xp.ones((), dtype=...)`).
 * **`fiber_mode` added** to

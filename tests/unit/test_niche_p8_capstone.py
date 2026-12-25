@@ -33,13 +33,16 @@ caustic zone.
 """
 from __future__ import annotations
 
+import functools
 import importlib.util
 import pathlib
+import warnings
 
 import numpy as np
 import pytest
 
 import lumenairy as la
+from lumenairy.propagators import carrier as C
 
 _WL = 1.31e-6
 _WL_VIS = 0.633e-6
@@ -172,6 +175,53 @@ def test_stepA_debye_uniform_pupil_reference_stable():
 # ===========================================================================
 # STEP B -- composed doublet + relay end-to-end vs the Debye oracle
 # ===========================================================================
+_B_AP, _B_W0, _B_GAP = 6.0e-3, 1.5e-3, 50e-3
+_B_D = dict(R1=90e-3, R2=-60e-3, R3=-350e-3, d1=4e-3, d2=2e-3)
+#: twice the gap leg's window reading today (1.61e-2; see
+#: _run_composed_chain): a leg that degrades past it fails
+_GAP_READING_MAX = 3.2e-2
+#: twice the final leg's window reading today (2.3e-2 on the Sziklas step;
+#: see _run_composed_chain)
+_FINAL_READING_MAX = 4.6e-2
+
+
+@functools.lru_cache(maxsize=1)
+def _stepB_gap_input(WL, N, dx):
+    """The doublet's exit envelope and carrier radius, the gap leg's input
+    (computed once per module: both transports' arms and the refusal test
+    read the same one)."""
+    D = _B_D
+    doublet = {'name': 'g1', 'aperture_diameter': _B_AP, 'surfaces': [
+        {'radius': D['R1'], 'conic': 0.0, 'aspheric_coeffs': None,
+         'glass_before': 'air', 'glass_after': '_P8A'},
+        {'radius': D['R2'], 'conic': 0.0, 'aspheric_coeffs': None,
+         'glass_before': '_P8A', 'glass_after': '_P8B'},
+        {'radius': D['R3'], 'conic': 0.0, 'aspheric_coeffs': None,
+         'glass_before': '_P8B', 'glass_after': 'air'}],
+        'thicknesses': [D['d1'], D['d2']]}
+    E0 = _gauss(N, dx, _B_W0, None)
+    E1 = np.asarray(la.apply_real_lens_traced(
+        E0, prescription=doublet, wavelength=WL, dx=dx, on_undersample='warn'))
+    R1 = la.carrier_referenced_fit_radius(E1, WL, dx)
+    env1 = np.asarray(la.carrier_referenced_envelope(E1, R1, WL, dx))
+    env1.setflags(write=False)
+    return env1, R1
+
+
+@pytest.mark.slow
+def test_stepB_gap_leg_is_refused_by_default():
+    """The composition's gap leg (the doublet's exit over 50 mm on the
+    Sziklas step) reads 1.6e-2 against the window guard's 1e-3 (measured
+    3.5e-3 against a direct paraxial Fresnel sum of the same input): at
+    defaults it is refused, naming on_comoving_window."""
+    env1, R1 = _stepB_gap_input(_WL, 4096, 2.0e-6)
+    rd = C._comoving_window_reading(env1, R1, _B_GAP, _WL, 2.0e-6, 2.0e-6)
+    assert rd['predicted'] > 10 * C._COMOVING_WINDOW_TOL, rd
+    with pytest.raises(RuntimeError, match='on_comoving_window'):
+        la.propagate_carrier_referenced(env1, R1, _B_GAP, _WL, 2.0e-6,
+                                        transport='sziklas')
+
+
 def _run_composed_chain(WL, N=4096, dx=2.0e-6, transport='sziklas'):
     """Propagate a collimated Gaussian through a weak doublet + relay singlet
     with the NEW stack, landing at the paraxial image plane.  Returns
@@ -221,18 +271,8 @@ def _run_composed_chain(WL, N=4096, dx=2.0e-6, transport='sziklas'):
     down the transfer-function route at ``A = 0.2102``.  Closing that hole is
     what made the near-focus leg reachable here.)
     """
-    ap, w0 = 6.0e-3, 1.5e-3
-    D = dict(R1=90e-3, R2=-60e-3, R3=-350e-3, d1=4e-3, d2=2e-3)
-    GAP = 50e-3
+    ap, w0, D, GAP = _B_AP, _B_W0, _B_D, _B_GAP
     RL = dict(R1=41.3e-3, R2=-41.3e-3, d=3e-3)
-    doublet = {'name': 'g1', 'aperture_diameter': ap, 'surfaces': [
-        {'radius': D['R1'], 'conic': 0.0, 'aspheric_coeffs': None,
-         'glass_before': 'air', 'glass_after': '_P8A'},
-        {'radius': D['R2'], 'conic': 0.0, 'aspheric_coeffs': None,
-         'glass_before': '_P8A', 'glass_after': '_P8B'},
-        {'radius': D['R3'], 'conic': 0.0, 'aspheric_coeffs': None,
-         'glass_before': '_P8B', 'glass_after': 'air'}],
-        'thicknesses': [D['d1'], D['d2']]}
     relay = _singlet_presc(RL['R1'], RL['R2'], RL['d'], '_P8A', ap)
 
     full = (_surfs_mm_doublet(D['R1'], D['R2'], D['R3'], D['d1'], D['d2'],
@@ -240,13 +280,38 @@ def _run_composed_chain(WL, N=4096, dx=2.0e-6, transport='sziklas'):
             + _surfs_mm_singlet(RL['R1'], RL['R2'], RL['d'], _NA))
     img_mm, _ = _paraxial_img_efl(full)
 
-    E0 = _gauss(N, dx, w0, None)
-    E1 = np.asarray(la.apply_real_lens_traced(
-        E0, prescription=doublet, wavelength=WL, dx=dx, on_undersample='warn'))
-    R1 = la.carrier_referenced_fit_radius(E1, WL, dx)
-    env1 = la.carrier_referenced_envelope(E1, R1, WL, dx)
-    env2, R2, dx2 = la.propagate_carrier_referenced(env1, R1, GAP, WL, dx,
-                                                   transport=transport)
+    env1, R1 = _stepB_gap_input(WL, N, dx)
+    # THE GAP LEG WRAPS, AND THIS ID RUNS IT UNDER 'warn'.  About 1e-5 of
+    # the doublet envelope's power sits near its Nyquist angle (the traced
+    # exit is under-sampled at this pitch and runs under
+    # on_undersample='warn'); over the 50 mm gap it leaves the leg's window
+    # (N |A| dx = 5.8 mm) and the transfer-function step wraps it back.  The
+    # window reading is 1.6e-2; MEASURED against a direct paraxial Fresnel
+    # sum of the same input read as zero outside its window, the leg is
+    # 3.5e-3 off (2.1e-3 on the centre cuts), on a window twice as wide
+    # 3.3e-3, and no low-pass short of a quarter of the band on a window
+    # twice as wide brings it under 1e-3.  This id asserts enclosed energy
+    # to 6 %, 17 times the leg's error, so the leg runs under
+    # on_comoving_window='warn' with the warning asserted and its reading
+    # bounded at twice today's (a degraded leg fails here);
+    # test_stepB_gap_leg_is_refused_by_default holds the default refusal.
+    # (on the Collins arm the leg falls back to that step where its plan
+    # says so, and warns exactly then)
+    rd = C._comoving_window_reading(np.asarray(env1), R1, GAP, WL, dx, dx)
+    assert C._COMOVING_WINDOW_TOL < rd['predicted'] < _GAP_READING_MAX, rd
+    refused = (transport == 'sziklas' or bool(C._collins_leg_plan(
+        np.asarray(env1), R1, GAP, WL, dx, dx).get('route_refused')))
+    with warnings.catch_warnings(record=True) as wl:
+        warnings.simplefilter('always')
+        env2, R2, dx2 = la.propagate_carrier_referenced(
+            env1, R1, GAP, WL, dx, transport=transport,
+            on_comoving_window='warn')
+    assert refused == any('on_comoving_window' in str(w.message)
+                          for w in wl), (refused, [str(w.message) for w in wl])
+    for w in wl:
+        if 'on_comoving_window' not in str(w.message):
+            warnings.warn_explicit(w.message, w.category, w.filename,
+                                   w.lineno)
     E_relay = np.asarray(la.carrier_referenced_reconstruct(
         np.asarray(env2), R2, WL, dx2))
     E3, method = la.apply_real_lens_universal(
@@ -254,8 +319,38 @@ def _run_composed_chain(WL, N=4096, dx=2.0e-6, transport='sziklas'):
     E3 = np.asarray(E3)
     R3 = la.carrier_referenced_fit_radius(E3, WL, dx2)
     env3 = la.carrier_referenced_envelope(E3, R3, WL, dx2)
-    env4, _R4, dx4 = la.propagate_carrier_referenced(
-        env3, R3, img_mm * 1e-3, WL, dx2, transport=transport)
+    # THE FINAL LEG WRAPS TOO, AND THIS ID RUNS IT UNDER 'warn'.  The leg
+    # from the relay to the paraxial image (A = 0.0067, bridged on the
+    # Sziklas step) reads 2.3e-2 (a fraction 4.2e-5 of the power leaves the
+    # bridge's hand-off lattice).  MEASURED 2026-12-16 against a direct
+    # paraxial Fresnel sum of the same input on the leg's own output lattice
+    # (valid this near the focus): 4.7e-3 rel L2, EE50 / EE80 within 1e-4 of
+    # the sum's.  This id asserts enclosed energy to 6 %, 12.7 times the
+    # leg's error, so the leg runs under on_comoving_window='warn' with the
+    # warning asserted where the step refuses by default and its reading
+    # bounded at twice today's; that default refusal is asserted here too.
+    rd4 = C._comoving_window_reading(np.asarray(env3), R3, img_mm * 1e-3, WL,
+                                     dx2, dx2)
+    refused4 = (transport == 'sziklas' or bool(C._collins_leg_plan(
+        np.asarray(env3), R3, img_mm * 1e-3, WL, dx2, dx2).get(
+            'route_refused')))
+    if refused4:
+        assert C._COMOVING_WINDOW_TOL < rd4['predicted'] < _FINAL_READING_MAX, rd4
+        with pytest.raises(RuntimeError, match='on_comoving_window'):
+            la.propagate_carrier_referenced(env3, R3, img_mm * 1e-3, WL, dx2,
+                                            transport=transport)
+    with warnings.catch_warnings(record=True) as wl:
+        warnings.simplefilter('always')
+        env4, _R4, dx4 = la.propagate_carrier_referenced(
+            env3, R3, img_mm * 1e-3, WL, dx2, transport=transport,
+            on_comoving_window='warn')
+    assert refused4 == any('on_comoving_window' in str(w.message)
+                           for w in wl), (refused4,
+                                          [str(w.message) for w in wl])
+    for w in wl:
+        if 'on_comoving_window' not in str(w.message):
+            warnings.warn_explicit(w.message, w.category, w.filename,
+                                   w.lineno)
     r2m, e50, e80 = _ee_metrics(np.abs(np.asarray(env4)) ** 2, dx4, win=200e-6)
     return (r2m, e50, e80), method, (full, img_mm, ap, w0)
 
@@ -299,6 +394,7 @@ def test_stepB_composed_doublet_relay_matches_debye():
             f'measurement.')
     finally:
         la.clear_asm_caches()
+        _stepB_gap_input.cache_clear()
 
 
 # ===========================================================================

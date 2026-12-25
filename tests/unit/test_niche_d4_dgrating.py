@@ -52,6 +52,7 @@ import pytest
 import lumenairy as la
 from lumenairy import propagate_traced_carrier_chain as chain
 from lumenairy.io.prescriptions_zemax import load_zemax_zmx
+from lumenairy.propagators import carrier as C
 from lumenairy.propagators.carrier import (
     _chain_chief_ray_at_target,
     _multi_chain_exit_power,
@@ -628,6 +629,7 @@ class TestDoeEntryContract:
 # ==========================================================================
 
 N_GRID = 256
+N_PAR = 512          # the parabola-reference arm's window (see ``runs``)
 DX0 = 9.0e-6
 W0 = 250e-6
 G0 = 10e-3          # input plane -> group 1
@@ -660,13 +662,13 @@ DOE = {'type': 'grating', 'period': PERIOD, 'order': 0, 'angle_deg': 0.0,
        'origin': (0.0, 0.0), 'gap_before': D1, 'gap_after': TDOE}
 
 
-def _env0():
-    x = (np.arange(N_GRID) - N_GRID // 2) * DX0
+def _env0(n=N_GRID):
+    x = (np.arange(n) - n // 2) * DX0
     return np.exp(-(x[None, :] ** 2 + x[:, None] ** 2) / W0 ** 2
                   ).astype(np.complex128)
 
 
-def _run(groups, **kw):
+def _run(groups, n=N_GRID, **kw):
     """``transport='sziklas'`` for every chain in this module (WP-C3).
 
     The DOE bookkeeping claim is an EQUIVALENCE between a leg the chain
@@ -683,7 +685,7 @@ def _run(groups, **kw):
     k.update(kw)
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
-        return chain(_env0(), groups, LAM, DX0, **k)
+        return chain(_env0(n), groups, LAM, DX0, **k)
 
 
 def _rel(a, b):
@@ -735,13 +737,19 @@ def runs(_shipped_fft_for_this_module):
     # the hand-split reference: chain A to the DOE plane, deflect by hand,
     # chain B onward -- what validation/repro_traced_carrier_willow/
     # fan_multi_willow.py does today, one order at a time.
+    #
+    # The parabola-reference arm runs on a window twice as wide (N_PAR, same
+    # pitch): on N_GRID its last leg to the target reads 1.15e-3 against the
+    # window guard's 1e-3 and is refused by default; on N_PAR it reads well
+    # under it.  Its claims compare runs within the arm, so the arm's own
+    # lattice is the only one that matters.
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
-        for tag, cref, tk in (('', 'sphere', {}),
-                              ('_par', 'parabola',
-                               {'traced_kwargs': {
-                                   'amplitude_model': 'screen',
-                                   'preserve_input_phase': True}})):
+        for tag, cref, tk, n in (('', 'sphere', {}, N_GRID),
+                                 ('_par', 'parabola',
+                                  {'traced_kwargs': {
+                                      'amplitude_model': 'screen',
+                                      'preserve_input_phase': True}}, N_PAR)):
             # ``_fr`` = the same pair under gap_kernel='fresnel'.  The hand
             # split transports the leg in TWO pieces where the DOE entry
             # transports it in one, and only the PARAXIAL kernel composes
@@ -750,7 +758,7 @@ def runs(_shipped_fft_for_this_module):
             # and the default-kernel pair is kept alongside to price the
             # composition term.  See test_matches_the_manual_hand_split.
             for ktag, gk in (('', 'auto'), ('_fr', 'fresnel')):
-                a = chain(_env0(), pre, LAM, DX0, r_in=np.inf, ray_subsample=4,
+                a = chain(_env0(n), pre, LAM, DX0, r_in=np.inf, ray_subsample=4,
                           final_distance=D1, final_leg='paraxial',
                           transport='sziklas',
                           carrier_reference=cref, gap_kernel=gk, **tk)
@@ -764,7 +772,7 @@ def runs(_shipped_fft_for_this_module):
                 out['manual' + tag + ktag] = b
                 out['doe' + tag + ktag] = (
                     out['split_a'] if (not tag and not ktag) else
-                    _run(pre + [{'doe': DOE, 'order': m}] + post,
+                    _run(pre + [{'doe': DOE, 'order': m}] + post, n=n,
                          carrier_reference=cref, gap_kernel=gk, **tk))
     return out
 
@@ -1180,7 +1188,10 @@ class TestSplitLegPathDependence:
     LEG_1 = 51.5393e-3          # design willow's DOE gap_before, to scale
     LEG_2 = 7.0e-3              # ... and its gap_after
 
-    def _env(self, n=256, dx=20e-6, w=1.5e-3):
+    def _env(self, n=512, dx=20e-6, w=1.0e-3):
+        # a window of 5.1 beam radii: on the original 1.7 (n 256, w 1.5 mm)
+        # the legs of this class wrapped their truncated edge (read 5e-2 ..
+        # 0.14 and refused by on_comoving_window); here they read 1e-11
         x = (np.arange(n) - n // 2) * dx
         return (np.exp(-(x[None, :] ** 2 + x[:, None] ** 2) / w ** 2
                        ).astype(np.complex128), dx)
@@ -1267,18 +1278,38 @@ class TestSplitLegPathDependence:
         """The corner the deferral protects against: the split plane sits
         inside the near-focus bridge zone (focus at 51.0 / 51.55 / 51.6 mm
         against a split at 51.5393 mm), the bridge re-grids, and the two
-        routes land on co-moving grids a factor 5.4 / 278 / 49 apart."""
+        routes land on co-moving grids a factor 12 / 621 / 110 apart.
+
+        The second half of a leg split inside the zone STARTS there, and
+        its window cannot hold the beam (read 2.4e-4 / 0.51 / 0.52 at 51.0 /
+        51.55 / 51.6 mm): where it reads over the tolerance the default call
+        refuses it -- itself the reason the chain defers the DOE's transport
+        rather than splitting there.  Its pitch is read with the leg run
+        under on_comoving_window='warn', the warning asserted."""
         env, dx = self._env()
         z1, z2 = self.LEG_1, self.LEG_2
+        # transport='sziklas' NAMED, for the reason _pair above gives:
+        # the bridge re-grid this corner is about is that transport's.
+        _kw = dict(transport='sziklas')
         with warnings.catch_warnings():
             warnings.simplefilter('ignore')
-            # transport='sziklas' NAMED, for the reason _pair above gives:
-            # the bridge re-grid this corner is about is that transport's.
-            _kw = dict(transport='sziklas')
             one = propagate_carrier_referenced(env, R, z1 + z2, LAM, dx, **_kw)
             b1 = propagate_carrier_referenced(env, R, z1, LAM, dx, **_kw)
-            two = propagate_carrier_referenced(b1.env, b1.R, z2, LAM, b1.dx,
-                                               **_kw)
+        rd = C._comoving_window_reading(np.asarray(b1.env), b1.R, z2, LAM,
+                                        b1.dx, b1.dx)
+        if rd['predicted'] > C._COMOVING_WINDOW_TOL:
+            with pytest.raises(RuntimeError, match='on_comoving_window'):
+                propagate_carrier_referenced(b1.env, b1.R, z2, LAM, b1.dx,
+                                             **_kw)
+            with pytest.warns(RuntimeWarning, match='on_comoving_window'):
+                two = propagate_carrier_referenced(
+                    b1.env, b1.R, z2, LAM, b1.dx, on_comoving_window='warn',
+                    **_kw)
+        else:
+            with warnings.catch_warnings():
+                warnings.simplefilter('ignore')
+                two = propagate_carrier_referenced(b1.env, b1.R, z2, LAM,
+                                                   b1.dx, **_kw)
         ratio = max(one.dx / two.dx, two.dx / one.dx)
         assert ratio > min_ratio, (
             f"R={R * 1e3:.4f} mm: expected a re-grid, got pitch ratio "

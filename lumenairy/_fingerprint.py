@@ -2430,7 +2430,8 @@ def excluded() -> Iterator[None]:
     On exit the active record gets back its guards, warnings, resolutions,
     substitutions, children, ``error`` and ``unrecorded_inputs`` as they were
     on entry, and every record on this thread's stack has the block's FFT
-    calls taken out of its count.  A warning issued from a ``lumenairy``
+    calls taken out of its count (once: nested blocks are counted by the
+    outermost one).  A warning issued from a ``lumenairy``
     module inside the block is neither captured nor delivered.  Per THREAD:
     the flag lives in this module's thread-local state and is read where the
     package's warning hook is (every ``warnings.warn`` /
@@ -2455,13 +2456,17 @@ def excluded() -> Iterator[None]:
         yield
     finally:
         _TLS.excluded -= 1
-        c1 = _fft_counts()
-        d = {k: int(c1.get(k, 0)) - int(c0.get(k, 0))
-             for k in set(c0) | set(c1)}
-        for r in list(getattr(_TLS, 'stack', None) or ()):
-            for k, v in d.items():
-                if v:
-                    r.fft0[k] = int(r.fft0.get(k, 0)) + v
+        # Only the OUTERMOST block takes its FFT calls out of the counts: its
+        # span contains every nested block's, so a nested block subtracting
+        # its own as well took those calls out twice.
+        if _TLS.excluded == 0:
+            c1 = _fft_counts()
+            d = {k: int(c1.get(k, 0)) - int(c0.get(k, 0))
+                 for k in set(c0) | set(c1)}
+            for r in list(getattr(_TLS, 'stack', None) or ()):
+                for k, v in d.items():
+                    if v:
+                        r.fft0[k] = int(r.fft0.get(k, 0)) + v
         if rec is not None:
             rec.guards[:] = snap[0]
             rec.warnings[:] = snap[1]

@@ -357,7 +357,32 @@ def test_r8_paraxial_r_out_matches_qtrace():
                     R_in, got, ref)
 
 
-def _manual_chain(env0, groups, R0, dx0, final_distance, focus_readout=None):
+_R8_GROUPS = [
+    {'prescription': _singlet(60e-3, -60e-3, 4e-3, 'N-BK7', 6e-3, 'g1'),
+     'gap_before': 0.0},
+    {'prescription': _singlet(80e-3, -40e-3, 3e-3, 'N-SF2', 6e-3, 'g2'),
+     'gap_before': 25e-3},
+]
+#: the hand-off fixture's final leg wraps (see
+#: test_r8_chain_orchestrator_matches_manual): both guards that judge it warn
+_R8_FINAL_WARN = dict(on_comoving_window='warn', on_final_leg_focus='warn')
+
+
+def _window_reads(rec):
+    """The predicted field errors the window guard quoted in ``rec``."""
+    out = []
+    for w in rec:
+        m = str(w.message)
+        if 'on_comoving_window' not in m:
+            continue
+        for key in ('Predicted field error ', 'predicted field error '):
+            if key in m:
+                out.append(float(m.split(key)[1].split(' ')[0]))
+    return out or [0.0]
+
+
+def _manual_chain(env0, groups, R0, dx0, final_distance, focus_readout=None,
+                  **step_kw):
     """The ~30-line manual hand-off pattern the orchestrator packages, using the
     SAME public library calls + the SAME paraxial R_out mechanism.
 
@@ -381,7 +406,8 @@ def _manual_chain(env0, groups, R0, dx0, final_distance, focus_readout=None):
         presc = g['prescription']
         gap = g.get('gap_before', 0.0)
         if gap:
-            cr = la.propagate_carrier_referenced(env, R, gap, _WL, cdx)
+            cr = la.propagate_carrier_referenced(env, R, gap, _WL, cdx,
+                                                 **step_kw)
             env, R, cdx = cr.env, cr.R, cr.dx
         E_full = la.carrier_referenced_reconstruct(env, R, _WL, cdx)
         with warnings.catch_warnings():
@@ -404,28 +430,40 @@ def _manual_chain(env0, groups, R0, dx0, final_distance, focus_readout=None):
             env, R, final_distance, _WL, cdx, transport='sziklas',
             **focus_readout))
     if final_distance:
-        cr = la.propagate_carrier_referenced(env, R, final_distance, _WL, cdx)
+        cr = la.propagate_carrier_referenced(env, R, final_distance, _WL, cdx,
+                                             **step_kw)
         env, R, cdx = cr.env, cr.R, cr.dx
     return np.asarray(la.carrier_referenced_reconstruct(env, R, _WL, cdx))
 
 
 def test_r8_chain_orchestrator_matches_manual():
     """The orchestrator reproduces the manual carrier hand-off pattern (the
-    repro script's ~30 lines) to the FP floor -- the F4.1 acceptance."""
+    repro script's ~30 lines) to the FP floor.
+
+    THE FINAL LEG WRAPS (2026-12-16).  The input window reaches 1.28 beam
+    radii, and the 15 mm final leg (K1 1.134, over the Collins route bar)
+    falls back to the transfer-function step, which reads 0.037 (a fraction
+    5.6e-5 of the power per axis leaves its window): the default refuses it,
+    both as the manual pattern's public step (on_comoving_window) and as the
+    orchestrator's plain final leg (on_final_leg_focus, whose transfer-
+    function model is that reading, 0.037 against its 0.03; and
+    on_comoving_window) -- test_r8_wrapping_final_leg_is_refused_by_default.
+    The subject here is the identity of two spellings of the same chain, so
+    both run that leg under 'warn', the warnings asserted and the reading
+    bounded at twice today's."""
     _skip_if_low_ram(1024)
     N, dx, w0 = 1024, 3e-6, 1.2e-3
     x = (np.arange(N) - N / 2) * dx
     X, Y = np.meshgrid(x, x)
     env0 = np.exp(-(X ** 2 + Y ** 2) / w0 ** 2).astype(np.complex128)
-    groups = [
-        {'prescription': _singlet(60e-3, -60e-3, 4e-3, 'N-BK7', 6e-3, 'g1'),
-         'gap_before': 0.0},
-        {'prescription': _singlet(80e-3, -40e-3, 3e-3, 'N-SF2', 6e-3, 'g2'),
-         'gap_before': 25e-3},
-    ]
-    E_manual = _manual_chain(env0, groups, np.inf, dx, 15e-3)
-    with warnings.catch_warnings():
-        warnings.simplefilter('ignore', RuntimeWarning)
+    groups = _R8_GROUPS
+    with warnings.catch_warnings(record=True) as rec:
+        warnings.simplefilter('always')
+        E_manual = _manual_chain(env0, groups, np.inf, dx, 15e-3,
+                                 on_comoving_window='warn')
+    assert 1e-3 < max(_window_reads(rec)) < 0.074, _window_reads(rec)
+    with warnings.catch_warnings(record=True) as rec:
+        warnings.simplefilter('always')
         # v5.29 (audit S8): the chain defaults flipped to the validated
         # carrier-regime configuration; the manual pattern this test pins
         # composes the LEGACY convention, so pass it explicitly (the
@@ -442,7 +480,9 @@ def test_r8_chain_orchestrator_matches_manual():
             traced_kwargs=dict(parallel_amp=False, amplitude_model='screen',
                                preserve_input_phase=True,
                                fit_radius_beam_factor=None),
-            final_distance=15e-3)
+            final_distance=15e-3, **_R8_FINAL_WARN)
+    assert 1e-3 < max(_window_reads(rec)) < 0.074, _window_reads(rec)
+    assert any('on_final_leg_focus' in str(w.message) for w in rec)
     E_orch = np.asarray(res.field)
     m = np.abs(E_orch) > 1e-3 * np.abs(E_orch).max()
     rel = (float(np.linalg.norm((E_orch - E_manual)[m]))
@@ -453,6 +493,30 @@ def test_r8_chain_orchestrator_matches_manual():
     assert len(res.stages) == 2
     for s in res.stages:
         assert np.isfinite(s['R_out']) and s['power'] > 0
+
+
+def test_r8_wrapping_final_leg_is_refused_by_default():
+    """The 15 mm final leg of the hand-off fixture (window reaching 1.28 beam
+    radii; reading 0.037) is refused at defaults: as the public step the
+    manual pattern calls (on_comoving_window) and as the orchestrator's plain
+    final leg (on_final_leg_focus, judged first)."""
+    _skip_if_low_ram(1024)
+    N, dx, w0 = 1024, 3e-6, 1.2e-3
+    x = (np.arange(N) - N / 2) * dx
+    X, Y = np.meshgrid(x, x)
+    env0 = np.exp(-(X ** 2 + Y ** 2) / w0 ** 2).astype(np.complex128)
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        with pytest.raises(RuntimeError, match='on_comoving_window'):
+            _manual_chain(env0, _R8_GROUPS, np.inf, dx, 15e-3)
+        with pytest.raises(RuntimeError, match='on_final_leg_focus'):
+            la.propagate_traced_carrier_chain(
+                env0, _R8_GROUPS, _WL, dx, r_in=np.inf, ray_subsample=4,
+                n_workers=1, carrier_reference='parabola',
+                traced_kwargs=dict(parallel_amp=False, amplitude_model='screen',
+                                   preserve_input_phase=True,
+                                   fit_radius_beam_factor=None),
+                final_distance=15e-3)
 
 
 def test_r8_chain_orchestrator_final_focus_readout_matches_manual():

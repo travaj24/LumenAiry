@@ -604,14 +604,18 @@ _SPLIT_Z2 = 7.0e-3            # ... and its gap_after
 _SPLIT_RS = [np.inf, 703.5912, -0.2, -0.045, -0.030, -0.010, -0.003]
 
 
-def _split_env(n=256, dx=20e-6, w=1.5e-3):
+def _split_env(n=512, dx=20e-6, w=1.0e-3):
+    # a window of 5.1 beam radii (2026-12-16): on the original 1.7 (n 256, w
+    # 1.5 mm) every leg of this fixture wrapped its truncated edge (window
+    # reading 3e-2 .. 0.14, refused by on_comoving_window); here the legs
+    # read 2e-6 .. 7e-6
     x = (np.arange(n) - n // 2) * dx
     return np.exp(-(x[None, :] ** 2 + x[:, None] ** 2) / w ** 2
                   ).astype(np.complex128), dx
 
 
-def _one_and_two(R, kernel, z1=_SPLIT_Z1, z2=_SPLIT_Z2, n=256, dx=20e-6,
-                 w=1.5e-3):
+def _one_and_two(R, kernel, z1=_SPLIT_Z1, z2=_SPLIT_Z2, n=512, dx=20e-6,
+                 w=1.0e-3):
     """``transport='sziklas'`` NAMED (WP-C3).
 
     Every claim this helper feeds is about the CO-MOVING step's composition
@@ -673,8 +677,18 @@ def test_the_exact_split_residual_is_exactly_the_predicted_kernel_mismatch(R):
     (transfer function plus Sziklas-Siegman piston), predicted here from the
     closed form.  Agreement means no piston / amplitude / pitch bookkeeping is
     involved -- it is the kernel and nothing else.  Non-crossing legs only, so
-    no bridge re-grid enters."""
-    n, dx, w = 256, 20e-6, 1.5e-3
+    no bridge re-grid enters.
+
+    The envelope is NARROW (w 0.1 mm on a window reaching 25 radii,
+    2026-12-16): the mismatch is the envelope's quartic angle term, and on a
+    wide envelope held by its window (w 1 mm, 5.1 radii) it sits at the FFT
+    round-off floor (1e-10 .. 5e-10 of peak), where no prediction can be
+    checked.  It used to be resolved only by the hard edge of a beam
+    truncated at 1.7 radii, whose legs wrapped (window reading 3e-2 .. 5e-2,
+    refused by on_comoving_window).  Measured here: the split residual
+    4.0e-7 / 7.7e-8 / 4.5e-8 of peak at R = -0.2 / -0.5 / 0.3, unexplained
+    5.1e-5 / 1.3e-4 / 9.4e-5 of it; legs read 4e-6 .. 5e-6."""
+    n, dx, w = 256, 20e-6, 0.1e-3
     z1, z2 = _SPLIT_Z1, _SPLIT_Z2
     env, _ = _split_env(n, dx, w)
     m1 = (R + z1) / R
@@ -712,9 +726,13 @@ def test_the_composition_residual_never_exceeds_the_correction_it_buys(R):
     re-baselined constant: the ambiguity introduced by WHERE a leg is split
     must stay below the non-paraxial correction the exact kernel applies on
     that same leg.  If it ever inverts, the kernel costs more than it buys and
-    the default is wrong.  Measured 2026-08-06 (ratio): 0.000 at R=inf and
+    the default is wrong.  Measured 2026-08-06 (ratio, on the earlier
+    window of 1.7 beam radii, whose legs wrapped): 0.000 at R=inf and
     703.6 m, 0.132 at -0.2, 0.554 at -0.045, 0.229 at -0.030, 0.042 at
-    -0.010, 0.004 at -0.003."""
+    -0.010, 0.004 at -0.003.  Re-measured 2026-12-16 on this window (5.1
+    radii, no leg over the window guard): 0.014 at R=inf, 0.008 at 703.6 m,
+    0.109 at -0.2, 0.157 at -0.045, 0.010 at -0.030, 0.0008 at -0.010,
+    0.0002 at -0.003."""
     _e, one_ex, two_ex = _one_and_two(R, 'exact')
     _e2, one_fr, _t = _one_and_two(R, 'fresnel')
     resid = _maxrel(one_ex.env, two_ex.env)

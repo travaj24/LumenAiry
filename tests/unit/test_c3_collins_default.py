@@ -227,8 +227,7 @@ def test_an_unnamed_call_is_the_collins_call_and_not_the_sziklas_one():
         plain = CA.propagate_carrier_referenced(env, R_CONV, z, WL, DX)
         coll = CA.propagate_carrier_referenced(env, R_CONV, z, WL, DX,
                                                transport='collins')
-        szik = CA.propagate_carrier_referenced(env, R_CONV, z, WL, DX,
-                                               transport='sziklas')
+        szik, _read = _szik(env, R_CONV, z)
     a, b = np.asarray(coll.env), np.asarray(szik.env)
     assert not (a.shape == b.shape and np.array_equal(a, b)), (
         'the two transports agree bit for bit on this fixture, so it cannot '
@@ -252,9 +251,9 @@ def test_the_chain_and_the_multi_take_the_default_through_to_their_legs():
               **_COARSE_FIXTURE)
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
-        plain = CA.propagate_traced_carrier_chain(env, groups, 1.31e-6, dx,
+        plain = _wrapped_chain(env, groups, 1.31e-6, dx,
                                                   **kw)
-        named = CA.propagate_traced_carrier_chain(env, groups, 1.31e-6, dx,
+        named = _wrapped_chain(env, groups, 1.31e-6, dx,
                                                   transport='collins', **kw)
     assert np.array_equal(np.asarray(plain.field), np.asarray(named.field))
     assert plain.stages == named.stages
@@ -291,6 +290,30 @@ def _singlet():
                  'glass_after': 'air', 'conic': 0.0, 'radius_y': None,
                  'conic_y': None, 'aspheric_coeffs': None,
                  'aspheric_coeffs_y': None}]}
+
+
+def _wrapped_chain(*a, **kw):
+    """The relay chains of this file (WP-B4's two-group relay and the
+    ordinary relay below, each on a window of 1.7 beam radii) wrap at their
+    first gap -- measured 5.8e-3 .. 7.1e-3 -- and are refused by
+    on_comoving_window by default (test_s1_readout_guards.
+    test_the_relay_is_refused_by_default).  The tests here compare
+    configurations and records, not the field's accuracy, so the chain runs
+    under 'warn' with the warning and its reading asserted
+    (test_s1_readout_guards._relay_wraps)."""
+    from tests.unit.test_s1_readout_guards import _relay_wraps
+    return _relay_wraps(lambda **k: CA.propagate_traced_carrier_chain(*a, **k),
+                        **kw)
+
+
+def _wrapped_multi(*a, **kw):
+    """The same for ``_multi``: run under 'warn', the warning asserted."""
+    kw.setdefault('on_comoving_window', 'warn')
+    with warnings.catch_warnings(record=True) as wl:
+        warnings.simplefilter('always')
+        r = CA.propagate_traced_carrier_chain_multi(*a, **kw)
+    assert any('on_comoving_window' in str(w.message) for w in wl)
+    return r
 
 
 def _chain_fixture(n=256, dx=60e-6, w=4.5e-3):
@@ -559,9 +582,9 @@ def test_the_readout_resolves_its_quadrature_and_the_fallback_is_bit_identical()
               focus_readout=dict(dx_out=0.5e-6, N_out=64))
     with warnings.catch_warnings(record=True) as rec:
         warnings.simplefilter('always')
-        coll = CA.propagate_traced_carrier_chain(env, groups, 1.31e-6, dx,
+        coll = _wrapped_chain(env, groups, 1.31e-6, dx,
                                                  transport='collins', **kw)
-        szik = CA.propagate_traced_carrier_chain(env, groups, 1.31e-6, dx,
+        szik = _wrapped_chain(env, groups, 1.31e-6, dx,
                                                  transport='sziklas', **kw)
     stage = coll.stages[-1]
     assert stage['readout_route_k1'] > 1.0, (
@@ -592,9 +615,9 @@ def test_the_sziklas_stage_list_gains_no_key_from_the_route_publisher():
               focus_readout=dict(dx_out=0.5e-6, N_out=64))
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
-        szik = CA.propagate_traced_carrier_chain(env, groups, 1.31e-6, dx,
+        szik = _wrapped_chain(env, groups, 1.31e-6, dx,
                                                  transport='sziklas', **kw)
-        coll = CA.propagate_traced_carrier_chain(env, groups, 1.31e-6, dx,
+        coll = _wrapped_chain(env, groups, 1.31e-6, dx,
                                                  transport='collins', **kw)
     keys = ('readout_route', 'readout_route_k1', 'readout_route_reason',
             'readout_route_angle_saturated')
@@ -622,6 +645,23 @@ def _oracle_rel(out, R, z):
     return _rel(got, ref)
 
 
+def _szik(env, R, z):
+    """The old transport on a ladder cell, run under on_comoving_window='warn'
+    with the verdict kept: ``(out, reading)``, ``reading`` the window reading
+    when the guard fired (the well-past-the-focus cell, A = -0.5, reads
+    1.2e-3 where its leg measures 4.3e-4), else ``None``.  The callers check
+    the reading against the leg's own error against the analytic Gaussian."""
+    with warnings.catch_warnings(record=True) as wl:
+        warnings.simplefilter('always')
+        out = CA.propagate_carrier_referenced(env, R, z, WL, DX,
+                                              transport='sziklas',
+                                              on_comoving_window='warn')
+    fired = any('on_comoving_window' in str(w.message) for w in wl)
+    rd = CA._comoving_window_reading(env, R, z, WL, DX, DX)
+    assert fired == bool(rd and rd['predicted'] > CA._COMOVING_WINDOW_TOL)
+    return out, (rd['predicted'] if fired else None)
+
+
 @pytest.mark.parametrize('tag,R,z', _LADDER, ids=[c[0] for c in _LADDER])
 def test_the_new_default_is_never_worse_than_the_old_against_the_oracle(
         tag, R, z):
@@ -643,8 +683,7 @@ def test_the_new_default_is_never_worse_than_the_old_against_the_oracle(
         coll = CA.propagate_carrier_referenced(env, R, z, WL, DX,
                                                transport='collins')
         try:
-            szik = CA.propagate_carrier_referenced(env, R, z, WL, DX,
-                                                   transport='sziklas')
+            szik, szik_read = _szik(env, R, z)
         except ValueError as exc:
             szik = None
             szik_err = str(exc)
@@ -659,6 +698,11 @@ def test_the_new_default_is_never_worse_than_the_old_against_the_oracle(
             f'of {floor:.4e}')
         return
     r_szik = _oracle_rel(szik, R, z)
+    if szik_read is not None:
+        # the old transport's error past the focus is its bridge's envelope
+        # law (7.9e-2 here), not a wrap; the window guard's verdict is that
+        # the leg is over the tolerance, consistent with it
+        assert szik_read > CA._COMOVING_WINDOW_TOL, (szik_read, r_szik)
     assert r_coll <= r_szik * (1.0 + 1e-12), (
         f'{tag}: the new default reads {r_coll:.6e} against the analytic '
         f'Gaussian where the old one reads {r_szik:.6e} -- the flip made this '
@@ -683,8 +727,7 @@ def test_the_ladder_has_a_cell_where_the_flip_is_a_large_improvement():
         with warnings.catch_warnings():
             warnings.simplefilter('ignore')
             try:
-                szik = CA.propagate_carrier_referenced(env, R, z, WL, DX,
-                                                       transport='sziklas')
+                szik, _read = _szik(env, R, z)
             except ValueError:
                 ratios[tag] = float('inf')
                 continue
@@ -726,14 +769,14 @@ def test_the_multi_orchestrator_agrees_with_the_chain_at_K1_and_K2():
                 final_leg='paraxial', final_distance=8e-3)
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
-        k1 = CA.propagate_traced_carrier_chain_multi(
+        k1 = _wrapped_multi(
             [{'field': env, 'carrier': r_in}], groups, 1.31e-6, dx,
             output_grid=fr, **base)
-        k2 = CA.propagate_traced_carrier_chain_multi(
+        k2 = _wrapped_multi(
             [{'field': env, 'carrier': r_in},
              {'field': env, 'carrier': r_in}], groups, 1.31e-6, dx,
             output_grid=fr, **base)
-        chain = CA.propagate_traced_carrier_chain(
+        chain = _wrapped_chain(
             env, groups, 1.31e-6, dx, r_in=r_in, focus_readout=fr, **base)
     a = np.asarray(k1.field)
     assert np.array_equal(a, np.asarray(chain.field))
@@ -826,6 +869,50 @@ _HOST_SIDE_BY_DESIGN = {
     '_kb_kernel':
         'the Kaiser-Bessel weights of _exact_transfer_conversion\'s type-2 '
         'read-out: receives host arrays of target offsets only',
+    '_comoving_window_reading':
+        'a plan-time reading of a transfer-function leg\'s co-moving window: '
+        'takes the field only to read its power marginals through '
+        '_collins_power_marginals (host-side, above) and to ask '
+        '_near_focus_needs_bridge (Sziklas side) whether the leg is bridged; '
+        'returns Python floats',
+    '_check_comoving_window':
+        'disposes of the floats _comoving_window_reading returns; passes the '
+        'field on to it unread',
+    '_refuse_non_finite_field':
+        'the non-finite refusal at each public entry: one sum on the '
+        'field\'s OWN backend (array_namespace), a Python complex out; only '
+        'a field that fails it reaches the guard\'s per-sample count, on the '
+        'same backend; a JAX tracer is passed through unread',
+    '_all_finite_host':
+        'called only on the host array its callers already pulled through '
+        'backend.to_numpy (_envelope_mean_direction, '
+        '_chain_entry_congruence_stats); returns a Python bool',
+    '_leg_wrap_reading':
+        'a plan-time reading of what a leg\'s lattice cannot hold: pulls the '
+        'field through backend.to_numpy (host by design: a few marginal and '
+        'local-spectrum reductions, never the transform) and returns Python '
+        'floats; a traced envelope reads None',
+    '_ps_spill':
+        'receives only the host array _leg_wrap_reading pulled through '
+        'backend.to_numpy and returns a Python float',
+    '_collins_exact_kernel_change':
+        'pulls the spectrum and the phase through backend.to_numpy and '
+        'returns a Python float',
+    '_check_paraxial_carrier':
+        'the public step\'s parabolic-carrier check: hands the field to '
+        '_paraxial_carrier_reading and disposes of one Python float',
+    '_paraxial_carrier_reading':
+        'the carrier check\'s reading: pulls the intensity through '
+        'backend.to_numpy (a traced envelope reads None) and returns a '
+        'Python float',
+    '_angular_power_spectrum':
+        'receives only host arrays its callers pulled through '
+        'backend.to_numpy (_envelope_mean_direction, the gap spread, the '
+        'wrap witness) and returns host spectra',
+    '_bridge_zone_step':
+        'the bridge\'s focal-zone step, on the Sziklas side of the fallback: '
+        'dispatches to fresnel_tf_propagate or angular_spectrum_propagate, '
+        'both backend-aware, and holds no kernel of its own',
     '_check_collins_sampling': 'disposes of a stats dict of floats',
     '_check_transport': 'vocabulary gate on a string',
     '_publish_readout_route': 'writes three entries into a stage dict',
@@ -840,6 +927,7 @@ _XP_PARAMETRISED = {
     '_collins_focus_readout': ('env',),
     '_collins_input_box': ('env',),
     '_collins_exact_kernel_correction': ('xp', 'is_jax', 'bld'),
+    '_collins_exact_kernel_phase': ('bld',),
     '_collins_axis_chirp': ('bld',),
     '_tf_phase_to_H': ('xp', 'is_jax', 'bld'),
     '_exact_dispersion_phase': ('bld',),
@@ -1154,6 +1242,16 @@ def _host_demotions(node, aliases=('np', 'numpy')):
 #: Sites on the Collins path where a host normalisation is CORRECT, each with
 #: its reason.  Anything else the matcher finds is a demotion.
 _DECLARED_HOST_SITES = {
+    ('_collins_exact_kernel_change',
+     'np.asarray(to_numpy(_collins_exact_kernel_phase(np.)'):
+        'a host DIAGNOSTIC of the kernel decision: the refinement phase is '
+        'pulled through backend.to_numpy and reduced to one Python float',
+    ('_collins_exact_kernel_change', 'np.abs(<field>)'):
+        'the spectrum pulled through backend.to_numpy just before; the '
+        'diagnostic reduces its power to one Python float',
+    ('_collins_exact_kernel_change', 'np.asarray(to_numpy(spectrum))'):
+        'the documented pull: backend.to_numpy first, then a host '
+        'reduction to one Python float',
     ('_collins_power_marginals', 'np.asarray(to_numpy(E))'):
         'the documented pull: backend.to_numpy first, then a host reduction '
         'in row bands, which is what keeps the NumPy summation order',
@@ -1559,11 +1657,11 @@ def test_the_default_does_not_start_warning_on_the_shipped_fixtures():
     fr = dict(dx_out=0.5e-6, N_out=64)
     with warnings.catch_warnings(record=True) as rec:
         warnings.simplefilter('always')
-        CA.propagate_traced_carrier_chain(
+        _wrapped_chain(
             env, groups, 1.31e-6, dx, r_in=r_in, ray_subsample=16,
             n_workers=1, traced_kwargs=_TKW, final_leg='paraxial',
             final_distance=8e-3, focus_readout=fr)
-        CA.propagate_traced_carrier_chain(
+        _wrapped_chain(
             env, groups, 1.31e-6, dx, r_in=r_in, ray_subsample=16,
             n_workers=1, traced_kwargs=_TKW, final_leg='paraxial',
             final_distance=8e-3)
@@ -1578,9 +1676,13 @@ def test_the_default_does_not_start_warning_on_the_shipped_fixtures():
     # no complementary form to fall back to, and it speaks there.
     with warnings.catch_warnings(record=True) as rec2:
         warnings.simplefilter('always')
+        # a chirp-Z with no fallback over the route bar is also refused by
+        # on_comoving_window now; 'warn' runs it, so the Kelly guard speaks
         CA.propagate_carrier_referenced(
             _env(), R_CONV, 20e-3, WL, DX, transport='collins',
-            dx_out=DX * 64.0, on_collins_sampling='warn')
+            dx_out=DX * 64.0, on_collins_sampling='warn',
+            on_comoving_window='warn')
+    assert [w for w in rec2 if 'on_comoving_window' in str(w.message)]
     assert [w for w in rec2
             if 'chirp-Z stage is under-sampled' in str(w.message)], (
         'the Kelly guard did not fire even on a deliberately under-sampled '
@@ -1659,9 +1761,19 @@ def test_a_flat_resolving_leg_resolves_its_quadrature_like_any_other():
     assert not [w for w in rec
                 if 'chirp-Z stage is under-sampled' in str(w.message)], (
         'the leg fell back and still emitted the Kelly warning')
-    ref = CA.propagate_carrier_referenced(env, r_c, z, wl, dx,
-                                          gap_kernel='fresnel',
-                                          transport='sziklas')
+    # the fallback wraps on this leg (measured 0.55 against the input read as
+    # zero outside its window): the default call refuses it, and the
+    # comparison of the two routes runs under 'warn', the verdict asserted
+    with pytest.raises(RuntimeError, match='on_comoving_window'):
+        CA.propagate_carrier_referenced(env, r_c, z, wl, dx,
+                                        gap_kernel='fresnel')
+    assert CA._comoving_window_reading(env, r_c, z, wl, dx,
+                                       dx)['predicted'] >= 0.55
+    with pytest.warns(RuntimeWarning, match='on_comoving_window'):
+        ref = CA.propagate_carrier_referenced(env, r_c, z, wl, dx,
+                                              gap_kernel='fresnel',
+                                              transport='sziklas',
+                                              on_comoving_window='warn')
     assert np.array_equal(np.asarray(got.env), np.asarray(ref.env)), (
         'the flat leg fell back but not to the Sziklas ANSWER')
     assert _one(got.dx) == _one(ref.dx) and _one(got.R) == _one(ref.R)
@@ -1735,9 +1847,9 @@ def test_an_ordinary_two_group_relay_with_a_readout_matches_the_old_default():
                   focus_readout=dict(dx_out=0.5e-6, N_out=64))
         with warnings.catch_warnings(record=True) as rec:
             warnings.simplefilter('always')
-            ref = CA.propagate_traced_carrier_chain(
+            ref = _wrapped_chain(
                 env, groups, 1.31e-6, dx, transport='sziklas', **kw)
-            got = CA.propagate_traced_carrier_chain(
+            got = _wrapped_chain(
                 env, groups, 1.31e-6, dx, **kw)
         assert np.all(np.isfinite(ref.field)), (
             'the pre-flip arithmetic no longer returns on this fixture, so '

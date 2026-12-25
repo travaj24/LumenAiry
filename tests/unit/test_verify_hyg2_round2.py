@@ -156,8 +156,10 @@ def test_no_call_site_negates_the_one_kernel():
     """
     src = pathlib.Path(CA.__file__).read_text(encoding='cp1252')
     tree = ast.parse(src)
+    # (the Collins refinement reaches it through _collins_exact_kernel_phase,
+    # which the refinement and its measured change share)
     sites = {'_exact_tf_2d_xp', '_exact_envelope_tf_step',
-             '_collins_exact_kernel_correction'}
+             '_collins_exact_kernel_phase'}
     seen = {}
     for fn in [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)]:
         body = ast.Module(body=fn.body, type_ignores=[])

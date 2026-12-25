@@ -141,6 +141,8 @@ def _exit(w):
 
 def _err(w, run):
     res, fd = run
+    # the reference below is built on ONE pitch
+    assert res.dy == res.dx, (res.dx, res.dy)
     Ef, df, _R = _exit(w)
     F = np.asarray(res.field)
     ref = np.asarray(la.angular_spectrum_propagate_mft(
@@ -334,10 +336,17 @@ def test_an_odd_n_saturated_chirp_z_leg_is_judged_by_both_models():
                              _seen=seen).R)
     assert any(issubclass(m.category, RuntimeWarning)
                and 'in the SAMPLES themselves' in str(m.message) for m in seen)
-    for frac, route in ((0.999, 'tf'), (0.9999, 'chirp-z')):
+    # at the Collins route bar (_COLLINS_ROUTE_K_BAR 0.98) a saturated box
+    # cannot take the chirp-Z on this grid: its angle term alone is
+    # (N-1)/N = 0.996.  Both legs take the fallback.
+    for frac, route in ((0.999, 'tf'), (0.9999, 'tf')):
         with la.recording_numerics() as recs, policy_scope('warn'):
+            # the noise floor near the focus also wraps on the 'tf' route,
+            # which on_comoving_window refuses by default; warned here so
+            # the final-leg model is what is checked
             st = _chain_odd(frac * -R, noise=1e-2, on_input_sampling='ignore',
-                            on_final_leg_focus='warn').stages[-1]
+                            on_final_leg_focus='warn',
+                            on_comoving_window='warn').stages[-1]
         v = [x for x in recs[-1]['guards']
              if x['guard'] == 'on_final_leg_focus'][0]['value']
         assert st['final_leg_angle_saturated'] is True, frac

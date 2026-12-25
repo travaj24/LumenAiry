@@ -217,7 +217,17 @@ def test_jax_astigmatic_line_foci_and_lc_parity():
 def test_jax_apertured_converging_leg_parity():
     """ACCEPTANCE #1 (part 2): a converging leg apertured mid-chain and
     continued matches NumPy to < 1e-6 on JAX, with the clipped-power
-    transmission identical."""
+    transmission identical.
+
+    THE CONTINUED LEG WRAPS (2026-12-16).  Past the hard clip (~1.2 w) the
+    10 mm leg reads Kelly K1 1.074 (over the Collins route bar: a hard edge
+    saturates the angle term) and its transfer-function fallback reads 0.12
+    (a fraction 1.2e-3 of the power leaves its window): the default refuses
+    it (test_jax_apertured_converging_leg_is_refused_by_default; the same
+    leg on N 2048 measured 3.15e-2 off the exact angular spectrum, see
+    test_niche_p6_astigmatic_aperture).  The subject here is parity between
+    two backends, so the leg runs under on_comoving_window='warn' on both,
+    the warning asserted and its reading bounded at twice today's."""
     _jax, jnp = _jax_or_skip()
     R0, w_in = -60e-3, 0.4e-3
     N = 1024
@@ -228,8 +238,14 @@ def test_jax_apertured_converging_leg_parity():
         e, R, d = propagate_carrier_referenced(E, R0, 20e-3, WL, dx)
         field, tr = carrier_referenced_aperture(
             e, R, WL, d, radius=320e-6, return_transmission=True)
-        e2, R2, d2 = propagate_carrier_referenced(
-            field.env, field.R, 10e-3, WL, field.dx)
+        with pytest.warns(RuntimeWarning, match='on_comoving_window') as wl:
+            e2, R2, d2 = propagate_carrier_referenced(
+                field.env, field.R, 10e-3, WL, field.dx,
+                on_comoving_window='warn')
+        reads = [float(str(w.message).split('predicted field error ')[1]
+                       .split(' ')[0]) for w in wl
+                 if 'predicted field error ' in str(w.message)]
+        assert reads and 1e-3 < max(reads) < 0.24, reads
         return e2, tr, d2
 
     try:
@@ -241,6 +257,20 @@ def test_jax_apertured_converging_leg_parity():
         assert d_j == pytest.approx(d_n, rel=1e-12)
     finally:
         la.clear_asm_caches()
+
+
+@pytest.mark.slow
+def test_jax_apertured_converging_leg_is_refused_by_default():
+    """The continued leg of the apertured converging fixture above (reading
+    0.12) is refused at defaults on NumPy, naming on_comoving_window."""
+    R0, w_in = -60e-3, 0.4e-3
+    N = 1024
+    dx = (8 * w_in) / N
+    e, R, d = propagate_carrier_referenced(_gauss(N, dx, w_in), R0, 20e-3, WL,
+                                           dx)
+    field = carrier_referenced_aperture(e, R, WL, d, radius=320e-6)
+    with pytest.raises(RuntimeError, match='on_comoving_window'):
+        propagate_carrier_referenced(field.env, field.R, 10e-3, WL, field.dx)
 
 
 def test_jax_host_numpy_mask_moves_on_device():
@@ -392,9 +422,14 @@ def test_jax_grad_through_carrier_leg():
     by name rather than taking those decisions silently.  This file is the
     carrier ASM's backend acceptance, so it names the transport it is about;
     the refusal itself, and ``jax.grad`` through the Collins transport's own
-    trace-safe spelling, are gated in ``test_wave5_h2_collins_jax.py``."""
+    trace-safe spelling, are gated in ``test_wave5_h2_collins_jax.py``.
+
+    N 384 (2026-12-16): the beam grows 4.5x in the co-moving frame over the
+    leg, and on N 128 (window reaching 1.4 output radii) the step wrapped a
+    fraction 1e-2 of the power (window reading 0.35, refused by default);
+    on N 384 the leg reads 4.2e-6."""
     jax, jnp = _jax_or_skip()
-    N, dx = 128, 4e-6
+    N, dx = 384, 4e-6
     amp0 = jnp.asarray(np.real(_gauss(N, dx, 40e-6)))
 
     def leg_power(amp):

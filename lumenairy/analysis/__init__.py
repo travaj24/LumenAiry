@@ -167,6 +167,7 @@ from .plotting import (
     plot_wavefront,
 )
 from .opd import (
+    OPD_AMPLITUDE_FLOOR,
     unwrap_phase_2d,
 )
 from .zernike import (
@@ -205,6 +206,7 @@ __all__ = [
     'depth_of_focus',
     'remove_wavefront_modes',
     'opd_pv_rms', 'wave_opd_1d', 'wave_opd_2d', 'unwrap_phase_2d',
+    'OPD_AMPLITUDE_FLOOR',
     'check_opd_sampling',
     'chromatic_focal_shift', 'polychromatic_strehl',
     'polychromatic_psf',

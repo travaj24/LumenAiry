@@ -99,8 +99,21 @@ _A4 = 2e6
 _ARM_C_GAP_WARN = {'on_gap_spread': 'warn', 'on_gap_q_eff': 'warn'}
 
 
-def _chain(env0, dx, groups=None, _policy=None, _seen=None, **kw):
+#: THE RELAY'S 40 mm GAP WRAPS (2026-12-16): the window reaches 1.37 beam
+#: radii, and the gap reads 0.14 on the Gaussian input and 1.7 on the arm-C
+#: input (window / route guard), so the default chain refuses it
+#: (test_the_relay_gap_is_refused_by_the_window_guard_by_default).  The tests
+#: below are about the frame diagnostic and arm C, so they pass
+#: ``_window_max`` (twice today's reading): the gap runs under
+#: on_comoving_window='warn' and its warning and reading are asserted.
+_WINDOW_MAX_GAUSS, _WINDOW_MAX_ARM_C = 0.28, 3.4
+
+
+def _chain(env0, dx, groups=None, _policy=None, _seen=None, _window_max=None,
+           **kw):
     from lumenairy._math.field_resample import policy_scope
+    if _window_max is not None:
+        kw.setdefault('on_comoving_window', 'warn')
     # refactor 1b: the arm-C input (local tilt up to ~0.11 rad) is read by the
     # multi-congruence gate as outside the single-congruence envelope
     # (residual angular spread 0.052 rad > 0.02 rad) and refused by default.
@@ -115,6 +128,11 @@ def _chain(env0, dx, groups=None, _policy=None, _seen=None, **kw):
             traced_kwargs=dict(parallel_amp=False), final_distance=0.0, **kw)
     if _seen is not None:
         _seen.extend(rec)
+    if _window_max is not None:
+        reads = [float(str(w.message).split('field error ')[1].split(' ')[0])
+                 for w in rec if 'on_comoving_window' in str(w.message)
+                 and 'field error ' in str(w.message)]
+        assert reads and 1e-3 < max(reads) < _window_max, (reads, _window_max)
     frame = [w for w in rec
              if 'SZIKLAS-SIEGMAN FRAME' in str(w.message)]
     return res, frame
@@ -268,7 +286,8 @@ def test_every_gap_leg_publishes_the_frame_diagnostic():
     env0, _, _ = _gauss(n, dx, w0)
     seen = []
     # the relay's beam reaches the grid edge; this test checks the published diagnostic
-    res, _ = _chain(env0, dx, _policy='warn', _seen=seen)
+    res, _ = _chain(env0, dx, _policy='warn', _seen=seen,
+                    _window_max=_WINDOW_MAX_GAUSS)
     assert any(issubclass(m.category, RuntimeWarning)
                and 'OUTSIDE THE SAMPLED FIELD' in str(m.message) for m in seen)
     legs = [s for s in res.stages if 'gap_env_theta' in s]
@@ -289,7 +308,8 @@ def test_healthy_relay_does_not_trip_arm_c():
     env0, _, _ = _gauss(n, dx, w0)
     seen = []
     # the relay's beam reaches the grid edge; this test checks arm C stays silent
-    res, frame = _chain(env0, dx, _policy='warn', _seen=seen)
+    res, frame = _chain(env0, dx, _policy='warn', _seen=seen,
+                    _window_max=_WINDOW_MAX_GAUSS)
     assert any(issubclass(m.category, RuntimeWarning)
                and 'OUTSIDE THE SAMPLED FIELD' in str(m.message) for m in seen)
     assert not frame, [str(w.message)[:200] for w in frame]
@@ -315,7 +335,8 @@ def test_arm_c_catches_what_the_carrier_na_proxy_misses():
         np.complex128)
     seen = []
     # the relay's beam reaches the grid edge; this test checks which arm fires
-    res, frame = _chain(env, dx, _policy='warn', _seen=seen, **_ARM_C_GAP_WARN)
+    res, frame = _chain(env, dx, _policy='warn', _seen=seen,
+                    _window_max=_WINDOW_MAX_ARM_C, **_ARM_C_GAP_WARN)
     assert any(issubclass(m.category, RuntimeWarning)
                and 'OUTSIDE THE SAMPLED FIELD' in str(m.message) for m in seen)
     legs = [s for s in res.stages if 'gap_env_theta' in s]
@@ -345,12 +366,14 @@ def test_arm_c_has_its_own_knob_and_does_not_silence_arms_a_b():
         np.complex128)
     seen = []
     # the relay's beam reaches the grid edge; this test checks knob separation
-    _, frame_on = _chain(env, dx, _policy='warn', _seen=seen, **_ARM_C_GAP_WARN)
+    _, frame_on = _chain(env, dx, _policy='warn', _seen=seen,
+                    _window_max=_WINDOW_MAX_ARM_C, **_ARM_C_GAP_WARN)
     assert any(issubclass(m.category, RuntimeWarning)
                and 'OUTSIDE THE SAMPLED FIELD' in str(m.message) for m in seen)
     assert frame_on, "precondition: arm C fires by default here"
     res_off, frame_off = _chain(env, dx, on_gap_frame='ignore',
-                                _policy='warn', **_ARM_C_GAP_WARN)
+                                _policy='warn', _window_max=_WINDOW_MAX_ARM_C,
+                                **_ARM_C_GAP_WARN)
     assert not frame_off, "on_gap_frame='ignore' must silence arm C"
     # ... and the diagnostic is still published, so silencing != going blind
     legs = [s for s in res_off.stages if 'gap_env_theta' in s]
@@ -387,7 +410,8 @@ def test_gap_env_phi_tol_zero_disables_the_trip_but_keeps_the_number():
     seen = []
     # the relay's beam reaches the grid edge; this test checks the escape hatch
     res, frame = _chain(env, dx, gap_env_phi_tol=0.0, _policy='warn',
-                        _seen=seen, **_ARM_C_GAP_WARN)
+                        _seen=seen, _window_max=_WINDOW_MAX_ARM_C,
+                        **_ARM_C_GAP_WARN)
     assert any(issubclass(m.category, RuntimeWarning)
                and 'OUTSIDE THE SAMPLED FIELD' in str(m.message) for m in seen)
     assert not frame
@@ -407,6 +431,28 @@ def test_the_aliased_arm_c_input_is_refused():
     with pytest.raises(ValueError, match='on_input_sampling') as ei:
         _chain(env, dx)
     assert 'groups[0] (g1) front vertex is not resolved' in str(ei.value)
+
+
+def test_the_relay_gap_is_refused_by_the_window_guard_by_default():
+    """The relay's 40 mm gap on the Gaussian input (reading 0.14, window
+    reaching 1.37 beam radii) is refused at defaults, naming
+    on_comoving_window."""
+    env0, _, _ = _gauss(_N, _DX, _W0)
+    with pytest.raises(RuntimeError, match='on_comoving_window'):
+        _chain(env0, _DX, _policy='warn')
+
+
+def test_the_arm_c_relay_gap_is_refused_by_the_window_guard_by_default():
+    """The relay's 40 mm gap on the arm-C input (reading 1.7) is refused by
+    the window guard at its default.  The gap guards run at 'warn' as in the
+    arm-C tests above (at their own defaults they refuse this envelope too;
+    their tests are in test_gap_spread_guard.py)."""
+    env0, X, Y = _gauss(_N, _DX, _W0)
+    r2 = X ** 2 + Y ** 2
+    env = (np.abs(env0) * np.exp(1j * _K * _A4 * r2 ** 2)).astype(
+        np.complex128)
+    with pytest.raises(RuntimeError, match='on_comoving_window'):
+        _chain(env, _DX, _policy='warn', **_ARM_C_GAP_WARN)
 
 
 def test_invalid_knobs_are_refused():

@@ -36,6 +36,7 @@ from lumenairy import (
     carrier_referenced_reconstruct,
     propagate_carrier_referenced,
 )
+from lumenairy.propagators import carrier as C
 from lumenairy.propagators.carrier import _propagate_carrier_astigmatic
 from lumenairy.propagators.propagation import angular_spectrum_propagate
 
@@ -363,18 +364,69 @@ def test_aperture_rect_and_mask_forms():
                                     refit_carrier=True, new_carrier=1.0)
 
 
+#: the continued leg's window reading (0.12 measured 2026-12-16), doubled: a
+#: leg that degrades past it fails
+_CLIP_LEG_READING_MAX = 0.24
+
+
+def _clipped_converging_leg(Nm=2048):
+    """The apertured converging chain up to the continued leg's input:
+    (clipped field, transmission, power before the clip, input pitch)."""
+    R0, w_in = -60e-3, 0.4e-3
+    dxm = (8 * w_in) / Nm
+    env0 = _gauss_env(Nm, dxm, w_in)
+    env, R, dx = propagate_carrier_referenced(env0, R0, 20e-3, WL, dxm)
+    p_before_m = (np.abs(np.asarray(env)) ** 2).sum() * dx * dx
+    field, tr_m = carrier_referenced_aperture(
+        env, R, WL, dx, radius=320e-6, return_transmission=True)
+    return field, tr_m, p_before_m
+
+
 @pytest.mark.slow
-def test_aperture_converging_leg_matches_fine_asm():
-    """The core Task-2 claim: a converging leg apertured mid-chain and
-    continued on a MODEST grid matches the exact fine-grid ASM (N=8192) to
-    < 1 % windowed r2m PAST the aperture, with the clipped power correctly
-    removed (transmission matched, no renormalisation).
+def test_a_hard_clipped_converging_leg_is_refused_by_default():
+    """The leg continuing past a hard clip at ~1.2 w (10 mm, R -40 -> -30
+    mm) cannot be carried within tolerance on either quadrature: Kelly K1 =
+    K3 = 1.032 is over the Collins route bar (a hard edge saturates the
+    angle term on any grid), and the transfer-function fallback reads 0.12
+    (a fraction 1.2e-3 of the power leaves its window).  Measured 3.15e-2
+    rel L2 off the exact angular spectrum of the same clipped input read as
+    zero outside its window (test_chain_y_pitch._exact_xy_parabolic_carrier,
+    self-check 2.4e-6; 2026-12-16).  The default call is refused, naming
+    on_comoving_window."""
+    field, _tr, _p = _clipped_converging_leg()
+    rd = C._comoving_window_reading(np.asarray(field.env), field.R, 10e-3, WL,
+                                    field.dx, field.dx)
+    assert 2 * C._COMOVING_WINDOW_TOL < rd['predicted'] < _CLIP_LEG_READING_MAX
+    with pytest.raises(RuntimeError, match='on_comoving_window'):
+        propagate_carrier_referenced(field.env, field.R, 10e-3, WL, field.dx)
+
+
+@pytest.mark.slow
+def test_a_clipped_converging_leg_keeps_its_integrated_quantities_under_warn():
+    """A converging leg apertured mid-chain and continued on a MODEST grid:
+    the clipped power is removed correctly (transmission matched to 0.5 %, no
+    renormalisation) and the windowed second-moment radius r2m PAST the
+    aperture agrees with a fine-grid ASM (N=8192) to < 1 %.
+
+    WHAT THIS IS, AND WHAT IT IS NOT (2026-12-16).  The continued leg is
+    refused at defaults (test_a_hard_clipped_converging_leg_is_refused_by_
+    default): its FIELD is 3.15e-2 rel L2 off the exact angular spectrum of
+    the same clipped input read as zero outside its window
+    (test_chain_y_pitch._exact_xy_parabolic_carrier, self-check 2.4e-6),
+    intensity 8.2e-3, phase rms 5.7e-3 rad over the bright part; its window
+    reading is 0.12.  So it runs here under on_comoving_window='warn', the
+    warning and the reading (under twice today's value) asserted, and this
+    test asserts only INTEGRATED quantities -- the transmission and r2m --
+    never the field or a profile (a stated exception to the test rules for
+    integrated quantities at a loose bar).  The fine-grid ASM below is
+    periodic on its own 6 mm window and wraps part of the hard edge's
+    band-edge content as well, so the 1 % is agreement between two
+    approximations of an integrated quantity, not a field validation.
 
     Measured envelope (grid-converged, N in {2048,4096,6144} agree): the
-    carrier path's post-aperture r2m error is set by the paraxial-envelope /
-    geometric-carrier treatment of the hard clip edge, NOT by sampling -- it
-    is ~0.65 % for a clip at ~1.2 w and grows for more aggressive clips
-    (~1.3 % at ~1.05 w).  This case clips at ~1.2 w."""
+    carrier path's post-aperture r2m error is ~0.65 % for a clip at ~1.2 w
+    and grows for more aggressive clips (~1.3 % at ~1.05 w).  This case
+    clips at ~1.2 w."""
     R0, w_in = -60e-3, 0.4e-3
     z_ap, z_t, r_ap = 20e-3, 30e-3, 320e-6      # ~1.2 w at the aperture plane
     w_t = _w_of_q(_q_at(R0, z_t, w_in))
@@ -399,16 +451,17 @@ def test_aperture_converging_leg_matches_fine_asm():
         del E, Rf
 
         # carrier-referenced path on a modest grid
-        Nm = 2048
-        dxm = (8 * w_in) / Nm
-        env0 = _gauss_env(Nm, dxm, w_in)
-        env, R, dx = propagate_carrier_referenced(env0, R0, z_ap, WL, dxm)
-        p_before_m = (np.abs(np.asarray(env)) ** 2).sum() * dx * dx
-        field, tr_m = carrier_referenced_aperture(
-            env, R, WL, dx, radius=r_ap, return_transmission=True)
+        field, tr_m, p_before_m = _clipped_converging_leg()
         p_after_m = (np.abs(np.asarray(field.env)) ** 2).sum() * field.dx ** 2
-        env2, R2, dx2 = propagate_carrier_referenced(
-            field.env, field.R, z_t - z_ap, WL, field.dx)
+        with pytest.warns(RuntimeWarning, match='on_comoving_window') as wl:
+            env2, R2, dx2 = propagate_carrier_referenced(
+                field.env, field.R, z_t - z_ap, WL, field.dx,
+                on_comoving_window='warn')
+        reads = [float(str(w.message).split('predicted field error ')[1]
+                       .split(' ')[0]) for w in wl
+                 if 'predicted field error ' in str(w.message)]
+        assert reads and C._COMOVING_WINDOW_TOL < max(reads) \
+            < _CLIP_LEG_READING_MAX, reads
         r2m_m = _r2m_radial(np.abs(np.asarray(env2)) ** 2, dx2, dx2, win)
 
         # < 1 % downstream spatial agreement

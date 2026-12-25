@@ -38,6 +38,7 @@ import warnings
 import numpy as np
 import pytest
 
+import lumenairy as la
 import lumenairy.propagators.carrier as CA
 
 # --- a direct-readout fixture (c3's): N 256, w 0.3 mm, R -40 mm ------------
@@ -550,10 +551,46 @@ def _chain(fr, **kw):
     p = _singlet()
     groups = [{'prescription': p, 'gap_before': 20e-3},
               {'prescription': p, 'gap_before': 10e-3}]
-    return CA.propagate_traced_carrier_chain(
+    return _relay_wraps(lambda **k: CA.propagate_traced_carrier_chain(
         env, groups, 1.31e-6, 60e-6, r_in=60e-3, ray_subsample=16,
         n_workers=1, final_distance=8e-3, traced_kwargs=_TKW,
-        final_leg='paraxial', focus_readout=fr, **kw)
+        final_leg='paraxial', focus_readout=fr, **k), **kw)
+
+
+#: The relay's first gap (m 1.33, a window of 1.7 beam radii) wraps its
+#: truncated edge: MEASURED 5.8e-3 .. 7.1e-3 against the input read as zero
+#: outside its window, so on_comoving_window refuses the chain by default
+#: (test_the_relay_is_refused_by_default).  The readout tests here are about
+#: the readout's routing and records, not the field's accuracy, so they run
+#: the relay under 'warn' with the warning and its reading asserted.
+_RELAY_MEASURED = 5.8e-3
+
+
+def _relay_wraps(call, **kw):
+    kw.setdefault('on_comoving_window', 'warn')
+    with warnings.catch_warnings(record=True) as wl:
+        warnings.simplefilter('always')
+        r = call(**kw)
+    hit = [w for w in wl if 'on_comoving_window' in str(w.message)]
+    for w in wl:
+        if w not in hit:
+            warnings.warn_explicit(w.message, w.category, w.filename,
+                                   w.lineno)
+    if kw['on_comoving_window'] == 'warn':
+        assert hit, 'the relay no longer wraps: retire _relay_wraps'
+        reads = [g['wrap']['predicted'] for g in
+                 la.numerics_fingerprint(r)['resolved']['gap_legs']
+                 if g.get('wrap')]
+        assert max(reads) >= _RELAY_MEASURED, reads
+    return r
+
+
+def test_the_relay_is_refused_by_default():
+    """WP-B4's relay wraps at its first gap (5.8e-3 measured): the default
+    chain refuses it, naming on_comoving_window."""
+    with pytest.raises(RuntimeError, match='on_comoving_window'):
+        _quiet(_chain, dict(dx_out=0.5e-6, N_out=64),
+               on_comoving_window='error')
 
 
 def test_the_single_chain_records_its_capture_and_warns_on_a_short_window():
@@ -769,14 +806,18 @@ def test_k1_exactly_one_from_a_saturated_box_at_the_focus_is_not_one_step(
     X, Y = np.meshgrid(x, x)
     env = np.exp(-(X ** 2 + Y ** 2) / (4.5e-3) ** 2).astype(np.complex128)
     p = _singlet()
-    with pytest.raises(_Routed):
-        _quiet(CA.propagate_traced_carrier_chain, env,
-               [{'prescription': p, 'gap_before': 20e-3},
-                {'prescription': p, 'gap_before': 10e-3}],
-               1.31e-6, 60e-6, r_in=60e-3, ray_subsample=16, n_workers=1,
-               final_distance=z, traced_kwargs=_TKW, final_leg='paraxial',
-               focus_readout=dict(dx_out=0.5e-6, N_out=64),
-               on_collins_sampling='ignore', on_readout_clip='ignore')
+    # the relay wraps at its first gap (_RELAY_MEASURED): run under 'warn',
+    # the warning asserted (the subject is the readout's route)
+    with pytest.warns(RuntimeWarning, match='on_comoving_window'):
+        with pytest.raises(_Routed):
+            CA.propagate_traced_carrier_chain(
+                env, [{'prescription': p, 'gap_before': 20e-3},
+                      {'prescription': p, 'gap_before': 10e-3}],
+                1.31e-6, 60e-6, r_in=60e-3, ray_subsample=16, n_workers=1,
+                final_distance=z, traced_kwargs=_TKW, final_leg='paraxial',
+                focus_readout=dict(dx_out=0.5e-6, N_out=64),
+                on_collins_sampling='ignore', on_readout_clip='ignore',
+                on_comoving_window='warn')
     assert k1s == [1.0], k1s
     assert called == ['sziklas'], called
 
@@ -905,7 +946,11 @@ def test_the_two_routes_agree_by_profile_either_side_of_k1_one(dx):
 #: through the co-moving step's envelope law (unchanged at 4.27 % with the
 #: envelope Fourier-upsampled x2), not through the sampling the spread guard
 #: reads.  'warn' lets the chain reach the readout these tests are about.
-_D1_GAP_SPREAD_WARN = {'on_gap_spread': 'warn'}
+#: ... and the window guard: the scalar arm's leg into gB reads 1.5e-3
+#: (measured 6.3e-4, a near-bar refusal) and is refused by on_comoving_window
+#: once the gap knob is at 'warn'; this arm's subject is the readout's
+#: refusal, so it runs that leg under 'warn' too
+_D1_GAP_SPREAD_WARN = {'on_gap_spread': 'warn', 'on_comoving_window': 'warn'}
 
 
 def _assert_d1_gap_refusal(exc):
@@ -1630,8 +1675,8 @@ def test_an_odd_n_chain_readout_with_a_clipped_exit_spectrum_keeps_sziklas(
               traced_kwargs=_TKW, final_leg='paraxial',
               focus_readout=dict(dx_out=0.5e-6, N_out=64),
               on_collins_sampling='ignore', on_readout_clip='ignore')
-    _quiet(CA.propagate_traced_carrier_chain, env, groups, 1.31e-6, 60e-6,
-           final_distance=8e-3, **kw)
+    _quiet(_relay_wraps, lambda **k: CA.propagate_traced_carrier_chain(
+        env, groups, 1.31e-6, 60e-6, **k), final_distance=8e-3, **kw)
     R = seen['R']
     cands, up, down = [-R], -R, -R
     for _ in range(64):
@@ -1641,8 +1686,8 @@ def test_an_odd_n_chain_readout_with_a_clipped_exit_spectrum_keeps_sziklas(
     z0 = next((c for c in cands
                if CA._collins_envelope_abcd(R, c, np.inf)[0] == 0.0), None)
     assert z0 is not None, R
-    r = _quiet(CA.propagate_traced_carrier_chain, env, groups, 1.31e-6,
-               60e-6, final_distance=z0, **kw)
+    r = _quiet(_relay_wraps, lambda **k: CA.propagate_traced_carrier_chain(
+        env, groups, 1.31e-6, 60e-6, **k), final_distance=z0, **kw)
     s = r.stages[-1]
     assert seen['k1'] < 1.0, seen['k1']
     assert s['readout_route'] == 'sziklas'

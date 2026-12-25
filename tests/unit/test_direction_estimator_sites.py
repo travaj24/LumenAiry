@@ -191,7 +191,19 @@ def test_envelope_mean_direction_reads_y_on_the_y_pitch():
     from lumenairy.propagators.carrier import _envelope_mean_direction
     E, L, M, _, _ = _tilted(64, 1e-6, 1.5e-6, 0.3, 0.9, w=20e-6)
     tx, ty = _envelope_mean_direction(E, 1e-6, WL, dy=1.5e-6)
-    assert abs(tx / L - 1.0) < 1e-9 and abs(ty / M - 1.0) < 1e-9
+    # The reading is the centroid of the angular power spectrum.  On this
+    # field (a Gaussian cut at 1.6 w by its 64-sample window) it is limited
+    # by the field's jump at the window edge: periodically continued that
+    # jump biased the x read by 3.1e-4; with the transform zero-padded to
+    # twice its length and the period read about the spectrum's circular
+    # centre (as the library does) the read is 1.5e-6 (x) / 1.1e-9 (y).
+    # Bar: 1e-5, about 7x the larger of those.
+    assert abs(tx / L - 1.0) < 1e-5 and abs(ty / M - 1.0) < 1e-5
+    # ... and the test's purpose, the PITCH: the same field read with the x
+    # pitch on the y axis is off by the pitch ratio (it reads 1.5 M: the
+    # same phase step over a pitch 1.5x too short), not by 1e-5
+    _, ty_wrong = _envelope_mean_direction(E, 1e-6, WL, dy=1e-6)
+    assert abs(ty_wrong / M - 1.5) < 1.5e-5
 
 
 def test_traced_tilt_statistics_read_y_on_the_y_pitch():

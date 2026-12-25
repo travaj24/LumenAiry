@@ -120,7 +120,9 @@ def test_single_step_matches_gaussian_abcd(w0):
     N = 1024
     dx = (6.5 * w1) / N
     env_out, R_out, dx_out = propagate_carrier_referenced(
-        _gauss_env(N, dx, w1), R1, z_prop, WL, dx)
+        _gauss_env(N, dx, w1), R1, z_prop, WL, dx,
+        # 'ignore': this test grades the step against the paraxial (ABCD) Gaussian on purpose
+        on_paraxial_carrier='ignore')
     I = np.abs(env_out) ** 2                      # |full field|^2 == |env|^2
     r2m, ee50, ee80 = _metrics(I, dx_out)
 
@@ -308,11 +310,20 @@ def test_zero_carrier_raises_but_focus_crossing_is_handled():
         with pytest.raises(ValueError):
             propagate_carrier_referenced(env, 0.0, 5e-3, WL, dx, transport=tr)
     # converging R=-20mm stepped +25mm crosses the focus (R_out=+5mm).
-    with warnings.catch_warnings():
-        warnings.simplefilter('ignore')
+    # the Sziklas crossing wraps on this fixture (read over the tolerance)
+    # and is refused by on_comoving_window by default; this test is about
+    # how each transport handles the crossing, so that arm runs under 'warn'
+    # with the verdict asserted
+    with pytest.raises(RuntimeError, match='on_comoving_window'):
+        propagate_carrier_referenced(env, -20e-3, 25e-3, WL, dx,
+                                     transport='sziklas')
+    with warnings.catch_warnings(record=True) as wl:
+        warnings.simplefilter('always')
         szik = propagate_carrier_referenced(env, -20e-3, 25e-3, WL, dx,
-                                            transport='sziklas')
+                                            transport='sziklas',
+                                            on_comoving_window='warn')
         coll = propagate_carrier_referenced(env, -20e-3, 25e-3, WL, dx)
+    assert any('on_comoving_window' in str(w.message) for w in wl)
     for out in (szik, coll):
         assert np.all(np.isfinite(np.asarray(out.env)))
         assert float(out.dx if not isinstance(out.dx, tuple)
@@ -502,7 +513,9 @@ def test_focus_crossing_matches_analytic_gaussian(z_mm, label):
     dx = (8.0 * _WIN_X) / N                        # hold the beam to ~3 sigma
     z = z_mm * 1e-3
     env, R_out, dx_out = propagate_carrier_referenced(
-        _gauss_env(N, dx, _WIN_X), _RIN_X, z, WL, dx)
+        _gauss_env(N, dx, _WIN_X), _RIN_X, z, WL, dx,
+        # 'ignore': this test grades the step against the paraxial (ABCD) Gaussian on purpose
+        on_paraxial_carrier='ignore')
     I = np.abs(np.asarray(env)) ** 2               # |full| == |env|
     dz = z - _ZF_X
     w_true = _W0_X * np.sqrt(1 + (dz / _ZR_X) ** 2)

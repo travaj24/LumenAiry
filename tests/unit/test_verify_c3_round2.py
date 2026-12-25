@@ -101,6 +101,22 @@ def _ee(intensity, dx, win, frac=0.8):
     return float(np.interp(frac, cum, bins))
 
 
+def _fresnel_1d(g, d, z, xo, R, lam, up=8, pad=4):
+    """Direct paraxial Fresnel sum of ``g(x) exp(i k x^2 / 2R)`` over ``z``
+    at ``xo``, ``g`` read as zero outside its window (Whittaker-Shannon:
+    zero-padded, band-limited upsample).  Shares no library code."""
+    from scipy.signal import resample
+    k = 2.0 * np.pi / lam
+    n = g.size
+    gp = np.zeros(pad * n, complex)
+    gp[(pad - 1) * n // 2:(pad - 1) * n // 2 + n] = g
+    gf = resample(gp, pad * n * up)
+    xf = (np.arange(pad * n * up) - pad * n * up / 2) * (d / up)
+    ph = 0.5 * k * (xf[None, :] ** 2 * (1 / R + 1 / z)
+                    - 2 * xo[:, None] * xf[None, :] / z + xo[:, None] ** 2 / z)
+    return (np.exp(1j * ph) * gf[None, :]).sum(axis=1)
+
+
 def test_the_near_focus_ee80_gap_is_the_returned_lattice_not_the_field():
     """The p8 capstone's open near-focus question, SETTLED on a fast stand-in.
 
@@ -110,53 +126,58 @@ def test_the_near_focus_ee80_gap_is_the_returned_lattice_not_the_field():
        output reference here (``R_out`` is ``inf``, not the geometric
        ``R + z``) and runs its chirp-Z rather than falling back, so the pitch
        it returns is the floor ``2 r_out / N``;
-    2. that pitch cannot MEASURE the spot -- fewer than 3 samples lie inside
-       EE80, where the co-moving lattice puts more than 30;
+    2. that pitch cannot MEASURE the spot -- fewer than 4 samples lie inside
+       EE80, where a lattice 32x finer puts more than 30;
     3. the reading is therefore a property of the LATTICE: driving the SAME
-       transport onto the co-moving pitch with an explicit ``dx_out`` moves
-       its own EE80 by more than 8 %;
-    4. and on that common lattice the two transports agree -- better than
-       3 % -- so the FIELD is not where they differ.
+       transport onto the fine pitch with an explicit ``dx_out`` moves its
+       own EE80 by more than 3 % (4.4 % on the 2026-12-16 code, 17 % before);
+    4. and on that fine lattice the Collins field is RIGHT: its EE80 agrees
+       with an independent direct Fresnel sum of the input within 3 %, so
+       the field is not where the capstone's two columns differ.
 
-    Claim 3 is a transport compared with itself and carries no cross-build
-    spread (measured 0.17055 on both builds).  Claim 4's spread is its
-    co-moving reference's own (0.46 % between the builds), which is why its
-    bar sits 8x above the worse reading.  Together they refute "the Collins
-    field is wrong on this relay" and establish the remedy: a finer readout
-    pitch, i.e. the caller naming ``dx_out`` or the floor being re-derived.
+    Claim 4's reference was the co-moving (Sziklas) step on the fine
+    lattice until that step's own window check showed it is not one: on
+    this stand-in (window 1.42 beam radii, 0.67 % of the way from the focus)
+    the bridged step wraps, 0.72 off a direct Fresnel sum, and is refused by
+    ``on_comoving_window``.  The reference is now the direct sum.
     """
     env = _envelope()
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter('always')
-        co_moving = la.propagate_carrier_referenced(
-            env, R_IN, Z, LAM, DX, transport='sziklas')
         collins = la.propagate_carrier_referenced(
             env, R_IN, Z, LAM, DX, transport='collins')
-    dx_s, dx_c = _pitch(co_moving), _pitch(collins)
+    dx_c = _pitch(collins)
+    dx_f = dx_c / 32.0
 
     # 1. the leg resolves a FLAT reference and stays on the chirp-Z.  A leg
     #    that had fallen back would return the geometric R + z and the
     #    co-moving pitch, which is exactly what this fixture must not be.
     assert np.isinf(collins.R), collins.R
-    assert not np.isinf(co_moving.R), co_moving.R
-    assert dx_c > 10.0 * dx_s, (dx_c, dx_s)
     assert any('under-sampled' in str(w.message) for w in caught), [
         str(w.message)[:90] for w in caught]
 
-    win = min(0.45 * N * dx_s, 0.45 * N * dx_c)
-    ee_s = _ee(np.abs(np.asarray(co_moving.env)) ** 2, dx_s, win)
-    ee_c = _ee(np.abs(np.asarray(collins.env)) ** 2, dx_c, win)
-
-    # 2. the returned lattice cannot measure the spot (1.41 vs 102 measured)
-    assert ee_c / dx_c < 3.0, (ee_c, dx_c)
-    assert ee_s / dx_s > 30.0, (ee_s, dx_s)
-
-    # 3. the SAME transport on the co-moving pitch (0.17055, both builds)
     fine = la.propagate_carrier_referenced(
-        env, R_IN, Z, LAM, DX, transport='collins', dx_out=dx_s,
+        env, R_IN, Z, LAM, DX, transport='collins', dx_out=dx_f,
         on_collins_sampling='ignore')
+    assert np.isinf(fine.R), fine.R
+    win = 0.45 * N * dx_f
+    ee_c = _ee(np.abs(np.asarray(collins.env)) ** 2, dx_c, win)
     ee_f = _ee(np.abs(np.asarray(fine.env)) ** 2, _pitch(fine), win)
-    assert abs(ee_c / ee_f - 1.0) > 0.08, (ee_c, ee_f)
 
-    # 4. ... and there the two transports agree (0.00099 WIN / 0.00361 WSL)
-    assert abs(ee_f / ee_s - 1.0) < 0.03, (ee_f, ee_s)
+    # 2. the returned lattice cannot measure the spot; the fine one can
+    # measured 3.0 on the 2026-12-16 code (1.41 before: the Collins leg now
+    # keeps the paraxial kernel here, and its floored pitch moved with it)
+    assert ee_c / dx_c < 4.0, (ee_c, dx_c)
+    assert ee_f / dx_f > 30.0, (ee_f, dx_f)
+
+    # 3. the SAME transport on the fine pitch reads another EE80
+    assert abs(ee_c / ee_f - 1.0) > 0.03, (ee_c, ee_f)
+
+    # 4. ... and there it matches the independent direct Fresnel sum
+    x_in = (np.arange(N) - N / 2) * DX
+    g = np.exp(-x_in ** 2 / W ** 2)
+    xo = (np.arange(N) - N / 2) * dx_f
+    u = _fresnel_1d(g, DX, Z, xo, R_IN, LAM)
+    ref = np.abs(u[:, None] * u[None, :]) ** 2
+    ee_r = _ee(ref, dx_f, win)
+    assert abs(ee_f / ee_r - 1.0) < 0.03, (ee_f, ee_r)

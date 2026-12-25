@@ -249,8 +249,13 @@ def test_the_sphere_conversions_cancel_the_dropped_quartic():
     whole guard: it is the configuration whose cost P7 was worried about, and
     it is three orders of magnitude worse than the shipping one."""
     phi, na = 2.0, 0.35                      # drop = 1.0 rad at z = |R|/2
-    rms_sphere, above_s, n = _leg_disagreement(phi, na, reference='sphere')
-    rms_parab, above_p, _ = _leg_disagreement(phi, na, reference='parabola')
+    # a window of 3.2 half-widths: on the default 2.4 the leg's
+    # transfer-function step wrapped (4.2e-3 measured) and is refused by
+    # on_comoving_window; the taper and the beam are unchanged
+    rms_sphere, above_s, n = _leg_disagreement(phi, na, reference='sphere',
+                                               half_widths=3.2)
+    rms_parab, above_p, _ = _leg_disagreement(phi, na, reference='parabola',
+                                              half_widths=3.2)
     # SAMPLING ADEQUACY: the oracle's Nyquist direction cosine is
     # 0.88 / (0.35/sqrt(1+0.35^2)) = 2.66x the beam's marginal-ray sine, and
     # the measured input power above that Nyquist is ~1e-11 -- eight decades

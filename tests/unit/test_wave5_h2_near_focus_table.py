@@ -76,6 +76,14 @@ def _axis(n, d):
     return (np.arange(int(n), dtype=np.float64) - int(n) / 2) * float(d)
 
 
+def _graded_step(*a, **kw):
+    """The public step as every test in this file calls it."""
+    return propagate_carrier_referenced(
+        *a,
+        # 'ignore': every step in this file is graded against the paraxial q-form oracle on purpose
+        on_paraxial_carrier='ignore', **kw)
+
+
 def _q_field(xo, yo, q_in, z):
     q2 = q_in + z
     xx, yy = np.meshgrid(xo, yo, indexing='xy')
@@ -159,7 +167,7 @@ def test_a_collimated_gaussian_lands_at_the_oracle_floor_on_the_paraxial_arm():
     x = _axis(N_IN, dx)
     env = np.exp(-(x[None, :] ** 2 + x[:, None] ** 2)
                  / w_a ** 2).astype(np.complex128)
-    got = propagate_carrier_referenced(env, float('inf'), z, LAM, dx,
+    got = _graded_step(env, float('inf'), z, LAM, dx,
                                        gap_kernel='fresnel')
     fld = carrier_referenced_reconstruct(got.env, got.R, LAM, got.dx)
     xo = _axis(N_IN, got.dx)
@@ -213,7 +221,7 @@ def test_the_exact_kernels_departure_on_a_collimated_leg_is_the_quartic():
     xo_of = lambda g: _axis(N_IN, g.dx)                       # noqa: E731
 
     def _departure(kernel):
-        g = propagate_carrier_referenced(env, float('inf'), z, LAM, dx,
+        g = _graded_step(env, float('inf'), z, LAM, dx,
                                          gap_kernel=kernel)
         f = carrier_referenced_reconstruct(g.env, g.R, LAM, g.dx)
         return _rel(f, _q_field(xo_of(g), xo_of(g), q_a, z))
@@ -267,12 +275,12 @@ def test_both_spellings_of_the_output_reference_give_the_same_field(
                   gap_kernel='fresnel', dx_out=dx_out,
                   on_collins_sampling='warn')
 
-    a = propagate_carrier_referenced(env, R_in, z,
+    a = _graded_step(env, R_in, z,
                                      **dict(common, carrier_out=float('inf')))
     assert np.isinf(float(a.R)), (
         "carrier_out=inf must return a FLAT reference; it came back "
         f"{a.R!r}, so the returned array is not the field")
-    b = propagate_carrier_referenced(env, R_in, z, **common)
+    b = _graded_step(env, R_in, z, **common)
     b_fld = carrier_referenced_reconstruct(b.env, b.R, LAM, b.dx)
 
     xo = _axis(N_IN, float(a.dx))
@@ -295,7 +303,7 @@ def test_the_sziklas_transport_reproduces_the_oracle_far_from_focus(
     d = 5e-3
     z = F - d
     w_out = _w_of_q(q + z)
-    got = propagate_carrier_referenced(env, R_in, z, LAM, DX_IN,
+    got = _graded_step(env, R_in, z, LAM, DX_IN,
                                        gap_kernel='fresnel')
     fld = carrier_referenced_reconstruct(got.env, got.R, LAM, got.dx)
     xo = _axis(N_IN, float(got.dx))
@@ -318,7 +326,7 @@ def test_a_double_applied_carrier_is_the_failure_mode_the_bar_excludes(
     z = F - d
     w_out = _w_of_q(q + z)
     dx_out = _pitch_for(w_out, _R_of_q(q + z))
-    a = propagate_carrier_referenced(
+    a = _graded_step(
         env, R_in, z, wavelength=LAM, dx=DX_IN, transport='collins',
         gap_kernel='fresnel', dx_out=dx_out, carrier_out=float('inf'),
         on_collins_sampling='warn')
@@ -353,7 +361,7 @@ def _collins_row(env, R_in, q, d, gap_kernel):
     q_out = q + z
     w_out = _w_of_q(q_out)
     dx_out = _pitch_for(w_out, _R_of_q(q_out))
-    got = propagate_carrier_referenced(
+    got = _graded_step(
         env, R_in, z, wavelength=LAM, dx=DX_IN, transport='collins',
         gap_kernel=gap_kernel, dx_out=dx_out, carrier_out=float('inf'),
         on_collins_sampling='ignore')
@@ -481,9 +489,9 @@ def test_the_departure_is_linear_in_the_reduced_distance(fixture_env):
         common = dict(wavelength=LAM, dx=DX_IN, transport='collins',
                       dx_out=dx_out, carrier_out=float('inf'),
                       on_collins_sampling='ignore')
-        a = propagate_carrier_referenced(env, R_in, z,
+        a = _graded_step(env, R_in, z,
                                          **dict(common, gap_kernel='exact'))
-        b = propagate_carrier_referenced(env, R_in, z,
+        b = _graded_step(env, R_in, z,
                                          **dict(common, gap_kernel='fresnel'))
         _collins_transport(
             env, R_in, z, LAM, DX_IN, DX_IN, dx_out=dx_out, dy_out=dx_out,
@@ -536,9 +544,9 @@ def test_the_departure_is_quartic_in_the_envelopes_own_angle(fixture_env):
         common = dict(wavelength=LAM, dx=DX_IN, transport='collins',
                       dx_out=dx_out, carrier_out=float('inf'),
                       on_collins_sampling='ignore')
-        a = propagate_carrier_referenced(env, R_in, z,
+        a = _graded_step(env, R_in, z,
                                          **dict(common, gap_kernel='exact'))
-        b = propagate_carrier_referenced(env, R_in, z,
+        b = _graded_step(env, R_in, z,
                                          **dict(common, gap_kernel='fresnel'))
         ths.append(float(LAM / (np.pi * w_env)))
         deps.append(_rel(a.env, b.env))
@@ -577,9 +585,9 @@ def test_the_measured_departure_is_the_quartic_times_one_constant(
     common = dict(wavelength=LAM, dx=DX_IN, transport='collins',
                   dx_out=dx_out, carrier_out=float('inf'),
                   on_collins_sampling='ignore')
-    a = propagate_carrier_referenced(env, R_in, z,
+    a = _graded_step(env, R_in, z,
                                      **dict(common, gap_kernel='exact'))
-    b = propagate_carrier_referenced(env, R_in, z,
+    b = _graded_step(env, R_in, z,
                                      **dict(common, gap_kernel='fresnel'))
     _collins_transport(env, R_in, z, LAM, DX_IN, DX_IN, dx_out=dx_out,
                        dy_out=dx_out, N_out_x=N_IN, N_out_y=N_IN,
@@ -597,9 +605,9 @@ def test_the_measured_departure_is_the_quartic_times_one_constant(
     x2 = _axis(N_IN, dx2)
     env2 = np.exp(-(x2[None, :] ** 2 + x2[:, None] ** 2)
                   / w_a ** 2).astype(np.complex128)
-    e2 = propagate_carrier_referenced(env2, float('inf'), z2, LAM, dx2,
+    e2 = _graded_step(env2, float('inf'), z2, LAM, dx2,
                                       gap_kernel='exact')
-    f2 = propagate_carrier_referenced(env2, float('inf'), z2, LAM, dx2,
+    f2 = _graded_step(env2, float('inf'), z2, LAM, dx2,
                                       gap_kernel='fresnel')
     C_coll = (_rel(e2.env, f2.env)
               / (K * abs(z2) * (LAM / (np.pi * w_a)) ** 4 / 8.0))
@@ -652,15 +660,18 @@ def test_the_measured_departure_is_the_quartic_times_one_constant(
         f"moment beside the sqrt(<u^8>) = sqrt(3/2) moment C is fitted on)")
 
 
-def test_the_sziklas_transport_loses_the_focus_and_the_collins_one_does_not(
+def test_both_transports_hold_the_focus_at_a_fixed_paraxial_kernel(
         fixture_env):
     """The near-focus comparison the table exists to make, at FIXED
-    ``gap_kernel`` so the two transports are the only thing moving.
+    ``gap_kernel='fresnel'`` so the two transports are the only thing
+    moving: both hold the paraxial oracle 1 um from the focus (Collins
+    9.8e-13, Sziklas through its near-focus bridge 3.4e-11).
 
-    The Sziklas step's output pitch is forced to ``m*dx`` with ``m -> 0`` at
-    the geometric focus, so its window collapses faster than the beam does;
-    the Collins step chooses its own pitch.  Measured at 1 um from focus:
-    Sziklas 7.3e-04 against Collins 9.8e-13, nine decades.
+    The Sziklas step's co-moving pitch ``m*dx`` collapses toward the focus,
+    so it splits the leg through its bridge; the Collins step chooses its
+    own pitch.  (This row once read Sziklas 7.3e-4, "nine decades" worse:
+    the bridge's focal-zone step ran the exact kernel whatever gap_kernel
+    said, a kernel mismatch against this paraxial oracle, since fixed.)
 
     Premise-gated on the pitch actually collapsing, so the claim cannot pass
     for some other reason.
@@ -672,7 +683,7 @@ def test_the_sziklas_transport_loses_the_focus_and_the_collins_one_does_not(
         # arm of the comparison, and it used to reach it through the library
         # default, which has since moved to 'collins'.
         z = F - d
-        sz = propagate_carrier_referenced(env, R_in, z, LAM, DX_IN,
+        sz = _graded_step(env, R_in, z, LAM, DX_IN,
                                           gap_kernel='fresnel',
                                           transport='sziklas')
         fld = carrier_referenced_reconstruct(sz.env, sz.R, LAM, sz.dx)
@@ -701,16 +712,17 @@ def test_the_sziklas_transport_loses_the_focus_and_the_collins_one_does_not(
         f"floor bar of {bar_far:.3e} even 5 mm from focus; the degradation "
         f"below is not attributable to the focus")
 
-    # THE CLAIM.
+    # THE CLAIM, REVISED.  The nine decades were the bridge's focal-zone step
+    # running the EXACT angular spectrum under gap_kernel='fresnel' against
+    # this paraxial oracle (a kernel mismatch, not the transport): with the
+    # zone honouring the paraxial kernel the Sziklas bridge reads 3.4e-11 at
+    # 1 um (7.3e-4 before), within 35x of the Collins leg's 9.8e-13.  Both
+    # transports now hold the focus; the row pins that, two-sided.
     rel_co, _bar = _collins_row(env, R_in, q, d_near, 'fresnel')
-    assert rel_co < rel_sz_near / 1e6, (
+    assert rel_co < 1e-10 and rel_sz_near < 1e-8, (
         f"at 1 um from focus the Collins transport reads {rel_co:.3e} and the "
-        f"Sziklas one {rel_sz_near:.3e}; the six-decade separation this row "
-        f"publishes is gone")
-    assert rel_sz_near / rel_sz_far > 1e6, (
-        f"the Sziklas transport reads {rel_sz_near:.3e} at 1 um and "
-        f"{rel_sz_far:.3e} at 5 mm; the near-focus degradation this row is "
-        f"about is gone")
+        f"Sziklas one {rel_sz_near:.3e} against the paraxial oracle at the "
+        f"same kernel")
 
 
 # ===========================================================================

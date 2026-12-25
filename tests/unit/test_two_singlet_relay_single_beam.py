@@ -83,6 +83,35 @@ OUTSIDE = (r'^apply_real_lens_traced: the complex residual is under-resolved'
            r'(?s:.*)Most of it is OUTSIDE THE SAMPLED FIELD')
 
 
+#: THE GAP WRAPS ON EVERY GEOMETRY (2026-12-16).  Past the gap guards each
+#: relay's gap is read by the window / route guard (on_comoving_window) at
+#: these predicted field errors -- a large part of the power leaves the
+#: transfer-function window over a gap that crosses a focus -- and is refused
+#: there by default, before the second singlet; these chains were never
+#: accurate (exit errors 0.21 - 0.86 above).  The tests whose subject is a
+#: later guard or a record run the gap under on_comoving_window='warn' and
+#: assert the window guard's reading under twice today's.
+_WINDOW_READING = {(12e-3, 26e-3, 1.75e-3): 1.6, (12e-3, 26e-3, 2.00e-3): 2.2,
+                   (12e-3, 26e-3, 2.25e-3): 2.8, (12e-3, 40e-3, 2.00e-3): 2.2,
+                   (25e-3, 52e-3, 3.00e-3): 2.2, (25e-3, 52e-3, 2.00e-3): 0.57}
+
+
+def _assert_window_warned(fp, key):
+    """The window guard fired (disposition 'warn') on this run with a
+    reading over the tolerance and under twice _WINDOW_READING[key]."""
+    hit = [g for g in (fp or {}).get('guards', [])
+           if g.get('guard') == 'on_comoving_window' and g.get('fired')]
+    assert hit and all(g['disposition'] == 'warn' for g in hit), hit
+    vals = []
+    for g in hit:
+        v = g.get('value') or {}
+        p = v.get('predicted_tf', v.get('predicted'))
+        if p is not None:
+            vals.append(float(p))
+    assert vals and 1e-3 < max(vals) < 2 * _WINDOW_READING[key], (
+        vals, _WINDOW_READING[key])
+
+
 def _edge_warns(w):
     return (pytest.warns(RuntimeWarning, match=OUTSIDE) if w >= 3e-3
             else contextlib.nullcontext())
@@ -128,8 +157,13 @@ def test_past_the_gap_guards_the_second_singlet_still_refuses(
     singlet refuses, naming GAP-FOCUS among its readings."""
     assert behaviour == 'refused'
     # the subject is the one-congruence check; the resampler's edge charge only warns
+    # on_comoving_window='warn' (2026-12-16): past the gap guards the gap
+    # wraps (_WINDOW_READING) and the window guard would refuse it before
+    # the second singlet; under 'warn' the check this test is about acts,
+    # and the window guard's warning and reading are asserted from the record
     with pytest.raises(ValueError) as ei, policy_scope('warn'), _edge_warns(w):
-        _run(R, gap, w, **_GAP_GUARDS_WARN)
+        _run(R, gap, w, on_comoving_window='warn', **_GAP_GUARDS_WARN)
+    _assert_window_warned(ei.value.numerics_fingerprint, (R, gap, w))
     msg = str(ei.value)
     # the element's one-congruence check at the second group, not the
     # chain's own detectors
@@ -142,6 +176,25 @@ def test_past_the_gap_guards_the_second_singlet_still_refuses(
     i_gf = msg.index('GAP-FOCUS')
     i_kw = msg.index("on_multi_congruence='warn'")
     assert i_meas < i_two < i_up < i_gf < i_kw, msg
+
+
+#: Every geometry of _WINDOW_READING reads at least 0.57, far over the window
+#: guard's 1e-3, so none is left out of the refusal test below.
+_WINDOW_KEYS = sorted(_WINDOW_READING)
+
+
+@pytest.mark.parametrize(
+    'R, gap, w', _WINDOW_KEYS,
+    ids=[f'R{g[0]*1e3:.0f}_gap{g[1]*1e3:.0f}_w{g[2]*1e3:.2f}'
+         for g in _WINDOW_KEYS])
+def test_past_the_gap_guards_the_window_guard_refuses_by_default(R, gap, w):
+    """Past the gap guards (set to 'warn'; at their defaults the gap-focus
+    guard refuses first, see the tests above), the window guard refuses each
+    relay's gap at its own default, naming on_comoving_window."""
+    # the subject is the window guard; the resampler's edge charge only warns
+    with pytest.raises(RuntimeError, match='on_comoving_window'), \
+            policy_scope('warn'), _edge_warns(w):
+        _run(R, gap, w, **_GAP_GUARDS_WARN)
 
 
 # ---------------------------------------------------------------------------
@@ -238,18 +291,34 @@ def test_the_geometry_that_ran_is_now_refused():
     assert g['w_rms_waves'] > g['w_rms_tol'] == 0.03, g
     assert g['refused_by'] == 'on_gap_focus', g
     # ... and equals the record of the same gap with the knobs at 'warn'
-    gw = la.numerics_fingerprint(_run(R, gap, w, **_GAP_GUARDS_WARN))[
-        'resolved']['gap_legs'][0]
-    drop = {'refused_by', 'dispositions'}
+    # (the window guard too: past the gap guards it refuses this gap, reading
+    # 0.57, see _WINDOW_READING; the gap guard's refusal comes first and is
+    # the subject).  What a leg records once it is read or has run -- its
+    # window reading and the kernel it ran on -- is absent from the refused
+    # record and asserted on the run's.
+    fpw = la.numerics_fingerprint(_run(R, gap, w, on_comoving_window='warn',
+                                       **_GAP_GUARDS_WARN))
+    _assert_window_warned(fpw, (R, gap, w))
+    gw = fpw['resolved']['gap_legs'][0]
+    assert 'wrap' not in g and 'kernel_applied' not in g, g
+    assert gw['wrap']['predicted'] > 1e-3 and gw['kernel_applied'], gw
+    drop = {'refused_by', 'dispositions', 'wrap', 'kernel_applied'}
     assert ({k: v for k, v in g.items() if k not in drop}
             == {k: v for k, v in gw.items() if k not in drop})
 
 
 def test_the_geometry_that_ran_is_wrong_when_forced():
     """Why the refusal is right: forced past the gap guards, the relay exit is
-    still 0.21 off the exact ray reference (measured 0.20956)."""
+    still 0.21 off the exact ray reference (measured 0.20956).
+
+    Past the gap guards the window guard refuses the gap by default (reading
+    0.57, asserted here); forced past it too ('warn', its warning asserted
+    from the record) the relay is run and measured as before."""
     R, gap, w = 25e-3, 52e-3, 2.0e-3
-    res = _run(R, gap, w, **_GAP_GUARDS_WARN)
+    with pytest.raises(RuntimeError, match='on_comoving_window'):
+        _run(R, gap, w, **_GAP_GUARDS_WARN)
+    res = _run(R, gap, w, on_comoving_window='warn', **_GAP_GUARDS_WARN)
+    _assert_window_warned(la.numerics_fingerprint(res), (R, gap, w))
     f = np.asarray(res.field)
     # untilted relay at final_distance 0: the result is the FULL field on
     # the centred grid; compare the centre row pointwise at its own samples

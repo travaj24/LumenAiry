@@ -14,6 +14,8 @@ produced false findings on this problem.  Every wave figure states its own
 sampling adequacy (the wrapped nearest-neighbour step of the compared
 difference, which must sit far below ``pi``).
 """
+import warnings
+
 import numpy as np
 import pytest
 
@@ -242,9 +244,17 @@ def test_it_stays_exact_at_a_tilt_three_times_the_design_and_scales_right():
 
 def test_the_carrier_leg_is_untouched_for_an_untilted_congruence():
     """C5 changes the REFERENCE, never the transport: the leg distance, the
-    magnification and the piston are all as shipped."""
+    magnification and the piston are all as shipped.
+
+    The envelope is a Gaussian of 1 mm radius on the 6.4 mm window (3.2
+    radii to its edge; reading
+    3.6e-5, 2026-12-16); it used to be a flat field filling the window, whose
+    hard edge leaves the window over the leg (reading 0.43) and which the
+    window guard refuses by default."""
     n, dx, R0, z = 128, 5e-5, -24.4625e-3, 3.3233e-3
-    env = np.ones((n, n), dtype=complex)
+    t = (np.arange(n) - n / 2) * dx
+    env = np.exp(-(t[None, :] ** 2 + t[:, None] ** 2) / 1.0e-3 ** 2
+                 ).astype(complex)
     cr = propagate_carrier_referenced(env, R0, z, LAM, dx)
     assert float(cr.R) == R0 + z
     assert float(cr.dx) == (R0 + z) / R0 * dx
@@ -303,6 +313,83 @@ _UNTILTED_CASES = [
 ]
 
 
+#: THESE CHAINS WRAP (2026-12-16).  Their windows reach 2.1 - 2.6 beam radii,
+#: and on every case but 1 a gap or final leg reads over the window guard's
+#: tolerance (largest reading per case: 0.0082, -, 0.0093, 0.0028, 0.0082,
+#: 0.0079, 0.0035, 0.0091, 0.0082, 0.0062, 0.0062, 0.0061), so the default
+#: chain refuses them (test_the_wrapping_untilted_configurations_are_
+#: refused_by_default).  The subject here is byte identity between the two
+#: toggle states, so the chains run under on_comoving_window='warn' with the
+#: warning asserted and the largest reading bounded at twice today's
+#: (``None``: case 1 holds, reading 1.7e-4, and must stay silent).
+_UNTILTED_WRAP_MAX = [0.0164, None, 0.0186, 0.0056, 0.0164, 0.0158, 0.0070,
+                      0.0182, 0.0164, 0.0124, 0.0124, 0.0122]
+
+
+def _window_readings(rec):
+    out = []
+    for w in rec:
+        m = str(w.message)
+        if 'on_comoving_window' not in m:
+            continue
+        for key in ('Predicted field error ', 'predicted field error '):
+            if key in m:
+                out.append(float(m.split(key)[1].split(' ')[0]))
+    return out
+
+
+#: LEGS THAT READ CLOSE TO THE WINDOW GUARD'S TOLERANCE (2026-12-16): the gap
+#: leg of untilted case 3 reads 9.4e-4 and that of the decentred chain 9.3e-4,
+#: 6-7 % under the guard's 1e-3.  The tests run them under
+#: on_comoving_window='warn', so whether such a leg warns does not decide any
+#: assertion; its recorded reading is asserted inside a band around today's
+#: value (half to twice), so a reading that moves far fails here, naming the
+#: leg, and one that merely crosses the tolerance does not.
+_NEAR_BAR_GAP = {3: 9.4e-4, 'decentre': 9.3e-4}
+
+
+def _assert_near_bar_legs(res, key):
+    """The recorded window reading of the chain's first gap leg lies within
+    half to twice today's value where _NEAR_BAR_GAP lists it."""
+    if key not in _NEAR_BAR_GAP:
+        return
+    gl = [g for g in la.numerics_fingerprint(res)['resolved']['gap_legs']
+          if g.get('leg') == 'gap']
+    pred = (gl[0].get('wrap') or {}).get('predicted')
+    today = _NEAR_BAR_GAP[key]
+    assert pred is not None and 0.5 * today < pred < 2.0 * today, (
+        f'the gap leg, measured at {today:.2g}, now reads {pred!r}')
+
+
+def _untilted_kw(extra):
+    # on_final_leg_focus='ignore' (refactor 1b final-leg guard): case 7's
+    # plain leg ends 1.48 of the way to (past) its carrier focus, measured
+    # 6.3e-2 off the exact angular spectrum and refused by default; the
+    # subject here is byte identity between the two toggle states.
+    kw = dict(final_leg='paraxial', on_decentred_fit='ignore',
+              on_gap_paraxial='ignore', on_na_proximity='ignore',
+              on_tilt_exact_grid='ignore', on_rs_fine_clamp='ignore',
+              on_final_leg_focus='ignore')
+    kw.update(extra)
+    return kw
+
+
+@pytest.mark.parametrize(
+    'i', [i for i, m in enumerate(_UNTILTED_WRAP_MAX) if m is not None],
+    ids=lambda i: str(i))
+def test_the_wrapping_untilted_configurations_are_refused_by_default(i):
+    """Every untilted configuration whose chain wraps (_UNTILTED_WRAP_MAX)
+    is refused at the window guard's default, naming on_comoving_window."""
+    groups, r_in, fd, n, dx, w, rs, extra = _UNTILTED_CASES[i]
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        with pytest.raises(RuntimeError, match='on_comoving_window'):
+            la.propagate_traced_carrier_chain(
+                _gauss(n, dx, w), groups, LAM, dx, r_in=r_in,
+                ray_subsample=rs, n_workers=1, final_distance=fd,
+                **_untilted_kw(extra))
+
+
 @pytest.mark.parametrize('case', _UNTILTED_CASES,
                          ids=[str(i) for i in range(len(_UNTILTED_CASES))])
 def test_every_untilted_configuration_is_byte_identical(case):
@@ -318,24 +405,26 @@ def test_every_untilted_configuration_is_byte_identical(case):
     groups, r_in, fd, n, dx, w, rs, extra = case
     E = _gauss(n, dx, w)
     old = LT.TILTED_CARRIER_EXACT_EIKONAL
-    # on_final_leg_focus='ignore' (refactor 1b final-leg guard): case 7's
-    # plain leg ends 1.48 of the way to (past) its carrier focus, measured
-    # 6.3e-2 off the exact angular spectrum and refused by default; the
-    # subject here is byte identity between the two toggle states.
     # The gap guards run at their defaults and pass every leg of every case
-    # (spread fraction at most 0.063, Q_eff at most 0.0043).
-    kw = dict(final_leg='paraxial', on_decentred_fit='ignore',
-              on_gap_paraxial='ignore', on_na_proximity='ignore',
-              on_tilt_exact_grid='ignore', on_rs_fine_clamp='ignore',
-              on_final_leg_focus='ignore')
-    kw.update(extra)
+    # (spread fraction at most 0.063, Q_eff at most 0.0043); the window
+    # guard warns where the case wraps (_UNTILTED_WRAP_MAX).
+    kw = dict(_untilted_kw(extra), on_comoving_window='warn')
+    bound = _UNTILTED_WRAP_MAX[_UNTILTED_CASES.index(case)]
     try:
         outs = []
         for flag in (True, False):
             LT.TILTED_CARRIER_EXACT_EIKONAL = flag
-            res = la.propagate_traced_carrier_chain(
-                E, groups, LAM, dx, r_in=r_in, ray_subsample=rs, n_workers=1,
-                final_distance=fd, **kw)
+            with warnings.catch_warnings(record=True) as rec:
+                warnings.simplefilter('always')
+                res = la.propagate_traced_carrier_chain(
+                    E, groups, LAM, dx, r_in=r_in, ray_subsample=rs,
+                    n_workers=1, final_distance=fd, **kw)
+            reads = _window_readings(rec)
+            if bound is None:
+                assert reads == [], reads
+            else:
+                assert reads and 1e-3 < max(reads) < bound, (reads, bound)
+            _assert_near_bar_legs(res, _UNTILTED_CASES.index(case))
             outs.append(np.asarray(res.field))
     finally:
         LT.TILTED_CARRIER_EXACT_EIKONAL = old
@@ -350,17 +439,34 @@ def test_a_pure_input_decentre_is_NOT_in_the_untilted_set_and_why():
     A congruence entering with zero tilt but a transverse DECENTRE does not
     stay untilted: a chief ray at height ``x0`` leaves a lens with
     ``L_out = C x0``, so from the first group onward it IS tilted and C5
-    legitimately applies to it.  Measured here, not assumed."""
+    legitimately applies to it.  Measured here, not assumed.
+
+    The chain's final leg wraps (window 2.6 beam radii; reading 0.015,
+    2026-12-16) and the default chain refuses it; the subject is the stage
+    record's tilt, so the chain runs under on_comoving_window='warn' with the
+    warning and its reading (under twice today's) asserted, and the default
+    refusal is asserted too."""
     n, dx, w = 128, 4.0e-5, 1.0e-3
-    res = la.propagate_traced_carrier_chain(
-        _gauss(n, dx, w), _G1, LAM, dx,
-        r_in=TiltedCarrier(np.inf, 0.0, 0.0, 0.6e-3, -0.4e-3),
-        ray_subsample=4, n_workers=1, final_distance=25e-3,
-        final_leg='paraxial', on_decentred_fit='ignore',
-        # The gap guards run at their defaults and pass both legs (current
-        # head: the gap spread fraction 0.049 against F 0.589; the final leg
-        # Q_eff 7.6e-4 and spread fraction 0.056 against F 0.440).
-        on_gap_paraxial='ignore')
+    kw = dict(r_in=TiltedCarrier(np.inf, 0.0, 0.0, 0.6e-3, -0.4e-3),
+              ray_subsample=4, n_workers=1, final_distance=25e-3,
+              final_leg='paraxial', on_decentred_fit='ignore',
+              # The gap guards run at their defaults and pass both legs
+              # (current head: the gap spread fraction 0.049 against F
+              # 0.589; the final leg Q_eff 7.6e-4 and spread fraction 0.056
+              # against F 0.440).
+              on_gap_paraxial='ignore')
+    with warnings.catch_warnings(record=True) as rec:
+        warnings.simplefilter('always')
+        res = la.propagate_traced_carrier_chain(
+            _gauss(n, dx, w), _G1, LAM, dx, on_comoving_window='warn', **kw)
+    reads = _window_readings(rec)
+    assert reads and 1e-3 < max(reads) < 0.03, reads
+    _assert_near_bar_legs(res, 'decentre')
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        with pytest.raises(RuntimeError, match='on_comoving_window'):
+            la.propagate_traced_carrier_chain(_gauss(n, dx, w), _G1, LAM, dx,
+                                              **kw)
     st = [s for s in res.stages if not s.get('target')][-1]
     assert abs(st['L_out']) > 1e-3, st['L_out']
     assert abs(st['M_out']) > 1e-3, st['M_out']

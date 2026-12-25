@@ -718,8 +718,10 @@ def test_record_environment_is_lazy_and_reads_call_time_values():
     E = _gauss(32, 8e-6, 0.05e-3)
     key = 'lumenairy.elements._lens_traced.REMAP_STATIONARY_PHASE_LAUNCH'
     old = LT.REMAP_STATIONARY_PHASE_LAUNCH
-    want = F.numerics_environment()               # the eager build, now
     _o, r = _one(la.angular_spectrum_propagate, E, 1e-3, _WL, 8e-6)
+    # the eager build, right after the call (built before it, a latch the
+    # call fills would make the comparison depend on test order)
+    want = F.numerics_environment()
     env = r['environment']
     assert isinstance(env, F._LazyEnvironment) and not env.materialised()
     try:

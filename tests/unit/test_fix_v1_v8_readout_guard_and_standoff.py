@@ -610,7 +610,9 @@ def _calls(R, gap_kernel, tilt):
     with warnings.catch_warnings(record=True) as wl:
         warnings.simplefilter('always')
         out = C.propagate_carrier_referenced(
-            env, R, 5e-3, _WL, dx, gap_kernel=gap_kernel, tilt=tilt)
+            env, R, 5e-3, _WL, dx, gap_kernel=gap_kernel, tilt=tilt,
+            # 'ignore': these tests count the tilt notice; the tilted carrier's paraxial check (0.11 here) is another warning
+            on_paraxial_carrier='ignore')
     return out, [str(w.message) for w in wl
                  if issubclass(w.category, RuntimeWarning)]
 

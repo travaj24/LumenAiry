@@ -25,6 +25,7 @@ from typing import Any, Dict, Optional, Tuple
 import numpy as np
 
 __all__ = [
+    'OPD_AMPLITUDE_FLOOR',
     'check_sampling_conditions',
     'check_opd_sampling',
     'remove_wavefront_modes',
@@ -55,6 +56,21 @@ _UNWRAP_RESIDUE_TOL_WAVES = 0.01
 # class of machine, i.e. ~9 s at 1.05e6 samples (a 1024x1024 pupil).  Above
 # that the caller wants ``method='itoh'``.
 _RELIABILITY_MAX_SAMPLES = 1_100_000
+
+# Default relative amplitude floor of the OPD pupil mask: a sample joins the
+# unwrap only if ``|E| > OPD_AMPLITUDE_FLOOR * max|E|`` (peak taken inside the
+# aperture).  Why a floor at all: the mask used to be ``|E| > 0``, and a field
+# that has been through any FFT (every propagated field) carries rounding
+# noise of ~1e-16 .. 1e-13 of its peak where it should be dark.  Those samples
+# have uniformly random phase; once they join the unwrap they inject whole-wave
+# slips into the BRIGHT pupil (measured: an annular pupil after one ASM round
+# trip came back 1.55 waves rms, 6 waves max, wrong inside the annulus).
+# Why 1e-6: a sample's phase error is ~ noise / |E|.  At 1e-6 of the peak a
+# complex128 FFT noise of 1e-13 still moves the phase by only 1e-7 rad, and a
+# complex64 noise of ~1e-7 (measured 2e-7 .. 6e-7 after a round trip) is kept
+# out.  The amplitude 1e-6 is intensity 1e-12 (-120 dB): any pupil apodisation
+# or Gaussian tail that a wavefront merit should see lies far above it.
+OPD_AMPLITUDE_FLOOR = 1e-6
 
 
 def _wrap_to_pi(d: np.ndarray) -> np.ndarray:
@@ -945,6 +961,7 @@ def wave_opd_1d(
     dy: Optional[float] = None,
     focal_length: Optional[float] = None,
     f_ref: Optional[float] = None,
+    amplitude_floor: float = OPD_AMPLITUDE_FLOOR,
 ) -> Tuple[np.ndarray, np.ndarray]:
     """Extract a 1-D OPD profile along the central row or column of a
     complex field.
@@ -992,6 +1009,30 @@ def wave_opd_1d(
         converging to ``f_ref`` is subtracted before unwrapping, so the
         returned OPD is the residual wavefront error relative to that
         reference sphere rather than the full focusing wavefront.
+    amplitude_floor : float, default ``OPD_AMPLITUDE_FLOOR`` (1e-6)
+        Relative amplitude floor, as in :func:`wave_opd_2d` (peak taken
+        over the finite samples of the whole field, or of the aperture
+        disc when ``aperture`` is given).  Samples of the cut at or below
+        it are treated exactly as zero-amplitude samples: they do not
+        extend the cropped ends, and inside the cut they carry phase 0.
+        Without it, the FFT rounding noise of a propagated field extends
+        the cut to the grid edge and its random phase slips the profile
+        by whole waves.  ``0`` restores the historical rule ``|E| > 0``.
+        Because the floor is the FIELD's, a cut through a dim part of the
+        field is short or empty at it (measured on a 256-sample row, a
+        Gaussian of 1/e^2 radius w = 31 samples: through its centre the cut
+        keeps 229 samples, 3 w off it 135, 4 w off none, and the call then
+        raises a ``ValueError`` naming the floor).
+
+        Non-finite samples (NaN, inf) in the cut are left out and returned
+        as NaN, with a warning.  The profile is bridged across each such gap
+        by its local slope: the far side takes the whole-wave branch nearest
+        the linear extrapolation from the last two finite samples on both
+        sides.  Where the two sides' slopes predict values more than pi
+        apart at the far edge, or a side has fewer than 2 finite samples,
+        the branch is not determined and the far side is a separate piece
+        with an undetermined piston (any whole number of waves; the warning
+        says so).  See :func:`_unwrap_across_gaps`.
 
     Returns
     -------
@@ -1012,6 +1053,7 @@ def wave_opd_1d(
     """
     if dy is None:
         dy = dx
+    floor = _check_amplitude_floor(amplitude_floor, 'wave_opd_1d')
 
     Ny, Nx = E.shape
     k0 = 2 * np.pi / wavelength
@@ -1050,25 +1092,137 @@ def wave_opd_1d(
         ref_phase = -k0 * coord ** 2 / (2.0 * f_ref)
         row = row * np.exp(-1j * ref_phase)  # conjugate ref sphere
 
-    valid = np.abs(row) > 0
+    # Relative amplitude floor (see wave_opd_2d): the peak is the field's,
+    # over the aperture disc when one is given, so a cut through a dark
+    # part of the field is not promoted to signal by its own noise.
+    threshold = 0.0
+    if floor > 0.0:
+        # The field's amplitude row by row (no full-grid copy): non-finite
+        # samples and those outside the aperture disc count as 0.
+        xg = (np.arange(Nx) - Nx / 2) * dx
+        yg = (np.arange(Ny) - Ny / 2) * dy
+        r2a = None if aperture is None else (0.5 * aperture) ** 2
+
+        def _amp_row(iy):
+            a = np.abs(E[iy])
+            a[~np.isfinite(a)] = 0
+            if r2a is not None:
+                a[xg ** 2 > r2a - yg[iy] ** 2] = 0
+            return a
+
+        threshold = _floor_reference(_amp_row, Ny, floor,
+                                     'wave_opd_1d')['threshold']
+        # Only finite sub-floor samples become zeros.
+        row = np.where(np.abs(row) <= threshold, 0, row)
+
+    # Non-finite samples (NaN, inf) are left out of the cut: they neither set
+    # its ends nor enter the unwrap (a NaN used to turn every later sample
+    # NaN; an inf was read as phase 0), they come back as NaN, and any inside
+    # the aperture is counted and warned about.
+    finite = np.isfinite(row.real) & np.isfinite(row.imag)
+    in_ap = (np.ones(row.shape, dtype=bool) if aperture is None
+             else np.abs(coord) <= 0.5 * aperture)
+    n_nonfinite = int((~finite & in_ap).sum())
+    row = np.where(finite, row, 0)
+    valid = finite & (np.abs(row) > 0)
     if aperture is not None:
         valid = valid & (np.abs(coord) <= 0.5 * aperture)
 
     if not valid.any():
-        raise ValueError("No valid samples along the selected cut.")
+        raise ValueError(
+            f"wave_opd_1d: no valid samples along the selected cut -- every "
+            f"sample of it is zero, non-finite, outside the aperture or at "
+            f"or below the amplitude floor ({floor:g} of the field's peak "
+            f"amplitude, i.e. {threshold:.3g}).  A cut through a dim part "
+            f"of the field is dark at that floor; pass a smaller "
+            f"amplitude_floor (0 keeps every sample with |E| > 0) or cut "
+            f"through the bright part.")
 
     idx = np.where(valid)[0]
     i0, i1 = idx[0], idx[-1]
     row_crop = row[i0:i1 + 1]
     coord_crop = coord[i0:i1 + 1]
 
-    phase = np.unwrap(np.angle(row_crop))
+    good = finite[i0:i1 + 1]
+    ang = np.angle(row_crop)
+    phase, n_pieces = _unwrap_across_gaps(ang, good)
+    if n_nonfinite:
+        import warnings as _w
+        _w.warn(
+            f'wave_opd_1d: {n_nonfinite} non-finite sample(s) (NaN or inf) '
+            f'{"inside the aperture" if aperture is not None else "in the cut"}'
+            f' are left out of the profile (returned as NaN).  Each gap is '
+            f'bridged by the local slope: the far side takes the whole-wave '
+            f'branch nearest the linear extrapolation from the last two '
+            f'finite samples on each side.'
+            + (f'  Across {n_pieces - 1} gap(s) the two sides disagree '
+               f'(their slopes predict values more than pi apart at the far '
+               f'edge, or a side has fewer than 2 finite samples), so the '
+               f'profile is {n_pieces} pieces whose relative piston is '
+               f'UNDETERMINED (any whole number of waves); each piece is '
+               f'unwrapped on its own.' if n_pieces > 1 else ''),
+            RuntimeWarning, stacklevel=2)
     opd = phase / k0
 
     # Add back the reference sphere so the returned OPD is absolute
     if f_ref is not None and np.isfinite(f_ref) and f_ref != 0.0:
         opd = opd + (-coord_crop ** 2 / (2.0 * f_ref))
     return coord_crop, opd
+
+
+def _unwrap_across_gaps(ang: np.ndarray, good: np.ndarray):
+    """1-D unwrap of the wrapped phase ``ang`` over the samples ``good``,
+    bridging each run of non-good samples by the wavefront's local slope.
+
+    Each run of good samples is unwrapped on its own.  Across a gap of ``g``
+    steps between the last good sample ``a`` of the run before it and the
+    first good sample ``b`` of the run after it, the slopes ``sL = phi[a] -
+    phi[a-1]`` and ``sR = phi[b+1] - phi[b]`` each predict ``phi[b]``:
+    ``phi[a] + g sL`` and ``phi[a] + g sR``.  When both sides have at least
+    two good samples and the two predictions are within pi of each other,
+    the far run is shifted by the whole number of waves that puts ``phi[b]``
+    nearest their mean, ``phi[a] + g (sL + sR) / 2`` -- exact for a tilt of
+    any slope.  Otherwise the branch is not determined, and the far run
+    starts a new PIECE on its own principal values, whose piston relative to
+    the near run is undetermined (any whole number of waves) -- as
+    :func:`wave_opd_2d` treats disconnected regions.  Joining the runs
+    directly (zero slope across the gap) slipped the far side by whole waves
+    whenever ``(g + 1)`` steps carried more than pi of phase.
+
+    Returns ``(phase, n_pieces)``; ``phase`` is NaN where ``good`` is False.
+    With every sample good this is ``np.unwrap(ang)``, bit for bit.
+    """
+    if good.all():
+        return np.unwrap(ang), 1
+    phase = np.full_like(ang, np.nan)
+    idx = np.flatnonzero(good)
+    if idx.size == 0:
+        return phase, 0
+    cut = np.flatnonzero(np.diff(idx) > 1)
+    starts = np.r_[0, cut + 1]
+    stops = np.r_[cut + 1, idx.size]
+    n_pieces = 1
+    prev = None
+    for s0, s1 in zip(starts, stops):
+        run = idx[s0:s1]
+        ph = np.unwrap(ang[run])
+        if prev is not None:
+            g = int(run[0] - prev[-1])
+            ok = prev.size >= 2 and run.size >= 2
+            if ok:
+                left = phase[prev[-1]]
+                s_l = left - phase[prev[-2]]
+                s_r = ph[1] - ph[0]
+                ok = g * abs(s_l - s_r) <= np.pi
+            if ok:
+                target = left + 0.5 * g * (s_l + s_r)
+                ph = ph + 2.0 * np.pi * np.round(
+                    (target - ph[0]) / (2.0 * np.pi))
+            else:
+                n_pieces += 1
+        phase[run] = ph
+        prev = run
+    return phase, n_pieces
 
 
 def wave_opd_2d(
@@ -1080,15 +1234,18 @@ def wave_opd_2d(
     f_ref: Optional[float] = None,
     focal_length: Optional[float] = None,
     unwrap: str = 'itoh',
-) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+    amplitude_floor: float = OPD_AMPLITUDE_FLOOR,
+    return_diagnostics: bool = False,
+):
     """Extract a 2-D OPD map from a complex field over its pupil.
 
-    The unwrap runs on the PUPIL MASK only -- the zero-amplitude exterior
-    (where ``np.angle(0) == 0``) is excluded before any integration path is
-    laid down -- and every integration path stays inside the mask, so the
-    result is independent of the path and exact whenever the wavefront is
-    residue-free (below one half wave of phase change per sample).  See
-    :func:`unwrap_phase_2d`.
+    The unwrap runs on the PUPIL MASK only -- the dark exterior (samples at
+    or below ``amplitude_floor`` of the peak amplitude, where the phase is
+    rounding noise or ``np.angle(0) == 0``) is excluded before any
+    integration path is laid down -- and every integration path stays inside
+    the mask, so the result is independent of the path and exact whenever
+    the wavefront is residue-free (below one half wave of phase change per
+    sample).  See :func:`unwrap_phase_2d`.
 
     For converging wavefronts with many fringes, a reference spherical
     wave of focal length ``f_ref`` can be divided out before unwrapping so
@@ -1105,7 +1262,8 @@ def wave_opd_2d(
         Vacuum wavelength [m].
     aperture : float, optional
         Clear-aperture diameter [m].  Samples outside the aperture
-        (and any with |E| == 0) are set to ``NaN`` in the returned map.
+        (and any at or below the amplitude floor) are set to ``NaN`` in
+        the returned map.
     dy : float, optional
         Grid spacing in y [m].  Defaults to ``dx``.
     f_ref : float, optional
@@ -1117,13 +1275,69 @@ def wave_opd_2d(
         2-D unwrap kernel, see :func:`unwrap_phase_2d`.  ``'itoh'`` is
         exact for residue-free wavefronts and vectorised; ``'reliability'``
         is the quality-guided Herraez (2002) unwrap for noisy maps.
+    amplitude_floor : float, default ``OPD_AMPLITUDE_FLOOR`` (1e-6)
+        Relative amplitude floor of the pupil mask: a sample is part of the
+        pupil only if ``|E| > amplitude_floor * max|E|``, the peak taken
+        over the finite samples inside the aperture (the whole grid when
+        no aperture is given).  The default keeps every sample above
+        intensity 1e-12 of the peak and drops the FFT rounding noise that
+        every propagated field carries where it should be dark; that noise
+        has random phase and, once inside the unwrap, slips whole waves
+        into the bright pupil.  ``0`` keeps every finite sample with
+        ``|E| > 0`` (the historical mask, except that it also admitted
+        infinite samples).  Must be finite and in ``[0, 1)``.
+
+        Non-finite samples (NaN, inf) are never in the map: their values
+        do not enter the unwrap (one NaN anywhere in a row used to raise
+        ``OverflowError`` inside it), their number inside the aperture is
+        ``n_nonfinite`` in the diagnostics, and any there is warned about.
+
+        THE MASK MOVES WITH AN UNDER-FILLED BEAM.  Samples cross the floor
+        as the field changes, so with a beam whose tail falls below 1e-6
+        of the peak inside the aperture an unweighted statistic of the map
+        is a step function of whatever changes the field.  Measured (a
+        Gaussian of 1/e^2 radius w, wavefront fixed, w scanned over +3 % in
+        120 steps): at w = 0.25 / 0.20 / 0.15 of the aperture radius the
+        mask changed on 104 / 84 / 60 steps and the map RMS jumped by up to
+        6.0e-4 / 2.6e-4 / 3.0e-5 waves (4.0e-3 / 5.7e-3 / 4.1e-3 of it).
+        Filled pupils and pupils apodised to 1e-5 of the peak or more at
+        the rim: a constant mask.
+    return_diagnostics : bool, default False
+        If True, return a fourth element: a dict recording the mask the map
+        was built on -- ``amplitude_floor`` (relative, as used),
+        ``amplitude_threshold`` (absolute, ``amplitude_floor * peak``),
+        ``peak_amplitude``, ``n_valid`` (samples in the map),
+        ``n_below_floor`` (finite samples inside the aperture with
+        ``0 < |E| <= threshold``, i.e. dropped by the floor and NOT by the
+        historical rule), ``kept_fraction`` (``n_valid`` over the in-aperture
+        samples with ``|E| > 0``), ``outlier_ratio`` (the peak over the
+        brightest sample that is not an isolated peak; 1.0 when the peak is
+        not isolated), ``robust_peak_amplitude``, ``n_valid_robust``
+        (samples a floor referred to that sample would keep),
+        ``isolated_peak_warned``, ``residue_waves`` (largest neighbour link
+        the unwrap could not satisfy), ``n_components`` and ``unwrap``.
+
+        ISOLATED PEAK.  The floor is referred to the peak, so a single
+        corrupted sample far above the field (one diverged pixel) raises the
+        floor over the whole pupil.  A sample above 1e3 times each of its 8
+        neighbours is an isolated peak; when the floor referred to it keeps
+        less than 99 % of what a floor referred to the brightest
+        non-isolated sample would keep, a ``RuntimeWarning`` says so.  The
+        floor itself is unchanged.  Only a SINGLE isolated sample is
+        recognised: two or more adjacent hot samples are a small bright
+        region, as a tight focal spot is, and are not warned about (two
+        adjacent samples 1e7 above a pupil leave 2 of 16384 samples in the
+        map); read ``kept_fraction`` to see what the floor kept.
 
     Returns
     -------
     X, Y : ndarray
         Pupil coordinate grids [m], same shape as ``opd_map``.
     opd_map : ndarray
-        2-D OPD in meters.  ``NaN`` outside the aperture.
+        2-D OPD in meters.  ``NaN`` outside the aperture and below the
+        amplitude floor.
+    diagnostics : dict
+        Only when ``return_diagnostics=True``; see above.
 
     Notes
     -----
@@ -1206,9 +1420,31 @@ def wave_opd_2d(
         # that is the same as multiplying by the conjugate.
         field = field * np.exp(+1j * k0 * (X ** 2 + Y ** 2) / (2.0 * f_ref))
 
-    valid = np.abs(field) > 0
-    if aperture is not None:
-        valid = valid & (X ** 2 + Y ** 2 <= (0.5 * aperture) ** 2)
+    floor = _check_amplitude_floor(amplitude_floor, 'wave_opd_2d')
+    # Non-finite samples (NaN, inf, inf + nan j) are out of the mask, and
+    # their values never enter the unwrap: a single NaN anywhere in a row
+    # that also held pupil samples used to reach the run bookkeeping of the
+    # unwrap and raise OverflowError (measured on 9d8c9b4d, with or without
+    # an aperture, NaN inside or outside it).
+    finite = np.isfinite(field.real) & np.isfinite(field.imag)
+    field = np.where(finite, field, 0)
+    amp = np.abs(field)
+    in_ap = (np.ones(field.shape, dtype=bool) if aperture is None
+             else (X ** 2 + Y ** 2 <= (0.5 * aperture) ** 2))
+    region = finite & in_ap
+    n_nonfinite = int((~finite & in_ap).sum())
+    if n_nonfinite:
+        import warnings as _w
+        _w.warn(
+            f'wave_opd_2d: {n_nonfinite} non-finite sample(s) (NaN or inf) '
+            f'{"inside the aperture" if aperture is not None else "in the field"}'
+            f' are left out of the map; the wavefront there is unknown.',
+            RuntimeWarning, stacklevel=2)
+    ref = _floor_reference(lambda i: np.where(region[i], amp[i], 0.0),
+                           amp.shape[0], floor, 'wave_opd_2d')
+    peak, threshold = ref['peak'], ref['threshold']
+    # ``> threshold`` with threshold 0 is the historical ``|E| > 0`` rule.
+    valid = region & (amp > threshold)
 
     phase = np.angle(field)
 
@@ -1254,4 +1490,136 @@ def wave_opd_2d(
         opd = opd + (-(X ** 2 + Y ** 2) / (2.0 * f_ref))
 
     opd = np.where(valid, opd, np.nan)
+    if return_diagnostics:
+        diag = {
+            'amplitude_floor': floor,
+            'amplitude_threshold': threshold,
+            'peak_amplitude': peak,
+            'n_valid': int(valid.sum()),
+            'n_below_floor': int((region & (amp > 0)
+                                  & (amp <= threshold)).sum()),
+            'n_nonfinite': n_nonfinite,
+            'kept_fraction': (int(valid.sum())
+                              / max(1, int((region & (amp > 0)).sum()))),
+            'outlier_ratio': ref['outlier_ratio'],
+            'robust_peak_amplitude': ref['robust_peak'],
+            'n_valid_robust': ref['n_kept_robust'],
+            'isolated_peak_warned': ref['isolated_peak_warned'],
+            'residue_waves': float(residue_waves),
+            'n_components': int(n_comp),
+            'unwrap': unwrap,
+        }
+        return X, Y, opd, diag
     return X, Y, opd
+
+
+#: A sample is an ISOLATED peak when it exceeds every one of its 8
+#: neighbours by more than this factor.  A band-limited field resolved by its
+#: grid does not step by 60 dB in one pixel: a Gaussian spot of 1/e^2 radius
+#: 0.4 pixel (already aliased) has a neighbour ratio of 5e2, 0.7 pixel 7.4;
+#: a single corrupted or diverged sample 1e5 .. 1e7 above a pupil has the
+#: full ratio.  Measured table: scratch notes of the 2026-12 defect follow-up
+#: and ``tests/unit/test_opd_amplitude_floor.py``.
+_ISOLATED_PEAK_RATIO = 1e3
+#: Warn when a floor referred to the brightest NON-isolated sample would keep
+#: more than this fraction more samples than the peak-referenced floor did.
+_ISOLATED_PEAK_LOSS_FRAC = 1e-2
+
+
+def _floor_reference(row_fn, ny: int, floor: float,
+                     fn_name: str) -> Dict[str, Any]:
+    """Peak, threshold and the isolated-peak check of an OPD amplitude floor.
+
+    ``row_fn(i)`` returns row ``i`` (``0 <= i < ny``) of the amplitude with
+    every sample outside the region the floor is taken over (outside the
+    aperture, non-finite) set to 0.  Rows are read on demand, two passes with
+    a three-row window, so no array of the field's shape is built (the 1-D
+    cut used to copy the whole field's |E| for this).  The floor is
+    ``floor * peak`` with ``peak`` the brightest sample -- unchanged.  The
+    check: if that peak is an ISOLATED sample (above ``_ISOLATED_PEAK_RATIO``
+    times each of its 8 neighbours), the brightest non-isolated sample is the
+    ``robust`` peak, and a floor referred to it is counted.  When the
+    peak-referenced floor keeps fewer than ``1 - _ISOLATED_PEAK_LOSS_FRAC``
+    of those samples, real signal was dropped because of one outlier and a
+    ``RuntimeWarning`` says so (measured without it: one sample 1e7 above a
+    uniform pupil left 1 of 41,689 pupil samples in the map, silently).
+
+    LIMIT, by decision: only a SINGLE isolated sample is recognised.  Two or
+    more adjacent hot samples are a small bright region, as a tightly focused
+    spot is, and are not warned about (two adjacent samples 1e7 above a
+    pupil leave 2 of 16384 samples in the map); a general "few samples kept"
+    warning would fire on every legitimate focal spot.  ``kept_fraction`` in
+    the diagnostics reports what the floor kept.
+    """
+    def hmax3(r):                       # max over columns x-1, x, x+1
+        m = r.copy()
+        np.maximum(m[1:], r[:-1], out=m[1:])
+        np.maximum(m[:-1], r[1:], out=m[:-1])
+        return m
+
+    def hmax2(r):                       # max over columns x-1, x+1
+        m = np.zeros_like(r)
+        m[1:] = r[:-1]
+        np.maximum(m[:-1], r[1:], out=m[:-1])
+        return m
+
+    peak, robust, any_iso = 0.0, 0.0, False
+    prev, cur = None, (row_fn(0) if ny else None)
+    for i in range(ny):
+        nxt = row_fn(i + 1) if i + 1 < ny else None
+        nb = hmax2(cur)
+        for r in (prev, nxt):
+            if r is not None:
+                np.maximum(nb, hmax3(r), out=nb)
+        np.multiply(nb, _ISOLATED_PEAK_RATIO, out=nb)
+        iso = cur > nb
+        if cur.size:
+            peak = max(peak, float(cur.max()))
+            robust = max(robust, float(np.where(iso, 0.0, cur).max()))
+        any_iso = any_iso or bool(iso.any())
+        prev, cur = cur, nxt
+    threshold = floor * peak
+    check = (peak > 0.0 and floor != 0.0 and any_iso
+             and 0.0 < robust < peak)
+    n_kept = n_rob = 0
+    for i in range(ny):
+        r = row_fn(i)
+        n_kept += int(np.count_nonzero(r > threshold))
+        if check:
+            n_rob += int(np.count_nonzero(r > floor * robust))
+    out = {'peak': peak, 'threshold': threshold, 'n_kept': n_kept,
+           'robust_peak': peak, 'outlier_ratio': 1.0,
+           'n_kept_robust': n_kept, 'isolated_peak_warned': False}
+    if not check:
+        return out
+    out.update(robust_peak=robust, outlier_ratio=peak / robust,
+               n_kept_robust=n_rob)
+    if n_kept < (1.0 - _ISOLATED_PEAK_LOSS_FRAC) * n_rob:
+        import warnings as _w
+        _w.warn(
+            f'{fn_name}: the amplitude floor is referred to an ISOLATED peak '
+            f'-- a single sample {peak / robust:.3g} times the brightest '
+            f'sample that is not isolated (and above {_ISOLATED_PEAK_RATIO:g} '
+            f'times each of its neighbours) -- so the floor '
+            f'({floor:g} of that peak) drops real signal: the map keeps '
+            f'{n_kept} samples where a floor referred to the rest of the field '
+            f'would keep {n_rob}.  Remove or repair the outlier sample, or '
+            f'pass a smaller amplitude_floor.',
+            RuntimeWarning, stacklevel=3)
+        out['isolated_peak_warned'] = True
+    return out
+
+
+def _check_amplitude_floor(amplitude_floor: Any, fn_name: str) -> float:
+    """Validate the relative amplitude floor of an OPD pupil mask."""
+    try:
+        floor = float(amplitude_floor)
+    except (TypeError, ValueError):
+        raise TypeError(
+            f"{fn_name}: amplitude_floor must be a real number in [0, 1), "
+            f"got {amplitude_floor!r}") from None
+    if not (np.isfinite(floor) and 0.0 <= floor < 1.0):
+        raise ValueError(
+            f"{fn_name}: amplitude_floor must be finite and in [0, 1) "
+            f"(a fraction of the peak |E|), got {amplitude_floor!r}")
+    return floor

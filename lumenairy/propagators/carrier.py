@@ -239,12 +239,14 @@ _BRIDGE_FIT_MARGIN = 1.6
 #
 # with ``A = half / |z_focus|``; for ``s << zR`` that reduces to the
 # previously-documented ``s_min = 2 _BRIDGE_FIT_MARGIN w0 |z_focus|/(N dx)``.
-# The margin is 2x the near-focus bridge's own trust threshold, so the
-# resolved leg is structurally clear of ``_near_focus_needs_bridge`` (which
-# pins the error at a plateau); that clearance is what the deleted
-# ``_FOCUS_STANDOFF_BRIDGE_SAFETY = 1.25`` constant tried to express as a
-# separate never-read number.
-_FOCUS_STANDOFF_MARGIN = 2.0 * _BRIDGE_FIT_MARGIN
+# Its value is its own: the measured optimum below (M = 2.8 .. 3.6, chosen
+# 3.2).  It used to be written as 2x the near-focus bridge's trust
+# threshold (1.6), which keeps the resolved leg clear of
+# ``_near_focus_needs_bridge``; the two are now separate constants, so the
+# bridge's threshold can move without moving the readout's leg.  (That
+# clearance is what the deleted ``_FOCUS_STANDOFF_BRIDGE_SAFETY = 1.25``
+# constant tried to express as a separate never-read number.)
+_FOCUS_STANDOFF_MARGIN = 3.2
 # ... and a CAP, because [1] saturates: on a grid narrower than
 # ``_FOCUS_STANDOFF_MARGIN`` beam radii no leg can reach the margin, and
 # chasing it stretches the leg without bound.  Past the plane where the beam
@@ -1408,6 +1410,9 @@ def propagate_carrier_referenced(
     # point that CAN reach the primitive exposes a route keyword", not "one
     # that reaches it today at the shapes we happened to drive".
     mft_method: Optional[str] = None,
+    on_comoving_window: str = 'error',
+    on_paraxial_carrier: str = 'warn',
+    _skip_carrier_check: bool = False,
 ) -> CarrierReferencedField:
     """Carrier-referenced ("pilot-beam") free-space propagation step.
 
@@ -1539,6 +1544,38 @@ def propagate_carrier_referenced(
         is needed today; the keyword exists so that stays true by construction.
         A ``ValueError`` with ``transport='sziklas'``, which reaches no such
         transform.
+    on_comoving_window : {'error', 'warn', 'ignore'}, default 'error'
+        The transfer-function (Sziklas) step -- ``transport='sziklas'``, and
+        the Collins transport's 'tf' fallback -- is periodic on its window,
+        and what the window cannot hold wraps in (1.4e-2 field error 0.3
+        Rayleigh ranges before a NA 0.01 focus; 2.8e-2 on a hard-clipped
+        beam through the default fallback; 0.21 on a window of two beam
+        radii away from any focus).  Judged before the step runs on every
+        leg -- collimated, far, diverging, crossing the focus (bridged) or
+        near it: the predicted field error of :func:`_leg_wrap_reading`
+        against 1e-3 (:data:`_PHASE_SPACE_KAPPA` for the calibration).
+        ``'warn'`` runs the step anyway, ``'ignore'`` skips the check.
+    on_paraxial_carrier : {'warn', 'error', 'ignore'}, default 'warn'
+        This step models the beam's carrier as a PARABOLA,
+        ``exp(i k r^2 / 2R)``, and carries it paraxially on both transports
+        and both kernels (the exact-kernel refinement acts on the
+        envelope's angles only), so the carrier's own non-paraxial term is
+        part of its error against the exact propagation of the same input
+        (measured 8e-2 at NA 0.1 and 0.47 at NA 0.2 half-way to the focus).
+        Read before the step runs, from the intensity:
+        ``sqrt(mean_I |exp(i phi) - 1|^2)``, ``phi = k z (sqrt(1 - s) - 1 +
+        s/2)``, ``s`` the carrier's squared direction at each pixel.
+        Default ``'warn'``: over 1e-3 it warns.  ``'error'`` refuses over
+        1e-2 (and warns over 1e-3); ``'ignore'`` skips the check.  A
+        collimated, untilted input is not judged.  The sphere-referenced
+        route is :func:`propagate_traced_carrier_chain`, whose legs carry
+        the carrier as the exact sphere.
+    _skip_carrier_check : bool, default False
+        PRIVATE.  Set by the library's own callers that judge the carrier
+        themselves: the chain for its own legs (its sphere frame carries the
+        carrier), the Collins leg's fallback (judged at the public entry)
+        and the focus readout's standoff (``on_paraxial_aberration``).  Such
+        a call is not judged by ``on_paraxial_carrier``.
 
     Returns
     -------
@@ -1590,6 +1627,9 @@ def propagate_carrier_referenced(
     from .._validation import _check_2d_scalar_field
     _check_2d_scalar_field(E_env, 'propagate_carrier_referenced',
                            input_kind='field')
+    # a NaN / inf sample is refused before anything reads the field
+    _refuse_non_finite_field(E_env, 'propagate_carrier_referenced',
+                             'input envelope')
     if dy is None:
         dy = dx
     if not np.isfinite(wavelength) or wavelength <= 0:
@@ -1613,6 +1653,10 @@ def propagate_carrier_referenced(
                                      'propagate_carrier_referenced')
 
     transport = _check_transport(transport, 'propagate_carrier_referenced')
+    _check_guard_action('on_comoving_window', on_comoving_window,
+                        'propagate_carrier_referenced')
+    _check_guard_action('on_paraxial_carrier', on_paraxial_carrier,
+                        'propagate_carrier_referenced')
     _check_guard_action('on_collins_sampling', on_collins_sampling,
                         'propagate_carrier_referenced')
     if transport != 'collins' and (dx_out is not None
@@ -1640,6 +1684,26 @@ def propagate_carrier_referenced(
     # radii (and the scalar form) route to the byte-identical scalar path.
     R_x, R_y, is_astig = _parse_carrier(R_carrier,
                                         'propagate_carrier_referenced')
+    # A Sziklas step ending exactly on a scalar carrier's focus has no
+    # co-moving frame to land in (R + z == 0): refused here, before any
+    # reading is taken (carrier or window), so the refusal names the landing
+    # rather than a reading of a leg that cannot run under any policy.
+    if (transport != 'collins' and not is_astig and np.isfinite(R_x)
+            and R_x != 0.0 and R_x + z == 0.0):
+        raise ValueError(
+            "propagate_carrier_referenced: the step ends exactly on the "
+            "carrier's focus (the output carrier R_carrier == 0: R + z == 0), "
+            "where the co-moving frame of transport='sziklas' is singular.  "
+            "Use transport='collins' (the default), which carries A = 0 as an "
+            "ordinary value, or read the focus with "
+            "carrier_referenced_focus_readout.")
+    # the parabolic carrier this step models: its expected error, judged
+    # before any route runs (a chain leg, whose frame carries the carrier,
+    # passes _skip_carrier_check and is not judged here)
+    if not _skip_carrier_check and z != 0 and R_x != 0.0 and R_y != 0.0:
+        _check_paraxial_carrier(
+            E_env, ((R_x, R_y) if is_astig else R_x), z, wavelength, dx, dy,
+            tilt, on_paraxial_carrier, 'propagate_carrier_referenced')
     if transport == 'collins':
         # The Collins transport is separable and carries an astigmatic carrier
         # natively (per-axis A and D), so there is no astigmatic branch here --
@@ -1659,7 +1723,8 @@ def propagate_carrier_referenced(
             gap_kernel=gap_kernel, tilt=tilt,
             on_collins_sampling=on_collins_sampling,
             dx_out=dx_out, carrier_out=carrier_out,
-            fn='propagate_carrier_referenced', mft_method=mft_method)
+            fn='propagate_carrier_referenced', mft_method=mft_method,
+            on_comoving_window=on_comoving_window)
     if is_astig:
         if R_x == 0.0 or R_y == 0.0:
             raise ValueError(
@@ -1690,15 +1755,37 @@ def propagate_carrier_referenced(
         if z == 0:
             env0 = E_env.copy() if hasattr(E_env, 'copy') else np.array(E_env)
             return CarrierReferencedField(env0, (R_x, R_y), (dx, dy))
+        _check_comoving_window(E_env, (R_x, R_y), z, wavelength, dx, dy,
+                               on_comoving_window,
+                               'propagate_carrier_referenced', 'step')
         return _propagate_carrier_astigmatic(
             E_env, R_x, R_y, z, wavelength, dx, dy)
 
     R = R_x  # scalar / isotropic path (equal-radii tuple collapses here)
+    if float(dy) != float(dx):
+        # The scalar step scales both pitches by the same m and returns the
+        # x pitch only (documented below); a caller that keeps dx alone puts
+        # the y samples at the wrong positions, so say so.
+        import warnings
+        warnings.warn(
+            f"propagate_carrier_referenced: the input lattice is NOT SQUARE "
+            f"(dx = {float(dx) * 1e6:.6g} um, dy = {float(dy) * 1e6:.6g} um) "
+            f"and this scalar-carrier step returns the x pitch only; the y "
+            f"pitch scales by the same magnification: dy_out = dy * dx_out / "
+            f"dx.", RuntimeWarning, stacklevel=_caller_stacklevel())
 
     # z == 0: exact identity (mirror the ASM / fresnel_tf z==0 contract).
     if z == 0:
         env0 = E_env.copy() if hasattr(E_env, 'copy') else np.array(E_env)
         return CarrierReferencedField(env0, R, dx)
+
+    # What the step's lattice cannot hold wraps in: read and JUDGED on every
+    # leg the step takes (collimated, far, bridged, crossing or the
+    # co-moving fast step) before it runs (_COMOVING_WINDOW_BAND is open).
+    if R != 0.0:
+        _check_comoving_window(E_env, R, z, wavelength, dx, dy,
+                               on_comoving_window,
+                               'propagate_carrier_referenced', 'step')
 
     # Collimated carrier: the transform degenerates to m == 1, z_eff == z;
     # an ordinary same-grid transfer-function step, grid unchanged.
@@ -1960,6 +2047,29 @@ _TRANSPORTS = ('sziklas', 'collins')
 #: error by its square root (1e-6 of the power, 1e-3 of the amplitude).  It is
 #: NOT a geometric margin -- the radii are read from the field on every call.
 _COLLINS_TAIL_FRAC = 1e-6
+
+#: The Collins LEG's route bar (:func:`_collins_leg_plan`): the one-step
+#: chirp-Z is taken only where Kelly K1 and K3 are both at or under it; above
+#: it the leg takes the transfer-function step where that step's own reading
+#: holds (_leg_wrap_reading) and is refused where it does not, or where the
+#: chirp-Z is its only route.  Nyquist says 1; MEASURED on 1671 legs (the
+#: earlier Gaussian families, residual-phase / clipped /
+#: two-lobe families, hard-clipped and aberrated Gaussians near a NA 0.01
+#: focus at N 256 / 384 / 512), the chirp-Z on the paraxial kernel against a
+#: direct Fresnel sum of the input read as zero outside its window is over
+#: 1e-3 from K = 0.987 (1.21e-3, a quarter wave of spherical aberration) and
+#: 0.9994 (1.16e-3); at or under 0.98 it is at most 9.3e-4 but on four legs
+#: (Gaussians on windows of 1.7 - 2 radii at m 0.12, K 0.66 / 0.83: 1.3e-3
+#: .. 1.9e-3, not read by any guard: an open limitation).  Over the bar, 65 legs whose
+#: chirp-Z was within 1e-3 are refused because their fallback wraps (13 of
+#: them under 1e-4); at 0.95 that is 86 (23).  The 1.3e-2 once read on
+#: band-edge legs at K 0.96 - 0.99 was the exact-kernel refinement, not the
+#: quadrature (see _collins_exact_kernel_change).  A leg far over the bar
+#: whose fallback holds runs: a refusal comes from the fallback's own
+#: reading, never from the Kelly numbers alone
+#: (test_a_fallback_that_holds_is_taken_unchanged: K1 over 5, reading
+#: under the tolerance).
+_COLLINS_ROUTE_K_BAR = 0.98
 
 #: The ACCURACY-keyed fallback for ``gap_kernel='auto'``, ARMED by default
 #: with ``tau = 1e-4`` (the maintainer's decision of 2026-09-20 on ledger
@@ -2582,6 +2692,206 @@ def _collins_kernel_wrap_ratio(z_eff, theta, span):
     return float(2.0 * delay / float(span)) if span > 0 else float('inf')
 
 
+def _collins_exact_kernel_phase(shape, z_eff, wavelength, dx, dy, tilt,
+                                bld=np, fn='_collins_exact_kernel_correction'):
+    """The phase of the diagonal EXACT/Fresnel kernel ratio ``D(q)`` of
+    :func:`_collins_exact_kernel_correction` on an input grid of ``shape``
+    (float64, built on ``bld``)."""
+    ny, nx = shape[-2], shape[-1]
+    k = 2.0 * np.pi / wavelength
+    qx = 2.0 * np.pi * bld.fft.fftfreq(nx, d=dx)
+    qy = 2.0 * np.pi * bld.fft.fftfreq(ny, d=(dy if dy else dx))
+    phase = _exact_dispersion_phase(qx, qy, k, tilt, bld, fn)
+    phase += ((qx * qx)[None, :] + (qy * qy)[:, None]) / (2.0 * k)
+    phase *= z_eff
+    return phase
+
+
+def _collins_exact_kernel_change(spectrum, z_eff, wavelength, dx, dy, tilt,
+                                 xp=np, bld=np):
+    """The relative L2 change the exact-kernel refinement
+    (:func:`_collins_exact_kernel_correction`) makes to an envelope of
+    spectrum ``spectrum``: ``sqrt(sum |S|^2 |exp(i phi) - 1|^2 / sum |S|^2)``
+    over the refinement's own phase -- measured on the spectrum, so a beam
+    whose spectrum reaches the band edge reads what the refinement does
+    there (the Gaussian law :func:`_collins_exact_kernel_departure` cannot).
+    A Python float; host-side.
+
+    THE RULE IT SERVES.  The refinement is applied to the ENVELOPE in the
+    reduced frame: exact on a collimated leg, outside its validity near a
+    focus (where the non-paraxial phase belongs to the full-field angle).
+    It is dropped where this change exceeds
+    :data:`_GAP_KERNEL_ACCURACY_TAU`.  Measured against the exact angular
+    spectrum on 108 band-edge legs near a NA 0.01 focus, that takes the
+    worst leg per class from 2.38e-2 / 1.37e-2 / 6.92e-3 to 7.34e-3 /
+    4.60e-3 / 2.34e-3 (clipped 1.3 / 1.5 / 1.7 w); on 18 legs whose error
+    is the carrier's own non-paraxial term the paraxial kernel is 1 % - 8 %
+    worse (that term is read by ``on_paraxial_carrier``)."""
+    from ..backend import to_numpy
+    phase = np.asarray(to_numpy(_collins_exact_kernel_phase(
+        np.shape(spectrum), z_eff, wavelength, dx, dy, tilt, bld,
+        '_collins_exact_kernel_change')), dtype=np.float64)
+    P = np.abs(np.asarray(to_numpy(spectrum))) ** 2
+    if P.ndim > 2:
+        P = P.reshape((-1,) + P.shape[-2:]).sum(axis=0)
+    tot = float(P.sum())
+    if not (tot > 0.0):
+        return 0.0
+    d2 = 2.0 - 2.0 * np.cos(phase)
+    return float(np.sqrt(float((P * d2).sum()) / tot))
+
+
+#: The parabolic-carrier check of :func:`propagate_carrier_referenced`
+#: (``on_paraxial_carrier``): above ``_PARAXIAL_CARRIER_WARN`` the step's
+#: carrier reading warns; above ``_PARAXIAL_CARRIER_REFUSE`` it is refused
+#: when the caller asks for ``'error'`` (:func:`_check_paraxial_carrier`).
+_PARAXIAL_CARRIER_WARN = 1e-3
+_PARAXIAL_CARRIER_REFUSE = 1e-2
+
+#: The remedy a chain leg in the PARABOLA frame (carrier_reference=
+#: 'parabola') names when its carrier reading warns: the chain judges such a
+#: leg as the public step judges itself at its default, and the sphere frame
+#: carries the carrier as the exact sphere.
+_CHAIN_PARABOLA_CARRIER_REMEDY = (
+    "This chain runs with carrier_reference='parabola'; the default "
+    "carrier_reference='sphere' carries the carrier as the exact sphere and "
+    "is not judged.  The check is the public step's on_paraxial_carrier at "
+    "its default ('warn'), always on for a parabola-frame leg.")
+
+
+#: The carrier reading evaluates its phase once per block of pixels, at the
+#: block's intensity centroid, with at least this many blocks per axis.
+_PARAXIAL_CARRIER_BLOCKS = 128
+
+
+def _paraxial_carrier_reading(env, R, z, wavelength, dx, dy,
+                              tilt=(0.0, 0.0)):
+    """The CARRIER's non-paraxial term over a step of length ``z``, read
+    from the intensity with no transform: ``sqrt(sum I |exp(i phi) - 1|^2 /
+    sum I)`` with ``phi = k z (sqrt(1 - s) - 1 + s / 2)`` (written ``-k z
+    s^2 / (2 (1 + sqrt(1 - s))^2)`` so a small ``s`` does not cancel; an
+    evanescent ``s >= 1`` counts 4) and ``s = (x / R_x + L)^2 + (y / R_y +
+    M)^2`` -- the carrier's own direction there, over the beam as it
+    actually is (clipped, lobed, decentred).  It leaves out the envelope's
+    own angles on purpose: the envelope's non-paraxial content is the
+    kernel's business (the exact-kernel refinement where it is valid); this
+    reading is the part no kernel carries.
+
+    MEASURED against the exact angular spectrum of the same input (2026-12-16,
+    N 256, NA 0.002 - 0.2): the step's error is 0.82 - 1.04 of this reading
+    on every carrier-dominated leg (smooth and hard-clipped beams at NA 0.01
+    - 0.2); it over-reads an aberrated beam (0.45 - 0.91 at half a wave,
+    NA 0.1 / 0.2: the aberration moves power inward), and at NA 0.002 both
+    are near 2e-6 (1.3 - 1.4: the envelope's own term is part of the error
+    there).  Legs whose error is wrap are the window guard's.
+
+    The phase is smooth in position, so it is evaluated once per block of
+    pixels (at least :data:`_PARAXIAL_CARRIER_BLOCKS` per axis), at the
+    block's intensity centroid, weighted by the block's intensity: the
+    intensity, then one batched product over it (measured within 0.3 % of
+    the per-pixel sum where the reading is under 1; 1.3 - 4 % only where it
+    saturates near the evanescent edge, over 1.3).  ``None`` for a zero step, a
+    carrier radius of 0 or NaN, a dark field or a traced (JAX) envelope.
+    Host-side."""
+    if z == 0.0 or _is_traced(env):
+        return None
+    if isinstance(R, (tuple, list)) or np.ndim(R) > 0:
+        Rx, Ry = (float(R[0]), float(R[1]))
+    else:
+        Rx = Ry = float(R)
+    if Rx == 0.0 or Ry == 0.0 or np.isnan(Rx) or np.isnan(Ry):
+        return None
+    from ..backend import to_numpy
+    E = np.asarray(to_numpy(env))
+    if E.ndim != 2:
+        E = E.reshape((-1, E.shape[-1]))
+    I = np.multiply(E.real, E.real)
+    I += E.imag * E.imag
+    ny, nx = I.shape
+    b = max(1, min(ny, nx) // _PARAXIAL_CARRIER_BLOCKS)
+    py, px = (-ny) % b, (-nx) % b
+    if py or px:
+        I = np.pad(I, ((0, py), (0, px)))
+    my, mx = I.shape[0] // b, I.shape[1] // b
+    x = (np.arange(mx * b) - nx // 2) * float(dx)
+    y = (np.arange(my * b) - ny // 2) * float(dy)
+    # rows summed in blocks, with and without the y weight, in one batched
+    # product over the field; then the columns of that
+    M = np.stack([np.ones(b), y[:b] - y[0]])
+    Iyw = np.matmul(M, I.reshape(my, b, mx * b))
+    Iy = Iyw[:, 0]
+    Iyy = Iyw[:, 1] + Iy * y.reshape(my, b)[:, :1]
+    W = Iy.reshape(my, mx, b).sum(axis=2)
+    tot = float(W.sum())
+    if not (tot > 0.0):
+        return None
+    Wx = (Iy * x[None, :]).reshape(my, mx, b).sum(axis=2)
+    Wy = Iyy.reshape(my, mx, b).sum(axis=2)
+    ok = W > 0.0
+    cx = np.where(ok, Wx / np.where(ok, W, 1.0), 0.0)
+    cy = np.where(ok, Wy / np.where(ok, W, 1.0), 0.0)
+    s = (cx / Rx + float(tilt[0])) ** 2 + (cy / Ry + float(tilt[1])) ** 2
+    q = np.sqrt(np.maximum(1.0 - s, 0.0))
+    phi = -(2.0 * np.pi / float(wavelength)) * float(z) * s * s \
+        / (2.0 * (1.0 + q) ** 2)
+    w = np.where(s < 1.0, 4.0 * np.sin(0.5 * phi) ** 2, 4.0)
+    return float(np.sqrt(float((W * w).sum()) / tot))
+
+
+def _check_paraxial_carrier(env, R, z, wavelength, dx, dy, tilt, action, fn,
+                            leg='step', remedy=None):
+    """The ``on_paraxial_carrier`` check of the public single step (and of a
+    chain leg in the parabola frame, ``leg`` naming it and ``remedy``
+    replacing the message's remedy), before
+    it runs: the step models the carrier as a PARABOLA and carries it
+    paraxially on every route and kernel, so the carrier's own non-paraxial
+    term (:func:`_paraxial_carrier_reading`) is part of its error.  Always
+    read and recorded in the numerics fingerprint (``{'reading'}``); over
+    :data:`_PARAXIAL_CARRIER_WARN` it warns, and under ``'error'`` it is
+    refused over :data:`_PARAXIAL_CARRIER_REFUSE` (warned between).
+    ``'ignore'`` skips the check.  A collimated, untilted input has no
+    carrier and is not judged.  Returns the reading (``None`` when not
+    read).  Never changes a field."""
+    if action == 'ignore' or z == 0.0:
+        return None
+    rs = R if (isinstance(R, (tuple, list)) or np.ndim(R) > 0) else (R, R)
+    if (not any(np.isfinite(float(r)) for r in rs)
+            and float(tilt[0]) == 0.0 and float(tilt[1]) == 0.0):
+        return None
+    val = _paraxial_carrier_reading(env, R, z, wavelength, dx, dy, tilt)
+    if val is None:
+        return None
+    refuse = action == 'error' and val > _PARAXIAL_CARRIER_REFUSE
+    fired = val > _PARAXIAL_CARRIER_WARN
+    _fpr.note_guard('on_paraxial_carrier', fired=fired, disposition=(
+        'error' if refuse else ('warn' if fired else action)),
+        value={'reading': val}, threshold=(_PARAXIAL_CARRIER_WARN,
+                                           _PARAXIAL_CARRIER_REFUSE),
+        where=fn)
+    if not fired:
+        return val
+    _guard_dispose(
+        'error' if refuse else 'warn',
+        f"{fn}: this {leg} treats the beam's carrier as a PARABOLA, "
+        f"exp(i k r^2 / 2R), and carries it paraxially on every route and "
+        f"kernel; the carrier's own non-paraxial term over this {leg} is "
+        f"{val:.2g} of the field (sqrt of the intensity-weighted mean of "
+        f"|exp(i phi) - 1|^2, phi = k z (sqrt(1 - s) - 1 + s / 2), s the "
+        f"carrier's squared direction at each pixel), and the {leg}'s error "
+        f"against the exact propagation of the same input is at least of "
+        f"that order.  Warned over {_PARAXIAL_CARRIER_WARN:g}"
+        + (f".  {remedy}" if remedy is not None else
+           f"; refused over {_PARAXIAL_CARRIER_REFUSE:g} under "
+           f"on_paraxial_carrier='error'.  "
+           f"The sphere-referenced route is propagate_traced_carrier_chain, "
+           f"whose legs carry the carrier as the exact sphere.  This check is "
+           f"governed by the keyword on_paraxial_carrier (default 'warn'): "
+           f"'error' refuses over {_PARAXIAL_CARRIER_REFUSE:g}, 'ignore' "
+           f"skips the check."),
+        guard='on_paraxial_carrier', stacklevel=None)
+    return val
+
+
 def _collins_exact_kernel_correction(spectrum, z_eff, wavelength, dx, dy,
                                     tilt, xp=np, is_jax=False, bld=np):
     """Pre-apply the diagonal EXACT/Fresnel kernel ratio on the input grid, so
@@ -2619,18 +2929,12 @@ def _collins_exact_kernel_correction(spectrum, z_eff, wavelength, dx, dy,
     in this module and not a NumPy one beside a device one.  The defaults
     ``(np, False, np)`` reproduce the historical NumPy build verbatim, which is
     what keeps every existing fixture byte-identical."""
-    ny, nx = spectrum.shape[-2], spectrum.shape[-1]
-    k = 2.0 * np.pi / wavelength
-    qx = 2.0 * np.pi * bld.fft.fftfreq(nx, d=dx)
-    qy = 2.0 * np.pi * bld.fft.fftfreq(ny, d=(dy if dy else dx))
     # The radical and the tilt algebra are the module's ONE non-paraxial
-    # dispersion (V-D22); this function's share is the PARAXIAL subtraction
-    # below -- which is the only thing that makes this a kernel RATIO rather
-    # than a kernel -- and the reduced distance.
-    phase = _exact_dispersion_phase(qx, qy, k, tilt, bld,
-                                    '_collins_exact_kernel_correction')
-    phase += ((qx * qx)[None, :] + (qy * qy)[:, None]) / (2.0 * k)
-    phase *= z_eff
+    # dispersion (V-D22); the phase builder's share is the PARAXIAL
+    # subtraction -- which is the only thing that makes this a kernel RATIO
+    # rather than a kernel -- and the reduced distance.
+    phase = _collins_exact_kernel_phase(spectrum.shape, z_eff, wavelength,
+                                        dx, dy, tilt, bld)
     corr = _tf_phase_to_H(phase, np.complex128, xp, is_jax, bld)
     del phase
     _, ifft2 = _fft2_pair(xp, is_jax)
@@ -2880,11 +3184,23 @@ def _collins_transport(env, R_in, z, wavelength, dx, dy, *,
         # fires in is a band in ``k |z_eff| theta_env^4``, not a distance to
         # a focus (VERIFY-WP-C5 D6).
         dep = None
+        chg = None
         if (kernel == 'exact' and _GAP_KERNEL_ACCURACY_TAU is not None):
             th_ex, th_ey = _collins_envelope_half_angle(S, dx, dy, wavelength)
             dep = _collins_exact_kernel_departure(
                 z_eff, max(th_ex, th_ey), wavelength)
-            if dep > float(_GAP_KERNEL_ACCURACY_TAU) \
+            # ... and the change the refinement makes to THIS spectrum,
+            # measured: the law above is the Gaussian's (its quartic moment
+            # from the 1/e^2 width), and a beam whose spectrum reaches the
+            # band edge (a hard aperture edge, an aberrated wavefront) carries
+            # far more there -- measured against the exact angular spectrum
+            # near a NA 0.01 focus, the refinement took such legs from
+            # 2.9e-3 (paraxial) to 2.38e-2 at worst while the law read them
+            # under tau (_collins_exact_kernel_change has the table)
+            chg = _collins_exact_kernel_change(S, z_eff, wavelength, dx, dy,
+                                               tilt, xp, bld)
+            if (dep > float(_GAP_KERNEL_ACCURACY_TAU)
+                    or chg > float(_GAP_KERNEL_ACCURACY_TAU)) \
                     and _kernel_asked != 'exact':
                 kernel = 'fresnel'
         if kernel == 'exact':
@@ -2905,6 +3221,7 @@ def _collins_transport(env, R_in, z, wavelength, dx, dy, *,
         # stats dict is unchanged (it is a bit-identity key).
         if dep is not None:
             st['kernel_departure'] = dep
+            st['kernel_change'] = chg
         if stats_out is not None:
             stats_out.update(st)
         # s1-readout-guards: the explicit saturation condition on the angle
@@ -3043,9 +3360,64 @@ def _collins_leg_plan(env_a, R, z, wavelength, dx, dy, *, dx_out=None,
     tf_available = (Ax != 0.0 and Ay != 0.0
                     and dx_out is None and dy_out is None
                     and carrier_out is None)
-    form = ('tf' if tf_available and (max(k1x, k1y) > 1.0
-                                      or max(k3x, k3y) > 1.0)
-            else 'chirp-z')
+    # the chirp-Z is NOT REPRESENTABLE where Kelly K1 or K3 exceeds
+    # _COLLINS_ROUTE_K_BAR (a NaN is not a pass): see there for the measured
+    # bar (Nyquist says 1; measured, the quadrature is over 1e-3 from 0.987)
+    cz_over = not all(_k <= _COLLINS_ROUTE_K_BAR
+                      for _k in (k1x, k1y, k3x, k3y))
+    form = 'tf' if tf_available and cz_over else 'chirp-z'
+    # WHEN THE FALLBACK HOLDS.  K1 / K3 say the chirp-Z cannot be represented
+    # on its lattice; they do not say the transfer-function step can.  The
+    # two are complements only for a beam whose angular support sits inside
+    # the band: a beam whose spectrum reaches the band edge (a hard aperture
+    # edge, a strongly aberrated wavefront) has K1 >= 1 on every grid, and on
+    # the co-moving window near a focus the step then wraps that content --
+    # measured 1.6e-3 .. 0.165 against an independent Fresnel quadrature,
+    # returned silently, on hard-clipped Gaussians at K1 = 1.002 .. 1.22
+    # (clip radii 1.2 - 2 w, 0.2 - 2 Rayleigh ranges before the focus).  So
+    # the fallback is taken where ITS predicted error (_leg_wrap_reading,
+    # 'tf') is within _COMOVING_WINDOW_TOL, and the leg is refused through
+    # on_comoving_window where it is not ('warn' / 'ignore' run the
+    # fallback, as before).  It is not moved to the chirp-Z: Kelly's own
+    # conditions say that is not representable here, and measured, on a
+    # Gaussian with a wave of spherical aberration (K1 1.003 - 1.03) it read
+    # 3.6e-3 .. 1.2e-2 off where its own phase-space prediction read 0 ..
+    # 4.7e-4.
+    route_reason = 'kelly'
+    route_readings = None
+    route_refused = False
+
+    if form == 'chirp-z' and not cz_over:
+        # representable by Kelly's numbers; the chirp-Z's output still
+        # repeats with period lambda |B| / d, and what lands beyond it aliases
+        # into the window (_leg_wrap_reading 'chirp-z', exact for the input
+        # read as zero outside its window).  Measured, it reads no calibration
+        # leg over the tolerance; it is the period, not K, that it guards
+        r_cz = _leg_wrap_reading(env_a, R, z, wavelength, dx, dy,
+                                 route='chirp-z', dxo=dxo, dyo=dyo)
+        route_readings = {'chirp-z': r_cz, 'tf': None}
+        if _over_tol(r_cz):
+            if tf_available:
+                form = 'tf'
+                route_reason = 'chirp_z_wraps'
+            else:
+                route_refused = True
+                route_reason = 'chirp_z_only'
+    if form == 'tf':
+        r_tf = _leg_wrap_reading(env_a, R, z, wavelength, dx, dy, route='tf')
+        route_readings = dict(route_readings or {}, tf=r_tf)
+        # refused only on the fallback's OWN reading, never on Kelly's
+        # numbers alone: a leg far over the bar whose fallback holds runs
+        if _over_tol(r_tf):
+            route_refused = True
+            route_reason = ('both_wrap' if route_reason == 'chirp_z_wraps'
+                            else 'tf_wraps')
+    elif cz_over:
+        # the chirp-Z is the leg's only route (a lattice or reference the
+        # caller named, or an axis landing exactly on its focus) and it is not
+        # representable: refused like a leg whose two routes both fail
+        route_refused = True
+        route_reason = 'chirp_z_only'
     # RECORDS ONLY.  K1 split into its two terms on the binding axis, and the
     # explicit saturation condition on the angle term (support at the grid's
     # outermost frequency bin): a saturated angle term is the band edge, not
@@ -3056,6 +3428,8 @@ def _collins_leg_plan(env_a, R, z, wavelength, dx, dy, *, dx_out=None,
     sat = (_collins_angle_saturated(th_x, Nx, dx, wavelength)
            or _collins_angle_saturated(th_y, Ny, dy, wavelength))
     return {'form': form, 'tf_available': bool(tf_available),
+            'route_reason': route_reason, 'route_readings': route_readings,
+            'route_refused': bool(route_refused),
             'R_x': R_x, 'R_y': R_y, 'is_astig': is_astig,
             'Ax': Ax, 'Ay': Ay, 'B': B,
             'r_x': r_x, 'r_y': r_y, 'th_x': th_x, 'th_y': th_y,
@@ -3103,7 +3477,8 @@ def _collins_carrier_leg(env, R, z, wavelength, dx, dy, *,
                          on_collins_sampling='warn', dx_out=None, dy_out=None,
                          carrier_out=None,
                          fn='_collins_carrier_leg', diag=None,
-                         mft_method=None, plan=None):
+                         mft_method=None, plan=None,
+                         on_comoving_window='ignore'):
     """One free-space CHAIN leg on the Collins transport, returning the same
     ``CarrierReferencedField(env, R, dx)`` triple the Sziklas step returns, so
     the chain body around it is unchanged.
@@ -3139,10 +3514,18 @@ def _collins_carrier_leg(env, R, z, wavelength, dx, dy, *,
 
     ``K3 * K_tf = 2 dx theta / lambda``, and ``theta`` is read from the
     envelope's own SAMPLED spectrum, so it never exceeds the grid's Nyquist
-    angle ``lambda/(2 dx)``: the product is at most 1, and therefore at least
-    one of the two forms is always representable, with both representable at
-    the crossover.  That is the complementarity, stated on the two conditions
-    that actually bound the two evaluations.  ``K1`` is NOT the other half of
+    angle ``lambda/(2 dx)``: the product is at most 1.  For a beam whose
+    angular support sits inside the band that makes at least one of the two
+    forms representable.  IT DOES NOT HOLD AT THE BAND EDGE: a field whose
+    spectrum reaches the Nyquist angle (a hard aperture edge, a strongly
+    aberrated wavefront) has K1 >= 1 on every grid, and ``K_tf`` read at the
+    saturated angle is then also above 1 (measured 4.3 / 1.4 on a 1.5 w clip
+    whose Collins conditions read 1.05 - 1.16): neither form is
+    representable, and the fallback wrapped that content silently (2.8e-2
+    one Rayleigh range before a NA 0.01 focus).  So the fallback is taken
+    only where its own predicted error is within tolerance
+    (:func:`_collins_leg_plan`, :func:`_check_leg_route`); elsewhere the leg
+    is refused through ``on_comoving_window``.  ``K1`` is NOT the other half of
     this pair -- it bounds the aliasing of the sampled pre-chirp PRODUCT, which
     is a different (and on a leg always weaker) statement: ``d_out`` is floored
     at ``2 r_out/N``, so ``K3 >= K1`` on every leg, with equality exactly when
@@ -3162,9 +3545,11 @@ def _collins_carrier_leg(env, R, z, wavelength, dx, dy, *,
 
     The two regimes are disjoint from the focus apparatus: a landing close
     enough to trip ``_near_focus_needs_bridge`` has ``|A| < 0.02``, the pitch
-    floor sets the lattice, and ``K3 = K1 << 1`` there, so the
-    transfer-function route is never taken and this transport never enters the
-    near-focus split.  ``collins_form`` is published on the stage so a reader
+    floor sets the lattice, and ``K3 = K1 << 1`` there for a beam inside the
+    band, so the transfer-function route is not taken.  (A band-edge beam is
+    the exception: its K1 is at least 1 there too, the fallback is the
+    Sziklas transport WITH its near-focus bridge, and the bridged leg is
+    judged like any other, :func:`_leg_wrap_reading`.)  ``collins_form`` is published on the stage so a reader
     can see which quadrature ran, beside ``collins_k1`` / ``k2`` / ``k3``.
 
     BACKENDS.  The leg runs in the FIELD'S OWN namespace, resolved by the same
@@ -3184,6 +3569,7 @@ def _collins_carrier_leg(env, R, z, wavelength, dx, dy, *,
     and its own quadrature from the envelope's measured phase-space box, so
     there are three measured decisions here, not two, and the third has no
     caller-supplied alternative.  The message says which call to use instead.
+
     """
     xp, _is_jax, _bld = _backend_of(env)
     if _is_traced(env):
@@ -3219,6 +3605,9 @@ def _collins_carrier_leg(env, R, z, wavelength, dx, dy, *,
     else:
         _collins_check_plan(plan, env_a, R, z, dx, dy, dx_out, dy_out,
                             carrier_out, fn)
+    # the fallback's own predicted error (a caller that judged the plan
+    # before the leg passes 'ignore' here)
+    _check_leg_route(plan, on_comoving_window, fn, 'leg')
     R_x, R_y, is_astig = plan['R_x'], plan['R_y'], plan['is_astig']
     Ax, Ay = plan['Ax'], plan['Ay']
     dxo, dyo = plan['dxo'], plan['dyo']
@@ -3335,9 +3724,14 @@ def _collins_carrier_leg(env, R, z, wavelength, dx, dy, *,
         # bridge, focus crossing -- which is also what makes "the legs that
         # move are exactly those with N dx^2 <= lambda |z_eff|" literally
         # true rather than nearly true.
+        # judged by the plan above (_check_leg_route), not again here; and
+        # the parabolic-carrier check of the public step is that of the
+        # caller (the public entry judged it before this leg; a chain leg's
+        # frame carries the carrier), so not again here either
         cr = propagate_carrier_referenced(
             env_a, ((R_x, R_y) if is_astig else R_x), z, wavelength, dx, dy,
-            gap_kernel=gap_kernel, tilt=tilt, transport='sziklas')
+            gap_kernel=gap_kernel, tilt=tilt, transport='sziklas',
+            on_comoving_window='ignore', _skip_carrier_check=True)
         if diag is not None:
             diag.update({'collins_form': 'tf', 'collins_k1': (k1x, k1y),
                          'collins_k2': (0.0, 0.0), 'collins_k3': (k3x, k3y),
@@ -3759,6 +4153,21 @@ def _near_focus_needs_bridge(E_env, R, R_out, wavelength, dx, dy,
     return half < _BRIDGE_FIT_MARGIN * w_out
 
 
+def _bridge_zone_step(E, z, wavelength, dx, dy, gap_kernel):
+    """The bridge's step through the focal zone on the hand-off lattice: the
+    exact angular spectrum, or -- when the caller named the paraxial kernel
+    -- the Fresnel transfer function, so a leg asked for ``'fresnel'`` is
+    paraxial end to end.  (It ran the exact kernel whatever ``gap_kernel``
+    said: measured 1.5e-3 .. 1.8e-3 against an independent Fresnel
+    quadrature on bridged NA 0.03 legs whose window held the beam, about
+    3 NA^2 radians of quartic phase over the zone; 1.2e-2 at NA 0.1.)"""
+    if gap_kernel == 'fresnel':
+        from .fresnel import fresnel_tf_propagate
+        return fresnel_tf_propagate(E, z, wavelength, dx, dy=dy)
+    from .propagation import angular_spectrum_propagate
+    return angular_spectrum_propagate(E, z, wavelength, dx, dy=dy)
+
+
 def _propagate_carrier_focus_crossing(E_env, R, z, wavelength, dx, dy,
                                       gap_kernel='auto',
                                       tilt=(0.0, 0.0)):
@@ -3777,8 +4186,6 @@ def _propagate_carrier_focus_crossing(E_env, R, z, wavelength, dx, dy,
 
     See the module docstring's "Focus crossing" section for the derivation and
     validity envelope."""
-    from .propagation import angular_spectrum_propagate
-
     if CHAIN_BRIDGE_FIX and tuple(tilt) == (0.0, 0.0):
         return _focus_crossing_caustic(E_env, R, z, wavelength, dx, dy, gap_kernel=gap_kernel,
                                        sphere=_BRIDGE_SPHERE_CTX[0])
@@ -3844,16 +4251,16 @@ def _propagate_carrier_focus_crossing(E_env, R, z, wavelength, dx, dy,
     if beyond_b <= 0.0:
         # Target lands inside the bridge zone [a, b] (near focus): the compact
         # field is held by the fine grid, so ASM straight to it and fit R_out.
-        E_t = angular_spectrum_propagate(
-            E_a, z - z_a, wavelength, dx_a, dy=dy_a)
+        E_t = _bridge_zone_step(E_a, z - z_a, wavelength, dx_a, dy_a,
+                                gap_kernel)
         _bridge_ran('zone')
         env_t = carrier_referenced_envelope(E_t, R_out, wavelength, dx_a, dy_a)
         return CarrierReferencedField(
             _match_env_dtype(env_t, E_env), R_out, dx_a)
 
     # (b) bridge a -> b THROUGH the waist with an exact ASM step
-    E_b = angular_spectrum_propagate(
-        E_a, z_b - z_a, wavelength, dx_a, dy=dy_a)
+    E_b = _bridge_zone_step(E_a, z_b - z_a, wavelength, dx_a, dy_a,
+                            gap_kernel)
     # (c) re-attach the flipped diverging carrier and continue
     env_b = carrier_referenced_envelope(E_b, R_b, wavelength, dx_a, dy_a)
     env_f, R_f, dx_f = _carrier_step_fast(
@@ -4496,6 +4903,9 @@ def carrier_referenced_reconstruct(
     from .._validation import _check_2d_scalar_field
     _check_2d_scalar_field(E_env, 'carrier_referenced_reconstruct',
                            input_kind='field')
+    # a NaN / inf sample is refused before anything reads the field
+    _refuse_non_finite_field(E_env, 'carrier_referenced_reconstruct',
+                             'input envelope')
     if dy is None:
         dy = dx
     xp, is_jax, bld = _backend_of(E_env)
@@ -4548,6 +4958,9 @@ def carrier_referenced_envelope(
     from .._validation import _check_2d_scalar_field
     _check_2d_scalar_field(E_full, 'carrier_referenced_envelope',
                            input_kind='field')
+    # a NaN / inf sample is refused before anything reads the field
+    _refuse_non_finite_field(E_full, 'carrier_referenced_envelope',
+                             'input field')
     if dy is None:
         dy = dx
     xp, is_jax, bld = _backend_of(E_full)
@@ -5206,7 +5619,13 @@ def _fit_carrier_inv(E, wavelength, dx, dy, axis=None, estimator='increment',
                 else float(np.sum(wgt * ym * (dphi / dy))))
         den += k * float(np.sum(wgt * ym * ym))
     num = float(num)
-    if den == 0.0 or not (np.isfinite(num) and np.isfinite(den)):
+    if not (np.isfinite(num) and np.isfinite(den)):
+        # A non-finite sample makes the moments NaN / inf.  That used
+        # to read as 0.0 -- a FLAT wavefront, R = inf -- from one NaN pixel
+        # anywhere in the field.  NaN says "not computable"; the public
+        # entries refuse such a field before reaching this.
+        return float('nan')
+    if den == 0.0:
         return 0.0
     return num / den
 
@@ -5238,6 +5657,7 @@ def carrier_referenced_fit_radius(
     estimator: str = 'increment',
     on_aliased: str = 'error',
     centre: Union[str, Tuple[float, float]] = 'auto',
+    on_fit_consistency: str = 'warn',
 ) -> Union[float, Tuple[float, float]]:
     """Best-fit PARABOLIC (paraxial) carrier radius ``R`` of a field's wavefront.
 
@@ -5406,10 +5826,27 @@ def carrier_referenced_fit_radius(
         nothing else; ``'origin'`` pins the historical grid-origin,
         unprojected fit BIT for bit, and a 2-tuple fits about that point (with
         the projection).  Use ``'origin'`` for a byte-identity pin.
+    on_fit_consistency : {'warn', 'error', 'ignore'}, default 'warn'
+        The fit is repeated on the bright core (intensity at or above 1e-2
+        of the peak); when the two ``1/R`` differ by more than 2e-2
+        (relative) and by more than 0.2 rad of phase over the core's radius,
+        the field is not one parabola over its support and the
+        number depends on what the dim region holds -- the default fit
+        accepted a 3 % pedestal at 564 % error.  ``'warn'`` returns the
+        whole-field number with a ``RuntimeWarning``, ``'error'`` raises
+        ``ValueError``, ``'ignore'`` skips the second fit.  The measured
+        readings, and the steep-step condition that keeps well-sampled
+        non-parabolic wavefronts out of it, are at
+        :data:`_FIT_CONSISTENCY_TOL`.  An interim check: the fit itself is
+        unchanged.
     """
     from .._validation import _check_2d_scalar_field
     _check_2d_scalar_field(E_full, 'carrier_referenced_fit_radius',
                            input_kind='field')
+    # One NaN / inf sample anywhere made the fit's moments NaN, which
+    # read as a flat wavefront: R = +inf returned, silently.
+    from .._guards import refuse_non_finite
+    refuse_non_finite(E_full, 'carrier_referenced_fit_radius')
     if dy is None:
         dy = dx
     if estimator not in ('gradient', 'increment'):
@@ -5464,19 +5901,147 @@ def carrier_referenced_fit_radius(
                 f"and fit only the residual.  Pass on_aliased='warn' to "
                 f"accept the number anyway, 'ignore' to skip this check.",
                 exc=ValueError, stacklevel=None)
-    if astigmatic:
-        ix = _fit_carrier_inv(E_full, wavelength, dx, dy, axis=1,
-                              estimator=estimator, centre=_cen,
-                              project_tilt=_proj)
-        iy = _fit_carrier_inv(E_full, wavelength, dx, dy, axis=0,
-                              estimator=estimator, centre=_cen,
-                              project_tilt=_proj)
-        return (np.inf if ix == 0.0 else 1.0 / ix,
-                np.inf if iy == 0.0 else 1.0 / iy)
-    inv = _fit_carrier_inv(E_full, wavelength, dx, dy, axis=None,
-                           estimator=estimator, centre=_cen,
-                           project_tilt=_proj)
-    return np.inf if inv == 0.0 else 1.0 / inv
+    on_fit_consistency = guard_policy('on_fit_consistency',
+                                      on_fit_consistency,
+                                      'carrier_referenced_fit_radius')
+    axes = (1, 0) if astigmatic else (None,)
+    invs = [_fit_carrier_inv(E_full, wavelength, dx, dy, axis=a,
+                             estimator=estimator, centre=_cen,
+                             project_tilt=_proj) for a in axes]
+    if on_fit_consistency != 'ignore' and on_aliased != 'ignore':
+        # (with on_aliased 'ignore' the caller has taken a possibly aliased
+        # field as it is; the check would report that aliasing again)
+        _fit_consistency_check(E_full, wavelength, dx, dy, axes, invs,
+                               estimator, _cen, _proj, on_fit_consistency)
+    Rs = tuple(np.inf if i == 0.0 else 1.0 / i for i in invs)
+    return Rs if astigmatic else Rs[0]
+
+
+#: The fit-consistency check of :func:`carrier_referenced_fit_radius`: the
+#: fit is repeated on the BRIGHT CORE (intensity at or above
+#: ``_FIT_CONSISTENCY_CORE`` of the peak) and the relative difference of the
+#: two ``1/R`` is compared with ``_FIT_CONSISTENCY_TOL``.  A field that is one
+#: parabola over its support fits the same in both; a dim pedestal, noise or
+#: wrapped steps in the dim region pull the whole-field fit and not the core
+#: one.  MEASURED (Gaussian w 100 - 120 um, R -2 mm, 1.31 um, pitches 0.5 -
+#: 4.5 um): plain / super-Gaussian / hard disc / two lobes / a +-0.05 rad
+#: beam pair (R -50 mm) read at most 4e-8 (no fit error), complex noise at
+#: 1e-3 of the peak 1.6e-3 (fit error 1.6e-3); flagged: a 0.3 % pedestal
+#: 2.3e-2 .. 4.5e-2 (fit error the same), a 3 % pedestal 0.86 .. 6.8 (fit
+#: error 0.86 .. 6.8), noise at 1e-2 0.16 (fit error 0.16).  An aberrated
+#: beam has no single best parabola and reads the dependence of its fit on
+#: the weighting (1.1e-2 at half a wave of spherical aberration over the beam
+#: radius, 6.6e-2 at two, 0.3 - 1.1 at five), but is flagged only where it is
+#: also near the grid's step limit (five waves at 2.5 um and coarser), by
+#: the steep-weight condition below.
+_FIT_CONSISTENCY_CORE = 1e-2
+_FIT_CONSISTENCY_TOL = 2e-2
+#: ... counted only where the two curvatures differ by more than this phase
+#: over the core's 1/e amplitude radius (rad): a flat or tilted wavefront
+#: fits ~0 on both, and the relative difference of two near-zero curvatures
+#: (it read about 1 on a pure tilt and on a real field) says nothing; a
+#: decentred pure tilt fitted about the grid origin read 0.1 rad.
+_FIT_CONSISTENCY_PHASE = 0.2
+#: ... and only when at least this fraction of the fit's pair weight sits on
+#: steps at or above 0.7 pi rad per pixel (:func:`_fit_steep_weight`):
+#: measured 2.6e-2 (3 % pedestal), 3.1e-4 (0.3 % pedestal), 1.3e-3 (noise at
+#: 1e-2), against at most 1.2e-5 for noise at 1e-3, 1.5e-6 for two waves of
+#: spherical aberration at 2.5 um and 0 on a well-sampled exact sphere at
+#: NA 0.1 (whose core and whole-field parabolas differ by 0.148).
+_FIT_CONSISTENCY_STEEP = 1e-4
+#: ... except that a relative difference above this always counts, steep
+#: steps or not: twice the 0.148 of the well-sampled exact sphere at NA 0.1,
+#: below the 0.67 of a zero-phase 3 % amplitude pedestal (no steep step;
+#: the whole-field fit 209 % off at 2 um pitch).
+_FIT_CONSISTENCY_LARGE = 0.3
+
+
+def _fit_steep_weight(E, axes):
+    """Fraction of the curvature fit's pair weight (``|E[i]| |E[i+1]|`` on
+    the usable pairs, both axes or the one fitted) on pairs whose wrapped
+    phase step is at or above 0.7 pi."""
+    from .._math.local_direction import pair_usable, phase_steps
+    num = den = 0.0
+    use = ((-1, -2) if axes == (None,) else
+           tuple(-1 if a == 1 else -2 for a in axes))
+    for ax in use:
+        st = phase_steps(E, ax, xp=np)
+        if ax == -1:
+            w = np.where(pair_usable(E, -1, xp=np, local_half_plane=True),
+                         np.abs(E[:, 1:]) * np.abs(E[:, :-1]), 0.0)
+        else:
+            w = np.where(pair_usable(E, -2, xp=np, local_half_plane=True),
+                         np.abs(E[1:, :]) * np.abs(E[:-1, :]), 0.0)
+        den += float(w.sum())
+        num += float(w[np.abs(st) >= 0.7 * np.pi].sum())
+    return num / den if den > 0.0 else 0.0
+
+
+def _fit_consistency_check(E, wavelength, dx, dy, axes, invs, estimator,
+                           centre, project, action):
+    """The ``on_fit_consistency`` disposition of
+    :func:`carrier_referenced_fit_radius` (see
+    :data:`_FIT_CONSISTENCY_TOL`); recorded in the numerics fingerprint."""
+    from ..backend import to_numpy
+    A = np.asarray(to_numpy(E))
+    I = np.abs(A) ** 2
+    pk = float(I.max()) if I.size else 0.0
+    if not (pk > 0.0):
+        return
+    core = np.where(I >= _FIT_CONSISTENCY_CORE * pk, A, 0.0)
+    del I
+    # the phase the difference of the two curvatures makes over the core's
+    # 1/e amplitude radius: a flat or tilted field fits ~0 on both, and the
+    # relative difference of two near-zero curvatures is not a reading
+    w_c = _envelope_amp_radius(core, dx, dy,
+                               centre=_envelope_amp_centroid(core, dx, dy))
+    k = 2.0 * np.pi / float(wavelength)
+    worst = 0.0
+    phase = 0.0
+    for a, inv in zip(axes, invs):
+        inv_c = _fit_carrier_inv(core, wavelength, dx, dy, axis=a,
+                                 estimator=estimator, centre=centre,
+                                 project_tilt=project)
+        if not (np.isfinite(inv_c) and inv_c != 0.0 and np.isfinite(inv)):
+            continue
+        ph = 0.5 * k * abs(inv - inv_c) * w_c * w_c
+        if ph > _FIT_CONSISTENCY_PHASE:
+            worst = max(worst, abs(inv - inv_c) / abs(inv_c))
+            phase = max(phase, ph)
+    # ... and the cause the check is for must be there: fit weight on pairs
+    # whose phase step is at or near the grid's limit (wrapped or about to),
+    # which is what pulls a whole-field fit on a dim pedestal or on noise.  A
+    # well-sampled non-parabolic wavefront (an exact sphere at NA 0.1, an
+    # aberrated beam) fits differently on the core too, but carries none.
+    steep = _fit_steep_weight(A, axes) if worst > _FIT_CONSISTENCY_TOL else 0.0
+    # the steep-step condition explains a moderate difference; it may not
+    # excuse a large one (a zero-phase 3 % pedestal read 0.67 with no steep
+    # step at all, the fit 209 % off)
+    fired = (worst > _FIT_CONSISTENCY_TOL
+             and (steep > _FIT_CONSISTENCY_STEEP
+                  or worst > _FIT_CONSISTENCY_LARGE))
+    _fpr.note_guard('on_fit_consistency', fired=bool(fired),
+                    disposition=action,
+                    value={'relative': float(worst), 'phase_rad': float(phase),
+                           'steep_weight': float(steep)},
+                    threshold=_FIT_CONSISTENCY_TOL,
+                    where='carrier_referenced_fit_radius')
+    if fired:
+        _guard_dispose(
+            action,
+            f"carrier_referenced_fit_radius: the fitted curvature 1/R changes "
+            f"by {worst:.3g} (relative; {phase:.2g} rad over the core's "
+            f"radius) when only the bright core (intensity >= "
+            f"{_FIT_CONSISTENCY_CORE:g} of the peak) is fitted (tolerance "
+            f"{_FIT_CONSISTENCY_TOL:g}): the field is not one parabola over "
+            f"its support -- a dim pedestal, noise or wrapped steps in the "
+            f"dim region pull the whole-field fit (measured: a 3 % pedestal "
+            f"read 0.86 here with the fit 86 % off), or the beam is "
+            f"aberrated and has no single best parabola.  Fit the bright "
+            f"core (zero the field below a floor first) or reference a known "
+            f"carrier and fit the residual.  on_fit_consistency='error' "
+            f"refuses, 'ignore' skips this check.",
+            exc=ValueError, stacklevel=None, guard='on_fit_consistency')
 
 
 def _rereference(env, R_old, R_new, wavelength, dx, dy,
@@ -5635,6 +6200,9 @@ def carrier_referenced_aperture(
     from .._validation import _check_2d_scalar_field
     _check_2d_scalar_field(E_env, 'carrier_referenced_aperture',
                            input_kind='field')
+    # a NaN / inf sample is refused before anything reads the field
+    _refuse_non_finite_field(E_env, 'carrier_referenced_aperture',
+                             'input envelope')
     if dy is None:
         dy = dx
     if refit_carrier and new_carrier is not None:
@@ -6274,6 +6842,9 @@ def carrier_referenced_focus_readout(
     from .._validation import _check_2d_scalar_field
     _check_2d_scalar_field(env, 'carrier_referenced_focus_readout',
                            input_kind='field')
+    # a NaN / inf sample is refused before anything reads the field
+    _refuse_non_finite_field(env, 'carrier_referenced_focus_readout',
+                             'input envelope')
     _check_field_kind(env, R_carrier, wavelength, dx, expect='envelope',
                       fn='carrier_referenced_focus_readout', tilt=tilt,
                       action=guard_policy('on_field_kind', on_field_kind,
@@ -6410,6 +6981,11 @@ def carrier_referenced_focus_readout(
     cr = propagate_carrier_referenced(
         env, R, z_stop, wavelength, dx, gap_kernel=gap_kernel, tilt=tilt,
         transport=transport,
+        # the standoff is sized for containment and judged by
+        # on_focus_containment below, not by the step's window guard; its
+        # parabolic carrier is judged by on_paraxial_aberration below (the
+        # readout's own measure of the same term), not by on_paraxial_carrier
+        on_comoving_window='ignore', _skip_carrier_check=True,
         **({'mft_method': mft_method} if transport == 'collins' else {}))
     env_s, R_s, dx_s = cr.env, cr.R, cr.dx
     # 2026-12-05: the Collins leg sizes its output lattice PER AXIS (from each
@@ -6870,7 +7446,8 @@ def _stop_plane_nyquist_sin(dx, dy, wavelength):
     return float(wavelength) / (2.0 * max(float(dx), float(dy)))
 
 
-def _angular_power_spectrum(E, dx, dy, marginal=False, band_rows=None):
+def _angular_power_spectrum(E, dx, dy, marginal=False, band_rows=None,
+                            pad=1):
     """THE angular power spectrum of this module's readings of a field's
     directions: ``(|FFT2(E)|^2, fx, fy)`` with ``fx = fftfreq(Nx, dx)``,
     ``fy = fftfreq(Ny, dy)`` (cycles per metre; times lambda, direction
@@ -6889,6 +7466,9 @@ def _angular_power_spectrum(E, dx, dy, marginal=False, band_rows=None):
       likewise -- accumulated over bands of ``_GAP_ENV_CHUNK_ROWS`` rows /
       columns, so no ``(Ny, Nx)`` temporary is formed.  Read by the
       stop-plane wrap witness above ``_WRAP_WITNESS_SPECTRAL_MAX_N``.
+      ``pad`` (marginals only) zero-pads each transform to ``pad`` times
+      its length: the field read as zero outside its window rather than
+      periodic (:func:`_envelope_mean_direction` takes 2).
 
     The two-dimensional transform is done IN ONE OUTPUT ARRAY: rows
     transformed band by band into it, then its columns transformed in place
@@ -6925,47 +7505,106 @@ def _angular_power_spectrum(E, dx, dy, marginal=False, band_rows=None):
         def band(r0):
             return np.abs(F[r0:r0 + n]) ** 2
         return band, fx, fy
-    px = np.zeros(nx)
-    py = np.zeros(ny)
+    p = max(1, int(pad))
+    if p > 1:
+        fx = np.fft.fftfreq(p * nx, d=dx)
+        fy = np.fft.fftfreq(p * ny, d=dy)
+    px = np.zeros(p * nx)
+    py = np.zeros(p * ny)
     for r0 in range(0, ny, _GAP_ENV_CHUNK_ROWS):
-        px += (np.abs(np.fft.fft(E[r0:r0 + _GAP_ENV_CHUNK_ROWS], axis=1))
-               ** 2).sum(axis=0)
+        px += (np.abs(np.fft.fft(E[r0:r0 + _GAP_ENV_CHUNK_ROWS], n=p * nx,
+                                 axis=1)) ** 2).sum(axis=0)
     for c0 in range(0, nx, _GAP_ENV_CHUNK_ROWS):
-        py += (np.abs(np.fft.fft(E[:, c0:c0 + _GAP_ENV_CHUNK_ROWS], axis=0))
-               ** 2).sum(axis=1)
+        py += (np.abs(np.fft.fft(E[:, c0:c0 + _GAP_ENV_CHUNK_ROWS],
+                                 n=p * ny, axis=0)) ** 2).sum(axis=1)
     return (px, py), fx, fy
 
 
-def _envelope_mean_direction(env, dx, wavelength, *, dy):
-    """Power-weighted mean direction ``(theta_x, theta_y)`` (rad) of an
-    envelope RELATIVE to its carrier, from its one-pixel wrapped phase
-    increments on rows / columns strided to ``_PARAXIAL_MEASURE_MAX_SIDE``,
-    through the module's one phase-increment kernel
-    (:func:`_phase_increment_sums`), weight ``|E[i+1]| |E[i]|`` (the pair's
-    power: a mean direction OF THE POWER, the same weight the input-sampling
-    reading uses), per axis, no tilt removed (the tilt is what is read).
-    Unwrapped by construction while the local increments stay under pi (the
-    envelope's own grid resolves it), which is the regime the input of a
-    readout is in -- it is the STOP plane that wraps, not the input.
+def _refuse_non_finite_field(E, fn, what='input field'):
+    """Refuse a field with a NaN / inf sample at a public entry, naming the
+    count and the first index (:func:`lumenairy._guards.refuse_non_finite`),
+    before any reduction reads it.  A JAX tracer has no values to check
+    (under ``jax.jit`` it cannot be read at all), so a traced field is
+    passed through unchecked.  What a NaN then does, per entry: the
+    pointwise ones (``carrier_referenced_reconstruct`` / ``_envelope``,
+    ``carrier_referenced_aperture`` without a refit, whose mask multiplies a
+    NaN outside the aperture by 0 and keeps it NaN) return it in place; the
+    transfer-function step (``propagate_carrier_referenced`` with
+    ``transport='sziklas'``) spreads it through its FFT to an all-NaN
+    output; the Collins leg, the fits, the readouts and the chains refuse a
+    traced field outright.  None of them returns a finite field from a
+    non-finite one.
 
-    Each axis is divided by its OWN pitch (``dy`` is required); the y reading
-    used to be divided by ``dx`` (27.7 % wrong at dy = 1.5 dx)."""
+    The common (finite) case costs one sum on the field's own backend: the
+    sum is finite exactly when every sample is (but for an overflow of
+    finite samples near 1e308, which the guard then finds clean).  On a
+    device that is one reduction kernel and no boolean mask."""
+    if any(c.__name__ == 'Tracer' and c.__module__.startswith('jax')
+           for c in type(E).__mro__):
+        return
+    from ..backend.array import array_namespace
+    xp = array_namespace(E)
+    tot = complex((np.asarray(E) if xp is np else E).sum())
+    if np.isfinite(tot):
+        return
+    from .._guards import refuse_non_finite
+    refuse_non_finite(E, fn, what=what, xp=xp)
+
+
+def _all_finite_host(E):
+    """True when the host array ``E`` holds no NaN / inf sample."""
+    return bool(np.isfinite(E).all())
+
+
+def _envelope_mean_direction(env, dx, wavelength, *, dy):
+    """Mean direction ``(theta_x, theta_y)`` (rad) of an envelope RELATIVE to
+    its carrier: the centroid of its angular power spectrum,
+    ``lambda * sum(f P(f)) / sum(P(f))`` per axis, on the per-axis marginals
+    of this module's one angular power spectrum
+    (:func:`_angular_power_spectrum`, ``marginal=True``), each transform
+    zero-padded to twice its length (the field read as zero outside its
+    window: periodically continued, a field that does not vanish at its
+    window's edge read 2.7e-3 off a 2 rad per pixel tilt, 1.9e-6 padded)
+    and each period read about the spectrum's circular centre; no tilt
+    removed (the tilt is what is read).  Each axis on its OWN pitch (``dy``
+    is required).
+
+    It is the power-weighted mean direction itself, read where it lives, so
+    it holds wherever the angles are inside the band: a single tilt to 3 rad
+    per pixel, an interfering pair, a separated pair, a vortex, a zero
+    crossing.  The neighbour-step estimators it replaces each failed one of
+    those: the pair-weighted mean of wrapped steps read an interfering pair
+    (+-0.05 rad, 1e-3 imbalance) 432x the true mean; the circular mean read
+    it 1.16x and a separated, non-interfering pair 1.15x, growing as
+    tan(h)/h to about 4x near 1.4 rad per pixel; the momentum form
+    under-read a single tilt by sin(h)/h (0.87x at 0.9 rad per pixel).
+
+    A field with a NaN / inf sample reads ``(nan, nan)``; a dark (all-zero)
+    field, whose mean direction is undefined, reads ``(0.0, 0.0)``."""
     from ..backend import to_numpy
     E = np.asarray(to_numpy(env))
+    if not _all_finite_host(E):
+        return float('nan'), float('nan')
     if E.ndim != 2:
         E = E.reshape((-1, E.shape[-1]))
-    ny, nx = E.shape[-2], E.shape[-1]
-    st = int(max(1, int(np.ceil(max(nx, ny)
-                                / float(_PARAXIAL_MEASURE_MAX_SIDE)))))
-    k = 2.0 * np.pi / float(wavelength)
-    a = _phase_increment_sums(E, ('w_inc', 'w'), line_stride=st)
-    th = []
-    _dy = float(dy)
-    for ax, n_along, d_ in (('x', nx, float(dx)), ('y', ny, _dy)):
-        s = a[ax]['w']
-        th.append(a[ax]['w_inc'] / (k * d_ * s)
-                  if (n_along >= 2 and s > 0.0) else 0.0)
-    return th[0], th[1]
+    (px, py), fx, fy = _angular_power_spectrum(E, float(dx), float(dy),
+                                               marginal=True, pad=2)
+    lam = float(wavelength)
+
+    def _centroid(P, f, d):
+        s = float(P.sum())
+        if not (s > 0.0):
+            # finite input: a zero total is a dark field, no direction
+            return 0.0
+        # the period of the (periodic) spectrum read about the spectrum's
+        # own circular centre, so a direction near the band edge is not
+        # split across it
+        fs = 1.0 / d
+        fc = (np.angle(complex((P * np.exp(2j * np.pi * f * d)).sum()))
+              / (2.0 * np.pi * d))
+        fr = np.mod(f - fc + 0.5 * fs, fs) - 0.5 * fs + fc
+        return lam * float((fr * P).sum()) / s
+    return _centroid(px, fx, float(dx)), _centroid(py, fy, float(dy))
 
 
 def _unwrapped_centre_check(fn, action, env_in, R, z_stop, wavelength, dx,
@@ -7005,6 +7644,10 @@ def _unwrapped_centre_check(fn, action, env_in, R, z_stop, wavelength, dx,
         tx, ty = _envelope_mean_direction(env_in, dx, wavelength, dy=dx)
     except (ValueError, TypeError):                 # pragma: no cover
         return
+    if not (np.isfinite(tx) and np.isfinite(ty)):
+        # a NaN direction would compare False and pass the arm silently
+        _refuse_non_finite_field(env_in, '_unwrapped_centre_check',
+                                 'readout input envelope')
     Rf = float(R) if np.isfinite(R) else np.inf
     m = 1.0 + (float(z_stop) / Rf if np.isfinite(Rf) and Rf != 0.0 else 0.0)
     xs = m * float(centre_in[0]) + float(z_stop) * tx
@@ -8540,6 +9183,200 @@ def _fourier_upsample_crop(env, n_crop, n_fine):
     return out
 
 
+#: The square-lattice step (:func:`_square_lattice`) weighs two ways of
+#: putting a two-pitch envelope on one pitch, each by a predicted field
+#: error in FIELD terms (the square root of a power fraction), takes the
+#: smaller and refuses when it exceeds ``_SQUARE_LATTICE_TOL``:
+#:
+#: * RESAMPLE (band-limited chirp-Z, dark beyond the old window):
+#:   ``band + _SQUARE_LATTICE_EDGE_GAIN * edge``, BAND the resampled axis's
+#:   content at or above 0.9 of the coarser pitch's Nyquist frequency, EDGE
+#:   its field at the old window's outermost sample at each end (what the
+#:   dark region cuts off);
+#: * RELABEL (the samples kept, the finer pitch called the coarser -- what
+#:   the chain did before this step existed): to first order a stretch of
+#:   the axis by the pitch ratio, ``_SQUARE_LATTICE_RELABEL_GAIN (ratio - 1)
+#:   ||y dE/dy|| / ||E||``.  It wins on near-square legs (a pitch ratio of
+#:   1.0001 relabels at about 5e-5 and returns the samples untouched).
+#:
+#: CALIBRATED on 207 Collins legs that return two pitches (decentred 0.5 /
+#: 1.5 w, elliptical 1.5 / 3, hard-clipped at 1.8 / 2.5 w, super-Gaussian
+#: p 8, defocused; NA 0.01 / 0.03; N 128 / 256; windows of 3.5 / 6.75 beam
+#: radii; 0.05 - 0.6 Rayleigh ranges before the focus; pitch ratios 1.00003
+#: - 14.1) against a zero-outside separable Fresnel quadrature on the
+#: square lattice: neither prediction is below the error its route adds on
+#: any leg adding over 1e-5 (resample 1.22 - 68x, relabel 1.27 - 5.5x; the
+#: clipped leg of an independent check, 2.2 w decentred 0.03 w at N 384, sits at 1.06x and
+#: was under at an edge gain of 2.8); no
+#: leg passed adds over 1e-3; the refused legs add 1.6e-4 .. 9.9e-4 or more
+#: on the better route.  (An earlier bar, an edge over the outer 2 % of the
+#: window at gain 3.5, refused 140 of the same legs, 122 of them adding
+#: under 1e-3.)
+_SQUARE_LATTICE_TOL = 1e-3
+_SQUARE_LATTICE_EDGE_GAIN = 3.0
+_SQUARE_LATTICE_RELABEL_GAIN = 1.2
+#: Peak working memory of the square-lattice resample, bytes per sample of
+#: the field: measured with tracemalloc 240.7 / 240.4 / 240.2 B per sample
+#: at N 512 / 1024 / 2048 (one complex128 spectrum shared by the readings and
+#: the chirp-Z, plus the chirp-Z's own work arrays); held above that.
+_SQUARE_LATTICE_PEAK_BYTES_PER_PX = 256.0
+
+
+def _square_lattice(env, dx, dy, where='square lattice', on_ram_cap='warn',
+                    fn='propagate_traced_carrier_chain'):
+    """Resample an envelope on a NON-SQUARE lattice ``(dx, dy)`` onto the
+    square lattice of the COARSER pitch, same sample count: the finer axis is
+    re-read at the coarser pitch by the library's band-limited chirp-Z
+    resampler (:func:`lumenairy.propagators.mft._resample_field_chirpz`,
+    per-axis pitches, zero beyond the old window); the other axis keeps its
+    samples.  Its window grows and nothing is cropped.  ONE forward
+    transform: the readings are taken on the spectrum the resampler then
+    uses.  Where RELABELLING the samples at the coarser pitch is predicted
+    the smaller error (a near-square leg), the samples are returned
+    unchanged instead (``readings['mode']``).  Returns ``(env_sq, d,
+    readings)``; ``readings`` names the axis, both pitches, ``band`` and
+    ``edge`` in field terms, both predictions and the ``predicted`` field
+    error of the way taken (see :data:`_SQUARE_LATTICE_TOL`).
+    ``readings['ok']`` is False when that exceeds the tolerance; the caller
+    refuses then.
+
+    MEMORY: the predicted peak (:data:`_SQUARE_LATTICE_PEAK_BYTES_PER_PX`)
+    is held to the fine grids' share of the RAM budget, through
+    ``on_ram_cap``: ``'error'`` raises ``MemoryError``, ``'warn'`` warns
+    and runs, ``'ignore'`` runs.
+
+    BACKENDS: the resample runs on the host.  A CuPy or JAX envelope is
+    refused with a message saying how to convert it (no silent host round
+    trip in a device pipeline).
+
+    Why it exists: a Collins chain leg sizes its output pitch per axis
+    (:func:`_collins_leg_output_axis`), so near a focus an elliptical or
+    decentred beam comes back on ``(dx, dy)``; the traced element and the
+    readouts that follow take ONE pitch."""
+    from .mft import _resample_field_chirpz
+    if type(env).__module__.split('.')[0] not in ('numpy', 'builtins'):
+        raise TypeError(
+            f"{fn}: the envelope reaching {where} is a "
+            f"{type(env).__module__.split('.')[0]} array on a non-square "
+            f"lattice; its square-lattice resample runs on the host and the "
+            f"library does not copy a device array there silently.  Convert "
+            f"it with lumenairy.backend.to_numpy (or pass a NumPy field).")
+    e = np.asarray(env)
+    dx, dy = float(dx), float(dy)
+    axis = 0 if dy < dx else 1               # the finer axis is resampled
+    d_in, d = (dy, dx) if axis == 0 else (dx, dy)
+    ny, nx = e.shape[-2], e.shape[-1]
+    n = ny if axis == 0 else nx
+    pred = _SQUARE_LATTICE_PEAK_BYTES_PER_PX * float(nx * ny)
+    from ..memory import format_bytes
+    budget = float(_FINE_GRID_RAM_FRAC) * float(_lf_ram_budget_raw())
+    if pred > budget and on_ram_cap != 'ignore':
+        _guard_dispose(
+            'error' if on_ram_cap == 'error' else 'warn',
+            f"{fn}: the square-lattice resample at {where} ({ny} x {nx}) is "
+            f"predicted to peak at {format_bytes(int(pred))}, over the "
+            f"{format_bytes(int(budget))} it is held to (the fine grids' "
+            f"share of the RAM budget).  Raise the budget "
+            f"(lumenairy.set_max_ram); on_ram_cap='warn' runs it anyway, "
+            f"'ignore' skips this check.",
+            exc=MemoryError, guard='on_ram_cap')
+    A = np.fft.fftshift(_fft2_host(np.fft.ifftshift(
+        e.astype(np.complex128, copy=False))))
+    P_spec = np.abs(A) ** 2
+    smarg = P_spec.sum(axis=1) if axis == 0 else P_spec.sum(axis=0)
+    del P_spec
+    k_idx = np.arange(n) - n // 2
+    f = np.abs(k_idx / (n * d_in))
+    s_tot = float(smarg.sum())
+    band = (np.sqrt(float(smarg[f >= 0.9 * 0.5 / d].sum()) / s_tot)
+            if s_tot > 0.0 else 0.0)
+    P = np.abs(e) ** 2
+    marg = P.sum(axis=1) if axis == 0 else P.sum(axis=0)
+    del P
+    tot = float(marg.sum())
+    # the field at the old window's outermost samples: what the resample,
+    # dark beyond that window, cuts off
+    edge = (np.sqrt(float(marg[0] + marg[n - 1]) / tot) if tot > 0.0 else 0.0)
+    pred_rs = float(band) + _SQUARE_LATTICE_EDGE_GAIN * float(edge)
+    # the alternative, a RELABEL (the samples kept, the finer pitch called
+    # the coarser: what the chain did before this step existed): to first
+    # order a stretch of the axis by the pitch ratio, whose error is
+    # (ratio - 1) ||y dE/dy|| / ||E||
+    ratio = d / d_in
+    yv = (np.arange(n, dtype=np.float64) - n / 2) * d_in
+    f = np.fft.fftfreq(n, d_in)
+    num = 0.0
+    other = e.shape[1 - axis]
+    rows = max(1, _PHASE_SPACE_BLOCK_PX // max(n, 1))
+    for b0 in range(0, other, rows):
+        blk = np.asarray(e[b0:b0 + rows, :] if axis == 1
+                         else e[:, b0:b0 + rows].T, dtype=np.complex128)
+        dE = np.fft.ifft(np.fft.fft(blk, axis=1) * (2j * np.pi * f),
+                         axis=1)
+        num += float((np.abs(yv * dE) ** 2).sum())
+        del blk, dE
+    pred_rl = (_SQUARE_LATTICE_RELABEL_GAIN * (ratio - 1.0)
+               * np.sqrt(num / tot) if tot > 0.0 else 0.0)
+    mode = 'relabel' if pred_rl <= pred_rs else 'resample'
+    pred_err = min(pred_rs, pred_rl)
+    rd = {'axis': 'y' if axis == 0 else 'x', 'pitch_in': d_in, 'pitch': d,
+          'band': float(band), 'edge': float(edge),
+          'predicted_resample': float(pred_rs),
+          'predicted_relabel': float(pred_rl), 'mode': mode,
+          'predicted': float(pred_err),
+          'ok': bool(pred_err <= _SQUARE_LATTICE_TOL)}
+    if not rd['ok']:
+        return None, d, rd
+    if mode == 'relabel':
+        return e, d, rd
+    if axis == 0:
+        out = _resample_field_chirpz(None, dx, dx, ny, nx, dy_in=dy,
+                                     dy_out=d, spectrum=A, zero_outside=True)
+    else:
+        out = _resample_field_chirpz(None, dx, d, ny, nx, dy_in=dy,
+                                     dy_out=dy, spectrum=A, zero_outside=True)
+    del A
+    if np.iscomplexobj(e) and out.dtype != e.dtype:
+        out = out.astype(e.dtype)
+    return out, d, rd
+
+
+def _fft2_host(a):
+    """The library's FFT dispatcher on a host array."""
+    from .fft_infra import _fft2
+    return np.array(_fft2(a), copy=True)
+
+
+def _lf_ram_budget_raw():
+    """The library RAM budget (:func:`lumenairy.memory.get_ram_budget`)."""
+    from ..memory import get_ram_budget
+    return get_ram_budget()
+
+
+def _square_lattice_refusal(rd, where, fn):
+    """The message of a refused :func:`_square_lattice` resample."""
+    other = 'x' if rd['axis'] == 'y' else 'y'
+    return (
+        f"{fn}: the envelope reaching {where} is on a NON-SQUARE lattice "
+        f"({rd['axis']} pitch {rd['pitch_in'] * 1e6:.6g} um, {other} pitch "
+        f"{rd['pitch'] * 1e6:.6g} um) -- a Collins leg near a focus sizes "
+        f"its output pitch per axis for an elliptical or decentred beam -- "
+        f"and the next step takes one pitch.  Neither way of putting the "
+        f"{rd['axis']} axis on the coarser pitch is faithful: resampling it "
+        f"is predicted {rd['predicted_resample']:.3g} off ({rd['band']:.3g} "
+        f"of its field at or above 0.9 of the new Nyquist frequency, "
+        f"{rd['edge']:.3g} at the old window's edge, beyond which the "
+        f"resample is dark) and relabelling its samples "
+        f"{rd['predicted_relabel']:.3g} off (tolerance "
+        f"{_SQUARE_LATTICE_TOL:g}).  "
+        f"End the free-space leg farther from its carrier's focus, or run "
+        f"the chain to that plane (final_distance) and continue from its "
+        f"result object, which carries the field, both pitches and the "
+        f"carrier: propagate_traced_carrier_chain(res, groups, wavelength) "
+        f"(not res.field: that is the full field, not the envelope the "
+        f"chain's input is).")
+
+
 def _crop_about_centre(env, dx, x0, y0, n_crop, where):
     """``n_crop``-square crop of a SMOOTH envelope centred on ``(x0, y0)``
     metres instead of the grid origin (niche D6).
@@ -8978,8 +9815,10 @@ def _chain_entry_congruence_stats(env, dx, wavelength, dy=None):
       this helper is deliberately not given the prescription at all.
 
     Returns zeros for the two scores rather than raising if either estimator
-    cannot be formed on the given field -- a diagnostic must never be the
-    thing that kills a propagation."""
+    cannot be formed on a FINITE field (a dark field reads 0) -- a
+    diagnostic must never be the thing that kills a propagation.  A field
+    with a NaN / inf sample reads NaN in all four: nothing can be read from
+    it, and 0 would read as one clean on-axis beam."""
     from ..backend import to_numpy
     from ..elements._lens_traced import _carrier_residual_rms
     from .fga import _tilt_dispersion
@@ -8992,6 +9831,9 @@ def _chain_entry_congruence_stats(env, dx, wavelength, dy=None):
     # code, so ``to_numpy`` pulls explicitly, exactly as
     # ``_collins_power_marginals`` does.
     E = np.asarray(to_numpy(env))
+    if not _all_finite_host(E):
+        nan = float('nan')
+        return nan, nan, nan, nan
     try:
         resid = float(_carrier_residual_rms(E, None, wavelength, dx,
                                             dx if dy is None else dy))
@@ -9040,6 +9882,11 @@ def _check_chain_entry_congruence(env, dx, wavelength, action,
     from ..elements._lens_traced import _NONCOLLIMATED_RESID_THRESH
     resid, mv, raw, canon = _chain_entry_congruence_stats(
         env, dx, wavelength, dy)
+    if not np.isfinite(resid):
+        # only a field with a NaN / inf sample reads NaN: refuse it, naming
+        # the first bad index, rather than compare NaN against the bars
+        # (every comparison False reads as one clean beam)
+        _refuse_non_finite_field(env, fn, 'field at this front')
     imp, imp_info = spectral_impurity(np.asarray(to_numpy(env)), dx,
                                       dx if dy is None else dy, wavelength)
     hit_spread = resid > _NONCOLLIMATED_RESID_THRESH
@@ -9757,6 +10604,9 @@ def carrier_referenced_exact_focus_readout(
     from .._validation import _check_2d_scalar_field
     _check_2d_scalar_field(E_full, 'carrier_referenced_exact_focus_readout',
                            input_kind='field')
+    # a NaN / inf sample is refused before anything reads the field
+    _refuse_non_finite_field(E_full, 'carrier_referenced_exact_focus_readout',
+                             'input field')
     _check_field_kind(E_full, R_carrier, wavelength, dx, expect='full',
                       fn='carrier_referenced_exact_focus_readout',
                       centre=centre, tilt=tilt,
@@ -10179,6 +11029,10 @@ def carrier_referenced_exact_focus_readout_frames(
     NumPy fields only (the shared spectrum is held on the host); any other
     backend falls back to the per-window call.
     """
+    # a NaN / inf sample is refused before anything reads the field
+    _refuse_non_finite_field(E_full,
+                             'carrier_referenced_exact_focus_readout_frames',
+                             'input field')
     periods = kw.pop('_period_out', None)
     if periods is None:
         periods = [None] * len(centres_out)
@@ -10267,11 +11121,28 @@ class TracedCarrierChainResult(NamedTuple):
         (the Bluestein output carries its own absolute phase, not a single
         referenced carrier).
     dx : float
-        Grid pitch of ``field`` (m).
+        Grid pitch of ``field`` along x (m, the last axis) -- and only along
+        x.  The y pitch is the attribute ``dy`` (below), which is not a tuple
+        field so that unpacking, ``len()`` and equality are unchanged.  On
+        every return path but one the two are equal; when they are not (a
+        plain final leg the Collins transport returns on a per-axis pitch)
+        the chain warns once, naming both, and a consumer that reads ``dx``
+        alone would place the y samples at the wrong positions.
     stages : list of dict
         Per-group diagnostics, one dict per lens group, each with keys
-        ``name``, ``R_in``, ``R_out`` (m), ``dx`` (m), ``w`` (1/e^2 envelope
-        radius, m) and ``power`` (sum |env|^2 dx^2).
+        ``name``, ``R_in``, ``R_out`` (m), ``dx`` and ``dy`` (m), ``w``
+        (1/e^2 envelope radius, m) and ``power`` (sum |env|^2 dx dy).
+
+        A gap leg on the Collins transport sizes its output pitch per axis,
+        so near a focus an elliptical or decentred beam can come back on a
+        NON-SQUARE lattice.  The traced element takes one pitch, so before
+        the next group the envelope is put on the coarser pitch (the finer
+        axis resampled band-limited, or on a near-square leg its samples
+        relabelled, whichever is predicted the smaller error), and that
+        group's entry carries ``'gap_square_lattice'`` (the axis, both
+        pitches, the way taken and the readings: ``band``, ``edge`` and
+        both predicted field errors); when the better one exceeds
+        ``_SQUARE_LATTICE_TOL`` (1e-3) the chain refuses instead.
 
         A DOE entry in ``groups`` (niche D4) appends its own stage instead,
         marked ``'doe': True`` and carrying ``order`` (the ``(mx, my)`` this
@@ -10294,8 +11165,8 @@ class TracedCarrierChainResult(NamedTuple):
         ray's absolute transverse position at that group's exit vertex) --
         and ONE extra entry is appended for the target plane:
         ``{'name': '<target>', 'target': True, 'L', 'M', 'x_c', 'y_c',
-        'dx'}`` (plus ``'centre_out'`` after a focus readout).  Nothing is
-        added on the scalar path.
+        'dx', 'dy'}`` (plus ``'centre_out'`` after a focus readout).
+        Nothing is added on the scalar path.
 
         After a ``focus_readout`` landing ONE more key appears --
         ``'readout_period'``, the ``(period_x, period_y)`` spatial period (m)
@@ -10364,6 +11235,13 @@ class TracedCarrierChainResult(NamedTuple):
         the message then quotes no number above 1), else None.  The K
         quantities are None off the Collins transport
         (``transport='sziklas'`` or the exact-sphere leg).
+    dy : float
+        ATTRIBUTE (not a tuple field): grid pitch of ``field`` along y (m,
+        the first axis).  It equals ``dx`` on every return path except a
+        plain final leg on the Collins transport that lands near a focus
+        with an elliptical or decentred beam: that leg sizes its output
+        pitch per axis, and the field is rebuilt on its own ``(dx, dy)``.
+        A result built by hand without it reads ``dx``.
     """
 
     field: np.ndarray
@@ -10394,14 +11272,108 @@ class TracedCarrierChainResult(_TracedCarrierChainResultFields):
     grid_centre = None
     frame = None
 
+    @property
+    def dy(self):
+        # The y pitch, an attribute so the 4-tuple is unchanged; set by every
+        # chain return path (_framed_result), ``dx`` otherwise.
+        return self.__dict__.get('_dy', self.dx)
 
-def _framed_result(field, R, dx, stages, grid_centre, frame):
+    def _replace(self, **kwargs):
+        # The namedtuple ``_replace`` builds a bare instance and would drop
+        # the attributes (``dy``, ``grid_centre``, ``frame``); keep them.
+        # They describe the lattice and frame of the field, so a caller who
+        # replaces ``field`` or ``dx`` with something on another lattice
+        # must set them to match.  ``_make`` builds from the four fields
+        # alone: ``dy`` then reads ``dx`` and the frame is unset (None).
+        new = super()._replace(**kwargs)
+        for k in ('_dy', 'grid_centre', 'frame'):
+            if k in self.__dict__:
+                object.__setattr__(new, k, self.__dict__[k])
+        return new
+
+
+def _chain_field_array_of(E_in):
+    """The array the chain's 2-D field guard inspects:
+    :func:`lumenairy.sources.launch.field_array_of` (a LaunchedBeam's
+    envelope, or ``E_in`` itself), and a :class:`TracedCarrierChainResult`'s
+    field (a chain continued from its own result)."""
+    if isinstance(E_in, TracedCarrierChainResult):
+        return E_in.field
+    from ..sources.launch import field_array_of as _field_array_of
+    return _field_array_of(E_in)
+
+
+def _chain_result_as_input(res, wavelength, dx, dy, r_in, carrier_reference,
+                           fn):
+    """``(envelope, dx, dy, r_in)`` of a :class:`TracedCarrierChainResult`
+    passed as a chain's input: its full field taken back to the envelope
+    the chain's entry expects (the exact sphere under
+    ``carrier_reference='sphere'``, the parabola under ``'parabola'``) on
+    the result's own two pitches, with its carrier.
+
+    Taken from the result, not from the caller: a ``dx`` / ``dy`` that
+    differs from it, or any ``r_in``, is refused.  Refused too: a result
+    after a focus readout (``R`` is None: no single carrier), and a result
+    whose array is centred on a tilted chief ray or away from the axis
+    (``frame`` other than ``'lab'``, or a non-zero ``grid_centre``) -- carry
+    such a chain on in one call.
+
+    Measured on a decentred beam split 0.3 Rayleigh ranges before a focus:
+    the field passed with ``r_in=res.R`` was 1.87 off the unsplit chain (it
+    was read as an envelope) and 2.85e-3 with ``r_in`` omitted; through this
+    conversion 2.5e-15."""
+    R = res.R
+    if r_in is not None:
+        raise ValueError(
+            f"{fn}: E_in is a chain result, which carries its own carrier "
+            f"(R = {R!r}); omit r_in.")
+    if dx is not None and float(dx) != float(res.dx):
+        raise ValueError(
+            f"{fn}: E_in is a chain result on x pitch {res.dx!r} m; a "
+            f"different dx ({dx!r}) is refused (omit it).")
+    if dy is not None and float(dy) != float(res.dy):
+        raise ValueError(
+            f"{fn}: E_in is a chain result on y pitch {res.dy!r} m; a "
+            f"different dy ({dy!r}) is refused (omit it).")
+    if R is None:
+        raise ValueError(
+            f"{fn}: E_in is a chain result read out at a focus (R is None: "
+            f"the readout's field carries no single carrier).  Continue from "
+            f"a plane before the readout (run the first chain without "
+            f"focus_readout).")
+    gc = res.grid_centre or (0.0, 0.0)
+    if res.frame not in (None, 'lab') or gc != (0.0, 0.0):
+        raise ValueError(
+            f"{fn}: E_in is a chain result whose array is centred on "
+            f"{res.frame!r} at {gc!r} (a tilted or decentred carrier's "
+            f"chief ray); continuing from it is not supported -- carry the "
+            f"chain on in one call.")
+    field = np.asarray(res.field)
+    R = float(R)
+    dxr, dyr = float(res.dx), float(res.dy)
+    if not np.isfinite(R):
+        return field, dxr, dyr, R
+    ny, nx = field.shape[-2], field.shape[-1]
+    x = (np.arange(nx, dtype=np.float64) - nx / 2) * dxr
+    y = (np.arange(ny, dtype=np.float64) - ny / 2) * dyr
+    r2 = x[None, :] ** 2 + y[:, None] ** 2
+    if carrier_reference == 'sphere':
+        S = np.sign(R) * r2 / (np.sqrt(r2 + R * R) + abs(R))
+    else:
+        S = r2 / (2.0 * R)
+    k = 2.0 * np.pi / float(wavelength)
+    return field * np.exp(-1j * k * S), dxr, dyr, R
+
+
+def _framed_result(field, R, dx, stages, grid_centre, frame, dy=None):
     """A :class:`TracedCarrierChainResult` that states its frame (refactor
-    1b, conventions audit #2); also recorded in the numerics fingerprint."""
+    1b, conventions audit #2) and its y pitch ``dy`` (``dx`` when None);
+    the frame is also recorded in the numerics fingerprint."""
     res = TracedCarrierChainResult(field, R, dx, stages)
     gc = (float(grid_centre[0]), float(grid_centre[1]))
     object.__setattr__(res, 'grid_centre', gc)
     object.__setattr__(res, 'frame', str(frame))
+    object.__setattr__(res, '_dy', float(dx if dy is None else dy))
     _fpr.note_resolved(result_grid_centre=gc, result_frame=str(frame))
     return res
 
@@ -10672,9 +11644,11 @@ def _shift_envelope(env, sx, sy, dx):
     return np.array(out, copy=True)
 
 
-def _tilt_ramp(shape, dx, wavelength, L, M, x0, y0, sign, dtype=None):
+def _tilt_ramp(shape, dx, wavelength, L, M, x0, y0, sign, dtype=None,
+               dy=None):
     """``exp(sign*i*k*(L*(x-x0) + M*(y-y0)))`` on the centred grid, or ``None``
-    when the tilt is identically zero (nothing to impose).
+    when the tilt is identically zero (nothing to impose).  ``dy`` is the y
+    pitch (``dx`` when None).
 
     ``dtype`` (v5.44): ``np.complex64`` returns the phasor in complex64,
     built in float64 per row band (:func:`_phasor_rows`); ``None`` /
@@ -10689,7 +11663,8 @@ def _tilt_ramp(shape, dx, wavelength, L, M, x0, y0, sign, dtype=None):
         return None
     ny, nx = int(shape[-2]), int(shape[-1])
     x = (np.arange(nx, dtype=np.float64) - nx / 2) * dx - float(x0)
-    y = (np.arange(ny, dtype=np.float64) - ny / 2) * dx - float(y0)
+    y = (np.arange(ny, dtype=np.float64) - ny / 2) * (
+        dx if dy is None else dy) - float(y0)
     k = 2.0 * np.pi / wavelength
     if _SEPARABLE_CARRIER_PHASE:
         px = np.exp(sign * 1j * k * (L * x))
@@ -11141,6 +12116,11 @@ def _exact_transfer_conversion(env, R_out, dx, dy, wavelength,
         if hi > lo:
             inner += float(a2[lo - r0:hi - r0, bx:nx - bx].sum())
     del a2
+    if not np.isfinite(P_tot):
+        # a NaN / inf sample: every reading below would compare False and
+        # decline under a reason that is not the cause
+        _refuse_non_finite_field(env, '_exact_transfer_conversion',
+                                 'leg output envelope')
     readings['edge'] = (P_tot - inner) / P_tot if P_tot > 0.0 else 1.0
     # The window in FFT order (sample n // 2 at index 0), times the carrier's
     # parabola only; signed sample indices along each axis.  The chain's
@@ -11250,9 +12230,16 @@ def _exact_transfer_conversion(env, R_out, dx, dy, wavelength,
     readings['focal_xc'], readings['focal_yc'] = xc, yc
     readings['focal_rg'] = float(rg)
     readings['focal_wrap'] = wrap
+    # The focal field sits at -R_out (L + theta), theta the beam's own mean
+    # direction relative to its carrier (circular mean).  Against -R_out
+    # (L, M) alone a beam pointed 5 / 10 mrad off its carrier (NA 0.1, 2
+    # Rayleigh ranges before the focus) was declined and kept the real-space
+    # conversion, 8.1e-2 / 0.49 off on its own lattice; converted it reads
+    # 1.2e-3 / 4.3e-3 (1.05e-4 unpointed).
+    th_x, th_y = _envelope_mean_direction(env, dx, wavelength, dy=dy)
     if not (wrap <= _LF_WRAP_MAX
-            and abs(xc + R * L) <= 0.1 * nx * dx
-            and abs(yc + R * M) <= 0.1 * ny * dy):
+            and abs(xc + R * (L + th_x)) <= 0.1 * nx * dx
+            and abs(yc + R * (M + th_y)) <= 0.1 * ny * dy):
         readings['reason'] = 'focal field outside the window'
         return None, readings
     jx = np.nonzero(np.abs(xw - xc) <= rg)[0]
@@ -11418,6 +12405,19 @@ def _lf_second_run_bytes(env):
     return float(a.nbytes) + _LF_LEG_BYTES_PER_PX * float(a.size)
 
 
+def _lf_reraise_unless_guard(ex):
+    """Only a GUARD's refusal in a leg's second run is a fallback (the
+    leg keeps its base output and records why); anything else -- a
+    ``NotImplementedError`` (a ``RuntimeError`` subclass), or a
+    ``RuntimeError`` / ``ValueError`` whose message names no ``on_*`` policy
+    -- is a fault in a run the base run passed, and is re-raised instead of
+    being turned into ``'not applied: second run refused (<type>)'`` and a
+    field up to 0.56 off."""
+    if isinstance(ex, NotImplementedError) or _guard_name_from(
+            str(ex)) == 'unnamed':
+        raise ex
+
+
 def _lf_refusal(ex):
     """Short name of a refusal raised inside a leg's second run: the guard
     keyword its message cites, else the exception's type."""
@@ -11455,6 +12455,31 @@ def _lf_quiet():
         _LF_QUIET.on -= 1
 
 
+def _leg_kernel_applied(diag, gap_kernel, R_in, exact_leg, lf):
+    """The envelope kernel a chain leg's returned field ran on, for its gap
+    record (``kernel_applied``): ``'exact angular spectrum'`` (the exact
+    sphere leg), ``'landing frame (applied: ...)'`` (a leg the landing
+    frame converted, in its own words), ``'exact'`` (the exact-kernel refinement of the
+    envelope over the reduced distance) or ``'fresnel'`` (the paraxial
+    kernel: asked for, or ``'auto'`` where the Collins refinement was
+    declined, or an astigmatic carrier on the transfer-function step, which
+    has no exact per-axis kernel).  On either transport the CARRIER is the
+    chain frame's (its sphere), not this kernel's."""
+    if exact_leg:
+        return 'exact angular spectrum'
+    lfs = str((lf or {}).get('landing_frame', ''))
+    if lfs.startswith('applied'):
+        return f'landing frame ({lfs})'
+    diag = diag or {}
+    if diag.get('collins_form') == 'chirp-z' and diag.get('collins_kernel'):
+        return str(diag['collins_kernel'])
+    astig = ((isinstance(R_in, (tuple, list)) or np.ndim(R_in) > 0)
+             and float(R_in[0]) != float(R_in[1]))
+    if astig or gap_kernel == 'fresnel':
+        return 'fresnel'
+    return 'exact'
+
+
 def _landing_frame_leg(run, rec, gap_kernel, wavelength):
     """Run a sphere-frame co-moving leg and settle its landing frame:
     ``run(kernel)`` transports the leg's input with that envelope kernel and
@@ -11474,10 +12499,12 @@ def _landing_frame_leg(run, rec, gap_kernel, wavelength):
     from its focus: 7.1e-3 with it, 4.1e-4 without, at L 0.02).  That run is
     excluded from the record and its warnings are not delivered
     (:func:`lumenairy._fingerprint.excluded`, thread-local); it is skipped
-    when the base run already took the paraxial kernel.  A refusal raised
-    inside it (``RuntimeError`` / ``ValueError``: a guard, the bridge, the
-    Collins leg) leaves the base output and records ``'not applied: second
-    run refused (<guard or type>)'``; a ``MemoryError`` propagates.
+    when the base run already took the paraxial kernel.  A GUARD's refusal
+    raised inside it (a ``RuntimeError`` / ``ValueError`` whose message names
+    its ``on_*`` policy) leaves the base output and records ``'not applied:
+    second run refused (<guard>)'``; anything else, ``MemoryError`` and
+    ``NotImplementedError`` included, propagates (
+    :func:`_lf_reraise_unless_guard`).
 
     A leg the historical near-focus bridge ends on its exact step ('zone')
     is run again with the bridge handing off the exact-transfer field
@@ -11529,6 +12556,7 @@ def _landing_frame_leg(run, rec, gap_kernel, wavelength):
             env_h, R_h, dx_h, dy_h, br_h, _, diag_h = second(
                 gap_kernel, handoff=True)
         except (RuntimeError, ValueError) as ex:
+            _lf_reraise_unless_guard(ex)
             return env, R, dx, dy, dict(
                 up, landing_frame='not applied: second run refused '
                 f'({_lf_refusal(ex)})'), diag
@@ -11559,8 +12587,16 @@ def _landing_frame_leg(run, rec, gap_kernel, wavelength):
                 env, R, dx, dy, wavelength, rec, bridged=False,
                 readings_only=True, extra_bytes=_lf_second_run_bytes(env))
     else:
-        conv, up = _landing_frame_settle(env, R, dx, dy, wavelength, rec,
-                                         bridged=False)
+        # The readings first, outside the record (as on the rerun path), so
+        # a leg that then declines leaves no conversion FFTs in its record;
+        # a leg that converts is recorded by the conversion below.
+        with _fpr.excluded():
+            ok, up = _landing_frame_settle(env, R, dx, dy, wavelength, rec,
+                                           bridged=False, readings_only=True)
+        conv = None
+        if ok is not None:
+            conv, up = _landing_frame_settle(env, R, dx, dy, wavelength, rec,
+                                             bridged=False)
     if conv is None:
         return env, R, dx, dy, up, diag
     diag_c = diag
@@ -11568,6 +12604,7 @@ def _landing_frame_leg(run, rec, gap_kernel, wavelength):
         try:
             env_p, R_p, dx_p, dy_p, _, _, diag_p = second('fresnel')
         except (RuntimeError, ValueError) as ex:
+            _lf_reraise_unless_guard(ex)
             return env, R, dx, dy, dict(
                 up, landing_frame='not applied: second run refused '
                 f'({_lf_refusal(ex)})'), diag
@@ -11608,13 +12645,21 @@ _LF_WARN_PREFIXES = ('not applied: output not resolved',
                      'not applied: bridged (')
 
 
+#: Rayleigh ranges (of the beam's focus, from the leg's entering radius and
+#: carrier) inside which a leg kept on the real-space conversion is
+#: announced without an error figure (:func:`_landing_frame_warn`).
+_LF_WARN_FOCAL_ZR = 3.0
+
+
 def _landing_frame_warn(rec, fn, leg, wavelength):
     """Announce once (no knob, no refusal) a leg inside the geometric gate
     that keeps the real-space conversion:
 
-    * for a reason in :data:`_LF_WARN_PREFIXES`, when the estimate of that
-      conversion's error (``landing_frame_old_err_estimate``) is at least
-      1e-3 -- quoted as an estimate, far larger inside the focal region;
+    * for a reason in :data:`_LF_WARN_PREFIXES`: inside
+      :data:`_LF_WARN_FOCAL_ZR` Rayleigh ranges of the focus always, without
+      a figure (the estimate does not hold there); farther out when the
+      estimate of that conversion's error (``landing_frame_old_err_estimate``)
+      is at least 1e-3, quoted as an estimate;
     * when it starts near a focus (c), under the same 1e-3 on
       ``0.25 lambda / |R_out|`` -- without a figure: neither conversion is
       validated there.
@@ -11641,36 +12686,58 @@ def _landing_frame_warn(rec, fn, leg, wavelength):
             RuntimeWarning, stacklevel=_caller_stacklevel())
         return
     est = rec.get('landing_frame_old_err_estimate')
-    if est is None or est < 1e-3 or not lf.startswith(_LF_WARN_PREFIXES) \
+    if est is None or not lf.startswith(_LF_WARN_PREFIXES) \
             or 'memory budget' in lf:
         return
-    _w.warn(
-        f"{fn}: the {leg} lands {abs(R_out) * 1e6:.1f} um from its carrier's "
-        f"focus, inside the landing-frame gate, but keeps the real-space "
-        f"output conversion ({lf[len('not applied: '):]}).  That "
-        f"conversion's field error is about {est:.3g} here (0.25 lambda / "
-        f"|R_out|, an estimate from one Rayleigh range outward, measured "
-        f"0.19-0.32); inside the focal region it can be far larger (0.557 "
-        f"measured 128.5 um from an R 100 mm singlet's focus, where the "
-        f"estimate reads 2.5e-3).", RuntimeWarning,
-        stacklevel=_caller_stacklevel())
+    # Inside the focal region the estimate does not hold (it is a statement
+    # from one Rayleigh range outward): a leg kept on the real-space
+    # conversion there is announced WITHOUT a figure, whatever the estimate
+    # reads -- it read 2.6e-4 on a leg 1.4e-2 off, and 3.9e-3 on one 0.153
+    # off (a beam pointed 5 mrad from its carrier).
+    w, R_in = rec.get('w'), rec.get('landing_frame_R_in')
+    zr = (wavelength * R_in * R_in / (np.pi * w * w)
+          if (w and R_in and np.isfinite(R_in) and w > 0.0) else None)
+    focal = zr is not None and abs(R_out) < _LF_WARN_FOCAL_ZR * zr
+    if not focal and est < 1e-3:
+        return
+    body = (f"{fn}: the {leg} lands {abs(R_out) * 1e6:.1f} um from its "
+            f"carrier's focus, inside the landing-frame gate, but keeps the "
+            f"real-space output conversion ({lf[len('not applied: '):]}).  ")
+    if focal:
+        body += (f"That is within {_LF_WARN_FOCAL_ZR:g} Rayleigh ranges of "
+                 f"the focus ({abs(R_out) / zr:.2f}), where that "
+                 f"conversion's error is not estimated: measured up to 0.557 "
+                 f"(128.5 um from an R 100 mm singlet's focus), 0.153 on a "
+                 f"beam pointed 5 mrad off its carrier, 1.4e-2 on a "
+                 f"transfer-function leg.  Read this plane with "
+                 f"focus_readout and final_leg='exact', or land farther from "
+                 f"the focus.")
+    else:
+        body += (f"That conversion's field error is about {est:.3g} here "
+                 f"(0.25 lambda / |R_out|, an estimate from one Rayleigh "
+                 f"range outward, measured 0.19-0.32).")
+    _w.warn(body, RuntimeWarning, stacklevel=_caller_stacklevel())
 
 
 def _dispose_landing_frame_memory(rec, fn, on_ram_cap, leg):
     """The landing frame's RAM cap, disposed through ``on_ram_cap`` as the
     readout paths' fine grids are (:func:`_memory_bounded_n_fine`): a leg
     inside the gate whose conversion -- with its second run -- is predicted
-    over :func:`_lf_ram_budget`.  ``'error'`` raises ``MemoryError``;
-    ``'warn'`` (the default) keeps the real-space conversion and warns;
-    ``'ignore'`` does NOT silence it (the fallback changes the field by the
-    old conversion's error), it warns as ``'warn'`` does.  Recorded either
+    over :func:`_lf_ram_budget`.  ``'error'`` and ``'warn'`` (the default)
+    raise ``MemoryError`` (the fallback changes the field by the old
+    conversion's error, and whether it happens depends on the free RAM);
+    ``'ignore'`` keeps the real-space conversion and still warns.  Recorded either
     way; not delivered while this thread's chain is a probe
     (:func:`_lf_quiet`), where only ``'error'`` acts."""
     lf = rec.get('landing_frame') or ''
     if 'memory budget' not in lf:
         return
     from ..memory import format_bytes
-    action = 'error' if on_ram_cap == 'error' else 'warn'
+    # The fallback changes the field by up to the old conversion's
+    # error, and whether it happens depends on the box's free RAM, so only an
+    # explicit 'ignore' accepts it (with a warning); 'warn' -- the default --
+    # refuses, as 'error' does.
+    action = 'warn' if on_ram_cap == 'ignore' else 'error'
     if action == 'warn' and getattr(_LF_QUIET, 'on', 0):
         action = 'ignore'
     R_out = rec['landing_frame_R_out']
@@ -11691,9 +12758,10 @@ def _dispose_landing_frame_memory(rec, fn, on_ram_cap, leg):
            f"one Rayleigh range outward; far larger inside the focal "
            f"region)" if est is not None else "not estimated here")
         + ".  Raise the budget (lumenairy.set_max_ram) or run on a larger "
-        "box to get the converted leg; pass on_ram_cap='error' to make this "
-        "fatal in batch production (on_ram_cap='ignore' does not silence "
-        "it: the fallback changes the field).",
+        "box to get the converted leg.  Under on_ram_cap 'error' and the "
+        "default 'warn' this refuses, so that a call does not return a "
+        "different field on a box with less free memory; "
+        "on_ram_cap='ignore' accepts the real-space conversion and warns.",
         exc=MemoryError, guard='on_ram_cap')
 
 
@@ -11710,6 +12778,446 @@ def _dispose_landing_frame_memory(rec, fn, on_ram_cap, leg):
 #: Measured: 128.5 um from an R 100 mm singlet's focus the two differ by
 #: about 0.55 at any tilt (the real-space conversion is 55.7 % off there); 3 zR
 #: from a NA 0.01 focus at L 0.02 by about 3e-3.
+
+
+#: The wrap / alias guard (``on_comoving_window``): the largest predicted
+#: field error a carrier leg may return on the route it takes.  The
+#: prediction is :func:`_leg_wrap_reading`'s, one phase-space law for the
+#: transfer-function (Sziklas) step, its near-focus bridge and the one-step
+#: Collins (chirp-Z) quadrature; see :data:`_PHASE_SPACE_KAPPA` for the
+#: tables it was checked on.
+_COMOVING_WINDOW_TOL = 1e-3
+#: Safety factor of :func:`_leg_wrap_reading` on the root of the wrapped
+#: power fraction (the reading itself is exact for the input read as zero
+#: outside its window, :func:`_ps_spill`; the factor covers how wrapped
+#: power becomes field error).  CALIBRATED on 2431 transfer-function legs
+#: against an independent paraxial reference reading the sampled input as
+#: zero outside its window: 504 near-focus legs of an independent check (14 families,
+#: windows of 2 - 5 radii, 0.1 - 8 Rayleigh ranges) and 364 legs away from
+#: the focus (converging to m 0.9, diverging, collimated; windows of 2 - 4
+#: radii), earlier Gaussian families, residual-phase /
+#: clipped / two-lobe / decentred beams, hard-clipped beams at NA 0.01 /
+#: 0.03 / 0.1.  At 3.5: no leg measuring over 1e-3 passes, no leg measuring
+#: under 1e-4 is refused (the smallest refused measures 2.6e-4), 180 legs
+#: measuring 2.6e-4 .. 1e-3 are refused (read at most 4.9x over), 8 legs read
+#: under their error, all over 1e-3 and refused.  (3.0 passes no leg over
+#: 1e-3 either and refuses 159; 4.5 refuses 216.)
+_PHASE_SPACE_KAPPA = 3.5
+#: The band the transfer-function reading judges: an axis whose ``|A| =
+#: |1 + z/R|`` is under this is judged, one at or above it is read and
+#: recorded (``judged = 'no, outside band'``) but never disposed of.  OPEN
+#: (infinite): every transfer-function leg is judged wherever it lands --
+#: collimated (``A = 1``), far or diverging (``|A|`` large), crossing the
+#: focus (``A <= 0``, bridged) and near a focus.  It was 0.1 (near-side legs
+#: within 0.1 |R| of the focus) until legs away from a focus were measured
+#: wrapping silently: 118 of 364 legs outside that band above 1e-3 on
+#: windows of 2 - 4 beam radii (0.21 at 2 radii, 3.3e-2 at 3, 2.4e-3 at 4),
+#: and on the shipped relay chains 5.8e-3 / 7.1e-3 (a diverging carrier,
+#: m 1.33) and 9.8e-2 (m 0.95).  Kept as a constant so that narrowing it is
+#: one line: the record and the tests read ``judged`` off the reading.
+_COMOVING_WINDOW_BAND = float('inf')
+#: Rows of the field reduced per block by :func:`_ps_spill` (bounds the
+#: transient to a few block-sized complex
+#: arrays).
+_PHASE_SPACE_BLOCK_PX = 1 << 18
+#: The power the reading may leave untransformed and count as spill whole
+#: (:func:`_ps_spill`): the dark lines of a field, whose total is at most
+#: this fraction (a bound; 1e-12 moves a prediction by at most 3.5e-6).
+_PHASE_SPACE_DARK = 1e-12
+#: The Fraunhofer form of :func:`_ps_spill` samples the window with at least
+#: this many DTFT samples (the transform padded up to 64 N for it).
+_PHASE_SPACE_FRAUNHOFER_CELLS = 128
+
+
+def _ps_spill(E, axis, d, wavelength, A, B, t):
+    """``P(|u| > t)`` on one axis (``axis`` 1 = x, 0 = y) of a host envelope
+    ``E`` for the map ``u = A x + B theta`` (``theta`` the angle relative to
+    the carrier), EXACT for the field read as zero outside its window: the
+    fraction of the power of the paraxially propagated field that lands
+    beyond ``t``.  ``t <= 0`` reads 1; a dark field reads 0.
+
+    Why it is exact.  The Fresnel step is separable and unitary on each
+    axis, so the output's x marginal is the sum over the input rows of each
+    row's own 1-D propagated intensity (the y propagation only moves power
+    within a column); and the carrier-referenced step maps the envelope
+    propagated over the reduced distance ``z' = B / A`` onto ``u = A x'``
+    (Sziklas-Siegman), so the power beyond ``|u| > t`` is the power of the
+    1-D propagated rows beyond ``|x'| > X = t / |A|``.  Each row is carried
+    by whichever of the two exact discrete forms is sampled on its lattice
+    -- ``lambda |z'| <= N d^2``: the transfer function on a 2x zero-padded
+    line (the spread, at most ``lambda |z'| / 2d <= N d / 2``, stays on
+    it); otherwise the Fraunhofer form, ``x' = lambda z' f`` of the DFT of
+    the row times its input chirp ``exp(i pi x^2 / lambda z')`` (sampled
+    within Nyquist there), zero-padded to at least 2 N and until the window
+    spans _PHASE_SPACE_FRAUNHOFER_CELLS samples -- and the power outside is summed directly, never as
+    ``1 - inside``.  ``B = 0`` reads the position marginal, ``A = 0`` the
+    angular one.  (Its two earlier forms, the marginals drawn independently
+    and a local spectrum, smoothed the phase space and read a Gaussian's far
+    tail at many times its size: a beam decentred one radius on a
+    five-radius window was refused at 7e-7.)  The exact marginal and not
+    a bound from the input's marginal tails: the phase-space density of a
+    hard-edged or strongly chirped beam goes negative, and a union bound on
+    the two marginals then under-read legs by up to 56x (measured: it would
+    have cleared a leg 1.3e-3 off).  Reduced in blocks of rows:
+    the transient is a few block-sized arrays."""
+    if not (t > 0.0):
+        return 1.0
+    A, B, d, lam = float(A), float(B), float(d), float(wavelength)
+    n = E.shape[axis]
+    other = E.shape[1 - axis]
+    x = (np.arange(n, dtype=np.float64) - n / 2) * d
+    M = 2 * n
+    if B == 0.0:
+        outside = np.abs(A * x) > t
+        mode = 'x'
+    elif A == 0.0:
+        outside = np.abs(B * lam * np.fft.fftfreq(n, d)) > t
+        mode = 'theta'
+    else:
+        X = t / abs(A)
+        zp = B / A
+        if lam * abs(zp) <= n * d * d:
+            mode = 'tf'
+            xm = (np.arange(M, dtype=np.float64) - M / 2) * d
+            outside = np.abs(xm) > X
+            f = np.fft.fftfreq(M, d)
+            H = np.exp(-1j * np.pi * lam * zp * f * f)
+            o0 = (M - n) // 2
+        else:
+            mode = 'fraunhofer'
+            # the DTFT sampled finely enough that the window |x'| <= X spans
+            # at least _PHASE_SPACE_FRAUNHOFER_CELLS samples: critically
+            # sampled (2N), a window a few cells wide near a focus was read
+            # 22 % high (1.37e-2 against a converged direct sum's 1.12e-2)
+            nu_x = X * d / (lam * abs(zp))
+            M = int(max(2 * n, min(64 * n, 2 ** int(np.ceil(np.log2(
+                max(_PHASE_SPACE_FRAUNHOFER_CELLS / (2.0 * nu_x), 1.0)))))))
+            outside = np.abs(lam * zp * np.fft.fftfreq(M, d)) > X
+            chirp = np.exp(1j * np.pi * x * x / (lam * zp))
+    from scipy import fft as sfft
+    # the lines, their power, and the DARK ones: lines carrying together at
+    # most _PHASE_SPACE_DARK of the power are not transformed and are
+    # counted as spill whole (a bound, never an under-read)
+    lp = (np.abs(np.asarray(E)) ** 2).sum(axis=axis).astype(np.float64)
+    tot_p = float(lp.sum())
+    if not (tot_p > 0.0):
+        return 0.0
+    order = np.argsort(lp)
+    dark = np.zeros(other, dtype=bool)
+    dark[order[np.cumsum(lp[order]) <= _PHASE_SPACE_DARK * tot_p]] = True
+    out_p = float(lp[dark].sum())
+    live = np.nonzero(~dark)[0]
+    if mode != 'x':
+        H = None if mode != 'tf' else H.astype(np.complex64)
+        chirp = None if mode != 'fraunhofer' else chirp.astype(np.complex64)
+    rows = max(1, _PHASE_SPACE_BLOCK_PX // max(M, 1))
+    for b0 in range(0, live.size, rows):
+        ii = live[b0:b0 + rows]
+        blk = np.asarray(E[ii, :] if axis == 1 else E[:, ii].T,
+                         dtype=np.complex64)
+        if mode == 'x':
+            G = blk
+        elif mode == 'theta':
+            G = sfft.fft(blk, axis=1)
+        elif mode == 'tf':
+            G = np.zeros((blk.shape[0], M), dtype=np.complex64)
+            G[:, o0:o0 + n] = blk
+            G = sfft.fft(G, axis=1, overwrite_x=True)
+            G *= H
+            G = sfft.ifft(G, axis=1, overwrite_x=True)
+        else:
+            blk *= chirp
+            G = sfft.fft(blk, n=M, axis=1)
+        P = (G.real.astype(np.float64) ** 2 + G.imag.astype(np.float64) ** 2)
+        del blk, G
+        s = float(P.sum())
+        # each transformed line keeps its own power (the transforms are
+        # unitary up to their length); renormalise to it
+        if s > 0.0 and outside.any():
+            out_p += float(P[:, outside].sum()) / s * float(lp[ii].sum())
+        del P
+    return float(min(max(out_p / tot_p, 0.0), 1.0))
+
+
+def _leg_wrap_reading(env, R, z, wavelength, dx, dy, route='tf', dxo=None,
+                      dyo=None):
+    """Predicted field error of a carrier leg from what its lattice cannot
+    hold: ``{'route', 'predicted', 'frac', 'frac_x', 'frac_y', 'judged_x',
+    'judged_y', 'judged', 'predicted_read', 'frac_read', 'bridged', 'r_out',
+    'kappa'}``; ``None`` for a zero-length leg, a carrier radius of 0 or
+    non-finite, a dark field, or a traced (JAX) envelope.
+
+    On ``route='tf'`` an axis outside :data:`_COMOVING_WINDOW_BAND` (open:
+    every leg is inside it) would be READ but not judged: its ``frac_<ax>`` is recorded with ``judged_<ax> =
+    False``; ``frac`` / ``predicted`` (what the guards dispose of) sum the
+    judged axes only (``predicted`` is ``None`` when neither is judged), and
+    ``frac_read`` / ``predicted_read`` sum both.  ``judged`` says which in
+    words (``'yes'``, ``'no, outside band'``, ``'x only, y outside band'``).
+
+    THE LAW.  The leg carries an envelope point ``(x, theta)`` (angle
+    relative to the carrier) to ``u = A x + B theta`` with ``A = 1 + z/R``,
+    ``B = z`` (``A = 1`` on a collimated axis).  The power that lands beyond
+    ``|u| > t``, ``T(t)``, is computed exactly for the input read as zero
+    outside its window (:func:`_ps_spill`).  Per axis:
+
+    * ``route='tf'`` -- the transfer-function (Sziklas) step is periodic on
+      its co-moving window ``N |A| d``, so everything beyond half of it
+      wraps in: ``T(N |A| d / 2)``.  A leg the step BRIDGES (a crossing, or
+      :func:`_near_focus_needs_bridge`) runs on the hand-off plane's window
+      ``N |A_a| d`` instead (:func:`_propagate_carrier_focus_crossing`'s own
+      hand-off ``z_a``): the tail at the hand-off plane, at the target (on
+      that window while the target is inside the bridge zone, on its own
+      co-moving window past it) and at the re-attach plane, the largest of
+      them, PLUS the full field's content beyond the hand-off lattice's
+      Nyquist angle ``lambda / (2 |A_a| d)`` (the full-field angle
+      ``theta + x/R`` is conserved, and is read on the band-limited
+      interpolant, which carries a hard edge's ripple).
+    * ``route='chirp-z'`` -- the one-step quadrature on the output lattice
+      ``dxo`` repeats with period ``P = lambda |B| / d``, and the window
+      ``N dxo`` picks up what lies beyond ``P - N dxo / 2``.  The route
+      plan (:func:`_collins_leg_plan`) acts on it for a chirp-Z under the
+      Kelly bar: over the tolerance the leg moves to the transfer-function
+      step, or is refused where the chirp-Z is its only route.  It reads the
+      PERIOD only: it misses the chirp-Z's error on a beam at the band edge
+      (3.6e-3 .. 1.2e-2 on a wave of spherical aberration where it read 0 ..
+      4.7e-4), which the Kelly bar (_COLLINS_ROUTE_K_BAR) guards instead.
+
+    ``predicted = _PHASE_SPACE_KAPPA sqrt(frac_x + frac_y)``.  Every leg is
+    judged: collimated (``A = 1``), far, diverging, crossing (``A <= 0``,
+    bridged) and near-focus legs alike.  Host-side; a few 1-D DFT passes of
+    four times the line length per axis (per plane on a bridged leg)."""
+    if z == 0.0 or _is_traced(env):
+        return None
+    if isinstance(R, (tuple, list)) or np.ndim(R) > 0:
+        Rx, Ry = (float(R[0]), float(R[1]))
+    else:
+        Rx = Ry = float(R)
+    if any(np.isnan(r) or r == 0.0 for r in (Rx, Ry)):
+        return None
+    from ..backend import to_numpy
+    E = np.asarray(to_numpy(env))
+    if E.ndim != 2:
+        E = E.reshape((-1, E.shape[-1]))
+    z = float(z)
+    lam = float(wavelength)
+    if not (float(np.vdot(E.ravel(), E.ravel()).real) > 0.0):
+        return None
+    scalar = Rx == Ry
+    bridged_2d = False
+    if route == 'tf' and scalar and np.isfinite(Rx):
+        m2 = (Rx + z) / Rx
+        bridged_2d = bool(m2 <= 0.0 or _near_focus_needs_bridge(
+            E, Rx, Rx + z, lam, dx, dy))
+    out = {'route': route, 'kappa': _PHASE_SPACE_KAPPA, 'bridged': False,
+           'r_out': (Rx + z) if scalar else None}
+    total = 0.0
+    total_read = 0.0
+    judged = []
+    axes = []
+    for ax, axis, d, do, Ra in (('x', 1, float(dx), dxo, Rx),
+                                ('y', 0, float(dy), dyo, Ry)):
+        n = E.shape[axis]
+        coll = not np.isfinite(Ra)
+        A = 1.0 if coll else 1.0 + z / Ra
+        if route == 'tf':
+            if coll:
+                bridged = False
+            elif scalar:
+                bridged = bridged_2d
+            else:
+                bridged = bool(A <= 0.0 or _axis_near_focus_needs_bridge(
+                    E, Ra, Ra + z, lam, d, axis))
+        else:
+            bridged = False
+        t = ((lam * abs(z) / d - 0.5 * n * float(do)) if route != 'tf'
+             else 0.5 * n * abs(A) * d)
+        axes.append((ax, axis, d, Ra, n, A, bridged, t))
+    for ax, axis, d, Ra, n, A, bridged, t in axes:
+        # an axis whose |m| is at or beyond _COMOVING_WINDOW_BAND would be read
+        # and recorded, not judged (the band is open: every axis is judged)
+        judge = route != 'tf' or abs(A) < _COMOVING_WINDOW_BAND
+        if not bridged:
+            frac = _ps_spill(E, axis, d, lam, A, z, t)
+        else:
+            out['bridged'] = True
+            if scalar:
+                w_in = _envelope_amp_radius(E, dx, dy)
+            else:
+                w_in = _axis_amp_radius(E, d, axis)
+            if not (w_in > 0.0):
+                return None
+            w0 = lam * abs(Ra) / (np.pi * w_in)
+            zr = np.pi * w0 * w0 / lam
+            z_f = -Ra
+            delta = min(_BRIDGE_ZR_FACTOR * zr,
+                        _BRIDGE_HANDOFF_MAX_FRAC * abs(z_f))
+            sgn = 1.0 if z_f >= 0.0 else -1.0
+            z_a = z_f - sgn * delta
+            z_b = z_f + sgn * delta
+            A_a = 1.0 + z_a / Ra
+            W_a = n * abs(A_a) * d
+            def _sp(a_, b_, t_):
+                return _ps_spill(E, axis, d, lam, a_, b_, t_)
+            frac = _sp(A_a, z_a, 0.5 * W_a)
+            if (z - z_b) * sgn <= 0.0:
+                frac = max(frac, _sp(A, z, 0.5 * W_a))
+            else:
+                frac = max(frac, _sp(1.0 + z_b / Ra, z_b, 0.5 * W_a),
+                           _sp(A, z, 0.5 * n * abs(A) * d))
+            # the full field rebuilt on the hand-off lattice: its angle
+            # theta + x / R beyond that lattice's Nyquist angle aliases
+            frac += _ps_spill(E, axis, d, lam, 1.0 / Ra, 1.0,
+                              lam / (2.0 * abs(A_a) * d))
+        out['frac_' + ax] = float(frac)
+        out['judged_' + ax] = bool(judge)
+        total_read += float(frac)
+        if judge:
+            judged.append(ax)
+            total += float(frac)
+    out['frac_read'] = total_read
+    out['predicted_read'] = float(_PHASE_SPACE_KAPPA * np.sqrt(total_read))
+    if not judged:
+        out['judged'] = 'no, outside band'
+        out['frac'] = None
+        out['predicted'] = None
+        return out
+    out['judged'] = ('yes' if len(judged) == 2 else
+                     f"{judged[0]} only, {'y' if judged[0] == 'x' else 'x'}"
+                     " outside band")
+    out['frac'] = total
+    out['predicted'] = float(_PHASE_SPACE_KAPPA * np.sqrt(total))
+    return out
+
+
+def _comoving_window_reading(env, R, z, wavelength, dx, dy):
+    """The ``on_comoving_window`` reading of a transfer-function (Sziklas)
+    leg: :func:`_leg_wrap_reading` on ``route='tf'`` (bridged or not,
+    astigmatic per axis), read and judged on every leg
+    (:data:`_COMOVING_WINDOW_BAND` is open)."""
+    return _leg_wrap_reading(env, R, z, wavelength, dx, dy, route='tf')
+
+
+def _wrap_record(rd):
+    """The leg-record form of a wrap reading of the route a leg takes
+    (:func:`_leg_wrap_reading`, 'tf' or 'chirp-z'): ``{'route',
+    'predicted', 'judged', 'bridged', 'frac_x', 'frac_y'}`` with ``predicted`` the reading whether judged or
+    not (``predicted_read``); ``None`` where there is no reading."""
+    if rd is None:
+        return None
+    return {'route': rd['route'], 'predicted': rd['predicted_read'],
+            'judged': rd['judged'],
+            'bridged': bool(rd.get('bridged')),
+            'frac_x': rd.get('frac_x'), 'frac_y': rd.get('frac_y')}
+
+
+def _check_comoving_window(env, R, z, wavelength, dx, dy, action, fn, leg,
+                           reading=False):
+    """The ``on_comoving_window`` guard on a 'tf' leg, before it runs
+    (:data:`_COMOVING_WINDOW_TOL`).  ``reading``: the caller's
+    :func:`_comoving_window_reading` of this leg when it has already taken
+    one (``False``: take it here).  Recorded in the numerics fingerprint
+    whenever read (a leg outside :data:`_COMOVING_WINDOW_BAND` as read and
+    not judged, never fired); never changes a field."""
+    if action == 'ignore':
+        return
+    rd = (_comoving_window_reading(env, R, z, wavelength, dx, dy)
+          if reading is False else reading)
+    if rd is None:
+        return
+    fired = (rd['predicted'] is not None
+             and rd['predicted'] > _COMOVING_WINDOW_TOL)
+    _fpr.note_guard('on_comoving_window', fired=fired, disposition=action,
+                    value=rd, threshold=_COMOVING_WINDOW_TOL, where=fn)
+    if not fired:
+        return
+    _guard_dispose(
+        action,
+        f"{fn}: the {leg} runs the transfer-function step (Sziklas)"
+        + (" through its near-focus bridge" if rd.get('bridged') else "")
+        + f", whose window cannot hold this beam: a fraction "
+        f"{rd['frac']:.2g} of its power lies beyond the window (or the "
+        f"bridge's hand-off lattice) and wraps in.  Predicted field error "
+        f"{rd['predicted']:.2g} (tolerance {_COMOVING_WINDOW_TOL:g}; see "
+        f"_PHASE_SPACE_KAPPA for the calibration).  Use transport='collins' "
+        f"(the default), widen the input window or refine its pitch, land "
+        f"the leg elsewhere, or read a focus with "
+        + ("carrier_referenced_focus_readout.  "
+           if fn == 'propagate_carrier_referenced' else
+           "focus_readout={'dx_out': ..., 'N_out': ...}.  ")
+        + "This check is governed by the keyword on_comoving_window "
+        "(default 'error'): on_comoving_window='warn' runs the leg anyway "
+        "with a warning, 'ignore' skips the check.",
+        guard='on_comoving_window', stacklevel=None)
+
+
+def _check_leg_route(plan, action, fn, leg):
+    """The ``on_comoving_window`` guard on a Collins leg
+    (:func:`_collins_leg_plan`): the route readings the plan took are
+    recorded in the numerics fingerprint, and the leg is refused when
+    neither quadrature holds -- the chirp-Z over
+    :data:`_COLLINS_ROUTE_K_BAR` or its own period reading over
+    :data:`_COMOVING_WINDOW_TOL`, AND the transfer-function fallback's own
+    reading over the tolerance (or no fallback: ``'chirp_z_only'``).  Kelly's
+    numbers alone never refuse a leg whose fallback holds.  Never changes a
+    field."""
+    if action == 'ignore':
+        return
+    rds = plan.get('route_readings') or {}
+    rt, rc = rds.get('tf'), rds.get('chirp-z')
+    reason = plan.get('route_reason')
+    if rt is None and rc is None and reason != 'chirp_z_only':
+        return
+    val = {'route': plan['form'], 'reason': reason,
+           'k1': plan.get('k1'), 'k3': plan.get('k3'),
+           'bar': _COLLINS_ROUTE_K_BAR,
+           'predicted_tf': None if rt is None else rt['predicted'],
+           'predicted_chirp_z': None if rc is None else rc['predicted'],
+           'bridged': bool(rt is not None and rt['bridged'])}
+    fired = bool(plan.get('route_refused'))
+    _fpr.note_guard('on_comoving_window', fired=fired, disposition=action,
+                    value=val, threshold=_COMOVING_WINDOW_TOL, where=fn)
+    if not fired:
+        return
+    if rc is not None and _over_tol(rc):
+        cz = (f"the one-step Collins quadrature (chirp-Z) repeats with a "
+              f"period its window cannot hold (predicted field error "
+              f"{rc['predicted']:.2g})")
+    else:
+        cz = (f"the one-step Collins quadrature (chirp-Z) is not "
+              f"representable on its lattice: Kelly K1 = {val['k1']:.4f}, "
+              f"K3 = {val['k3']:.4f}, over the bar "
+              f"{_COLLINS_ROUTE_K_BAR:g} (_COLLINS_ROUTE_K_BAR; a hard "
+              f"aperture edge or a strongly aberrated wavefront reaches the "
+              f"band edge on any grid)")
+    if reason == 'chirp_z_only':
+        tf = ("and the transfer-function step cannot honour this leg (a "
+              "named output lattice or reference, or an axis landing "
+              "exactly on its focus)")
+    else:
+        tf = ("and the transfer-function step it falls back to"
+              + (" (through its near-focus bridge)" if rt['bridged'] else "")
+              + f" wraps: a fraction {rt['frac']:.2g} of the power lies "
+              f"beyond its window, predicted field error "
+              f"{rt['predicted']:.2g}")
+    _guard_dispose(
+        action,
+        f"{fn}: the {leg} can be carried within tolerance on neither of its "
+        f"two quadratures: {cz}, {tf} (tolerance "
+        f"{_COMOVING_WINDOW_TOL:g}; see _PHASE_SPACE_KAPPA).  Refine the "
+        f"input pitch, soften the aperture edge (an apodised edge keeps the "
+        f"spectrum inside the band), widen the window, or end the leg "
+        f"elsewhere.  This check is governed by the keyword "
+        f"on_comoving_window (default 'error'), not by on_collins_sampling: "
+        f"on_comoving_window='warn' runs the leg anyway with a warning, "
+        f"'ignore' skips the check.",
+        guard='on_comoving_window', stacklevel=None)
+
+
+def _over_tol(rd):
+    """True when a wrap reading is judged and over
+    :data:`_COMOVING_WINDOW_TOL`."""
+    return (rd is not None and rd['predicted'] is not None
+            and rd['predicted'] > _COMOVING_WINDOW_TOL)
 
 
 def _dispose_landing_frame_tilt(rec, fn, action, leg):
@@ -12087,11 +13595,13 @@ def _final_leg_focus_model(form, plan):
     (:func:`_collins_leg_plan`, None off the Collins transport).  A chirp-z
     leg whose angular box is saturated (decided on the explicit condition
     ``plan['angle_saturated']``, never on how K1 rounded) or whose K1 / K3
-    exceeds 1 is judged by the larger of the two models."""
+    exceeds _COLLINS_ROUTE_K_BAR is judged by the larger of the two
+    models."""
     if form == 'chirp-z':
         if plan is not None and plan['angle_saturated']:
             return 'max', 'angle_saturated'
-        if plan is not None and (plan['k1'] > 1.0 or plan['k3'] > 1.0):
+        if plan is not None and not (plan['k1'] <= _COLLINS_ROUTE_K_BAR
+                                     and plan['k3'] <= _COLLINS_ROUTE_K_BAR):
             return 'max', 'chirp_z_unrepresentable'
         return 'chirp-z', 'route'
     if form == 'exact-sphere':
@@ -14562,8 +16072,9 @@ def _normalise_doe_entry(g, gi, wavelength, fn):
     return name, gap_b, gap_a, dL, dM, amp, (ox, oy), (mx, my)
 
 
-def _chain_envelope_stats(env, dx):
-    """(1/e^2 radius, total power) of an envelope on the centred grid."""
+def _chain_envelope_stats(env, dx, dy=None):
+    """(1/e^2 radius along x, total power) of an envelope on the centred
+    grid; ``dy`` the y pitch (``dx`` when None) for the power's area."""
     inten = np.abs(np.asarray(env)) ** 2
     tot = float(inten.sum())
     if not (tot > 0.0):
@@ -14573,7 +16084,7 @@ def _chain_envelope_stats(env, dx):
     mx = inten.sum(axis=0)
     cx = float((mx * x).sum() / tot)
     vx = float((mx * (x - cx) ** 2).sum() / tot)
-    return 2.0 * np.sqrt(max(vx, 0.0)), tot * dx * dx
+    return 2.0 * np.sqrt(max(vx, 0.0)), tot * dx * (dx if dy is None else dy)
 
 
 #: Element keywords the chain passes on every call that are GEOMETRY of that
@@ -14623,7 +16134,8 @@ def _fine_trace_group_exit(env, R_in, cur_dx, presc, wavelength, ray_subsample,
                            on_decentred_fit='warn',
                            decentre_fit_frac=_DECENTRE_FIT_FRAC_DEFAULT,
                            na_diag_out=None, grid_origin_out=None,
-                           n_fine_exact=None, on_n_fine_cap='warn'):
+                           n_fine_exact=None, on_n_fine_cap='warn',
+                           cur_dy=None):
     """Re-trace a HIGH-NA group on a grid that Nyquist-samples its EXIT sphere
     (R9).  The co-moving grid is sized for the group ENTRANCE curvature, so on a
     strongly-focusing group the (much steeper) exit wavefront ALIASES -- the
@@ -14766,8 +16278,23 @@ def _fine_trace_group_exit(env, R_in, cur_dx, presc, wavelength, ray_subsample,
     can report it -- ``propagate_traced_carrier_chain`` puts it on the final
     stage as ``na_exit_measured`` / ``na_grid_nyquist`` /
     ``exit_power_above_nyquist``.
+
+    ``cur_dy`` is the envelope's y pitch (``cur_dx`` when None).  The crop and
+    upsample below are square, so a non-square envelope is first resampled
+    onto the square lattice of its coarser pitch (:func:`_square_lattice`),
+    and refused when that would lose power (the y pitch used to be
+    taken equal to ``cur_dx`` here).  The chain squares a gap leg's output
+    before any group, so on its own path this is a no-op.
     """
     from ..elements import apply_real_lens_traced
+    if cur_dy is not None and float(cur_dy) != float(cur_dx):
+        env, cur_dx, _sq = _square_lattice(
+            env, cur_dx, cur_dy, where='the EXACT final leg (fine retrace)',
+            on_ram_cap=on_ram_cap, fn='_fine_trace_group_exit')
+        if env is None:
+            raise ValueError(_square_lattice_refusal(
+                _sq, 'the EXACT final leg (fine retrace)',
+                '_fine_trace_group_exit'))
     N = env.shape[-1]
     w = _envelope_amp_radius(env, cur_dx, cur_dx)
     na = min(max(na_exit, 0.02), 0.95)
@@ -15212,7 +16739,7 @@ def _chain_result_metrics(res):
     if not np.isfinite(tot) or tot <= 0.0:
         return {}
     if res.R is not None:
-        w_env, power = _chain_envelope_stats(E, dxo)
+        w_env, power = _chain_envelope_stats(E, dxo, float(res.dy))
         out = {'w_env': w_env, 'power': power}
         if np.isfinite(res.R):
             out['R'] = float(res.R)
@@ -15355,6 +16882,10 @@ def _run_chain_dx_self_check(kw, res, tol):
     kw2 = dict(kw)
     kw2['E_in'] = _fourier_upsample_crop(E_in, N, N2)
     kw2['dx'] = dx2
+    if kw2.get('dy') is not None:
+        # the y pitch refined by the same factor (an explicit dy = dx stays
+        # square; it used to enter the control run as a non-square input)
+        kw2['dy'] = float(kw2['dy']) * N / N2
     res2 = propagate_traced_carrier_chain(**kw2)
     m2 = _chain_result_metrics(res2)
     _kind2 = _chain_metric_kind(res2)
@@ -15456,6 +16987,8 @@ def propagate_traced_carrier_chain(
     on_landing_frame_tilt: str = 'error',
     on_readout_clip: str = 'warn',
     readout_capture_tol: float = 0.01,
+    on_comoving_window: str = 'error',
+    dy: Optional[float] = None,
 ) -> TracedCarrierChainResult:
     """Propagate a beam ENVELOPE through a chain of real (traced) lens groups on
     a co-moving carrier-referenced grid (audit F4.1).
@@ -16087,6 +17620,16 @@ def propagate_traced_carrier_chain(
         fails loudly instead of reporting a metric computed on a degraded
         grid.  Forwarded to both :func:`_fine_trace_group_exit` and
         :func:`carrier_referenced_exact_focus_readout`.
+
+        The LANDING FRAME is the exception: a leg near a focus whose
+        exact-transfer output conversion does not fit the budget could only
+        keep the real-space conversion, which is up to 0.56 off there (R
+        100 mm singlet, 128.5 um before its focus: 0.557 against 1.33e-4).
+        Whether that happened depended on the free RAM of the machine, so
+        the same default call gave different fields on different boxes.  It
+        is now REFUSED (``MemoryError``) under ``'error'`` and under the
+        default ``'warn'``; ``'ignore'`` accepts the real-space conversion and
+        still warns, quoting the predicted peak and the budget.
     on_rs_fine_clamp : {'warn', 'error', 'ignore'}, default 'warn'
         Disposition for the ``rs_fine`` clamp degenerate corner on the exact
         final leg (niche D3, roadmap P5).  When the memory/Nyquist-capped
@@ -16485,21 +18028,65 @@ def propagate_traced_carrier_chain(
         the input power on a 10 mrad default-argument call read on axis).
     readout_capture_tol : float, default 0.01
         Tolerance of the ``on_readout_clip`` check (fractional).
+    on_comoving_window : {'error', 'warn', 'ignore'}, default 'error'
+        A leg on the transfer-function (Sziklas) step -- every leg under
+        ``transport='sziklas'``, and the Collins transport's 'tf' fallback --
+        is periodic on its window, and what the window cannot hold wraps in,
+        silently: 1.4e-2 0.3 Rayleigh ranges before a NA 0.01 focus; 2.8e-2
+        on a hard-clipped beam; 5.8e-3 .. 9.8e-2 on relay legs of shipped
+        test chains away from any focus.  Judged before the leg runs on every
+        leg, wherever it lands: the predicted field error of
+        ``_leg_wrap_reading`` against 1e-3 (``_PHASE_SPACE_KAPPA`` for the
+        calibration).
+        ``'warn'`` runs the leg anyway, ``'ignore'`` skips the check.
+        Recorded in the numerics record's guard list whenever measured.
+    dy : float, optional
+        The y pitch of a plain-array ``E_in`` (m); ``None`` (default) means
+        ``dx``.  An input on two pitches -- the result of a chain whose last
+        leg returned them, continued from that plane -- is put on the square
+        lattice of its coarser pitch at the entrance, by the same
+        band-limited resample the chain applies between its own legs (and
+        refused when that would not be faithful); the record states it
+        (``resolved['input_square_lattice']``).
+
+        TO CONTINUE A CHAIN from a plane it returned, pass its result object
+        as ``E_in`` and omit ``dx``, ``dy`` and ``r_in``:
+        ``propagate_traced_carrier_chain(res, groups, wavelength)``.  The
+        field, both pitches and the carrier are taken from it, and the
+        full field is taken back to the envelope this entry expects.
+        ``res.field`` is the FULL field, not an envelope: passed with
+        ``r_in=res.R`` it was 1.87 off the unsplit chain on a decentred beam
+        split near a focus, 2.85e-3 with ``r_in`` omitted.  A result after a
+        focus readout, or centred on a tilted carrier's chief ray, is
+        refused.
 
     Returns
     -------
     TracedCarrierChainResult
         ``(field, R, dx, stages)`` -- see the class docstring.  ``R`` is
-        ``None`` after any focus readout (paraxial or exact).
+        ``None`` after any focus readout (paraxial or exact).  The y pitch
+        is the attribute ``dy`` (equal to ``dx`` except after a plain final
+        leg that the Collins transport returns on a per-axis pitch).
     """
     from .._validation import _check_2d_scalar_field
-    from ..sources.launch import field_array_of, resolve_chain_input
+    from ..sources.launch import resolve_chain_input
+
+    # (the launch module's accessor, and a chain result's field)
+    from .carrier import _chain_field_array_of as field_array_of
     _check_2d_scalar_field(field_array_of(E_in),
                            'propagate_traced_carrier_chain',
                            input_kind='field')
+    if isinstance(E_in, TracedCarrierChainResult):
+        # a chain continued from its own result: field, both pitches and
+        # carrier are taken from it (the way to split a chain)
+        E_in, dx, dy, r_in = _chain_result_as_input(
+            E_in, wavelength, dx, dy, r_in, carrier_reference,
+            'propagate_traced_carrier_chain')
     # Refactor D8: a LaunchedBeam carries its envelope (in this function's
     # chief-ray-tracking frame), pitch and carrier together; unpack it here,
     # refuse a bare LaunchedBeam envelope, and resolve r_in=None -> inf.
+    _E_plain = isinstance(E_in, np.ndarray) or (
+        hasattr(E_in, 'shape') and hasattr(E_in, 'dtype'))
     E_in, dx, r_in, _lb_multi = resolve_chain_input(
         E_in, dx, r_in, wavelength, 'propagate_traced_carrier_chain')
     # refactor 1b review condition 6: refuse NaN / inf before any guard reads
@@ -16510,6 +18097,27 @@ def propagate_traced_carrier_chain(
     refuse_non_finite_carrier(r_in, 'propagate_traced_carrier_chain',
                               what='carrier r_in')
     refuse_non_finite(E_in, 'propagate_traced_carrier_chain')
+    if dy is not None and float(dy) != float(dx):
+        # an input on two pitches (a chain continued from a plane where its
+        # leg returned them): onto one square lattice here, as between legs
+        if not _E_plain:
+            raise ValueError(
+                "propagate_traced_carrier_chain: dy= gives the y pitch of a "
+                "plain-array input; it does not apply to this input.")
+        if not (np.isfinite(float(dy)) and float(dy) > 0.0):
+            raise ValueError(
+                f"propagate_traced_carrier_chain: dy must be a finite pitch "
+                f"> 0, got {dy!r}.")
+        _sq_e, _sq_d, _sq_rd = _square_lattice(
+            E_in, float(dx), float(dy), where='the chain entrance',
+            on_ram_cap=on_ram_cap, fn='propagate_traced_carrier_chain')
+        if _sq_e is None:
+            raise ValueError(_square_lattice_refusal(
+                _sq_rd, 'the chain entrance',
+                'propagate_traced_carrier_chain'))
+        E_in, dx = _sq_e, _sq_d
+        _fpr.note_resolved(input_square_lattice={
+            k: v for k, v in _sq_rd.items() if k != 'ok'})
     if _lb_multi:
         # several emitters registered on one carrier are several beams in one
         # array: the beam-position check is published, not enforced
@@ -16536,6 +18144,7 @@ def propagate_traced_carrier_chain(
     _check_guard_action('on_gap_focus', on_gap_focus, _fn)
     _check_guard_action('on_landing_frame_tilt', on_landing_frame_tilt, _fn)
     _check_guard_action('on_readout_clip', on_readout_clip, _fn)
+    _check_guard_action('on_comoving_window', on_comoving_window, _fn)
     readout_capture_tol = float(readout_capture_tol)
     if not (np.isfinite(readout_capture_tol) and readout_capture_tol > 0.0):
         raise ValueError(
@@ -16841,7 +18450,7 @@ def propagate_traced_carrier_chain(
             # ``throughput`` / ``capture`` all read the pre-DOE power against
             # a post-DOE readout, i.e. capture |a|^-2 too small and a FALSE
             # readout-clipping diagnostic at ``on_readout_clip='error'``.
-            _p_doe = _chain_envelope_stats(env, cur_dx)[1]
+            _p_doe = _chain_envelope_stats(env, cur_dx, cur_dy)[1]
             stages.append({
                 'name': _dnm, 'doe': True, 'order': _dord,
                 'dL': _dL, 'dM': _dM, 'L_out': tilt_L, 'M_out': tilt_M,
@@ -16927,6 +18536,34 @@ def propagate_traced_carrier_chain(
                            publish=lambda: _fpr.note_resolved(
                                gap_legs=_gap_records))
             _fpr.note_resolved(gap_legs=_gap_records)
+            # the wrap reading of the route the leg takes, on its record
+            if _g_plan is not None:
+                _g_win = (_g_plan.get('route_readings') or {}).get(_g_route)
+            elif _g_route == 'tf' and on_comoving_window != 'ignore':
+                _g_win = _comoving_window_reading(env, R, gap, wavelength,
+                                                  cur_dx, cur_dy)
+            else:
+                _g_win = None
+            _grec['wrap'] = _wrap_record(_g_win)
+            if _g_plan is not None:
+                # the Collins plan weighed its routes on their predicted
+                # errors; refused here, before the leg runs
+                _check_leg_route(_g_plan, on_comoving_window, _fn,
+                                 f"gap before {_grec['where']}")
+            elif _g_route == 'tf':
+                _check_comoving_window(env, R, gap, wavelength, cur_dx,
+                                       cur_dy, on_comoving_window, _fn,
+                                       f"gap before {_grec['where']}",
+                                       reading=_g_win)
+            if not _sphere_ref:
+                # the PARABOLA frame: this leg carries a parabolic carrier
+                # paraxially, as the public step does, and is judged as it
+                # is (the sphere frame carries the exact sphere: not judged)
+                _check_paraxial_carrier(
+                    env, R, gap, wavelength, cur_dx, cur_dy,
+                    (tilt_L, tilt_M) if _tilted else (0.0, 0.0), 'warn', _fn,
+                    leg=f"gap before {_grec['where']}",
+                    remedy=_CHAIN_PARABOLA_CARRIER_REMEDY)
             _leg_tilt = (tilt_L, tilt_M) if _tilted else (0.0, 0.0)
             _env_in, _R_in, _dx_in, _dy_in = env, R, cur_dx, cur_dy
 
@@ -16958,9 +18595,11 @@ def propagate_traced_carrier_chain(
                     # parameter's default, which has moved once and can move
                     # again (WP-C3).
                     return propagate_carrier_referenced(
-                        _env_in, _R_in, gap, wavelength, _dx_in,
+                        _env_in, _R_in, gap, wavelength, _dx_in, _dy_in,
                         gap_kernel=kern, tilt=_leg_tilt,
-                        transport='sziklas'), kern, {}
+                        transport='sziklas',
+                        on_comoving_window='ignore',
+                        _skip_carrier_check=True), kern, {}
                 finally:
                     _BRIDGE_SPHERE_CTX[0] = False
             # s1-landing-frame: a sphere-frame leg landing inside the gate
@@ -16973,6 +18612,9 @@ def propagate_traced_carrier_chain(
             _collins_diag.clear()
             _collins_diag.update(_ldiag)
             _grec.update(_lf)
+            # the envelope kernel the returned field ran on
+            _grec['kernel_applied'] = _leg_kernel_applied(
+                _ldiag, gap_kernel, _R_in, _g_exact, _lf)
             _fpr.note_resolved(gap_legs=_gap_records)
             _dispose_landing_frame_memory(_grec, _fn, on_ram_cap,
                                           f"gap before {_grec['where']}")
@@ -17009,6 +18651,25 @@ def propagate_traced_carrier_chain(
             # s1-gap-guard: the gap record (measured and judged before the
             # transport above) goes into the stage beside the other gap_*.
             _gap_diag = {**_gap_diag, **_gap_stage_keys(_grec)}
+            if cur_dy != cur_dx:
+                # The Collins leg sized its output pitch per axis (an
+                # elliptical or decentred beam near a focus).  Everything from
+                # the group front on takes ONE pitch (the traced element
+                # requires square pixels; the hand-off screens, the fine
+                # retrace and the readouts are square), and the y pitch used
+                # to be dropped there silently.  Resample the finer axis onto
+                # the coarser pitch, band-limited, or refuse.
+                _sq_env, _sq_d, _sq = _square_lattice(
+                    env, cur_dx, cur_dy, where=f"gap before groups[{gi}]",
+                    on_ram_cap=on_ram_cap, fn=_fn)
+                if _sq_env is None:
+                    raise ValueError(_square_lattice_refusal(
+                        _sq, f"groups[{gi}] "
+                        f"({presc.get('name', f'group{gi}') if isinstance(presc, dict) else gi})"
+                        f" front vertex", _fn))
+                env, cur_dx, cur_dy = _sq_env, _sq_d, _sq_d
+                _gap_diag = {**_gap_diag, 'gap_square_lattice': {
+                    k: v for k, v in _sq.items() if k != 'ok'}}
         if _tilted and _own != 0.0:
             # The chief ray advances by the EXACT geometric
             # ``gap * (L, M)/cos(theta)`` and the frame picks up the exact
@@ -17122,7 +18783,7 @@ def propagate_traced_carrier_chain(
         na_exit = 0.0
         _ro_route_rec = None
         if is_final and focus_readout is not None and final_leg != 'paraxial':
-            w_in = _envelope_amp_radius(env, cur_dx, cur_dx)
+            w_in = _envelope_amp_radius(env, cur_dx, cur_dy)
             if np.isfinite(R_out) and R_out != 0.0 and w_in > 0.0:
                 na_exit = w_in / abs(R_out)
             do_exact = (final_leg == 'exact'
@@ -17227,11 +18888,12 @@ def propagate_traced_carrier_chain(
                 n_fine_exact=fr.get('n_fine_retrace'),
                 on_n_fine_cap=_check_guard_action(
                     "focus_readout['on_n_fine_cap']",
-                    fr.get('on_n_fine_cap', 'warn'), _fn))
+                    fr.get('on_n_fine_cap', 'warn'), _fn),
+                cur_dy=cur_dy)
             w_stage, p_stage = _chain_envelope_stats(E_exit_fine, dx_fine)
             stages.append({
                 'name': _name, 'R_in': R_use, 'R_out': R_out, 'dx': dx_fine,
-                'w': w_stage, 'power': p_stage, 'exact_final': True,
+                'dy': dx_fine, 'w': w_stage, 'power': p_stage, 'exact_final': True,
                 'na_exit': na_exit, **_gap_diag,
                 **(_ro_route_rec or {})})
             # niche C1 item 4: report the element's MEASURED exit NA and the
@@ -17355,7 +19017,8 @@ def propagate_traced_carrier_chain(
                     # niche D9: report the ABSOLUTE window centre, not the
                     # chief-ray-frame value handed to the readout.
                     'centre_out': _co_abs,
-                    'dx': float(fr['dx_out']), 'exact_final': True,
+                    'dx': float(fr['dx_out']), 'dy': float(fr['dx_out']),
+                    'exact_final': True,
                     'readout_period': _pd.get('period')})
             # s1-readout-guards (ii): the capture statement, recorded always.
             _chain_readout_capture(
@@ -17507,10 +19170,10 @@ def propagate_traced_carrier_chain(
                 env = env.astype(E_in.dtype)     # the float64 screens upcast
             tilt_L, tilt_M, x_c, y_c = L_out, M_out, x_c_out, y_c_out
         R = R_out
-        w_stage, p_stage = _chain_envelope_stats(env, cur_dx)
+        w_stage, p_stage = _chain_envelope_stats(env, cur_dx, cur_dy)
         stage = {
             'name': _name,
-            'R_in': R_use, 'R_out': R_out, 'dx': cur_dx,
+            'R_in': R_use, 'R_out': R_out, 'dx': cur_dx, 'dy': cur_dy,
             'w': w_stage, 'power': p_stage, **_gap_diag}
         if _tilted:
             stage.update({'L_out': tilt_L, 'M_out': tilt_M,
@@ -17866,7 +19529,7 @@ def propagate_traced_carrier_chain(
         field = field * complex(np.exp(1j * k0 * fd_own * (_ob - 1.0)))
         stages.append({'name': '<target>', 'target': True,
                        'L': tilt_L, 'M': tilt_M, 'x_c': x_t, 'y_c': y_t,
-                       'centre_out': _c_abs, 'dx': _dxo,
+                       'centre_out': _c_abs, 'dx': _dxo, 'dy': _dxo,
                        'readout_period': _pd.get('period')})
         _publish_readout_containment(stages[-1], _pd)
         _publish_readout_route(stages[-1], transport, _collins_ro, _ro_k1,
@@ -17884,6 +19547,7 @@ def propagate_traced_carrier_chain(
     _fl_plan = None
     _fl_exact = False
     _fl_rec = None
+    _fl_win = None          # the transfer-function wrap reading, once taken
     # an ASTIGMATIC carrier (distinct radii; an equal pair is the scalar
     # carrier): the tf step takes a leg onto one axis's focus (that axis's
     # 1-D bridge returns it collimated), so only the guard's knob decides it
@@ -17928,9 +19592,24 @@ def propagate_traced_carrier_chain(
             _fl_why = 'ends_on_focus'
         _fl_rec['final_leg_focus_model'] = _fl_model
         _fl_rec['final_leg_focus_model_reason'] = _fl_why
+        # the transfer-function route's wrap reading, taken once: on the
+        # leg's record judged or not (_COMOVING_WINDOW_BAND), judged by
+        # on_comoving_window, and fed into the focus guard's model below only
+        # where judged.  (On the Collins transport: the plan's own reading
+        # of the route it chose, when it weighed one.)
+        if _fl_plan is not None:
+            _fl_win = (_fl_plan.get('route_readings') or {}).get(_fl_form)
+        elif _fl_form == 'tf' and (on_comoving_window != 'ignore'
+                                   or on_final_leg_focus != 'ignore'):
+            _fl_win = _comoving_window_reading(env, R, final_distance,
+                                               wavelength, cur_dx, cur_dy)
+        else:
+            _fl_win = None
+        _fl_rec['final_leg_wrap'] = _wrap_record(_fl_win)
         # the final leg's gap record names the route resolved here
         if _gap_records and _gap_records[-1].get('leg') == 'final':
             _gap_leg_route_label(_gap_records[-1], _fl_form)
+            _gap_records[-1]['wrap'] = _fl_rec['final_leg_wrap']
     if final_distance != 0.0 and on_final_leg_focus != 'ignore':
         # Refactor 1b (reviewer finding a): a plain leg near / past the focus
         # of a converging carrier (see _FINAL_LEG_FOCUS_TOL for the measured
@@ -17945,6 +19624,12 @@ def propagate_traced_carrier_chain(
                                             else _fl_shape[-1], cur_dy))
         _fl_best = None
         _fl_rule = None
+        # the tf step's co-moving window near the focus (_fl_win above, the
+        # same law the on_comoving_window guard applies, judged only inside
+        # its band): the per-route model below was calibrated on legs whose
+        # window held the beam, and read 1.4e-6 for a leg 1.4e-2 off whose
+        # window held 2.0 radii
+        _fl_wp = None if _fl_win is None else _fl_win['predicted']
         for _fl_i, _fl_R in enumerate(R if isinstance(R, tuple) else (R,)):
             _fl_R = float(_fl_R)
             # an axis that ends ON its focus is judged whatever the sign of R
@@ -17962,6 +19647,8 @@ def propagate_traced_carrier_chain(
                         _final_leg_focus_predicted(_fl_na, _fl_frac,
                                                    abs(_fl_R), model=_fl_model,
                                                    fill=_fl_u))
+            if _fl_wp is not None:
+                _fl_pred = max(_fl_pred, _fl_wp)
             _fl_zr = wavelength / (np.pi * _fl_na * _fl_na)
             # B1 (conditions): a tf leg PAST the focus crosses it through the
             # historical bridge, whose hand-off offset is capped at
@@ -17986,7 +19673,8 @@ def propagate_traced_carrier_chain(
                                                   abs(_fl_R),
                                                   model='chirp-z')),
                    'ends_on_focus': _fl_onax,
-                   'converging': bool(_fl_R < 0.0)}
+                   'converging': bool(_fl_R < 0.0),
+                   'predicted_field_err_window': _fl_wp}
             # B3 (conditions): the tf model far outside the beam fills it was
             # fitted on reads figures no field error reaches; flagged, not
             # acted on (see _FINAL_LEG_POST_TF_FILL_FITTED)
@@ -18144,6 +19832,14 @@ def propagate_traced_carrier_chain(
             f"transport='collins' (on_final_leg_focus='warn' runs its one-step "
             f"Fraunhofer leg), read the focus with focus_readout="
             f"{{'dx_out': ..., 'N_out': ...}}, or end the leg elsewhere.")
+    if final_distance != 0.0 and _fl_plan is not None:
+        # the Collins plan's routes, weighed on their predicted errors
+        _check_leg_route(_fl_plan, on_comoving_window, _fn, 'plain final leg')
+    elif final_distance != 0.0 and _fl_form == 'tf':
+        # what the transfer-function step's lattice cannot hold
+        _check_comoving_window(env, R, final_distance, wavelength, cur_dx,
+                               cur_dy, on_comoving_window, _fn,
+                               'plain final leg', reading=_fl_win)
     if final_distance != 0.0:
         # s1-gap-guard: the plain final leg is judged AFTER the final-leg
         # focus guard above, whose calibrated near-focus verdict comes first.
@@ -18153,6 +19849,13 @@ def propagate_traced_carrier_chain(
                            gap_legs=_gap_records))
         _fpr.note_resolved(gap_legs=_gap_records)
         _leg_tilt = (tilt_L, tilt_M) if _tilted else (0.0, 0.0)
+        if not _final_sphere_frame and not _fl_exact:
+            # the PARABOLA frame (see the gap legs): judged as the public
+            # step is
+            _check_paraxial_carrier(
+                env, R, final_distance, wavelength, cur_dx, cur_dy,
+                _leg_tilt, 'warn', _fn, leg='plain final leg',
+                remedy=_CHAIN_PARABOLA_CARRIER_REMEDY)
         _env_in, _R_in, _dx_in, _dy_in = env, R, cur_dx, cur_dy
 
         def _final_leg(kern):
@@ -18177,17 +19880,26 @@ def propagate_traced_carrier_chain(
                 # above gives: this is the ``transport != 'collins'`` arm.
                 return propagate_carrier_referenced(
                     _env_in, _R_in, final_distance, wavelength, _dx_in,
-                    gap_kernel=kern, tilt=_leg_tilt,
-                    transport='sziklas'), kern, {}
+                    _dy_in, gap_kernel=kern, tilt=_leg_tilt,
+                    transport='sziklas', on_comoving_window='ignore',
+                    _skip_carrier_check=True), kern, {}
             finally:
                 _BRIDGE_SPHERE_CTX[0] = False
         # s1-landing-frame: the same exact-transfer conversion as the gap
         # legs', before the output conversion below (tracking frame, as that
         # conversion is; the conversion divides by it, so the rebuilt field
         # is the exact-transfer one).
-        env, R, cur_dx, cur_dy, _lf, _ = _landing_frame_leg(
+        env, R, cur_dx, cur_dy, _lf, _fdiag = _landing_frame_leg(
             _final_leg, _gap_records[-1], gap_kernel, wavelength)
         _gap_records[-1].update(_lf)
+        # the envelope kernel the returned field ran on
+        _gap_records[-1]['kernel_applied'] = _leg_kernel_applied(
+            _fdiag, gap_kernel, _R_in, _fl_exact, _lf)
+        if stages:
+            # the plain final leg's OUTPUT lattice, on the stage that carries
+            # its route (the result states it as dx / dy too)
+            stages[-1].update(final_leg_dx=float(cur_dx),
+                              final_leg_dy=float(cur_dy))
         _fpr.note_resolved(gap_legs=_gap_records)
         _dispose_landing_frame_memory(_gap_records[-1], _fn, on_ram_cap,
                                       'final leg')
@@ -18208,13 +19920,13 @@ def propagate_traced_carrier_chain(
         # OUTPUT radius, and back off the tilt-exactness term likewise.
         _cf = _sphere_parab_conversion(
             np.shape(env), cur_dx, wavelength, R, +1,
-            w_beam=_envelope_amp_radius(env, cur_dx, cur_dx),
+            w_beam=_envelope_amp_radius(env, cur_dx, cur_dy),
             dtype=np.asarray(env).dtype, dy=cur_dy)
         if _cf is not None:
             env = np.asarray(env) * _cf
         if _tilted:
             _xf = _tilt_exactness_phase(
-                np.shape(env), cur_dx, cur_dx, wavelength, R, tilt_L, tilt_M,
+                np.shape(env), cur_dx, cur_dy, wavelength, R, tilt_L, tilt_M,
                 +1, dtype=np.asarray(env).dtype)
             if _xf is not None:
                 env = np.asarray(env) * _xf
@@ -18223,21 +19935,37 @@ def propagate_traced_carrier_chain(
         float(carrier_frame_frac), 'the target plane',
         'propagate_traced_carrier_chain', warn_between=False)
         if _tilted else None)
-    field = carrier_referenced_reconstruct(env, R, wavelength, cur_dx)
+    # The plain final leg on the Collins transport can return a
+    # per-axis pitch; the field is rebuilt on BOTH (the y pitch used to be
+    # dropped here: 0.96 / 1.22 relative L2 on an elliptical beam near a
+    # focus, 0.10 - 0.31 on a decentred one) and the result states it.
+    field = carrier_referenced_reconstruct(env, R, wavelength, cur_dx,
+                                           cur_dy)
     if _tilted:
         # the returned grid is CENTRED ON THE CHIEF RAY at (x_c, y_c); the
         # tilt ramp is referenced to that same point.
         _rp = _tilt_ramp(np.shape(field), cur_dx, wavelength,
                          tilt_L, tilt_M, 0.0, 0.0, +1,
-                         dtype=np.asarray(field).dtype)
+                         dtype=np.asarray(field).dtype, dy=cur_dy)
         if _rp is not None:
             field = np.asarray(field) * _rp
         stages.append({'name': '<target>', 'target': True,
                        'L': tilt_L, 'M': tilt_M, 'x_c': x_c, 'y_c': y_c,
-                       'dx': cur_dx, **_frame_target})
+                       'dx': cur_dx, 'dy': cur_dy, **_frame_target})
+    if float(cur_dy) != float(cur_dx):
+        import warnings
+        warnings.warn(
+            f"{_fn}: the returned field is on a NON-SQUARE lattice: x pitch "
+            f"result.dx = {float(cur_dx) * 1e6:.6g} um, y pitch result.dy = "
+            f"{float(cur_dy) * 1e6:.6g} um (the plain final leg on the "
+            f"Collins transport sized its output pitch per axis, as it does "
+            f"near a focus for an elliptical or decentred beam).  A consumer "
+            f"that reads result.dx alone places the y samples at the wrong "
+            f"positions: read result.dy as well, or resample the field to "
+            f"one pitch.", RuntimeWarning, stacklevel=_caller_stacklevel())
     return _framed_result(np.asarray(field), float(R), cur_dx, stages,
                           (x_c, y_c) if _tilted else (0.0, 0.0),
-                          'chief_ray' if _tilted else 'lab')
+                          'chief_ray' if _tilted else 'lab', dy=cur_dy)
 
 
 # ===========================================================================
@@ -19507,6 +21235,8 @@ def propagate_traced_carrier_chain_multi(
     on_gap_q_eff: str = 'error',
     on_gap_focus: str = 'error',
     on_landing_frame_tilt: str = 'error',
+    on_comoving_window: str = 'error',
+    dy: Optional[float] = None,
 ) -> TracedCarrierChainMultiResult:
     """Run K INDEPENDENT congruences through one traced lens chain and
     recombine them on a common image grid (niche D2, roadmap
@@ -19814,6 +21544,14 @@ def propagate_traced_carrier_chain_multi(
         Forwarded to every congruence's ``propagate_traced_carrier_chain``
         call (a tilted carrier landing near its focus, where the chain keeps
         the real-space output conversion); see that entry.
+    on_comoving_window : {'error', 'warn', 'ignore'}, default 'error'
+        Forwarded to every congruence's ``propagate_traced_carrier_chain``
+        call (a transfer-function leg landing near a focus on a co-moving
+        window too small for the beam); see that entry.
+    dy : float, optional
+        The y pitch of the congruences' input fields (``None``: ``dx``);
+        forwarded to every congruence's chain call, which puts an input on
+        two pitches on one square lattice at its entrance.
 
     Returns
     -------
@@ -19938,6 +21676,7 @@ def propagate_traced_carrier_chain_multi(
     _check_guard_action('on_gap_q_eff', on_gap_q_eff, fn)
     _check_guard_action('on_gap_focus', on_gap_focus, fn)
     _check_guard_action('on_landing_frame_tilt', on_landing_frame_tilt, fn)
+    _check_guard_action('on_comoving_window', on_comoving_window, fn)
     # D4: the shared gate (see propagate_traced_carrier_chain).
     _check_gap_kernel(gap_kernel, fn)
     # D4 (sibling knobs).  ``final_leg`` and ``carrier_reference`` were checked
@@ -20073,6 +21812,12 @@ def propagate_traced_carrier_chain_multi(
                 f"{np.shape(fld)} but congruences[0] has {shape0}.  All "
                 f"congruences share the chain input grid (one dx, one "
                 f"shape).")
+    # a non-finite sample is refused here, naming the congruence, before
+    # any reduction over its field (the per-congruence chain refuses it as
+    # well, but only after this orchestrator has read the fields)
+    for i, (fld, _c, _w, nm, _do) in enumerate(specs):
+        _refuse_non_finite_field(fld, fn,
+                                 f"congruences[{i}] ({nm!r}) field")
 
     K = len(specs)
     half = 0.5 * N_out * dx_out
@@ -20133,7 +21878,7 @@ def propagate_traced_carrier_chain_multi(
     # worker path cannot drift apart (a divergence here would be a silent
     # physics difference between congruence_workers=None and >1).
     _common_chain_kwargs = dict(
-        wavelength=wavelength, dx=dx,
+        wavelength=wavelength, dx=dx, dy=dy,
         ray_subsample=ray_subsample, n_workers=n_workers,
         traced_kwargs=traced_kwargs, final_distance=final_distance,
         final_leg=final_leg, na_exact_threshold=na_exact_threshold,
@@ -20160,6 +21905,7 @@ def propagate_traced_carrier_chain_multi(
         on_input_sampling=on_input_sampling, on_gap_spread=on_gap_spread,
         on_gap_q_eff=on_gap_q_eff, on_gap_focus=on_gap_focus,
         on_landing_frame_tilt=on_landing_frame_tilt,
+        on_comoving_window=on_comoving_window,
         # s1-readout-guards (ii): each per-congruence chain RECORDS its
         # capture on its stage; this entry point disposes it once, below,
         # through the same _readout_capture_verdict (a second warning per
@@ -20178,7 +21924,8 @@ def propagate_traced_carrier_chain_multi(
                       on_decentred_fit='ignore', on_gap_paraxial='ignore',
                       on_input_sampling='ignore', on_gap_spread='ignore',
                       on_gap_q_eff='ignore', on_gap_focus='ignore',
-                      on_landing_frame_tilt='ignore')
+                      on_landing_frame_tilt='ignore',
+                      on_comoving_window='ignore')
             # ... including the readout's replica guard: the probe exists ONLY
             # to read the period back, and refusing the probe window would
             # make the period unmeasurable and 'auto' unable to size a window
@@ -20522,7 +22269,8 @@ def propagate_traced_carrier_chain_multi(
                 else:
                     acc_i[sr0:sr1, sc0:sc1] += np.abs(sub) ** 2
                 p_kept = float((np.abs(sub) ** 2).sum()) * dx_out * dx_out
-            p_in = float((np.abs(np.asarray(fld)) ** 2).sum()) * dx * dx \
+            p_in = float((np.abs(np.asarray(fld)) ** 2).sum()) * dx * (
+                dx if dy is None else float(dy)) \
                 * float(abs(weight) ** 2)
             # THREE planes, kept apart: power_exit is measured at the last
             # group's exit vertex on the co-moving grid, so it carries the

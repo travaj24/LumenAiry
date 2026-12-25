@@ -102,6 +102,7 @@ from .analysis import (
     unwrap_phase_2d,
     wave_opd_1d,
     wave_opd_2d,
+    OPD_AMPLITUDE_FLOOR,
     zernike_basis_cache_bytes,
     zernike_basis_matrix,
     zernike_decompose,
@@ -1625,6 +1626,7 @@ __all__ = [
     'opd_pv_rms',
     'wave_opd_1d',
     'wave_opd_2d',
+    'OPD_AMPLITUDE_FLOOR',
     # The public masked 2-D unwrap.
     'unwrap_phase_2d',
     'check_opd_sampling',

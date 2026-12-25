@@ -410,16 +410,34 @@ def test_zero_tilt_reproduces_the_scalar_chain(final_distance):
               {'prescription': presc, 'gap_before': 10e-3}]
     kw = dict(ray_subsample=8, n_workers=1, final_distance=final_distance,
               traced_kwargs=_TKW)
+    # The relay's first gap wraps (2026-12-16): the window reaches 1.7 beam
+    # radii and the gap before groups[0] reads 0.018, so the default chain
+    # refuses it (asserted below).  The subject is the identity of two
+    # spellings of the same carrier, so both run under
+    # on_comoving_window='warn', the warning named and its reading bounded at
+    # twice today's.
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        with pytest.raises(RuntimeError, match='on_comoving_window'):
+            la.propagate_traced_carrier_chain(env, groups, _WL, dx,
+                                              r_in=R_in, **kw)
+    kw['on_comoving_window'] = 'warn'
     # The no-answer stencil warning (s1-lattice-amplitude) fires on this
     # relay's second group at rs 8 -- 2100 mixed-stencil pixels against 2407
     # no-answer nodes -- because the exit field at that edge reaches
     # 1.215e-02 of its peak amplitude (measured, edge_amplitude_over_peak
     # 0.012147; tolerance 1e-3).  Expected with exactly that level.
-    with _named_warnings((_W_RD_NO_ANSWER_EDGE,), 'zero-tilt reduction'):
-        a = la.propagate_traced_carrier_chain(env, groups, _WL, dx,
-                                              r_in=R_in, **kw)
-        b = la.propagate_traced_carrier_chain(
-            env, groups, _WL, dx, r_in=la.TiltedCarrier(R_in, 0.0, 0.0), **kw)
+    with warnings.catch_warnings(record=True) as wrec:
+        warnings.simplefilter('always')
+        with _named_warnings((_W_RD_NO_ANSWER_EDGE, _W_WINDOW),
+                             'zero-tilt reduction'):
+            a = la.propagate_traced_carrier_chain(env, groups, _WL, dx,
+                                                  r_in=R_in, **kw)
+            b = la.propagate_traced_carrier_chain(
+                env, groups, _WL, dx, r_in=la.TiltedCarrier(R_in, 0.0, 0.0),
+                **kw)
+    reads = _window_reads(wrec)
+    assert reads and 1e-3 < max(reads) < 0.036, reads
     A, B = np.asarray(a.field), np.asarray(b.field)
     assert A.shape == B.shape and A.dtype == B.dtype
     margin = float(np.abs(A - B).max())
@@ -512,6 +530,23 @@ _EXPECT_SCALAR = (_W_OUTSIDE_ENVELOPE, _W_TILT, _W_SZIKLAS_FRAME, _W_APERTURE,
 _W_GAP_Q_EFF = (RuntimeWarning, r'reads Q_eff = .*\(on_gap_q_eff;')
 _W_GAP_SPREAD = (RuntimeWarning, r'envelope-spread fraction of .*\(on_gap_spread\)')
 _EXPECT_SCALAR_GAP = (_W_GAP_Q_EFF, _W_GAP_SPREAD)
+# on_comoving_window='warn' (2026-12-16): a gap leg whose transfer-function
+# window cannot hold the beam (the window / route guard's warning); the
+# tests that run such a leg assert its reading with _window_reads.
+_W_WINDOW = (RuntimeWarning, r'on_comoving_window')
+
+
+def _window_reads(rec):
+    """The predicted field errors the window guard quoted in ``rec``."""
+    out = []
+    for w in rec:
+        m = str(w.message)
+        if 'on_comoving_window' not in m:
+            continue
+        for key in ('Predicted field error ', 'predicted field error '):
+            if key in m:
+                out.append(float(m.split(key)[1].split(' ')[0]))
+    return out
 # The other chain / element calls of this file (review S3, 2026-12-09) ran
 # under a blanket ``simplefilter('ignore')`` too.  Measured on the
 # s1-opl-upsample head, what each was hiding:
@@ -941,11 +976,29 @@ def test_per_order_residual_stays_inside_the_documented_envelope(_relay):
     # s1-gap-guard: its gap into gB is refused by the gap guards too (the
     # same wrong answer), so they are set to 'warn' and the warnings they
     # give are named in the expected list.
-    with pytest.warns(_W_TILT[0], match=_W_TILT[1]):
+    # on_comoving_window='warn' (2026-12-16): the same gap into gB is read
+    # by the window / route guard at 1.9e-3, within a factor 2 over its
+    # tolerance, and refused by default; this arm IS the wrong answer the test
+    # measures (at the group fronts), so the gap runs under 'warn', the
+    # warning named and its reading asserted between the tolerance and twice
+    # today's (a drift across the bar fails here, naming it).
+    with pytest.warns(_W_TILT[0], match=_W_TILT[1]) as wt:
         _measure('scalar', scalar_in, np.inf, tkw=_TKW_SCALAR,
-                 expect=_EXPECT_SCALAR + _EXPECT_SCALAR_GAP,
+                 expect=_EXPECT_SCALAR + _EXPECT_SCALAR_GAP + (_W_WINDOW,),
                  on_multi_congruence='warn', on_gap_q_eff='warn',
-                 on_gap_spread='warn')
+                 on_gap_spread='warn', on_comoving_window='warn')
+    reads = _window_reads(wt)
+    # Margin: the reading sits 1.9x over the tolerance.  If, after a library
+    # change, this fails with no window warning, the reading moved (under
+    # 1e-3); the test is not wrong.
+    assert reads and 1e-3 < max(reads) < 3.8e-3, reads
+    # The same scalar-arm call at every default is refused.  The window guard
+    # is NOT the first to refuse it: the chain-entry multi-congruence gate
+    # refuses before any group runs (see
+    # test_scalar_chain_with_every_guard_at_its_default_is_refused_at_entry).
+    with pytest.raises(RuntimeError, match=_MULTI_CONGRUENCE_REFUSAL):
+        _run_chain(_relay, scalar_in, np.inf, 0.0, tkw=_TKW_SCALAR,
+                   readout=False, expect=())
     assert len(seen['tilted']) == len(seen['scalar']) == 2
     for r in seen['tilted']:
         assert r < 0.1 * _NONCOLLIMATED_RESID_THRESH, seen

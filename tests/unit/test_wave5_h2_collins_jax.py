@@ -271,12 +271,20 @@ def test_the_exact_dispersion_is_written_once():
             f"kernel's SIGN was an agreement test between them.")
 
     # ... and the one implementation is reached from all three sites.
+    # (the Collins refinement and its measured change reach it through the
+    # one phase helper they share)
     for site in ('_exact_tf_2d_xp', '_exact_envelope_tf_step',
-                 '_collins_exact_kernel_correction'):
+                 '_collins_exact_kernel_phase'):
         node = next(n for n in defs if n.name == site)
         assert '_exact_dispersion_phase(' in _body_source(src, node), (
             f"{site} no longer calls _exact_dispersion_phase; a fourth "
             f"transcription has appeared, or the site was deleted")
+    for site in ('_collins_exact_kernel_correction',
+                 '_collins_exact_kernel_change'):
+        node = next(n for n in defs if n.name == site)
+        assert '_collins_exact_kernel_phase(' in _body_source(src, node), (
+            f"{site} no longer takes its phase from "
+            f"_collins_exact_kernel_phase")
 
 
 @pytest.mark.parametrize("name", ('_collins_exact_kernel_correction',

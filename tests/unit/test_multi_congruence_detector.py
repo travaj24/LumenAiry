@@ -185,11 +185,26 @@ def test_single_beam_chain_runs_and_is_measured_at_every_group(singlet):
     n, dx, w = 256, 16e-6, 1.0e-3
     E = _gauss(n, dx, w, (1.0e-3, 0.5e-3))      # one TILTED congruence
     two = [singlet, {'prescription': singlet, 'gap_before': 20e-3}]
+    # on_comoving_window='warn' (2026-12-16): the gap before groups[1] wraps
+    # (window reading 0.013, a fraction 1.4e-5 of the power beyond the
+    # transfer-function window) and the default chain refuses it (asserted
+    # below); the subject is the detector's record at every group, so the
+    # chain runs under 'warn', the warning and its reading (under twice
+    # today's) asserted
+    kw = dict(ray_subsample=2, n_workers=1,
+              r_in=la.TiltedCarrier(np.inf, 1.0e-3, 0.5e-3))
+    with warnings.catch_warnings(record=True) as rec:
+        warnings.simplefilter('always')
+        res = la.propagate_traced_carrier_chain(
+            E, two, LAM, dx, on_comoving_window='warn', **kw)
+    reads = [float(str(w.message).split('field error ')[1].split(' ')[0])
+             for w in rec if 'on_comoving_window' in str(w.message)
+             and 'field error ' in str(w.message)]
+    assert reads and 1e-3 < max(reads) < 0.026, reads
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
-        res = la.propagate_traced_carrier_chain(
-            E, two, LAM, dx, ray_subsample=2, n_workers=1,
-            r_in=la.TiltedCarrier(np.inf, 1.0e-3, 0.5e-3))
+        with pytest.raises(RuntimeError, match='on_comoving_window'):
+            la.propagate_traced_carrier_chain(E, two, LAM, dx, **kw)
     meas = [x for x in la.numerics_fingerprint(res)['guards']
             if x['guard'] == 'on_multi_congruence:measurement']
     # chain entry + one per lens group, none fired

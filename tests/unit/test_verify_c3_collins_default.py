@@ -115,11 +115,16 @@ def _relay_readout_input(n, monkeypatch, z=8e-3):
         # The gap guards run at their defaults and pass: the second gap reads
         # spread fraction 0.535 against F(N_w) 0.696 at N = 256 and less on
         # the finer grids.
-        res = C.propagate_traced_carrier_chain(
+        # the relay wraps at its first gap (5.8e-3 measured) and is refused
+        # by default; this helper reads the readout's routing input, so the
+        # chain runs under 'warn' with the warning and its reading asserted
+        from tests.unit.test_s1_readout_guards import _relay_wraps
+        res = _relay_wraps(lambda **k: C.propagate_traced_carrier_chain(
             _gauss(n, dx, 4.5e-3), groups, LAM, dx, r_in=r_in,
             ray_subsample=16, n_workers=1, traced_kwargs=_CHAIN_TKW,
             final_leg='paraxial', final_distance=z,
-            focus_readout=dict(dx_out=0.5e-6, N_out=64), transport='collins')
+            focus_readout=dict(dx_out=0.5e-6, N_out=64), transport='collins',
+            **k))
     assert seen, 'the chain never consulted the routing condition'
     return seen, res.stages[-1]
 

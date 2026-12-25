@@ -42,15 +42,31 @@ def _relay(final_distance, **kw):
                'gap_before': 52e-3}]
     # the gap guards refuse this relay (focus in the gap); 'warn' lets the
     # record be read (test_gap_spread_guard.py tests the refusal itself)
+    # ... and the focus-crossing gap wraps too (measured 0.23 against the
+    # input read as zero outside its window; refused by on_comoving_window by
+    # default, test_the_relay_gap_is_refused_by_the_window_guard): these tests
+    # read records, so it runs under 'warn' with the verdict asserted
     kw = {'on_gap_focus': 'warn', 'on_gap_q_eff': 'warn',
-          'on_gap_spread': 'warn', **kw}
-    with warnings.catch_warnings():
-        warnings.simplefilter('ignore')
+          'on_gap_spread': 'warn', 'on_comoving_window': 'warn', **kw}
+    with warnings.catch_warnings(record=True) as wl:
+        warnings.simplefilter('always')
         res = la.propagate_traced_carrier_chain(
             E0, groups, LAM, dx, r_in=np.inf, ray_subsample=4, n_workers=1,
             final_distance=final_distance, on_multi_congruence='warn',
             on_final_leg_focus='warn', **kw)
-    return res, la.numerics_fingerprint(res)['resolved']['gap_legs']
+    legs = la.numerics_fingerprint(res)['resolved']['gap_legs']
+    if kw['on_comoving_window'] == 'warn':
+        assert any('on_comoving_window' in str(w.message) for w in wl)
+        assert max(g['wrap']['predicted'] for g in legs
+                   if g.get('wrap')) >= 0.23
+    return res, legs
+
+
+def test_the_relay_gap_is_refused_by_the_window_guard():
+    """The review relay's focus-crossing gap wraps (0.23 measured): with
+    every other knob as in _relay, the default window guard refuses it."""
+    with pytest.raises(RuntimeError, match='on_comoving_window'):
+        _relay(0.0, on_comoving_window='error')
 
 
 @pytest.fixture(scope='module')

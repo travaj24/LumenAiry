@@ -621,7 +621,8 @@ def _asm_mft_zoom(A_propagated, Ny_in, Nx_in, dx_in, dy_in, dx_out, dy_out,
 
 
 def _resample_field_chirpz(E_in, dx_in, dx_out, Ny_out, Nx_out, *,
-                           mft_method=None):
+                           mft_method=None, dy_in=None, dy_out=None,
+                           spectrum=None, zero_outside=False):
     """Band-limited (chirp-Z) pitch change -- the ``method='chirpz'`` leg
     of :func:`resample_field` (audit K6).
 
@@ -651,19 +652,37 @@ def _resample_field_chirpz(E_in, dx_in, dx_out, Ny_out, Nx_out, *,
     ``mft_method`` names the route through that primitive's own transform
     (WP-C4 round 2, V-C4-D2): ``None`` stamps nothing, ``'bluestein'``
     reproduces the pre-shape-rule dispatch for ONE call.
+
+    PER-AXIS PITCHES.  ``dy_in`` / ``dy_out`` (``None``: ``dx_in`` /
+    ``dx_out``) give the y axis its own input and output pitch; the transform
+    is separable, so each axis takes its own chirp-Z ratio, and an axis whose
+    two pitches are equal is the inverse DFT of its forward one (its own
+    samples, to round-off).  ``spectrum``: the caller's centred spectrum
+    ``fftshift(fft2(ifftshift(E_in)))`` in complex128, when it has taken it
+    already (one forward transform for both).  ``zero_outside``: output
+    samples beyond the input window (``|x| > N_in d_in / 2`` per axis) are
+    set to zero instead of the interpolant's periodic continuation -- for a
+    field that is dark outside its grid.  The defaults reproduce the
+    historical single-pitch call bit for bit.
     """
     from ._bluestein import _bluestein_centred_2d, _mft_route_kwargs
 
-    E = np.asarray(E_in).astype(np.complex128, copy=False)
-    Ny_in, Nx_in = E.shape
     cdt = np.dtype(np.complex128)
-
-    A = np.fft.fftshift(_fft2(np.fft.ifftshift(E)))
+    if spectrum is None:
+        E = np.asarray(E_in).astype(np.complex128, copy=False)
+        Ny_in, Nx_in = E.shape
+        A = np.fft.fftshift(_fft2(np.fft.ifftshift(E)))
+        del E
+    else:
+        A = np.asarray(spectrum)
+        Ny_in, Nx_in = A.shape
+    dyi = float(dx_in) if dy_in is None else float(dy_in)
+    dyo = float(dx_out) if dy_out is None else float(dy_out)
 
     alpha_x = float(dx_out) / (Nx_in * float(dx_in))
-    alpha_y = float(dx_out) / (Ny_in * float(dx_in))
+    alpha_y = dyo / (Ny_in * dyi)
     off_in_x = (Nx_in / 2.0 - Nx_in // 2) * float(dx_in)
-    off_in_y = (Ny_in / 2.0 - Ny_in // 2) * float(dx_in)
+    off_in_y = (Ny_in / 2.0 - Ny_in // 2) * dyi
 
     F = _bluestein_centred_2d(
         A, alpha_x, alpha_y, int(Ny_out), int(Nx_out),
@@ -672,12 +691,19 @@ def _resample_field_chirpz(E_in, dx_in, dx_out, Ny_out, Nx_out, *,
         n_centre_in_x=float(Nx_in // 2),
         n_centre_in_y=float(Ny_in // 2),
         k_centre_out_x=Nx_out / 2.0 - off_in_x / float(dx_out),
-        k_centre_out_y=Ny_out / 2.0 - off_in_y / float(dx_out),
+        k_centre_out_y=Ny_out / 2.0 - off_in_y / dyo,
         sign=+1, xp=np, fft2=_fft2, ifft2=_ifft2,
         target_cdtype=cdt,
         **_mft_route_kwargs(mft_method),
     )
-    return (F * cdt.type(1.0 / (Nx_in * Ny_in))).astype(cdt, copy=False)
+    out = (F * cdt.type(1.0 / (Nx_in * Ny_in))).astype(cdt, copy=False)
+    if zero_outside:
+        xo = (np.arange(int(Nx_out), dtype=np.float64) - Nx_out / 2.0) \
+            * float(dx_out)
+        yo = (np.arange(int(Ny_out), dtype=np.float64) - Ny_out / 2.0) * dyo
+        out[:, np.abs(xo) > 0.5 * Nx_in * float(dx_in)] = 0.0
+        out[np.abs(yo) > 0.5 * Ny_in * dyi, :] = 0.0
+    return out
 
 
 def resample_field(

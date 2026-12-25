@@ -365,8 +365,13 @@ def test_the_tf_route_carries_an_astigmatic_leg_onto_one_axis_focus():
     on_gap_focus decides, as on the chirp-z route.  The chain itself only ever
     carries a scalar R into a leg (groups give a scalar exit radius, and a
     Collins leg's per-axis pair is collapsed onto R_x), so this is pinned on
-    the step and on the guard function."""
-    n, dx, w = 128, 10e-6, 0.3e-3
+    the step and on the guard function.
+
+    The step runs on a window reaching 4.3 beam radii (N 256; window reading
+    6.1e-6, 2026-12-16): at 2.1 radii (N 128) the bridge's hand-off lattice
+    cannot hold the beam (reading 0.031) and the window guard refuses the
+    step by default."""
+    n, dx, w = 256, 10e-6, 0.3e-3
     x = (np.arange(n) - n / 2) * dx
     env = np.exp(-(x[None, :] ** 2 + x[:, None] ** 2) / w ** 2).astype(complex)
     cr = la.propagate_carrier_referenced(env, (-0.02, -0.03), 0.02, LAM, dx,

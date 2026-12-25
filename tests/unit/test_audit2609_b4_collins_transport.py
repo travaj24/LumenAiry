@@ -180,13 +180,19 @@ class TestVocabulary:
         """The other side of the refusal above: on the 5.49.0 default the two
         keywords are live, and they must actually CHANGE the returned
         lattice -- otherwise this test would pass on a transport that accepted
-        and ignored them, which is the class the refusal exists for."""
+        and ignored them, which is the class the refusal exists for.
+
+        The leg is 20 mm (Kelly K1 0.159, K3 0.19 / 0.39, measured
+        2026-12-16).  It used to be 5 mm, where K1 reads 0.9846: over the
+        Collins route bar 0.98 (_COLLINS_ROUTE_K_BAR), with no fallback for a
+        named lattice or reference, so on_comoving_window refuses that leg by
+        default."""
         with warnings.catch_warnings():
             warnings.simplefilter('ignore')
             free = C.propagate_carrier_referenced(
-                env_conv, _R, 5e-3, _WL, _DX, dx_out=1e-6)
+                env_conv, _R, 20e-3, _WL, _DX, dx_out=1e-6)
             flat = C.propagate_carrier_referenced(
-                env_conv, _R, 5e-3, _WL, _DX, carrier_out=np.inf)
+                env_conv, _R, 20e-3, _WL, _DX, carrier_out=np.inf)
         assert float(free.dx) == pytest.approx(1e-6, rel=0, abs=0)
         assert np.isinf(flat.R)
 
@@ -219,6 +225,11 @@ class TestVocabulary:
         bit-identity assertion has something to say.  ``bandlimit`` joined the
         two stop-plane keys in round 2 (VERIFY-WP-C3 D4).
 
+        2026-12-16: the field arm runs on a 2.7 mm beam (readout K1 = 0.5829
+        at the same 46 mm; its first gap's window reading 1.4e-4).  On the
+        3.0 mm beam it ran on until then (K1 = 0.80979, 2026-12-08) that gap
+        reads 6.2e-4, within a factor 2 of the window guard's 1e-3.
+
         2026-12-08 (s1-lattice-amplitude): the field arm runs on a 3.0 mm
         beam (K1 = 0.80979 at the same 46 mm, a 19 % margin), and the ORIGINAL
         4.5 mm beam is kept below as its own recorded case -- it is the case
@@ -250,14 +261,19 @@ class TestVocabulary:
         keys = (('standoff', 2e-3), ('on_focus_containment', 'ignore'),
                 ('bandlimit', False))
         for key, val in keys:
-            with warnings.catch_warnings():
-                warnings.simplefilter('ignore')
-                got = C.propagate_traced_carrier_chain(
-                    env, groups, 1.31e-6, dx, transport='collins',
-                    focus_readout=dict(fr0, **{key: val}), **base)
-                ref = C.propagate_traced_carrier_chain(
-                    env, groups, 1.31e-6, dx, transport='sziklas',
-                    focus_readout=dict(fr0, **{key: val}), **base)
+            # the relay fixture's first gap wraps: see _CHAIN_WINDOW
+            for tr_ in ('collins', 'sziklas'):
+                with warnings.catch_warnings(record=True) as rec:
+                    warnings.simplefilter('always')
+                    out = C.propagate_traced_carrier_chain(
+                        env, groups, 1.31e-6, dx, transport=tr_,
+                        focus_readout=dict(fr0, **{key: val}), **base,
+                        **_CHAIN_WINDOW)
+                _assert_chain_wraps(rec)
+                if tr_ == 'collins':
+                    got = out
+                else:
+                    ref = out
             st = got.stages[-1]
             assert st['readout_route'] == 'sziklas'
             assert st['readout_route_reason'] == 'sziklas_only_key'
@@ -271,7 +287,7 @@ class TestVocabulary:
         # ... and again where the two routes genuinely disagree.
         n2, fd2 = 1024, 46e-3
         dx2 = dx * 256 / n2
-        env2 = _gauss_env(n2, dx2, 3.0e-3)
+        env2 = _gauss_env(n2, dx2, 2.7e-3)
         base2 = dict(base, final_distance=fd2)
         with warnings.catch_warnings():
             warnings.simplefilter('ignore')
@@ -311,12 +327,22 @@ class TestVocabulary:
         # reading (ray_subsample = 1; see the docstring's table): K1 0.99762,
         # route 'collins'.  One quantum of the reading is 2/N.  At rs 16 the
         # same call reads 1.00576 and takes 'sziklas' (measured, not pinned).
+        # (its window reaches 1.7 beam radii as the relay fixture's does: the
+        # first gap reads 0.019 and runs under 'warn', see _CHAIN_WINDOW)
         env3 = _gauss_env(n2, dx2, 4.5e-3)
-        with warnings.catch_warnings():
-            warnings.simplefilter('ignore')
+        with warnings.catch_warnings(record=True) as rec:
+            warnings.simplefilter('always')
             old_beam = C.propagate_traced_carrier_chain(
                 env3, groups, 1.31e-6, dx2, transport='collins',
-                focus_readout=dict(fr0), **dict(base2, ray_subsample=1))
+                focus_readout=dict(fr0), **dict(base2, ray_subsample=1),
+                **_CHAIN_WINDOW)
+        _assert_chain_wraps(rec, below=3.8e-2)
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore')
+            with pytest.raises(RuntimeError, match='on_comoving_window'):
+                C.propagate_traced_carrier_chain(
+                    env3, groups, 1.31e-6, dx2, transport='collins',
+                    focus_readout=dict(fr0), **dict(base2, ray_subsample=1))
         st3 = old_beam.stages[-1]
         assert abs(st3['readout_route_k1'] - 0.99762) <= 2.0 / n2, (
             st3['readout_route_k1'])
@@ -378,6 +404,65 @@ def _chain_fixture():
     return (_gauss_env(n, dx, w), dx, r_in,
             [{'prescription': presc, 'gap_before': 20e-3},
              {'prescription': presc, 'gap_before': 10e-3}])
+
+
+#: THE RELAY FIXTURE'S FIRST GAP WRAPS (2026-12-16).  Its window spans 1.7
+#: beam radii, so the gap before groups[0] reads 0.016 (a fraction 2.1e-5 of
+#: the power leaves the transfer-function window; the Collins plan falls
+#: back to that step at Kelly K1 47) and the default chain refuses it through
+#: on_comoving_window (test_the_relay_fixture_is_refused_by_default).  Every
+#: test on this fixture compares two configurations of the library (the two
+#: transport spellings, single against multi, a hand-summed pair, a readout
+#: key's route), none grades the field, so its chains run under
+#: on_comoving_window='warn' with the warning and its reading asserted
+#: (_assert_chain_wraps): a leg that degrades past twice today's reading fails.
+_CHAIN_WINDOW = {'on_comoving_window': 'warn'}
+_CHAIN_READING_MAX = 3.2e-2
+
+
+def _assert_chain_wraps(rec, below=_CHAIN_READING_MAX):
+    """The window guard spoke on this run, its readings over the tolerance
+    and under ``below``.  Returns the other warnings, re-issued."""
+    hit = [str(w.message) for w in rec
+           if 'on_comoving_window' in str(w.message)]
+    assert hit, 'the fixture no longer wraps: retire _CHAIN_WINDOW'
+    reads = []
+    for m in hit:
+        for key in ('Predicted field error ', 'predicted field error '):
+            if key in m:
+                reads.append(float(m.split(key)[1].split(' ')[0]))
+    assert reads and min(reads) > C._COMOVING_WINDOW_TOL, reads
+    assert max(reads) < below, (reads, below)
+
+
+def _warned_chain(fn, *a, below=_CHAIN_READING_MAX, **kw):
+    """``fn(*a, **kw)`` on the relay fixture under on_comoving_window='warn',
+    the window warning and its reading asserted (_assert_chain_wraps); the
+    other warnings are not this helper's subject and are dropped as before."""
+    with warnings.catch_warnings(record=True) as rec:
+        warnings.simplefilter('always')
+        out = fn(*a, **dict(kw, **_CHAIN_WINDOW))
+    _assert_chain_wraps(rec, below=below)
+    return out
+
+
+def test_the_relay_fixture_is_refused_by_default():
+    """The relay fixture's first gap (window 1.7 beam radii) reads 0.016:
+    the default chain refuses it on both transports, naming
+    on_comoving_window, before the leg runs."""
+    env, dx, r_in, groups = _chain_fixture()
+    for tr in ('collins', 'sziklas'):
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore')
+            with pytest.raises(RuntimeError,
+                               match=r'gap before groups\[0\](?s:.*)'
+                                     r'on_comoving_window'):
+                C.propagate_traced_carrier_chain(
+                    env, groups, 1.31e-6, dx, r_in=r_in, ray_subsample=16,
+                    n_workers=1, final_distance=8e-3,
+                    traced_kwargs=_CHAIN_TKW, final_leg='paraxial',
+                    focus_readout=dict(dx_out=0.5e-6, N_out=64),
+                    transport=tr)
 
 
 class TestDefaultIsByteIdentical:
@@ -646,19 +731,20 @@ class TestDefaultIsByteIdentical:
         the whole comparison being dropped.
         """
         env, dx, r_in, groups = _chain_fixture()
-        with warnings.catch_warnings():
-            warnings.simplefilter('ignore')
-            a = C.propagate_traced_carrier_chain(
-                env, groups, 1.31e-6, dx, r_in=r_in, ray_subsample=16,
-                n_workers=1, final_distance=8e-3, traced_kwargs=_CHAIN_TKW,
-                final_leg='paraxial',
-                focus_readout=dict(dx_out=0.5e-6, N_out=64))
-            b = C.propagate_traced_carrier_chain(
-                env, groups, 1.31e-6, dx, r_in=r_in, ray_subsample=16,
-                n_workers=1, final_distance=8e-3, traced_kwargs=_CHAIN_TKW,
-                final_leg='paraxial', transport='sziklas',
-                on_collins_sampling='error',
-                focus_readout=dict(dx_out=0.5e-6, N_out=64))
+        # the relay fixture's first gap wraps: see _CHAIN_WINDOW
+        a = _warned_chain(
+            C.propagate_traced_carrier_chain,
+            env, groups, 1.31e-6, dx, r_in=r_in, ray_subsample=16,
+            n_workers=1, final_distance=8e-3, traced_kwargs=_CHAIN_TKW,
+            final_leg='paraxial',
+            focus_readout=dict(dx_out=0.5e-6, N_out=64))
+        b = _warned_chain(
+            C.propagate_traced_carrier_chain,
+            env, groups, 1.31e-6, dx, r_in=r_in, ray_subsample=16,
+            n_workers=1, final_distance=8e-3, traced_kwargs=_CHAIN_TKW,
+            final_leg='paraxial', transport='sziklas',
+            on_collins_sampling='error',
+            focus_readout=dict(dx_out=0.5e-6, N_out=64))
         assert np.array_equal(np.asarray(a.field), np.asarray(b.field))
         assert a.dx == b.dx and a.R == b.R
         _route = ('readout_route', 'readout_route_k1', 'readout_route_reason',
@@ -686,17 +772,18 @@ class TestDefaultIsByteIdentical:
     def test_the_multi_orchestrator_is_equal_bit_for_bit(self):
         env, dx, r_in, groups = _chain_fixture()
         fr = dict(dx_out=0.5e-6, N_out=64)
-        with warnings.catch_warnings():
-            warnings.simplefilter('ignore')
-            a = C.propagate_traced_carrier_chain_multi(
-                [{'field': env, 'carrier': r_in}], groups, 1.31e-6, dx,
-                output_grid=fr, final_distance=8e-3, ray_subsample=16,
-                n_workers=1, traced_kwargs=_CHAIN_TKW, final_leg='paraxial')
-            b = C.propagate_traced_carrier_chain_multi(
-                [{'field': env, 'carrier': r_in}], groups, 1.31e-6, dx,
-                output_grid=fr, final_distance=8e-3, ray_subsample=16,
-                n_workers=1, traced_kwargs=_CHAIN_TKW, final_leg='paraxial',
-                transport='sziklas')
+        # the relay fixture's first gap wraps: see _CHAIN_WINDOW
+        a = _warned_chain(
+            C.propagate_traced_carrier_chain_multi,
+            [{'field': env, 'carrier': r_in}], groups, 1.31e-6, dx,
+            output_grid=fr, final_distance=8e-3, ray_subsample=16,
+            n_workers=1, traced_kwargs=_CHAIN_TKW, final_leg='paraxial')
+        b = _warned_chain(
+            C.propagate_traced_carrier_chain_multi,
+            [{'field': env, 'carrier': r_in}], groups, 1.31e-6, dx,
+            output_grid=fr, final_distance=8e-3, ray_subsample=16,
+            n_workers=1, traced_kwargs=_CHAIN_TKW, final_leg='paraxial',
+            transport='sziklas')
         assert np.array_equal(np.asarray(a.field), np.asarray(b.field))
         assert a.dx == b.dx and a.centre == b.centre
 
@@ -1166,17 +1253,18 @@ class TestGateDMulti:
         2026-09-13 on both transports: exactly 0.0."""
         env, dx, r_in, groups = _chain_fixture()
         fr = dict(dx_out=0.5e-6, N_out=64)
-        with warnings.catch_warnings():
-            warnings.simplefilter('ignore')
-            single = C.propagate_traced_carrier_chain(
-                env, groups, 1.31e-6, dx, r_in=r_in, ray_subsample=16,
-                n_workers=1, final_distance=8e-3, traced_kwargs=_CHAIN_TKW,
-                final_leg='paraxial', focus_readout=fr, transport=tr)
-            multi = C.propagate_traced_carrier_chain_multi(
-                [{'field': env, 'carrier': r_in}], groups, 1.31e-6, dx,
-                output_grid=fr, final_distance=8e-3, ray_subsample=16,
-                n_workers=1, traced_kwargs=_CHAIN_TKW, final_leg='paraxial',
-                transport=tr)
+        # the relay fixture's first gap wraps: see _CHAIN_WINDOW
+        single = _warned_chain(
+            C.propagate_traced_carrier_chain,
+            env, groups, 1.31e-6, dx, r_in=r_in, ray_subsample=16,
+            n_workers=1, final_distance=8e-3, traced_kwargs=_CHAIN_TKW,
+            final_leg='paraxial', focus_readout=fr, transport=tr)
+        multi = _warned_chain(
+            C.propagate_traced_carrier_chain_multi,
+            [{'field': env, 'carrier': r_in}], groups, 1.31e-6, dx,
+            output_grid=fr, final_distance=8e-3, ray_subsample=16,
+            n_workers=1, traced_kwargs=_CHAIN_TKW, final_leg='paraxial',
+            transport=tr)
         A, B = np.asarray(single.field), np.asarray(multi.field)
         assert A.shape == B.shape and A.dtype == B.dtype
         assert float(np.abs(A - B).max()) <= 1e-10 * float(np.abs(A).max())
@@ -1192,17 +1280,19 @@ class TestGateDMulti:
         specs = [{'field': env, 'carrier': r_in, 'name': 'a'},
                  {'field': 0.5 * env, 'carrier': r_in * 1.02, 'name': 'b'}]
         fr = dict(dx_out=0.5e-6, N_out=64, on_replica='ignore')
-        with warnings.catch_warnings():
-            warnings.simplefilter('ignore')
-            k2 = C.propagate_traced_carrier_chain_multi(
-                specs, groups, 1.31e-6, dx, output_grid=fr, readout_tile=None,
-                final_distance=8e-3, ray_subsample=16, n_workers=1,
-                traced_kwargs=_CHAIN_TKW, final_leg='paraxial', transport=tr)
-            hand = [np.asarray(C.propagate_traced_carrier_chain(
-                s['field'], groups, 1.31e-6, dx, r_in=s['carrier'],
-                ray_subsample=16, n_workers=1, final_distance=8e-3,
-                traced_kwargs=_CHAIN_TKW, final_leg='paraxial',
-                focus_readout=fr, transport=tr).field) for s in specs]
+        # the relay fixture's first gap wraps (both congruences read 0.016):
+        # see _CHAIN_WINDOW
+        k2 = _warned_chain(
+            C.propagate_traced_carrier_chain_multi,
+            specs, groups, 1.31e-6, dx, output_grid=fr, readout_tile=None,
+            final_distance=8e-3, ray_subsample=16, n_workers=1,
+            traced_kwargs=_CHAIN_TKW, final_leg='paraxial', transport=tr)
+        hand = [np.asarray(_warned_chain(
+            C.propagate_traced_carrier_chain,
+            s['field'], groups, 1.31e-6, dx, r_in=s['carrier'],
+            ray_subsample=16, n_workers=1, final_distance=8e-3,
+            traced_kwargs=_CHAIN_TKW, final_leg='paraxial',
+            focus_readout=fr, transport=tr).field) for s in specs]
         S = hand[0] + hand[1]
         assert float(np.abs(np.asarray(k2.field) - S).max()) \
             <= 1e-10 * float(np.abs(S).max())
@@ -1495,11 +1585,19 @@ class TestNoNearFocusApparatus:
         and since 5.49.0 that transport is reached by naming it rather than by
         passing nothing.  The claim is unchanged; what moved is which spelling
         selects the machinery.
+
+        The leg CROSSES the focus (41 mm against a 40 mm focus).  It used to
+        end exactly on it (z = -R); since 2026-12-16 the Sziklas step refuses
+        that landing (R + z == 0, its frame singular) with a ValueError before
+        anything runs, so an exact landing no longer reaches the machinery.
         """
         def boom(*a, **k):
             raise AssertionError('near-focus apparatus entered')
         monkeypatch.setattr(C, '_propagate_carrier_focus_crossing', boom)
         with pytest.raises(AssertionError, match='near-focus'):
+            C.propagate_carrier_referenced(env_conv, _R, 41e-3, _WL, _DX,
+                                           transport='sziklas')
+        with pytest.raises(ValueError, match='ends exactly on the carrier'):
             C.propagate_carrier_referenced(env_conv, _R, -_R, _WL, _DX,
                                            transport='sziklas')
 
@@ -1678,7 +1776,14 @@ class TestLegPeriodCondition:
 
         Fail-before (185d64cd, 2026-09-13): ``on_collins_sampling='error'``
         raised nothing at K3 = 2.03, where the returned field reads relL2
-        2.2374 against the analytic Gaussian."""
+        2.2374 against the analytic Gaussian.
+
+        Since 2026-12-16 the leg's route guard speaks first: a named lattice
+        leaves the chirp-Z as the leg's only route, and K3 = 2 is over the
+        route bar (_COLLINS_ROUTE_K_BAR), so the default call is refused
+        through on_comoving_window, naming K3.  The period reading itself
+        still refuses through on_collins_sampling when the route guard only
+        warns, and both are asserted."""
         z = 20e-3
         period = _WL * abs(z) / _DX
         dxo = scale * period / _N
@@ -1687,9 +1792,16 @@ class TestLegPeriodCondition:
         kw = dict(transport='collins', dx_out=dxo, carrier_out=np.inf,
                   on_collins_sampling='error')
         if expect_refusal:
-            with pytest.raises(RuntimeError, match=r'K3 \(period\)'):
+            with pytest.raises(RuntimeError,
+                               match=r'(?s)K3 = 2\.0000.*on_comoving_window'):
                 C.propagate_carrier_referenced(env_conv, _R, z, _WL, _DX,
                                                **kw)
+            with pytest.warns(RuntimeWarning,
+                              match=r'(?s)K3 = 2\.0000.*on_comoving_window'):
+                with pytest.raises(RuntimeError, match=r'K3 \(period\)'):
+                    C.propagate_carrier_referenced(
+                        env_conv, _R, z, _WL, _DX, on_comoving_window='warn',
+                        **kw)
         else:
             with warnings.catch_warnings():
                 warnings.simplefilter('error')
@@ -1707,12 +1819,19 @@ class TestLegPeriodCondition:
         (z = 8.0108 mm on this fixture), where the two arms differ by 0.9999 of
         peak.  It now sits at K3 = 1 (z = 14.9177 mm), where they agree to
         2.9e-11 / 1.4e-11.  Bar 1e-8: three decades over the measurement and
-        eight under the 1.0 a mis-placed boundary reads."""
+        eight under the 1.0 a mis-placed boundary reads.
+
+        Since 2026-12-16 the chirp-Z is taken only at K1 and K3 at or under
+        the route bar _COLLINS_ROUTE_K_BAR (0.98, measured: the quadrature is
+        over 1e-3 from K 0.987), so the boundary is bisected on that bar:
+        z = 11.2813 mm on this fixture, where the two arms agree to 1.1e-11 /
+        1.2e-11 (measured 2026-12-16)."""
+        bar = C._COLLINS_ROUTE_K_BAR
         lo, hi = 5e-3, 39e-3
         for _ in range(80):
             mid = 0.5 * (lo + hi)
             A = 1.0 + mid / _R
-            if _leg_k3(_N, abs(A) * _DX, _WL, mid, _DX) > 1.0:
+            if _leg_k3(_N, abs(A) * _DX, _WL, mid, _DX) > bar:
                 lo = mid
             else:
                 hi = mid

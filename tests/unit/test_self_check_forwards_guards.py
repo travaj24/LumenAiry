@@ -47,7 +47,7 @@ _NON_DEFAULT = {
     'on_input_sampling': 'warn', 'on_gap_spread': 'warn',
     'on_gap_q_eff': 'warn', 'on_gap_focus': 'ignore',
     'on_readout_clip': 'ignore', 'readout_capture_tol': 0.02,
-    'on_landing_frame_tilt': 'warn',
+    'on_landing_frame_tilt': 'warn', 'on_comoving_window': 'warn',
 }
 
 
@@ -159,6 +159,10 @@ def _focus_relay(**kw):
                'gap_before': 0.0},
               {'prescription': R._singlet(25e-3, 8e-3, 'g2'),
                'gap_before': 52e-3}]
+    # its gap also wraps (0.23 measured; refused by on_comoving_window by
+    # default, test_gap_leg_record.test_the_relay_gap_is_refused_by_the_
+    # window_guard): this test is about another knob, so 'warn', asserted
+    kw = {'on_comoving_window': 'warn', **kw}
     return la.propagate_traced_carrier_chain(
         E, groups, LAM, dx, r_in=np.inf, ray_subsample=4, n_workers=1,
         final_distance=0.0, on_multi_congruence='warn', **kw)
@@ -181,6 +185,9 @@ def _aliased_input(**kw):
     """The gap-frame fixture's aliased quartic input: refused by
     on_input_sampling at the first group's front vertex."""
     from . import test_input_sampling_guard as IS
+    # the relay's gap wraps on this input (1.2 measured; refused by
+    # on_comoving_window by default): 'warn' here, asserted by the caller
+    kw = {'on_comoving_window': 'warn', **kw}
     return la.propagate_traced_carrier_chain(
         IS._quartic(IS._ALIASED), G._RELAY, G._WL, G._DX, r_in=np.inf,
         ray_subsample=4, n_workers=1,
@@ -211,10 +218,17 @@ def test_the_former_fast_leg_defect_runs_with_passing_readings():
     assert fin['verdict_q_eff'] == 'pass' and fin['verdict_spread'] == 'pass', fin
 
 
+def _window_spoke(seen):
+    return any('on_comoving_window' in str(m.message) for m in seen)
+
+
 def test_gap_focus_knob_reaches_the_self_checked_run():
     d = _same_decision_both_ways(_focus_relay)
     assert d[0] == 'RuntimeError' and 'on_gap_focus' in d[1]
-    assert _same_decision_both_ways(_focus_relay, on_gap_focus='warn') == 'ran'
+    seen = []
+    assert _same_decision_both_ways(_focus_relay, _seen=seen,
+                                    on_gap_focus='warn') == 'ran'
+    assert _window_spoke(seen)
 
 
 @pytest.mark.slow
@@ -243,6 +257,7 @@ def test_input_sampling_knob_reaches_the_self_checked_run():
             on_gap_spread='ignore', on_gap_q_eff='ignore') == 'ran'
     assert any(issubclass(m.category, RuntimeWarning)
                and 'in the SAMPLES themselves' in str(m.message) for m in seen)
+    assert _window_spoke(seen)
 
 
 def test_gap_frame_knob_reaches_the_self_checked_run():
@@ -262,7 +277,16 @@ def test_gap_frame_knob_reaches_the_self_checked_run():
             env, G._RELAY, G._WL, G._DX, r_in=np.inf, ray_subsample=4,
             n_workers=1, traced_kwargs=dict(parallel_amp=False),
             final_distance=0.0, on_multi_congruence='ignore',
-            on_gap_spread='ignore', on_gap_q_eff='ignore', **kw)
+            on_gap_spread='ignore', on_gap_q_eff='ignore',
+            **{'on_comoving_window': 'warn', **kw})
+    # the arm-C input's relay gap wraps (0.50 measured): refused by default,
+    # run under 'warn' for the knob, the warning asserted
+    with pytest.raises(RuntimeError, match='on_comoving_window'):
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore')
+            from lumenairy._math.field_resample import policy_scope as _ps
+            with _ps('warn'):
+                run(on_comoving_window='error')
     from lumenairy._math.field_resample import policy_scope
     seen = []
     # the relay's beam reaches the grid edge; this test checks the knob reaches the run
@@ -271,4 +295,5 @@ def test_gap_frame_knob_reaches_the_self_checked_run():
         d = _same_decision_both_ways(run, on_gap_frame='error')
     assert any(issubclass(m.category, RuntimeWarning)
                and 'OUTSIDE THE SAMPLED FIELD' in str(m.message) for m in seen)
+    assert _window_spoke(seen)
     assert d != 'ran' and 'on_gap_frame' in d[1], d

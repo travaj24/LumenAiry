@@ -52,23 +52,71 @@ def _shutdown_dock_workers(window, per_worker_timeout_ms=2000):
     Interruption is requested on ALL running workers first so they
     wind down in parallel, then each is waited on (bounded).
 
+    Every attribute of every dock widget (and of the window) that holds a
+    running ``QThread`` is swept, whatever its name: the sweep used to
+    look only at ``_worker`` / ``_analysis_worker`` and so never stopped
+    the wave-optics dock's startup calibration thread (``_calib_worker``),
+    the thread left running at exit in the 13/13-then-0xC0000409 GUI
+    check.
+
+    Each thread is handled on its own: a wrapper whose C++ object is
+    already gone raises ``RuntimeError`` on every call, and that used to
+    abort the whole sweep (``closeEvent`` swallowed it), leaving every later
+    worker running.  Not seen: threads held only inside lists or dicts, or
+    by widgets nested below a dock's top widget.
+
     Returns the list of workers that were running (for tests).
     """
     from PySide6.QtCore import QThread
+
+    def _running(th):
+        try:
+            return th.isRunning()
+        except RuntimeError:            # the C++ object is already deleted
+            return False
+
     workers = []
-    for dock in window.findChildren(QDockWidget):
-        w = dock.widget()
+    owners = [window] + [d.widget() for d in window.findChildren(QDockWidget)]
+    for w in owners:
         if w is None:
             continue
-        for attr in ('_worker', '_analysis_worker'):
-            th = getattr(w, attr, None)
-            if isinstance(th, QThread) and th.isRunning():
+        for th in list(vars(w).values()):
+            if (isinstance(th, QThread) and _running(th)
+                    and all(th is not x for x in workers)):
                 workers.append(th)
     for th in workers:
-        th.requestInterruption()
+        try:
+            th.requestInterruption()
+        except RuntimeError:
+            pass
     for th in workers:
-        th.wait(int(per_worker_timeout_ms))
+        try:
+            th.wait(int(per_worker_timeout_ms))
+        except RuntimeError:
+            pass
     return workers
+
+
+def _register_exit_sweep(window, timeout_ms=10000):
+    """At interpreter exit, stop and join the dock workers of ``window``
+    if it still exists (it was never closed).  The bound is longer than the
+    close-time one: the process is ending, and a worker destroyed while
+    running aborts it."""
+    import atexit
+    import weakref
+    ref = weakref.ref(window)
+
+    def _sweep():
+        w = ref()
+        if w is None:
+            return
+        try:
+            _shutdown_dock_workers(w, per_worker_timeout_ms=timeout_ms)
+        except Exception:
+            pass
+
+    atexit.register(_sweep)
+    return _sweep
 
 
 class MainWindow(QMainWindow):
@@ -76,6 +124,12 @@ class MainWindow(QMainWindow):
 
     def __init__(self):
         super().__init__()
+        # A script (or test) that exits without closing the window never
+        # runs closeEvent, so its dock workers were destroyed while running
+        # ('QThread: Destroyed while thread is still running', 0xC0000409).
+        # Sweep them at interpreter exit too; a weak reference, so the hook
+        # keeps no window alive.
+        _register_exit_sweep(self)
         self.setWindowTitle('LumenAiry Designer')
         self.setMinimumSize(1200, 700)
         self.setCorner(Qt.TopLeftCorner, Qt.LeftDockWidgetArea)

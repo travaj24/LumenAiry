@@ -220,6 +220,8 @@ def _dx_out(res):
 def _final_vs_exact(res, leg, L=0.0, M=0.0):
     env, R, z, dx = leg
     F = np.asarray(res.field)
+    # the reference below is built on ONE pitch
+    assert res.dy == res.dx, (res.dx, res.dy)
     dxo = _dx_out(res)
     ref, sc = _exact(env, float(R), z, dx, F.shape[-1], dxo, L, M)
     assert sc < 1e-6, sc
@@ -325,9 +327,9 @@ def test_sziklas_landing_near_the_focus(monkeypatch, na, side, c, bar,
 def test_an_odd_lattice_through_the_chain(monkeypatch, n):
     """An odd lattice through the chain: the NA 0.1 Gaussian 1 zR before its
     focus converts as on the even lattices (1.05e-4 measured at N 255 / 256 /
-    257; 9.4e-3 without the conversion).  The chain's legs are square on
-    every public route (scalar reference radius), so dx != dy is pinned at
-    function level below."""
+    257; 9.4e-3 without the conversion).  This round Gaussian's legs are
+    square (a Collins leg returns two pitches for an elliptical or decentred
+    beam near a focus); dx != dy is pinned at function level below."""
     E0, G, dx, R_in, R_ex, zR = _clean(0.1, n=n)
     (e, ei, ph), (e0, _, _), recs = _on_off(
         monkeypatch, E0, G, dx, r_in=R_in, final_distance=abs(R_ex) - zR,
@@ -572,18 +574,20 @@ def _drop_resource_flags(obj):
     return out
 
 
-def _strip_landing(fp, extra_guards=()):
+def _strip_landing(fp, extra_guards=(), drop_keys=()):
     """A numerics record without what the landing frame itself writes: the
-    ``landing_frame*`` keys of the leg records, its own warnings, the guard
-    notes named in ``extra_guards`` (a memory fallback's on_ram_cap), and the
-    gate constant's own entry in the recorded environment.  Resource-tier
-    module constants are left out of the recorded environment as well
+    ``landing_frame*`` keys of the leg records (and the leg-record keys named
+    in ``drop_keys``), its own warnings, the guard notes named in
+    ``extra_guards`` (a memory fallback's on_ram_cap), and the gate
+    constant's own entry in the recorded environment.  Resource-tier module
+    constants are left out of the recorded environment as well
     (:func:`_drop_resource_flags`)."""
     fp = _drop_resource_flags(_drop_gate_flag(dict(fp)))
     res = dict(fp.get('resolved', {}))
     if 'gap_legs' in res:
         res['gap_legs'] = [{k: v for k, v in r.items()
-                            if not k.startswith('landing_frame')}
+                            if not k.startswith('landing_frame')
+                            and k not in drop_keys}
                            for r in res['gap_legs']]
     fp['resolved'] = res
     fp['warnings'] = [w for w in fp.get('warnings', [])
@@ -635,7 +639,7 @@ def test_far_legs_are_bitwise_unchanged(monkeypatch):
     ('starts near a focus', 'not applied: starts near a focus', True),
     ('output not resolved', 'not applied: output not resolved', False),
     ('window truncates', 'not applied: output window truncates the beam',
-     False),
+     True),
     ('no finite reference', 'not applied: no finite reference', False),
     ('explicit gap_kernel', 'not applied: explicit gap_kernel', False),
     ('memory budget', 'not applied: memory budget', True),
@@ -654,8 +658,11 @@ def test_legs_the_conversion_refuses_are_bitwise_unchanged(monkeypatch, case,
     below the conversion's predicted peak.  Field, lattice AND the numerics
     record's guard list equal the conversion-off run's.  A leg that keeps the
     real-space conversion warns once: the a = 1 leg says only that it starts
-    near a focus (no estimate is recorded or quoted there); the memory case
-    is disposed by on_ram_cap ('warn' by default: the fallback and a
+    near a focus (no estimate is recorded or quoted there); the clipped beam
+    lands 0.3 zR from its focus, inside the focal region where no estimate
+    is quoted, and is announced without a figure; the memory case is run
+    with on_ram_cap='ignore' (the default refuses it, see
+    test_a_memory_fallback_goes_through_on_ram_cap: the fallback and a
     warning naming the predicted peak, the budget and set_max_ram, its
     on_ram_cap note the one record difference); none of the others do (their
     estimate is below 1e-3, or they are settled by the plan)."""
@@ -679,8 +686,17 @@ def test_legs_the_conversion_refuses_are_bitwise_unchanged(monkeypatch, case,
                 E0, G, LAM, dx, r_in=R_in, final_distance=0.0, n_workers=1,
                 final_leg='paraxial').R)
         w = float(C._envelope_amp_radius(E0, dx, dx))
+        # the hard-clipped beam's leg near the focus wraps the edge's
+        # diffraction (measured 0.33) and is refused by default
+        # (on_comoving_window); this case is the landing frame's
+        # bookkeeping (identity of two configurations), so it runs under
+        # 'warn' with the warning and its reading asserted below
         kw = dict(r_in=R_in, final_distance=abs(R_ex)
-                  - 0.3 * LAM * R_ex ** 2 / (np.pi * w * w))
+                  - 0.3 * LAM * R_ex ** 2 / (np.pi * w * w),
+                  on_comoving_window='warn')
+        with pytest.raises(RuntimeError, match='on_comoving_window'):
+            _run(E0, G, dx, **{**kw, 'on_comoving_window': 'error'},
+                 **_GUARDS_IGNORE)
     elif case == 'no finite reference':
         E0, G, RB = _d3(256, 8e-6)
         dx = 8e-6
@@ -694,9 +710,16 @@ def test_legs_the_conversion_refuses_are_bitwise_unchanged(monkeypatch, case,
             kw['gap_kernel'] = 'exact'
         else:
             monkeypatch.setattr(C, '_lf_ram_budget', lambda: 1e6)
+            kw['on_ram_cap'] = 'ignore'
     warned = []
-    recs = _bitwise(monkeypatch, E0, G, dx, warned=warned, **kw,
-                    extra_guards=('on_ram_cap',), **_GUARDS_IGNORE)
+    if case == 'window truncates':
+        with pytest.warns(RuntimeWarning, match='on_comoving_window'):
+            recs = _bitwise(monkeypatch, E0, G, dx, warned=warned, **kw,
+                            extra_guards=('on_ram_cap',), **_GUARDS_IGNORE)
+        assert recs[-1]['wrap']['predicted'] > 0.33, recs[-1]['wrap']
+    else:
+        recs = _bitwise(monkeypatch, E0, G, dx, warned=warned, **kw,
+                        extra_guards=('on_ram_cap',), **_GUARDS_IGNORE)
     r = recs[-1]
     assert r['landing_frame'] == reason, r
     assert r['landing_frame_leg_kernel'] is None
@@ -704,6 +727,8 @@ def test_legs_the_conversion_refuses_are_bitwise_unchanged(monkeypatch, case,
     if case == 'starts near a focus':
         assert 'neither' in warned[0] and 'about' not in warned[0]
         assert r['landing_frame_old_err_estimate'] is None
+    if case == 'window truncates':
+        assert 'not estimated' in warned[0] and 'about' not in warned[0]
     if case == 'memory budget':
         assert r['landing_frame_mem_budget'] == 1e6
         assert r['landing_frame_mem_pred'] > 1e6
@@ -995,15 +1020,20 @@ def _r100_land(um):
 @pytest.mark.parametrize('knob', ['error', 'warn', 'ignore'])
 def test_a_memory_fallback_goes_through_on_ram_cap(monkeypatch, knob):
     """A leg the conversion would apply to (R 100 mm singlet, 128.5 um),
-    with its predicted peak (conversion plus the second run) over the budget:
-    on_ram_cap='error' refuses the call (MemoryError); 'warn' (the default)
-    and 'ignore' keep the base output with a warning naming the predicted
+    with its predicted peak (conversion plus the second run) over the budget.
+    The fallback keeps the real-space conversion, 0.557 off here
+    against 1.33e-4 converted, and whether it happens depends on the box's
+    free RAM; so on_ram_cap='error' AND the default 'warn' refuse the call
+    (MemoryError; 'warn' used to keep the base output with a warning), and
+    only 'ignore' keeps the base output, with a warning naming the predicted
     peak, the budget and set_max_ram -- never silently."""
     E0, G, kw = _r100_land(128.5)
     monkeypatch.setattr(C, '_lf_ram_budget', lambda: 1e6)
-    if knob == 'error':
+    if knob in ('error', 'warn'):
         with pytest.raises(MemoryError, match='MEMORY-LIMITED'):
-            _run(E0, G, 40e-6, on_ram_cap='error', **kw)
+            _run(E0, G, 40e-6, on_ram_cap=knob, **kw)
+        with pytest.raises(MemoryError, match='MEMORY-LIMITED'):
+            _run(E0, G, 40e-6, **kw)        # the default is 'warn'
         return
     with pytest.warns(RuntimeWarning, match='MEMORY-LIMITED') as wl:
         res, recs = _run(E0, G, 40e-6, on_ram_cap=knob, **kw)
@@ -1018,7 +1048,10 @@ def test_a_refusal_in_the_second_run_keeps_the_base_output(monkeypatch):
     refusing the paraxial kernel) does not reach the caller of a leg the
     base run accepted: the leg keeps the base output (bitwise the
     conversion-off output), records 'not applied: second run refused
-    (<guard>)', and warns as any leg kept on the real-space conversion.
+    (<guard>)', and warns as any leg kept on the real-space conversion
+    (128.5 um is inside 3 Rayleigh ranges of the focus: the warning gives no
+    figure; it used to quote the estimate 'about 0.0025' against a measured
+    0.557).
 
     The refusal is the first thing in this test to name a guard, which
     compiles ``carrier._GUARD_NAME_RE``.  The latch is reset here so that
@@ -1036,7 +1069,31 @@ def test_a_refusal_in_the_second_run_keeps_the_base_output(monkeypatch):
     recs = _bitwise(monkeypatch, E0, G, 40e-6, warned=warned, **kw)
     assert recs[-1]['landing_frame'] == (
         'not applied: second run refused (on_collins_sampling)')
-    assert len(warned) == 1 and 'about 0.0025' in warned[0], warned
+    assert len(warned) == 1 and 'not estimated' in warned[0], warned
+    assert 'about 0.0025' not in warned[0]
+
+
+@pytest.mark.parametrize('exc, msg', [
+    (NotImplementedError, 'stand-in programming error'),
+    (RuntimeError, 'an unnamed fault'),
+    (ValueError, 'shapes do not match'),
+])
+def test_a_fault_in_the_second_run_propagates(monkeypatch, exc, msg):
+    """Only a GUARD's refusal (its message names an on_* policy) is a
+    fallback.  A NotImplementedError (a RuntimeError subclass) or a
+    RuntimeError / ValueError naming no guard used to be turned into
+    'not applied: second run refused (<type>)' and the base output, 0.557
+    off on this leg; it now reaches the caller."""
+    E0, G, kw = _r100_land(128.5)
+    orig = C._collins_carrier_leg
+
+    def fault(env, R, z, wavelength, dx, dy, **k):
+        if k.get('gap_kernel') == 'fresnel':
+            raise exc(msg)
+        return orig(env, R, z, wavelength, dx, dy, **k)
+    monkeypatch.setattr(C, '_collins_carrier_leg', fault)
+    with pytest.raises(exc, match=msg):
+        _run(E0, G, 40e-6, **kw)
 
 
 def test_a_memory_error_in_the_second_run_propagates(monkeypatch):
@@ -1057,15 +1114,22 @@ def test_the_second_run_leaves_the_record_as_the_converted_leg_made_it(
         monkeypatch):
     """The second run (and the readings before it) is excluded from the
     record: a converted leg's record equals the conversion-off record but for
-    the landing-frame keys and the conversion's own FFTs (counted: it made
-    the returned field); its guard notes, warnings and resolutions are the
-    base run's."""
+    the landing-frame keys, the kernel the returned field ran on
+    (``kernel_applied``: the base run's envelope kernel against the
+    conversion that made the returned field) and the conversion's own FFTs
+    (counted: it made the returned field); its guard notes, warnings and
+    resolutions are the base run's."""
     E0, G, kw = _r100_land(128.5)
-    r0, _ = _run(E0, G, 40e-6, gate=0.0, monkeypatch=monkeypatch, **kw)
+    r0, recs0 = _run(E0, G, 40e-6, gate=0.0, monkeypatch=monkeypatch, **kw)
     r3, recs = _run(E0, G, 40e-6, **kw)
     assert recs[-1]['landing_frame'] == 'applied: exact transfer'
-    f0 = _strip_landing(la.numerics_fingerprint(r0))
-    f3 = _strip_landing(la.numerics_fingerprint(r3))
+    assert recs0[-1]['kernel_applied'] == 'exact', recs0[-1]
+    assert recs[-1]['kernel_applied'] == (
+        'landing frame (applied: exact transfer)'), recs[-1]
+    f0 = _strip_landing(la.numerics_fingerprint(r0),
+                        drop_keys=('kernel_applied',))
+    f3 = _strip_landing(la.numerics_fingerprint(r3),
+                        drop_keys=('kernel_applied',))
     for k in f0:
         if k != 'fft':
             assert f0[k] == f3[k], k
@@ -1105,9 +1169,10 @@ def test_the_probe_pass_does_not_repeat_the_landing_frame_warning(
     """propagate_traced_carrier_chain_multi runs each congruence twice when
     readout_tile='auto' and there are several (a period probe, then the real
     pass).  Two congruences, each with a gap leg landing 200 um past the
-    R 100 mm singlet's focus whose conversion is over a 1 MB budget: the
-    memory fallback warns once per congruence, not once per pass (pinned: 2
-    warnings over 4 chain calls)."""
+    R 100 mm singlet's focus whose conversion is over a 1 MB budget, with
+    on_ram_cap='ignore' (the default refuses): the memory fallback warns
+    once per congruence, not once per pass (pinned: 2 warnings over 4 chain
+    calls)."""
     E0, G, gap = _gap_chain()
     monkeypatch.setattr(C, '_lf_ram_budget', lambda: 1e6)
     calls = []
@@ -1124,7 +1189,7 @@ def test_the_probe_pass_does_not_repeat_the_landing_frame_warning(
              {'field': E0, 'name': 'c1', 'carrier': np.inf}], G, LAM, 40e-6,
             output_grid=dict(dx_out=2e-6, N_out=256), n_workers=1,
             final_distance=10e-3, on_multi_congruence='ignore',
-            **_GAP_KNOBS_IGNORE)
+            on_ram_cap='ignore', **_GAP_KNOBS_IGNORE)
     lf = [str(w.message) for w in wl
           if 'inside the landing-frame gate' in str(w.message)]
     assert len(calls) == 4, len(calls)

@@ -278,6 +278,50 @@ def test_sphere_reference_is_noop_when_input_phase_discarded(_chain_setup):
     assert num / den < 1e-9, num / den
 
 
+#: THE 20 mm GAP OF THE TWO TESTS BELOW WRAPS (2026-12-16).  The input
+#: window reaches 1.7 beam radii (w 4.5 mm, N 512 at 30 um), and the gap
+#: before groups[0] reads 0.018 (a fraction 2.7e-5 of the power beyond the
+#: transfer-function window): the default chain refuses it
+#: (test_the_relay_gap_is_refused_by_the_window_guard_by_default).  Both
+#: tests compare two chain configurations run on the same input, or the
+#: final leg against a reference built from the chain's own post-gap exit,
+#: so the gap's own error is common to both sides of every comparison: the
+#: chains run under on_comoving_window='warn', and _gap_warned asserts that
+#: the warning is the gap's (never the final leg's) and that its reading
+#: stays under twice today's.
+_GAP_READING_MAX = 0.036
+
+
+def _gap_warned(rec):
+    hit = [str(w.message) for w in rec
+           if 'on_comoving_window' in str(w.message)]
+    assert hit, 'the 20 mm gap no longer wraps: retire the window warn'
+    assert all('gap before groups[0]' in m for m in hit), hit
+    reads = [float(m.split('field error ')[1].split(' ')[0]) for m in hit
+             if 'field error ' in m]
+    assert reads and 1e-3 < max(reads) < _GAP_READING_MAX, reads
+
+
+def test_the_relay_gap_is_refused_by_the_window_guard_by_default():
+    """The 20 mm gap below (reading 0.018) is refused at defaults."""
+    N, dx = 512, 30e-6
+    w, R_in = 4.5e-3, 60e-3
+    presc = _singlet(60.0e-3, -60.0e-3, 3.0e-3, 'N-BK7', 14.0e-3, 'sph2')
+    x = (np.arange(N) - N // 2) * dx
+    env = np.exp(-(x[None, :] ** 2 + x[:, None] ** 2) / w ** 2
+                 ).astype(np.complex128)
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        with pytest.raises(RuntimeError, match='on_comoving_window'):
+            la.propagate_traced_carrier_chain(
+                env, [{'prescription': presc, 'gap_before': 20e-3}], _WL, dx,
+                r_in=R_in, ray_subsample=8, n_workers=1, final_distance=0.0,
+                traced_kwargs=dict(on_undersample='silent',
+                                   on_noncollimated='silent',
+                                   amplitude_model='ray_density',
+                                   preserve_input_phase=False))
+
+
 @pytest.mark.parametrize('final_distance, sphere_frame', [
     (0.0, True),       # shipped: no final leg -- the exit conversion alone
     (15e-3, False),    # opt-out: parabola-frame final leg, convert-back
@@ -307,16 +351,18 @@ def test_sphere_reference_exit_conversion_is_physically_invariant(
                  ).astype(np.complex128)
     out = {}
     for cr in ('parabola', 'sphere'):
-        with warnings.catch_warnings():
-            warnings.simplefilter('ignore')
+        with warnings.catch_warnings(record=True) as rec:
+            warnings.simplefilter('always')
             out[cr] = np.asarray(la.propagate_traced_carrier_chain(
                 env, [{'prescription': presc, 'gap_before': 20e-3}],
                 _WL, dx, r_in=R_in, ray_subsample=8, n_workers=1,
                 carrier_reference=cr, final_distance=final_distance,
+                on_comoving_window='warn',
                 traced_kwargs=dict(on_undersample='silent',
                                    on_noncollimated='silent',
                                    amplitude_model='ray_density',
                                    preserve_input_phase=False)).field)
+        _gap_warned(rec)
     rel = (np.linalg.norm(out['sphere'] - out['parabola'])
            / np.linalg.norm(out['parabola']))
     assert rel < 1e-10, rel
@@ -329,7 +375,13 @@ def test_sphere_chain_final_leg_matches_the_exact_reference():
     15 mm by the exact angular spectrum onto the chain's own output lattice.
     Measured (review of 2026-12-05): field rel L2 2.0e-4 for 'sphere' (the
     sphere-frame leg) against 1.97e-3 for 'parabola'.  Bars: sphere < 5e-4
-    and at least 5x better than the parabola chain."""
+    and at least 5x better than the parabola chain.
+
+    The 20 mm gap before the group wraps and runs under
+    on_comoving_window='warn' (_GAP_READING_MAX); its error does not enter
+    the comparison, because the reference is built from the chain's own
+    field after that gap, and the final leg itself must raise no window
+    warning (_gap_warned)."""
     from lumenairy.propagators.carrier import (carrier_referenced_envelope,
                                                carrier_referenced_reconstruct)
     N, dx = 512, 30e-6
@@ -339,19 +391,23 @@ def test_sphere_chain_final_leg_matches_the_exact_reference():
     env = np.exp(-(x[None, :] ** 2 + x[:, None] ** 2) / w ** 2
                  ).astype(np.complex128)
     kw = dict(r_in=R_in, ray_subsample=8, n_workers=1,
+              on_comoving_window='warn',
               traced_kwargs=dict(on_undersample='silent',
                                  on_noncollimated='silent',
                                  amplitude_model='ray_density',
                                  preserve_input_phase=False))
     groups = [{'prescription': presc, 'gap_before': 20e-3}]
-    with warnings.catch_warnings():
-        warnings.simplefilter('ignore')
-        r0 = la.propagate_traced_carrier_chain(
-            env, groups, _WL, dx, carrier_reference='sphere',
-            final_distance=0.0, **kw)
-        res = {cr: la.propagate_traced_carrier_chain(
-            env, groups, _WL, dx, carrier_reference=cr, final_distance=15e-3,
-            **kw) for cr in ('sphere', 'parabola')}
+    res = {}
+    for cr, fd in (('ref', 0.0), ('sphere', 15e-3), ('parabola', 15e-3)):
+        with warnings.catch_warnings(record=True) as rec:
+            warnings.simplefilter('always')
+            res[cr] = la.propagate_traced_carrier_chain(
+                env, groups, _WL, dx,
+                carrier_reference='sphere' if cr == 'ref' else cr,
+                final_distance=fd, **kw)
+        # the gap wraps (see _GAP_READING_MAX); the final leg must not
+        _gap_warned(rec)
+    r0 = res.pop('ref')
     # exact reference: band-limited 4x interpolation of the fd = 0 ENVELOPE,
     # carrier re-attached where it is sampled, exact angular spectrum
     dx0 = float(np.atleast_1d(r0.dx)[0])

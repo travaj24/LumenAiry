@@ -1,7 +1,7 @@
 <!-- lumenairy-history-doc
 module: lumenairy/propagators/carrier.py
-ast_sha256: 2a52f9960fbf05694be884cfcb4bd8076f72b3033cc6a358d64531ad125e9906
-token_sha256: df59176a545830aeea284a2ca68aff16cf47e9601953dc4dfe246bb18eaaad81
+ast_sha256: 1143e347de631cc77b9d96ff402004c7229299e9c03bde22203d740b66ab344f
+token_sha256: 86a2f0145daf596281206f3c394add4fc2ccccfc33fb14565c7c631d48fd9737
 pre_relocation_lines: 11602
 recorded_by: WP-A17 (audit AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11, finding P2-4 / sec. 14 V6)
 checker: tests/unit/test_audit2609_a17_history_relocation.py
@@ -113,6 +113,20 @@ re_recorded: 2026-12-14 -- the curvature fit's half-plane is chosen by a private
 re_recorded: 2026-12-14 -- the curvature fit leaves out only a pair that jumps against its own neighbours by more than a quarter turn (kernel local half-plane); the global half-plane and its helper are removed
 re_recorded: 2026-12-14 -- the row-thread pool (_row_threads, _rows_map) moved to the neutral module lumenairy._row_pool; carrier rebinds the old names and registers how ROW_THREADS resolves
 re_recorded: 2026-12-14 -- multi-congruence worker processes re-enter the caller's complex-resampler policy (captured with the worker state)
+re_recorded: 2026-12-16 -- chain keeps the y pitch of a Collins leg that returns one (plain final leg rebuilt on both pitches, result attribute dy, gap output resampled onto a square lattice before the next group, fine retrace takes dy) and the on_comoving_window guard on transfer-function legs near a focus
+re_recorded: 2026-12-16 -- carrier_referenced_fit_radius and carrier_referenced_aperture(refit_carrier=True) refuse a non-finite field with its index; the private wavefront fit returns NaN instead of 0.0 for a non-finite field
+re_recorded: 2026-12-16 -- square-lattice resample: the edge reading is the power in the outermost samples of the resampled axis (the band the periodic interpolant depends on), not a band as wide as the window's growth
+re_recorded: 2026-12-16 -- review round: non-square result warns; gap square lattice resampled by the shared spline resampler (private trigonometric helper removed); on_comoving_window on propagate_carrier_referenced; final-leg focus model takes the window law; scalar Sziklas step warns on a non-square lattice; landing-frame memory fallback refused unless on_ram_cap='ignore'; second-run faults that are not guard refusals propagate
+re_recorded: 2026-12-16 -- review fixes: co-moving window reading per axis with the quadrature-sum beam radius over a 0.1 |R| band; square-lattice resample on the chirp-Z resampler with one shared transform, calibrated field-error bar, memory check and host-only refusal; dy= keyword on the chain and the multi-beam chain; result _replace keeps its lattice attributes; final-leg and readout stages state their pitches
+re_recorded: 2026-12-16 -- fit-consistency check on the curvature fit; momentum-form mean direction for the readouts' landing prediction; landing-frame focal centroid includes the beam's own direction and the focal-region warning quotes no estimate; a declining paraxial-kernel leg records no conversion FFTs
+re_recorded: 2026-12-16 -- Fit consistency check gated on a phase floor and steep steps; carrier mean direction uses the circular mean
+re_recorded: 2026-12-16 -- Public carrier entries refuse a non-finite field; the congruence statistics and the mean direction read NaN for one
+re_recorded: 2026-12-16 -- Leg wrap reading for the transfer-function step and the Collins fallback; square lattice weighs relabel against resample; chain continues from its result; spectral-centroid mean direction; fit check counts large differences
+re_recorded: 2026-12-16 -- Chain entry checks the field's shape first; the leg diagnostics drop the route key
+re_recorded: 2026-12-16 -- The chain's field guard reads a chain result's field through a module-level field_array_of
+re_recorded: 2026-12-16 -- The chain's field guard reads a chain result's field through a private accessor
+re_recorded: 2026-12-16 -- The exact window reading judged on every transfer-function leg; Collins route bar 0.98, chirp-Z period reading and route refusals; measured fallback of the exact-kernel refinement; on_paraxial_carrier check on the public step; kernel_applied on chain gap records; a Sziklas step ending exactly on its focus refused before any reading
+re_recorded: 2026-12-16 -- Parabola-frame chain legs judged by the paraxial-carrier check (warn, chain remedy text); a transfer-function step ending exactly on its focus refused before either reading; message and comment texts reworded
 -->
 
 # Version history -- `lumenairy/propagators/carrier.py`
