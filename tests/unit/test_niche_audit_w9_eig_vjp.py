@@ -330,9 +330,10 @@ def test_oracle_exact_degeneracy_is_bounded_not_correct(mult):
     At an EXACT degeneracy the divided-difference factor is absent from the
     cotangent (see the module docstring), so the eig-route gradient is NOT the
     true one -- measured 0.16-0.75 relative for EVERY variant (floored,
-    unfloored, absolute).  What the relative floor DOES guarantee is that the
-    error stays BOUNDED: it caps ``|F|`` at ``1/(2 tau max|lam|)`` instead of
-    dividing by pure rounding noise.
+    unfloored, absolute) on the builds of 2026-07/08, 8.9 on jax 0.12.2 (see
+    below).  What the relative floor DOES guarantee is that the error stays
+    BOUNDED: it caps ``|F|`` at ``1/(2 tau max|lam|)`` instead of dividing by
+    pure rounding noise.
 
     2026-08-15 (``FIX_RUNNER_PINS_2_2026_08_15`` S2 sibling sweep).  The
     boundedness used to rest on the absolute ``err < 5.0`` alone, which is
@@ -347,18 +348,37 @@ def test_oracle_exact_degeneracy_is_bounded_not_correct(mult):
         2      0.3131 [W] [M]      3.619e+07 [W] 3.619e+07 [M]    1.2e8
         3      0.4377 [W] [M]      6.192e+07 [W] 4.160e+07 [M]    1.4e8 / 9.5e7
 
-    The shipped readings are IDENTICAL on both mounts (the fixture is a
-    constructed matrix with a fixed seed), so the regime bar below is kept as
-    the O(1) sanity it always was -- the eig route is missing ONE of several
-    comparable terms, so its relative error is O(1) by construction -- while
-    the decades of separation carry the actual claim.
+    The SIZE of the floored error is not a property of the floor.  It is set
+    by the basis LAPACK returns inside the exact cluster, which no eigensolver
+    is obliged to choose one way: measured 0.3994 / 0.4891 (mult 2 / 3) on
+    Linux with jax 0.12.1 (the installed SciPy's LAPACK) and 1.111 / 8.854
+    with jax 0.12.2 (its own Reference LAPACK, whose basis for the triple is
+    worse conditioned, 11 against 2.1), and anywhere from 0.2 to 390 over
+    random valid bases on either.  The former absolute bar ``err < 5.0`` was
+    therefore a pin on one LAPACK build and is gone.  What the floor does
+    guarantee is checked instead: the error is not a reading of the
+    round-off splitting (shrinking it by 1e-8 leaves the floored error in
+    place), and removing the floor is eight decades worse (ratios 1.1e8 /
+    1.4e8 on jax 0.12.1, 1.1e8 / 7.5e7 on 0.12.2).  The library does not
+    rely on this VJP at an exact cluster: the cluster rule, scored last, is
+    what an eig and its consumer go through there, and it matches the oracle.
     """
     err = _oracle_case(0.0, mult=mult)
     assert np.isfinite(err)
-    # regime: one missing term among several comparable ones -> O(1), never
-    # a blow-up.  Measured 0.3131 / 0.4377 on both mounts (0.16-0.75 across
-    # all recorded variants); 5.0 is 6.7x the worst of those.
-    assert err < 5.0
+    # BOUNDED means: not a reading of the round-off splitting.  The live copy
+    # with the splitting untouched is the shipped VJP (same answer), and
+    # shrinking the already-degenerate splitting by 1e-8 leaves it where it
+    # was (measured move 1.0e-05 / 2.7e-06 on jax 0.12.1, 1.9e-06 / 7.9e-08
+    # on 0.12.2, mult 2 / 3).
+    live = _oracle_case(0.0, mult=mult, eig=_degenerate_splitting_eig(
+        tau_rel=_EIG_TAU_REL, splitting=1.0))
+    assert abs(live - err) <= 1e-9 * err, (live, err)
+    shrunk = _oracle_case(0.0, mult=mult, eig=_degenerate_splitting_eig(
+        tau_rel=_EIG_TAU_REL, splitting=1e-8))
+    assert abs(shrunk - err) < 1e-2 * err, (
+        f"the floored exactly-degenerate error moved from {err:.6g} to "
+        f"{shrunk:.6g} when the round-off splitting was shrunk by 1e-8: it "
+        f"is reading 1/D, which the floor is there to prevent")
     # ...and the floor is what buys that.  Same case, same process, floor off.
     unfloored = _oracle_case(
         0.0, mult=mult,
@@ -370,6 +390,35 @@ def test_oracle_exact_degeneracy_is_bounded_not_correct(mult):
         f"difference between an O(1) wrong answer and dividing by rounding "
         f"noise (measured ~1e8x); if it is not, either the injector no "
         f"longer reaches the degenerate block or the floor stopped binding")
+    # The library's answer for an eig AND its consumer at an exact cluster
+    # is the cluster rule, and it is right on the same case (measured
+    # 1.7e-09 / 2.2e-09 on jax 0.12.1, 2.1e-09 / 2.0e-09 on 0.12.2).
+    rng = np.random.default_rng(_ORACLE_SEED)
+    n = 6
+    S = rng.normal(size=(n, n)) + 1j * rng.normal(size=(n, n))
+    S = S / np.linalg.norm(S) * 3.0
+    X = jnp.asarray(rng.normal(size=(n, n)) + 1j * rng.normal(size=(n, n)))
+    d = np.array([1.0, 1.0, 2.3, -0.7, 3.1, -1.9])
+    d[1:mult] = d[0]
+    A = jnp.asarray(S @ np.diag(d) @ np.linalg.inv(S))
+
+    def _consumer(eigs):
+        lam, V = eigs[0]
+        t = jnp.trace(V @ jnp.diag(jnp.exp(lam)) @ jnp.linalg.inv(V) @ X)
+        return jnp.real(t * jnp.conj(t))
+
+    def L_rule(a):
+        return _rc._jax_eig_cluster_adjoint(
+            lambda L, G: _jax_eig_stable()(L), [(a, None)], _consumer)
+
+    def L_expm(a):
+        t = jnp.trace(expm(a) @ X)
+        return jnp.real(t * jnp.conj(t))
+
+    g_true = np.asarray(jax.grad(L_expm)(A))
+    g_rule = np.asarray(jax.grad(L_rule)(A))
+    rule_err = np.linalg.norm(g_rule - g_true) / np.linalg.norm(g_true)
+    assert rule_err < 1e-7, rule_err
 
 
 # ================================================= the reported physical probe
@@ -449,7 +498,13 @@ def test_the_lstsq_projection_route_is_refuted_on_a_degenerate_projection(
         projection of the same shape (all 420 off-diagonal ``s_i^2 - s_j^2``
         identically 0) the pre-fix route's gradient is not finite and the
         shipped route's is -- and is RIGHT, against a central difference of
-        the same loss along a fixed direction;
+        the same loss along a fixed direction.  The pre-fix route is held
+        in the test as the algorithm it was (the SVD minimum-norm solve,
+        differentiated through ``jnp.linalg.svd``), not as a call to
+        ``jnp.linalg.lstsq``: jax 0.12.2 gave ``lstsq`` its own JVP (the
+        pseudo-inverse derivative), which is finite and right here (measured
+        123.79293959133 against FD 123.7929396 on jax 0.12.2; NaN on 0.12.1),
+        and the library switch is checked for exactly that;
 
     (c) FORWARD NULLITY.  The two routes are the same map: they return the
         same minimum-norm solution on the degenerate injector (measured
@@ -516,11 +571,43 @@ def test_the_lstsq_projection_route_is_refuted_on_a_degenerate_projection(
     x_live_fix = np.asarray(
         pmm._jpmm_min_norm_projection(jnp.asarray(A03), jnp.asarray(b03), jnp))
 
+    # The fail-before is the pre-fix ALGORITHM, held here verbatim: the
+    # SVD-based minimum-norm solve that ``jnp.linalg.lstsq`` was before jax
+    # 0.12.2, differentiated through ``jnp.linalg.svd``.  Its gradient is the
+    # SVD JVP, with the 1 / (s_i^2 - s_j^2) factor, on every jax version.
+    _EPS = float(np.finfo(np.float64).eps)
+
+    def _svd_route(a, b):
+        u, s, vt = jnp.linalg.svd(a, full_matrices=False)
+        rcond = _EPS * max(a.shape)
+        mask = (s > 0) & (s >= rcond * s[0])
+        s_inv = jnp.where(mask, 1.0 / jnp.where(mask, s, 1.0), 0.0)
+        return jnp.conj(vt).T @ (s_inv.astype(a.dtype)
+                                 * (jnp.conj(u).T @ b))
+
+    def _loss_svd(t):
+        return jnp.sum(jnp.abs(_svd_route(A_deg + t * Dd, bd)) ** 2)
+
+    # (the same forward map as the shipped solve)
+    v_fix = float(_loss(jnp.asarray(0.0)))
+    assert abs(float(_loss_svd(jnp.asarray(0.0))) - v_fix) < 1e-12 * v_fix
+    assert not np.isfinite(float(jax.grad(_loss_svd)(jnp.asarray(0.0)))), (
+        "the SVD route returned a finite gradient on an EXACTLY degenerate "
+        "projection -- the injector no longer reaches the defect, so this "
+        "fail-before is vacuous")
+
+    # The library switch routes the projection through ``jnp.linalg.lstsq``
+    # itself.  Since jax 0.12.2 (the supported floor) lstsq differentiates
+    # by its own rule, the derivative of the pseudo-inverse, and is finite
+    # and right here: measured 123.79293959132995 against the shipped
+    # 123.79293959133 (jax 0.12.1, which differentiated through the SVD
+    # above, gave NaN).
     monkeypatch.setattr(pmm, "PMM_JAX_MINNORM_PROJECTION", False)
-    assert not np.isfinite(float(jax.grad(_loss)(jnp.asarray(0.0)))), (
-        "the pre-fix lstsq route returned a finite gradient on an EXACTLY "
-        "degenerate projection -- the injector no longer reaches the defect, "
-        "so this fail-before is vacuous")
+    g_lstsq = float(jax.grad(_loss)(jnp.asarray(0.0)))
+    assert np.isfinite(g_lstsq) and abs(g_lstsq - fd) < 1e-6 * abs(fd), (
+        f"jnp.linalg.lstsq returned {g_lstsq!r} on the exactly degenerate "
+        f"projection against FD {fd!r}: the supported jax (>= 0.12.2) "
+        f"differentiates lstsq without the SVD, so this should be right")
 
     # ---- (c) forward nullity ---------------------------------------------
     # The two routes are DIFFERENT algorithms solving the same least-squares
@@ -534,8 +621,6 @@ def test_the_lstsq_projection_route_is_refuted_on_a_degenerate_projection(
     # quantity.  cond(A03) = 5.196 and cond(A_deg) = 1 on both mounts, so the
     # derived bars come out at 1.2e-13 and 2.2e-14 and the measured values
     # sit 42x and 128x under them.
-    _EPS = float(np.finfo(np.float64).eps)
-
     def _nullity_bar(A):
         return 1e2 * _EPS * float(np.linalg.cond(np.asarray(A)))
 

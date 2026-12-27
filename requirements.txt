@@ -44,6 +44,6 @@ threadpoolctl>=3.1        # makes set_blas_threads / rcwa_blas_threads effective
 # zarr>=3.0               # Zarr storage backend; v4.16.1 bumped from >=2.14 to match Group.create_array; [zarr] extra
 # refractiveindex>=1.0    # extended glass-catalog lookups (Hikari, Sumita, formula-3 CDGM); v4.16.1 moved to [glass] extras
 # filelock>=3.0           # distributed Zarr / HDF5 SWMR write lock; [zarr] / [hdf5] extras
-# jax>=0.11.0 ; python_version >= "3.12"   # automatic differentiation; [jax] extra -- floor + env marker must match pyproject (jax 0.11 itself needs >=3.12); was drifted at >=0.4.20 here until 2026-09-12
+# jax>=0.12.2 ; python_version >= "3.12"   # automatic differentiation; [jax] extra -- floor + env marker must match pyproject (jax 0.12.2 itself needs >=3.12); floor raised from 0.11 on 2026-12-26
 # pymoo>=0.6              # multi-objective NSGA-II; [multi_objective] extra
 # PySide6>=6.5            # LumenAiry Designer GUI (also requires pyvista, pyvistaqt, h5py); [gui] extra

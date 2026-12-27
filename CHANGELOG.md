@@ -4,6 +4,97 @@ All notable changes to the core library are documented here.
 
 ## [Unreleased]
 
+### Changed -- JAX 0.12.2 is required
+
+The `jax`, `jax-gpu` and `all` extras now require `jax>=0.12.2` (was
+`jax>=0.11.0`), still only on Python 3.12 and later, which is what jax
+0.12.2 itself supports; it also brings numpy >= 2.2 and ml_dtypes >= 0.7.0
+with it.  The library is tested on this jax only.  Two changes in jax
+0.12.2 reach the library's numbers:
+
+- jaxlib builds its own Reference LAPACK 3.12.1 instead of calling the
+  LAPACK of the installed SciPy.  Every CPU eigen-decomposition, SVD and
+  factorization rounds slightly differently, and where an eigenvalue is
+  exactly repeated the eigenvectors returned for it are a different (equally
+  valid) set.  The library's results agree with those under jax 0.12.1 to
+  rounding: on the exactly and nearly degenerate cases of the eigen-solver
+  tests, the gradients match the same independent references as before
+  (matrix exponential, finite differences) to 2e-9 or better.
+- `jnp.linalg.lstsq` has its own derivative rule.  It used to differentiate
+  through the SVD, which gives NaN when two singular values are equal.  The
+  JAX lens elements' Chebyshev fit calls `jnp.linalg.lstsq`.  The element's
+  parameters reach the fit only through its right-hand side, and those
+  gradients are unchanged (6e-12 against finite differences on both
+  versions).  A derivative through the fit's design matrix on a symmetric
+  grid, which no public parameter reaches, was NaN with jax 0.12.1 and is
+  now finite and agrees with finite differences to 4e-11.
+
+The JAX CI leg prints jaxlib next to jax and requires both to satisfy the
+declared floor.  `requirements.txt` and the README install table state the
+same floor.
+
+### Tests -- seven eigen-solver fail-before checks that pinned one LAPACK build
+
+With jax 0.12.2, four tests failed: three on Linux, and on Windows a fourth
+with two of its cases.  Three more passed with only 5x to 10x to spare on
+one of the two platforms.  Each checked how a route the library does NOT
+use behaves at an exactly or nearly degenerate eigenvalue or singular
+value, and each relied on what one LAPACK build returned there.  The library's own gradients
+are unchanged: on the same cases, under jax 0.12.1 and 0.12.2, the cluster
+rule matches the matrix-exponential oracle to 2e-9 or better, the 1-D PMM
+angle and design gradients match finite differences as before, and the
+incident-amplitude projection returns the same gradient to the last digit.
+
+- **The plain eigenvector derivative at an exact pair**
+  (`test_e3r2_no_eig_level_rule_can_see_the_in_cluster_block`).  Its error
+  depends on which basis inside the pair the eigensolver returns: 0.33 of the
+  true gradient with one LAPACK, 0.0037 with the other, by chance.  The test
+  now runs the same case through nine equally valid eigensolvers (the LAPACK
+  basis and eight random rotations of it).  The cluster rule must match the
+  oracle on all nine.  The plain derivative must give answers that differ
+  from each other by more than 1 % of the gradient (measured 0.57 and 66
+  times the gradient, on Linux and on Windows).
+- **The curved-cell twin without the cluster rule, at and near a symmetric
+  cell** (`test_e3r2_symmetry_breaking_gradient_at_a_symmetric_cell`, three
+  cases, and `test_e3r2_near_symmetric_cells_are_inside_the_rule`).  These
+  required the gradient without the rule to be wrong by more than a fixed
+  amount at the basis LAPACK returns.  That error is 8.5e-4 / 6.7e-4 on
+  Windows for two of the cases, against a bar of 1e-3, and 5.5e-5 on Linux
+  for the near-symmetric ellipse, against 1e-5.  The two tests now check
+  only the gradient with the rule, against finite differences, as before.
+  A new test, `test_e3r2_rule_off_gradient_moves_with_the_cluster_basis`
+  (the three cells and the near-symmetric ellipse), takes the gradient
+  without the rule on two equally valid eigensolvers: the LAPACK basis and
+  a random rotation of it inside every exact cluster.  The two gradients
+  must differ by more than 1e-3 of the first one's largest entry (measured
+  0.032 to 1.1 on Linux and Windows).
+- **The 2-D RCWA stack and hybrid PMM stack without the cluster rule**
+  (`test_r2v_rcwastack_two_patterned_layers_and_a_spacer` and
+  `test_r2v_hybrid_stack_two_patterned_layers_traced_layouts`).  The same
+  kind of check: the error without the rule was 5.2e-2 / 9.6e-2 and
+  1.8e-1 / 6.2e-2 (Linux / Windows) against a bar of 1e-2.  The two tests
+  now check only the gradient with the rule.  A new test,
+  `test_r2v_rule_off_gradient_moves_with_the_cluster_basis`, takes the
+  gradient without the rule with the layer eigensolver's basis rotated
+  inside every exact cluster, two ways, and requires it to move by more
+  than 1e-3 of its largest entry (measured 0.080 to 0.18).
+- **The floored eigen derivative at an exact cluster**
+  (`test_oracle_exact_degeneracy_is_bounded_not_correct`).  The absolute bar
+  `err < 5.0` was a reading of one LAPACK's basis (0.49 before, 8.9 after;
+  0.2 to 390 over random valid bases).  It is replaced by what the floor
+  guarantees: the error does not change when the round-off splitting is
+  shrunk by 1e-8, and it is eight decades smaller than with the floor
+  removed.  A new check requires the cluster rule to match the oracle on
+  the same matrix.
+- **The least-squares projection's fail-before**
+  (`test_the_lstsq_projection_route_is_refuted_on_a_degenerate_projection`).
+  On an exactly degenerate projection, `jnp.linalg.lstsq` now returns a
+  finite and correct gradient, so it no longer shows the defect.  The
+  fail-before now uses the SVD algorithm that `lstsq` used before
+  jax 0.12.2, written into the test, and its gradient is still not finite.
+  The library switch that routes the projection through `jnp.linalg.lstsq`
+  must now return a finite gradient that agrees with finite differences.
+
 ### Fixed -- analysis, validation scripts and changelog citations
 
 * `wave_opd_2d` and `wave_opd_1d` no longer let FFT rounding noise into the

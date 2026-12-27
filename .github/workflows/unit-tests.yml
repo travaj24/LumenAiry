@@ -27,10 +27,10 @@ jobs:
         # carries ``cpython-314`` pycs -- and until now no CI leg ran it, so
         # every 3.14-specific behaviour change reached main unverified.  The
         # pyproject comment that justified the exclusion ("3.14 is too new for
-        # numba / jax / pyfftw to have published wheels") is false on the dev
-        # box: MEASURED 2026-09-12, numba 0.65.1, jax 0.10.1 and pyfftw 0.15.1
-        # are all installed on CPython 3.14.6.  The classifier is restored in
-        # the same change.
+        # numba / jax / pyfftw to have published wheels") is false on the
+        # development machine: MEASURED 2026-09-12, numba 0.65.1 and pyfftw
+        # 0.15.1 are installed on CPython 3.14.6, and (2026-12-26) jax /
+        # jaxlib 0.12.2.  The classifier is restored in the same change.
         python-version: ['3.10', '3.11', '3.12', '3.13', '3.14']
         # v5.23.0: SHARD the fast gate across 3 parallel JOBS (per version) via
         # pytest-split.  A single runner has only ~2-4 cores, so in-process xdist
@@ -436,41 +436,49 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e ".[fft,perf,numba,hdf5,zarr,dev,jax]"
 
+      # The floor is jax>=0.12.2 (pyproject ``[project.optional-dependencies]
+      # jax``, raised 2026-12-26): jaxlib 0.12.2 builds its own Reference
+      # LAPACK, and the suite's degenerate-eigenvalue tests are measured on
+      # it.  jaxlib is printed next to jax because the LAPACK is jaxlib's.
       - name: Library import sanity (jax present)
         run: |
-          python -c "import jax; print('jax', jax.__version__)"
+          python -c "import jax, jaxlib; print('jax', jax.__version__, 'jaxlib', jaxlib.__version__)"
           python -c "import lumenairy; print('lumenairy', lumenairy.__version__)"
 
       # 2026-09-12 (audit 2026-09-11, V4/P1-6).  The declared floor
       # (``[project.optional-dependencies] jax``) and the version this leg
-      # actually resolves had drifted apart with nothing comparing them -- the
-      # dev box runs jax 0.10.1, below the declared >= 0.11, while this leg
-      # resolves 0.11 on 3.12, so a 0.10-vs-0.11 API difference produced a
-      # local-green / CI-red with no signal about which side was right.
-      # ``dep-drift.yml`` cannot catch it (it is explicitly non-blocking).
-      # This step makes the floor and the gated version one fact.
+      # actually resolves had drifted apart with nothing comparing them (the
+      # development machine then ran a jax below the declared floor), so an
+      # API difference produced a local-green / CI-red with no signal about
+      # which side was right.  ``dep-drift.yml`` cannot catch it (it is
+      # explicitly non-blocking).  This step makes the floor and the gated
+      # version one fact.  2026-12-26: the resolved jaxlib is held to the
+      # same floor, since a jax / jaxlib pair below it would run the old
+      # LAPACK under the new jax.
       - name: Assert the resolved jax satisfies the declared floor
         run: |
           python - <<'PY'
           import re, sys, tomllib
-          import jax
+          import jax, jaxlib
           from packaging.requirements import Requirement
           from packaging.version import Version
           cfg = tomllib.load(open('pyproject.toml', 'rb'))
           reqs = cfg['project']['optional-dependencies']['jax']
           floors = [Requirement(r) for r in reqs]
-          got = Version(jax.__version__)
-          ok = any(s.contains(got, prereleases=True)
-                   for r in floors for s in [r.specifier])
           print('declared jax requirement(s):', reqs)
-          print('resolved jax             :', got)
-          if not ok:
-              sys.exit(
-                  '::error::resolved jax %s does not satisfy the declared '
-                  'floor %s.  Either this leg is gating a version the package '
-                  'metadata calls unsupported, or the floor is stale -- fix '
-                  'one of them, do not let them drift.' % (got, reqs))
-          print('OK: the gated jax satisfies the declared floor.')
+          for name, mod in (('jax', jax), ('jaxlib', jaxlib)):
+              got = Version(mod.__version__)
+              ok = any(s.contains(got, prereleases=True)
+                       for r in floors for s in [r.specifier])
+              print('resolved %-6s           :' % name, got)
+              if not ok:
+                  sys.exit(
+                      '::error::resolved %s %s does not satisfy the declared '
+                      'floor %s.  Either this leg is gating a version the '
+                      'package metadata calls unsupported, or the floor is '
+                      'stale -- fix one of them, do not let them drift.'
+                      % (name, got, reqs))
+          print('OK: the gated jax and jaxlib satisfy the declared floor.')
           PY
 
       - name: Run jax-guarded unit tests

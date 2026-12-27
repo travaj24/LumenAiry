@@ -40,11 +40,13 @@ classifiers = [
     # 3.14 is the interpreter this library is developed and hand-tested on,
     # and (since the 2026-09-11 audit, V4) a real CI leg: ``unit-tests.yml``
     # runs the matrix on 3.10-3.14.  The accelerator wheels the old comment
-    # here said were missing all exist and are installed on the dev box --
-    # MEASURED 2026-09-12: numba 0.65.1, jax 0.10.1, pyfftw 0.15.1 on
-    # CPython 3.14.6.  The one optional group that is NOT exercised on 3.14
-    # in CI is ``jax``: the dedicated jax leg pins 3.12 because the declared
-    # ``jax>=0.11`` floor is what that leg gates (see the ``jax`` extra).
+    # here said were missing all exist and are installed on the development
+    # machine -- MEASURED 2026-09-12: numba 0.65.1, pyfftw 0.15.1 on
+    # CPython 3.14.6; MEASURED 2026-12-26: jax / jaxlib 0.12.2 (ml_dtypes
+    # 0.7.0) on the same CPython 3.14.6.  The one optional group that is NOT
+    # exercised on 3.14 in CI is ``jax``: the dedicated jax leg pins 3.12,
+    # the oldest Python the declared ``jax>=0.12.2`` floor installs on, and
+    # gates that floor (see the ``jax`` extra).
     "Programming Language :: Python :: 3.14",
     "Topic :: Scientific/Engineering :: Physics",
     "Topic :: Scientific/Engineering :: Image Processing",
@@ -165,34 +167,48 @@ zarr = ['zarr>=3.0; python_version >= "3.11"', "filelock>=3.0"]
 # against the array-namespace dispatch (lumenairy.backend), JIT
 # compilation via XLA, and free GPU/TPU acceleration if the user
 # installs jax[cuda] / jax[tpu] separately.
-# v5.24.4: floor raised to jax>=0.11 -- the supported baseline going
-# forward (the S4-4 CI leg runs the jax-guarded suite on 0.11; the
-# canonical-poly fit's differentiable solve and the pmm-2d jnp/np parity
-# bars are validated against it).
+# Floor history: jax>=0.4.20 until v5.24.4, then jax>=0.11 (the version the
+# jax CI leg first gated), now jax>=0.12.2.
 #
-# 2026-09-12 (audit V4/P1-6) -- DECISION, recorded because the two sides
-# disagree.  The dev box runs jax 0.10.1 on CPython 3.14, i.e. BELOW this
-# declared floor, while the ``jax-unit`` CI leg resolves 0.11 on 3.12.  The
-# floor STAYS at 0.11: it is the version every jax-guarded gate in the suite
-# is measured against, and lowering it would declare support for a line no
-# leg exercises.  What changes instead is that the CI leg now ASSERTS the
-# resolved jax satisfies this floor (``unit-tests.yml``, "Library import
-# sanity (jax present)"), so the declared floor and the gated version can no
-# longer drift apart silently.  The local 0.10.1 is therefore knowingly
-# below-floor: jax results measured on this box are advisory, and the gate of
-# record is the CI leg.  Raising the dev box to >= 0.11 is a follow-up (it
-# changes numerics for every concurrent audit work package, so it is not a
-# mid-campaign action).
-# v5.42.1 (dep-metadata drift, 2026-08-24): jax 0.11.x itself requires
-# Python >=3.12 (last 3.11-compatible jax is 0.10.2, last 3.10 is 0.6.2),
-# so an unmarked ``jax>=0.11.0`` makes ``lumenairy[jax]`` UNRESOLVABLE on
-# 3.10/3.11.  Same env-marker shape as the v5.2.2 zarr fix: below 3.12 the
-# extra installs nothing rather than an untested older jax (0.11 is the
-# only baseline the S4-4 CI leg -- a dedicated Python 3.12 job -- gates).
-jax = ['jax>=0.11.0; python_version >= "3.12"']
+# 2026-12-26 -- FLOOR RAISED TO jax>=0.12.2, the newest release, and the only
+# jax the library is now tested and gated on.  Two changes in 0.12.2 reach
+# the library's numbers directly:
+#
+# * jaxlib now builds its own Reference LAPACK 3.12.1 (ILP64) instead of
+#   calling the LAPACK of the installed SciPy.  Every CPU eig / svd / LU /
+#   QR therefore rounds differently from 0.12.1.  Values move at round-off
+#   only, but wherever an eigenvalue or singular value is EXACTLY repeated,
+#   the basis returned inside the repeated subspace is a different, equally
+#   valid one.  Tests that described a route the library does not use at
+#   such a point were measured against one LAPACK build and had to be
+#   restated (CHANGELOG, [Unreleased]).
+# * ``jnp.linalg.lstsq`` has its own derivative rule (the derivative of the
+#   pseudo-inverse) instead of differentiating through the SVD, which gave
+#   NaN at repeated singular values.
+#
+# MEASURED 2026-12-26 on Linux (CPython 3.12.3, numpy 2.5.5, scipy 1.18.1),
+# jax 0.12.1 against 0.12.2: the library's own gradients on the exactly and
+# nearly degenerate cases of the eigen-solver tests are unchanged (cluster
+# rule against the matrix-exponential oracle 2e-9 or better on both; the
+# 1-D PMM angle and design gradients against finite differences 1e-9 or
+# better on both).  The development machine runs jax / jaxlib 0.12.2 (ml_dtypes 0.7.0)
+# on CPython 3.14.6 with numpy 2.4.4 / scipy 1.17.1, so the floor, the
+# development install and the jax CI leg are one version.  The jax CI leg
+# asserts that the jax and jaxlib it resolves satisfy this floor
+# (``unit-tests.yml``, "Assert the resolved jax satisfies the declared
+# floor").
+#
+# Environment marker (v5.42.1, dep-metadata drift, 2026-08-24, still
+# required): jax 0.12.2 itself requires Python >= 3.12 (and numpy >= 2.2,
+# ml_dtypes >= 0.7.0, which its own metadata pulls in), so an unmarked
+# requirement makes ``lumenairy[jax]`` unresolvable on 3.10 / 3.11.  Same
+# shape as the v5.2.2 zarr fix: below 3.12 the extra installs nothing rather
+# than an untested older jax.
+jax = ['jax>=0.12.2; python_version >= "3.12"']
 # JAX with CUDA wheels.  User is responsible for ensuring a compatible
-# CUDA / cuDNN install is on the system.
-jax-gpu = ['jax[cuda12]>=0.11.0; python_version >= "3.12"']
+# CUDA / cuDNN install is on the system.  ``cuda12`` is an extra that jax
+# 0.12.2 still declares (checked in its package metadata 2026-12-26).
+jax-gpu = ['jax[cuda12]>=0.12.2; python_version >= "3.12"']
 # numexpr fuses the ``E * exp(-1j*k0*opd)`` phase-screen multiply in
 # ``apply_real_lens``, ~1.7x faster at large N and substantially
 # lower peak memory (no complex128 NxN intermediates).  Optional --
@@ -231,9 +247,9 @@ all = [
     # v5.2.2: zarr v3 requires Python 3.11+; env marker skips it on
     # 3.10 (storage-zarr tests skip on 3.10 in that case).
     'zarr>=3.0; python_version >= "3.11"',
-    # v5.42.1: same marker as the standalone ``jax`` group -- jax 0.11.x
+    # Same floor and marker as the standalone ``jax`` group -- jax 0.12.2
     # requires Python >=3.12 (jax-guarded tests importorskip below it).
-    'jax>=0.11.0; python_version >= "3.12"',
+    'jax>=0.12.2; python_version >= "3.12"',
     "filelock>=3.0",
     # v4.16.1 (audit M-1): refractiveindex bundled into ``all`` so the
     # one-shot ``pip install lumenairy[all]`` continues to pull it

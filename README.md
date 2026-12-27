@@ -3432,8 +3432,8 @@ Canonical source: `pyproject.toml` `[project.dependencies]` and
 - `[hdf5]` — `h5py>=3.0` + `filelock>=3.0`.  HDF5 field storage.
 - `[zarr]` — `zarr>=3.0` + `filelock>=3.0`.  Zarr storage backend
   (alternative to HDF5).
-- `[jax]` — `jax>=0.4.20`.  Automatic differentiation (CPU).
-- `[jax-gpu]` — `jax[cuda12]>=0.4.20`.  JAX with CUDA wheels.
+- `[jax]` — `jax>=0.12.2` (Python >= 3.12).  Automatic differentiation (CPU).
+- `[jax-gpu]` — `jax[cuda12]>=0.12.2` (Python >= 3.12).  JAX with CUDA wheels.
 - `[perf]` — `numexpr>=2.8`.  Fused phase-screen multiply
   (1.5–2× speedup at large N).
 - `[numba]` — `numba>=0.58`.  JIT fastpath for traced-lens Newton-fit.

@@ -771,7 +771,21 @@ def test_e3r2_no_eig_level_rule_can_see_the_in_cluster_block():
     plain eig VJP does not.  Measured on the similarity case
     (``r9_matrix_oracle_{win,wsl}.json``): the rule 2.2e-9 / 1.6e-10
     relative, the plain VJP 0.30 / 1.01 (win / wsl -- build-dependent, as
-    V-E3-1 was); bars 1e-7 / > 1e-2."""
+    V-E3-1 was).
+
+    The plain VJP's error at the basis LAPACK returns is not a property of
+    the VJP: it is set by which basis inside the exact pair the eigensolver
+    lands on, and moves with the LAPACK build (Linux: 0.33 with jax 0.12.1,
+    which calls the LAPACK of the installed SciPy; 3.7e-3 with jax 0.12.2,
+    which builds its own Reference LAPACK -- an accident of round-off, close
+    to right).  So the similarity case is scored over nine equally valid
+    eigensolvers, the LAPACK basis and eight random unitary rotations of it
+    inside the pair: the rule must match the oracle on every one (measured
+    <= 2.2e-9 relative on jax 0.12.2, Linux and Windows alike; bar 1e-7),
+    and the plain VJP must disagree with ITSELF across them (spread 0.57 /
+    66 of the true gradient, Linux / Windows; bar > 1e-2) -- the in-cluster
+    block is not in its cotangent, so its answer depends on the basis and
+    not only on A."""
     import jax
     import jax.numpy as jnp
     from jax.scipy.linalg import expm
@@ -829,10 +843,37 @@ def test_e3r2_no_eig_level_rule_can_see_the_in_cluster_block():
     X = jnp.asarray(rng.standard_normal((4, 4)) + 1j * rng.standard_normal(
         (4, 4)))
     gt = float(jax.grad(lambda t: oracle(A1 + t * B, X))(0.0))
-    gr = float(jax.grad(lambda t: via_eig(A1 + t * B, X, None))(0.0))
-    gp = float(jax.grad(lambda t: via_eig(A1 + t * B, X, 0.0))(0.0))
-    assert abs(gr - gt) <= 1e-7 * abs(gt), (gr, gt)
-    assert abs(gp - gt) > 1e-2 * abs(gt), (gp, gt)
+
+    # The same solve through eight more equally valid eigensolvers: the
+    # LAPACK basis inside the exact pair replaced by a random unitary
+    # rotation of it (``_rotating_eig``).
+    def eig_stable(L, G, tau_rel=None):
+        return _jax_eig_stable()(L)
+
+    solvers = [None] + [_rotating_eig(eig_stable, s) for s in range(1, 9)]
+
+    def grad_via(solver, gap):
+        def eig_rot(L, G):
+            return solver(L, G)
+        fn = eig_fn if solver is None else eig_rot
+
+        def f(t):
+            def consumer(eigs):
+                lam, V = eigs[0]
+                M = V @ jnp.diag(jnp.exp(lam)) @ jnp.linalg.inv(V)
+                return jnp.real(jnp.trace(M @ X))
+            return _jax_eig_cluster_adjoint(fn, [(A1 + t * B, None)],
+                                            consumer, gap_rel=gap)
+        return float(jax.grad(f)(0.0))
+    gr = [grad_via(s, None) for s in solvers]
+    gp = [grad_via(s, 0.0) for s in solvers]
+    # the rule: right, whichever basis the eigensolver returns
+    for g in gr:
+        assert abs(g - gt) <= 1e-7 * abs(gt), (g, gt)
+    # the plain eig VJP: its answer moves with that basis, so it is not the
+    # gradient of anything
+    spread = (max(gp) - min(gp)) / abs(gt)
+    assert spread > 1e-2, (gp, gt)
 
 
 _SYM = {
@@ -862,6 +903,31 @@ def _sym_fns(case, M=3):
         _o, R, T, J = st.solve(params=p)
         return jnp.stack([R[0, tw.p0], T[0, tw.p0], T[1, tw.p0]])
     return x0, f, jax.jit(f)
+
+
+@functools.lru_cache(maxsize=None)
+def _cluster_case_fns(case):
+    """(x0, f, jit f) of a degenerate-cluster case: one of ``_SYM``, or
+    ``"near_symmetric_ellipse"`` -- an ellipse 1e-13 (relative) off the
+    circle, d / d a, whose two modes are a pair split only at round-off."""
+    if case in _SYM:
+        return _sym_fns(case)
+    import jax
+    import jax.numpy as jnp
+    st = PMM2DStackPure(_P, _P, n_superstrate=1.0, n_substrate=1.45,
+                        n_modes=3, n_orders=2, backend="jax")
+    st.add_layer(0.45, shapes=[Ellipse(0.6, 0.6, 0.33, 0.33, 3.5)],
+                 background_eps=1.0)
+    st.set_source(_WL)
+    tw = st.jax_twin()
+    b = 0.33 * (1.0 + 1e-13)
+
+    def g(a):
+        p = tw.params()
+        p["layers"][0]["shapes"] = [Ellipse(0.6, 0.6, a, b, 3.5)]
+        _o, R, T, J = st.solve(params=p)
+        return jnp.stack([R[0, tw.p0], T[0, tw.p0], T[1, tw.p0]])
+    return 0.33, g, jax.jit(g)
 
 
 def _jac(f, x0, gap=None):
@@ -904,16 +970,15 @@ def test_e3r2_symmetry_breaking_gradient_at_a_symmetric_cell(case):
 
     (the square vs FD(numpy) is the verifier's own arm; for the curved cells
     FD(numpy) differs from FD(twin) by the documented frozen-grid offset,
-    5e-4 / 2e-5 here.)  Bar 1e-7: 25x above the fillet's reading, four
-    decades below the smallest rule-off error; the fail-before arm (the rule
-    off) must exceed 1e-3."""
+    5e-4 / 2e-5 here.)  Bar 1e-7: 25x above the fillet's reading.  The
+    rule-off gradient is scored separately, as a dependence on the basis
+    (:func:`test_e3r2_rule_off_gradient_moves_with_the_cluster_basis`);
+    that the rule's own gradient does not depend on it is the gauge test
+    (:func:`test_e3r2_gradient_is_invariant_under_a_rotation_inside_each_cluster`)."""
     x0, f, fj = _sym_fns(case)
     fd = _fdv(fj, x0)
-    sc = np.max(np.abs(fd))
     on = _jac(f, x0)
-    off = _jac(f, x0, gap=0.0)
-    assert np.max(np.abs(on - fd)) / sc < 1e-7, (on, fd)
-    assert np.max(np.abs(off - fd)) / sc > 1e-3, (off, fd)
+    assert np.max(np.abs(on - fd)) / np.max(np.abs(fd)) < 1e-7, (on, fd)
 
 
 def test_e3r2_near_symmetric_cells_are_inside_the_rule():
@@ -923,28 +988,13 @@ def test_e3r2_near_symmetric_cells_are_inside_the_rule():
     1e-7.  The E3 build's adjoint (the fail-before arm) is wrong by an
     ARBITRARY amount here -- it depends on the basis LAPACK lands on inside
     the near-degenerate pair, which is the defect: 5.3e-2 (win probe),
-    5.6e-3 (wsl probe), 1.1e-4 (wsl, this test's graph, 2026-10-03); bar
-    > 1e-5, a decade under the smallest reading and two above the rule's
-    bar."""
-    import jax
-    import jax.numpy as jnp
-    st = PMM2DStackPure(_P, _P, n_superstrate=1.0, n_substrate=1.45,
-                        n_modes=3, n_orders=2, backend="jax")
-    st.add_layer(0.45, shapes=[Ellipse(0.6, 0.6, 0.33, 0.33, 3.5)],
-                 background_eps=1.0)
-    st.set_source(_WL)
-    tw = st.jax_twin()
-    b = 0.33 * (1.0 + 1e-13)
-
-    def g(a):
-        p = tw.params()
-        p["layers"][0]["shapes"] = [Ellipse(0.6, 0.6, a, b, 3.5)]
-        _o, R, T, J = st.solve(params=p)
-        return jnp.stack([R[0, tw.p0], T[0, tw.p0], T[1, tw.p0]])
-    fd = _fdv(jax.jit(g), 0.33)
-    sc = np.max(np.abs(fd))
-    assert np.max(np.abs(_jac(g, 0.33) - fd)) / sc < 1e-7
-    assert np.max(np.abs(_jac(g, 0.33, gap=0.0) - fd)) / sc > 1e-5
+    5.6e-3 (wsl probe), 1.1e-4 (wsl, this test's graph, 2026-10-03), and on
+    jax 0.12.2 5.5e-5 (Linux) / 1.9e-3 (Windows).  So it is scored as a
+    dependence on the basis instead, with the exactly symmetric cells
+    (:func:`test_e3r2_rule_off_gradient_moves_with_the_cluster_basis`)."""
+    x0, g, gj = _cluster_case_fns("near_symmetric_ellipse")
+    fd = _fdv(gj, x0)
+    assert np.max(np.abs(_jac(g, x0) - fd)) / np.max(np.abs(fd)) < 1e-7
 
 
 def _rotating_eig(orig, seed):
@@ -967,6 +1017,56 @@ def _rotating_eig(orig, seed):
         U = Y @ ((Q * (1.0 / jnp.sqrt(w))[None, :]) @ jnp.conj(Q).T)
         return lam, V @ jax.lax.stop_gradient(U)
     return eig
+
+
+#: The in-cluster rotation (``_rotating_eig`` seed) that, with the LAPACK
+#: basis, makes the two eigensolvers of
+#: :func:`test_e3r2_rule_off_gradient_moves_with_the_cluster_basis`.  One
+#: rotation, not two: with two the fillet case cost more than the rule-on
+#: and rule-off pair it replaces.  Seed 4 because, of the four seeds
+#: measured on both builds (1 to 4), it has the largest smallest move over
+#: the four cases: 0.032, against 0.029 / 0.013 / 0.026 for seeds 1 / 2 / 3
+#: (moves relative to the FD's largest entry, jax 0.12.2).
+_CLUSTER_BASIS_SEED = 4
+#: How far the rule-off gradient must move between the LAPACK basis and the
+#: rotated one, relative to its own largest entry at the LAPACK basis.
+#: MEASURED, jax 0.12.2, Linux / Windows:
+#:
+#:     case                     move              rule off vs FD, LAPACK basis
+#:     square_w                 0.37  / 0.17      8.7e-3 / 8.5e-4
+#:     ellipse_a                0.069 / 0.14      5.7e-2 / 6.7e-4
+#:     fillet_sq_w              0.75  / 1.1       9.2e-2 / 1.1e-1
+#:     near-symmetric ellipse   0.032 / 0.12      5.5e-5 / 1.9e-3
+#:
+#: The bar sits 32x under the smallest move.  The right-hand column, the
+#: quantity these tests used to bound from below (bars 1e-3, and 1e-5 for
+#: the near-symmetric ellipse), spans three decades between the two builds.
+_SYM_OFF_SPREAD = 1e-3
+
+
+@pytest.mark.parametrize("case", sorted(_SYM) + ["near_symmetric_ellipse"])
+def test_e3r2_rule_off_gradient_moves_with_the_cluster_basis(case):
+    """The FAIL-BEFORE of the two tests above (V-E3-1), stated so that it
+    does not depend on the LAPACK build.  Without the cluster rule the
+    gradient at a degenerate cluster is a function of the basis the
+    eigensolver returns inside the cluster, not of the cell alone: on two
+    equally valid eigensolvers (LAPACK's, and a random unitary rotation of
+    its basis inside every exact cluster, ``_rotating_eig``) it must differ
+    by more than ``_SYM_OFF_SPREAD``.  Its error at the LAPACK basis, which
+    the tests used to bound from below, is set by that basis and moves with
+    the build (see ``_SYM_OFF_SPREAD``).  Only rule-off Jacobians are taken
+    here; the rule's own gradient is scored against the FD above."""
+    import lumenairy.elements.pmm._jax_twod_staggered as JT
+    x0, f, _fj = _cluster_case_fns(case)
+    orig = JT._stag_geneig_jax
+    off0 = _jac(f, x0, gap=0.0)
+    JT._stag_geneig_jax = _rotating_eig(orig, _CLUSTER_BASIS_SEED)
+    try:
+        off1 = _jac(f, x0, gap=0.0)
+    finally:
+        JT._stag_geneig_jax = orig
+    move = np.max(np.abs(off1 - off0)) / np.max(np.abs(off0))
+    assert move > _SYM_OFF_SPREAD, (case, move, off0, off1)
 
 
 def test_e3r2_gradient_is_invariant_under_a_rotation_inside_each_cluster(

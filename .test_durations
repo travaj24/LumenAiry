@@ -20163,5 +20163,11 @@
     "tests/unit/test_v4_14_2_dispatcher_pin_zero_plus_zeroj.py::test_no_unguarded_zero_plus_zeroj_in_np_where[pmm\\\\shapes2d.py]": 0.034293,
     "tests/unit/test_v4_14_2_dispatcher_pin_zero_plus_zeroj.py::test_no_unguarded_zero_plus_zeroj_in_np_where[rcwa\\\\_asr_stack.py]": 0.017537,
     "tests/unit/test_v4_14_2_dispatcher_pin_zero_plus_zeroj.py::test_no_unguarded_zero_plus_zeroj_in_np_where[sources\\\\launch.py]": 0.025053,
-    "tests/unit/test_wave5_h2_near_focus_table.py::test_both_transports_hold_the_focus_at_a_fixed_paraxial_kernel": 0.268288
+    "tests/unit/test_wave5_h2_near_focus_table.py::test_both_transports_hold_the_focus_at_a_fixed_paraxial_kernel": 0.268288,
+    "tests/unit/test_pmm2d_staggered_curved_e3.py::test_e3r2_rule_off_gradient_moves_with_the_cluster_basis[ellipse_a]": 77.71,
+    "tests/unit/test_pmm2d_staggered_curved_e3.py::test_e3r2_rule_off_gradient_moves_with_the_cluster_basis[fillet_sq_w]": 198.49,
+    "tests/unit/test_pmm2d_staggered_curved_e3.py::test_e3r2_rule_off_gradient_moves_with_the_cluster_basis[near_symmetric_ellipse]": 81.54,
+    "tests/unit/test_pmm2d_staggered_curved_e3.py::test_e3r2_rule_off_gradient_moves_with_the_cluster_basis[square_w]": 69.21,
+    "tests/unit/test_verify_jax_symmetric_point_gradients_r2.py::test_r2v_rule_off_gradient_moves_with_the_cluster_basis[hybrid_stack]": 36.21,
+    "tests/unit/test_verify_jax_symmetric_point_gradients_r2.py::test_r2v_rule_off_gradient_moves_with_the_cluster_basis[rcwastack]": 53.8
 }

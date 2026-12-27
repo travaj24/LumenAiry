@@ -192,21 +192,26 @@ def test_r2v_rcwastack_two_patterned_layers_and_a_spacer():
     lossy cross 3.0+0.2j (0.5 t), n_orders 3 (7 x 7 = 49 orders), normal incidence.  ON
     5.2e-10 (Windows), OFF 0.21 under the direct rule; the default 'auto'
     runs 'li' on both sides (a JAX cell resolves as its NumPy twin does):
-    ON 2.3e-10, OFF 6.9e-2 (Windows).  Bars 1e-7 and 1e-2."""
-    from lumenairy.elements.rcwa import RCWAStack
-
-    def f(t, xp):
-        st = RCWAStack(1.3, period_y=1.3, n_superstrate=1.0, n_substrate=1.5,
-                       n_orders=3, n_orders_y=3)
-        st.add_layer(0.2, eps_cell=_cross(6.25 + 0j, xp, t))
-        st.add_layer(0.1, eps=2.1)
-        st.add_layer(0.15, eps_cell=_cross(3.0 + 0.2j, xp, 0.5 * t))
-        st.set_source(1.0, theta=0.0, phi=0.0)
-        _o, R, T = st.solve().efficiencies()
-        return xp.concatenate([xp.ravel(R), xp.ravel(T)])
+    ON 2.3e-10, OFF 6.9e-2 (Windows).  Bar 1e-7.  The rule-off gradient is
+    scored as a dependence on the basis in
+    :func:`test_r2v_rule_off_gradient_moves_with_the_cluster_basis`."""
+    f = _rcwastack_f
     fd = _fd(lambda t: f(t, np), 0.0, hs=_HS_RCWA)
     assert _rel(_ad(f, 0.0, True), fd) < 1e-7
-    assert _rel(_ad(f, 0.0, False), fd) > 1e-2
+
+
+def _rcwastack_f(t, xp):
+    """The two-patterned-layer RCWAStack of
+    :func:`test_r2v_rcwastack_two_patterned_layers_and_a_spacer`."""
+    from lumenairy.elements.rcwa import RCWAStack
+    st = RCWAStack(1.3, period_y=1.3, n_superstrate=1.0, n_substrate=1.5,
+                   n_orders=3, n_orders_y=3)
+    st.add_layer(0.2, eps_cell=_cross(6.25 + 0j, xp, t))
+    st.add_layer(0.1, eps=2.1)
+    st.add_layer(0.15, eps_cell=_cross(3.0 + 0.2j, xp, 0.5 * t))
+    st.set_source(1.0, theta=0.0, phi=0.0)
+    _o, R, T = st.solve().efficiencies()
+    return xp.concatenate([xp.ravel(R), xp.ravel(T)])
 
 
 @pytest.mark.parametrize("grids", ["shared", "per-layer"])
@@ -241,8 +246,20 @@ def test_r2v_hybrid_stack_two_patterned_layers_traced_layouts():
     layers, each a TRACED eps_cell with a region layout and the same C4v
     centre (an eps-3 square, a lossy 4+0.2j square), t on one corner region
     of each.  FD of the concrete jitted forward on (1e-2, 3e-3, 1e-3).
-    p10: ON 9.5e-11, OFF 0.096 (Windows).  Bars 1e-7 and 1e-2."""
+    p10: ON 9.5e-11, OFF 0.096 (Windows).  Bar 1e-7.  The rule-off gradient
+    is scored as a dependence on the basis in
+    :func:`test_r2v_rule_off_gradient_moves_with_the_cluster_basis`."""
     import jax
+    import jax.numpy as jnp
+    fwd = jax.jit(_hybrid_solve)
+    fd = _fd(lambda t: np.asarray(fwd(jnp.asarray(t))), 0.0,
+             hs=(1e-2, 3e-3, 1e-3))
+    assert _rel(_ad(_hybrid_f, 0.0, True), fd) < 1e-7
+
+
+def _hybrid_solve(t):
+    """The two-patterned-layer PMM2DStackHybrid of
+    :func:`test_r2v_hybrid_stack_two_patterned_layers_traced_layouts`."""
     import jax.numpy as jnp
 
     from lumenairy.elements.pmm import PMM2DStackHybrid
@@ -258,27 +275,62 @@ def test_r2v_hybrid_stack_two_patterned_layers_traced_layouts():
     for i in range(1, 3):
         for j in range(1, 3):
             lay2[i, j] = 2 * i + j - 2
+    st = PMM2DStackHybrid(1.1e-6, n_substrate=1.5, n_superstrate=1.0,
+                          degree=5, n_orders=3, formulation="laurent")
+    st.add_layer(0.25e-6, eps_cell=jnp.asarray(c1).at[0, 0].add(t),
+                 region_layout=lay1)
+    st.add_layer(0.15e-6, eps_cell=jnp.asarray(c2).at[1, 1].add(0.7 * t),
+                 region_layout=lay2)
+    st.set_source(0.95e-6, theta=0.0)
+    _o, R, T, J = st.solve()
+    J = jnp.ravel(J)
+    return jnp.concatenate([jnp.ravel(R), jnp.ravel(T), jnp.real(J),
+                            jnp.imag(J)])
 
-    def solve(t):
-        st = PMM2DStackHybrid(1.1e-6, n_substrate=1.5, n_superstrate=1.0,
-                              degree=5, n_orders=3, formulation="laurent")
-        st.add_layer(0.25e-6, eps_cell=jnp.asarray(c1).at[0, 0].add(t),
-                     region_layout=lay1)
-        st.add_layer(0.15e-6, eps_cell=jnp.asarray(c2).at[1, 1].add(0.7 * t),
-                     region_layout=lay2)
-        st.set_source(0.95e-6, theta=0.0)
-        _o, R, T, J = st.solve()
-        J = jnp.ravel(J)
-        return jnp.concatenate([jnp.ravel(R), jnp.ravel(T), jnp.real(J),
-                                jnp.imag(J)])
-    fwd = jax.jit(solve)
-    fd = _fd(lambda t: np.asarray(fwd(jnp.asarray(t))), 0.0,
-             hs=(1e-2, 3e-3, 1e-3))
 
-    def f(t, xp):
-        return solve(t)
-    assert _rel(_ad(f, 0.0, True), fd) < 1e-7
-    assert _rel(_ad(f, 0.0, False), fd) > 1e-2
+def _hybrid_f(t, xp):
+    return _hybrid_solve(t)
+
+
+#: How far the rule-off gradient of the two stacks above must move between
+#: the LAPACK basis and two rotated ones (``_rotated_eig_factory`` seeds 1
+#: and 2; the larger move), relative to its own largest entry at the LAPACK
+#: basis.  MEASURED, jax 0.12.2, Linux / Windows:
+#:
+#:     case          move              rule off vs FD, LAPACK basis
+#:     rcwastack     0.10  / 0.098     5.2e-2 / 9.6e-2
+#:     hybrid_stack  0.18  / 0.080     1.8e-1 / 6.2e-2
+#:
+#: The bar sits 80x under the smallest move.  The right-hand column is what
+#: these two tests used to bound from below, at a bar of 1e-2: 5x to 18x
+#: over it, and a factor 2 to 3 apart between the two builds.
+_R2V_OFF_MOVE = 1e-3
+
+
+@pytest.mark.parametrize("case", ["rcwastack", "hybrid_stack"])
+def test_r2v_rule_off_gradient_moves_with_the_cluster_basis(case,
+                                                            monkeypatch):
+    """The FAIL-BEFORE of the two stack tests above, stated so that it does
+    not depend on the LAPACK build.  Without the cluster rule the gradient
+    at the symmetric cell is a function of the basis the eigensolver
+    returns inside each degenerate cluster, not of the stack alone: with the
+    layer eig replaced by two equally valid ones (its basis rotated inside
+    every exact cluster, ``_rotated_eig_factory`` of the build tests) it
+    must move by more than ``_R2V_OFF_MOVE``.  Only rule-off Jacobians are
+    taken here; the rule's own gradient is scored against the FD above."""
+    import lumenairy.elements.rcwa._core as RC
+    from tests.unit.test_jax_symmetric_point_gradients import (
+        _rotated_eig_factory,
+    )
+    f = {"rcwastack": _rcwastack_f, "hybrid_stack": _hybrid_f}[case]
+    rotated = [_rotated_eig_factory(seed) for seed in (1, 2)]
+    offs = [_ad(f, 0.0, False)]
+    for eig in rotated:
+        monkeypatch.setattr(RC, "_jax_eig_stable", eig)
+        offs.append(_ad(f, 0.0, False))
+    sc = np.max(np.abs(offs[0]))
+    move = max(np.max(np.abs(o - offs[0])) for o in offs[1:]) / sc
+    assert move > _R2V_OFF_MOVE, (case, move, offs)
 
 
 # ========================== claim (1): probes for NEW breakage (none found)
