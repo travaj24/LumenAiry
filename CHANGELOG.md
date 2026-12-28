@@ -617,6 +617,669 @@ incident-amplitude projection returns the same gradient to the last digit.
   power total as a dark field; every public entry refuses such a field
   before they run.
 
+### Element models (beamlet, frozen-Gaussian and phase-space lens elements)
+
+Every error quoted in this section is the plain relative L2 difference,
+`||out - ref|| / ||ref||`, with the global phase and scale left in, unless the
+row says otherwise ("after the best complex scale", "scale removed").
+
+#### Fixed -- a NaN or inf input sample is refused, not answered with zeros
+
+Measured on the released code with ONE NaN sample in the dark tail of a
+tilted, converging Gaussian (outside the entrance aperture):
+`apply_real_lens_gbd` and `apply_real_lens_auto` returned an all-zero field
+with no warning (the beamlet pruning compared every amplitude with a NaN peak
+and kept none), and `apply_real_lens_fga` died with an unrelated "zero-size
+array to reduction operation maximum".  `apply_real_lens_gbd`,
+`apply_real_lens_fga`, `apply_real_lens_fga_vector`, `apply_real_lens_auto`,
+`apply_real_lens_universal`,
+`propagate_gbd_through_prescription`,
+`propagate_gbd_vector_through_prescription` and the JAX twin
+`apply_real_lens_traced_jax` now refuse such a
+field with a `ValueError` naming the count and the first index, through the
+library's one guard (`lumenairy._guards.refuse_non_finite`, as the traced
+element and the chain already did).  The JAX twin, measured (jax 0.12.2, one
+NaN sample outside the aperture): a plain call, `jax.grad` and `jax.jacfwd`
+without jit raise the `ValueError` (their tracers carry values); inside
+`jax.jit`, `jax.vmap` and `jax.jit(jax.grad(...))` the field has no values,
+so the Python check is skipped (new keyword `skip_if_traced` of the guard)
+and an in-graph rule makes the WHOLE output NaN instead
+(`lumenairy._guards.poison_non_finite`, one `where` on an all-finite flag;
+the gradient of a finite input is unchanged).  Before, the NaN was dropped
+there and a finite, plausible field came back.
+
+The same refusal now also runs at the GBD free-space entries
+(`propagate_gbd_freespace`, `propagate_gbd_thin_lens`,
+`propagate_gbd_freespace_csp`) and at the split-step `apply_real_lens`.  A
+non-finite SCALAR argument is refused too, naming it (`dx`, `dy`,
+`wavelength`, `output_plane_distance`, `output_dx`, `z_image` where the entry
+takes them; a NaN `dx` used to propagate into an all-NaN or empty answer),
+and `validate_prescription` refuses a non-finite thickness.
+
+The whole-field reductions the routers and guards read -- the GBD mean tilt
+and angular spread, the FGA mean tilt and multi-valuedness score, the traced
+element's residual angular spread --
+returned 0 ("collimated, single-valued") for a non-finite field; they now
+return NaN.  A dark field still reads 0.  No finite input changes.
+
+An infinity keeps the meaning it had where it had one, either sign as on
+the published code (a focal length: no lens; a semi-diameter, a window: open
+or none; equal outputs measured on the published tree).  Where an infinity
+was accepted and then died converting to an integer it now means what it
+says: `mem_budget_mb=inf` is no budget (bit for bit a budget too large to
+bind) on the GBD and FGA elements, `fga_memory_estimate` and
+`reconstruct_field_from_beamlets`, and `window=inf` on
+`propagate_gbd_freespace_csp` is the full sum (`window=None`, bit for bit).
+`mem_budget_mb=-inf` is refused by name on the FGA entries and
+`fga_memory_estimate` (a non-positive budget is refused there already);
+on the GBD paths it reads as the non-positive budgets did (no budget on the
+dense reconstruction, one beamlet at a time on the windowed one).
+`window=-inf` on `propagate_gbd_freespace_csp` is refused by name.  A
+non-finite `output_subsample` on the GBD element is refused by name before
+the transport instead of failing in an integer conversion after it.
+
+#### Changed -- the GBD element refuses several crossing beams by default
+
+`apply_real_lens_gbd` launches each beamlet along the field's local
+wavevector.  Where beams overlap that is their mean direction (on an equal
+pair, a real fringe, it is 0 and `'auto'` takes the axial launch), so the
+answer depended on the field and the element was not linear: two Gaussian
+beams w 150 um at +-10 mrad through a low-NA singlet (96 x 10 um, 1 um, read
+5 mm past the lens) came back 0.098 relative L2 from the wave-exact answer,
+where one call per beam, summed, is 0.0031.  A launch carrying several
+directions per position is not implemented, so the default now REFUSES such
+an input (new keyword `on_multi_congruence`, default `'error'`; `'warn'`
+runs and warns, `'ignore'` skips the measurement), read with the library's
+shipped detectors C / D (`lumenairy.elements._congruence`, the traced
+chain's verdict).  Not measured with `direction_sampling=False` (the axial
+launch is linear).
+
+Every route that reaches the GBD launch with `direction_sampling` `'auto'`
+(the default) or `True` now refuses crossing beams the same way:
+`apply_real_lens_gbd`, `propagate_gbd_through_prescription` (and so
+`propagate(method='gbd')` with a prescription, `propagate(method='auto')`
+where it picks `'gbd'` for an aspheric prescription, the optimizer's `'gbd'`
+wave propagator and the wave-optics dock's GBD focus), and
+`propagate_gbd_vector_through_prescription` (which judges the input Jones
+field once, its brighter component, not the Fresnel-mixed components).
+A field `apply_real_lens_auto` sends to GBD that this guard refuses is sent
+on to its other member (see the routers, below).  The refusal names only
+remedies measured on the refused pairs (96 x 10 to 256 x 4 um, same
+singlet): one call per beam, summed (5e-4 to 3.1e-3; 0.023-0.044 where one
+beam is itself strongly curved, the larger on a 64 x 10 um grid narrower
+than the aperture), and at low NA the thin-element screen
+(`apply_real_lens`) followed by the exact angular spectrum
+(`angular_spectrum_propagate`).  `apply_real_lens_fga` was 0.087 off (power 0.89, no warning) on two
+beams 150 um apart on 256 x 4 um as published; after its width fix (below)
+1.4e-3 to 1.5e-3 on 128 x 8 to 256 x 4 um, and it now judges its own range.
+
+The verdict: a hit of the impurity detector C is final.  A hit of the
+separated-lobes detector D alone is cleared only when the lobes share one
+wavefront -- the jump in mean direction between them equals the curvature
+measured inside them, to one diffraction angle of the smaller lobe -- which
+is one diverging beam whose power sits in lobes (Hermite-Gauss modes read
+<= 0.04 of that unit; two beams 150 um apart at +-10 mrad, lined up as if from
+one sphere, 3.7, refused).  The guard record carries the first reading and,
+when it was cleared, why.
+
+Thresholds.  The impurity of two resolved beams equals the weaker beam's
+share of the local power (1:1 0.50, 1:2 0.336, 1:4 0.203, 1:10 0.095, the same
+on 128 x 8 and 256 x 4 um), and single beams spread over the same range, so
+no threshold separates them.  Refused at 0.20 and above (a 1:4 pair sits on
+it), WARNED in [0.10, 0.20), silent below.  On 286 single-congruence fields: 9
+refused (spherical aberration of 5-10 waves, astigmatism of 10 waves, a
+random phase of 1.5 rad, under-sampled 48 x 20 um grids), 13 warned.
+
+Open limitation -- pairs the guard does not refuse and GBD gets wrong
+(against the wave-exact answer, same singlet): 1:4 power at +-40 mrad 0.604
+relative L2 (impurity 0.197, warned); 1:10 at +-20 mrad 0.218 (0.095, silent:
+every 1:10 pair reads about 0.09); two beams 150 um apart at +-20 mrad on
+128 x 8 um 0.208 (0.177, warned); a curved beam crossing a tilted one 0.071
+(0.172, warned); an equal pair at +-5 mrad 0.028 (0.09-0.10, not resolved by
+the tiles); a flat beam overlapping a curved one (150 um apart, 10 mrad,
+96 x 10 um: impurity 0.05-0.09, silent) 0.063, where one call per beam summed
+is 0.037 and the nonlinearity 0.054; a 1:6 pair at +-10 mrad, 150 um apart,
+under a common R +8 mm curvature (impurity 0.076, silent) 0.069 on 128 x 8 um,
+where one call per beam summed is 0.042 (GBD is 0.042 off on the stronger
+beam alone: its own error on a beam under that curvature) and the
+nonlinearity 0.052.  False
+warnings on accurate single beams: a flat TEM11 mode reads 0.116 on
+128 x 8 and 256 x 4 um while GBD is 0.005 off on it, and a w 30 um beam
+tilted 30 mrad on 64-128 px warns.  The defect stays open; the remedy is a
+multi-direction launch.
+
+Open limitation, single beam (silent: no guard fires): the GBD element's
+error grows with the angular spread of its input, in either sign of
+curvature.  A w 150 um Gaussian through the same singlet, read 5 mm past it
+on 192 x 5 um against a resolved reference: 7.9e-4 collimated, 2.1e-3 at
+R +40 mm, 3.9e-3 / 4.0e-3 at R -20 / +20 mm, 5.3e-3 at R +15 mm, 7.8e-3 /
+8.2e-3 at R -10 / +10 mm, 1.6e-2 at R +7 mm -- about 0.7 times the input's
+rms angle; it reaches 3e-3 between R 20 and 40 mm and 1e-2 between R +7 and
++10 mm.  Higher-order modes are worse at the same curvature: at R +5 mm the
+Gaussian is 4.8e-2, a TEM10 mode 0.12 and a TEM20 mode 0.20 (0.203 on
+384 x 2.5 um, so not sampling).  None of the guard's readings sees it
+(impurity 0.003-0.024, lobes on one wavefront, input-sampling reading 0 to
+0.02).
+
+Open limitation, flat-wavefront inputs (silent, the same as the published
+code): on 96 x 10 um through the same singlet, read 5 mm past it, against
+the split-step element plus the exact angular spectrum zero-padded 4x, the
+GBD element is 3.1e-3 on a centred w 150 um Gaussian, 3.4e-3 / 9.9e-3 on
+the same beam decentred 150 / 250 um, 1.2e-2 on an elliptical 220 x 60 um
+one, 5.9e-3 with one wave of spherical aberration at r = 2 w and 5.6e-2
+with Zernike-shaped coma (3 r^3 - 2 r) cos(theta) / 3 waves, r = rho / w
+(a third of a wave at rho = w, 6.7 waves at rho = 2 w; one wave of
+r^3 cos(theta) at rho = 2 w instead is 4.7e-3) -- identical on the
+published code.  Two are pinned as expected
+failures (the elliptical and the 250 um decentred beam).
+
+#### Added -- a stop-free plane-wave reference for the traced element, as an option (the default is unchanged)
+
+The traced element builds its output as the analytic field times
+`exp(i (k OPL - ref))`, where `ref` is the phase the split-step element
+imprints on a unit field.  By default that unit field runs through the
+prescription WITH its stops, so the stop's edge-diffraction ripple sits in
+`ref` and is subtracted from every field -- a known defect, unchanged and
+pinned (`test_thick_singlet_paraxial_known_answer.py`): against a paraxial
+complex-q known answer (a w 61 um Gaussian through an f = 49.6 mm singlet,
+exit plane) the default is 1.1e-2 / 6.1e-2 / 9.2e-2 relative L2 off on
+64 x 8 / 128 x 4 / 256 x 2 um, where the split-step element is at 1.5e-5.
+
+`lumenairy.override(traced_plane_wave_reference='soft_stop_pad')` (or
+`set_traced_plane_wave_reference`) selects a reference run WITHOUT stops:
+unit inside each declared stop, a soft roll-off of six in-glass Fresnel
+widths outside it, sag never evaluated beyond the roll-off nor where a
+surface leaves its own continuation, and the grid edge tapered in a pad
+outside the grid.  It is recorded with every result
+(`traced_plane_wave_reference`) and in the cache key.  It falls back, with a
+warning and a record, to the default reference where a stop leaves less than
+three Fresnel widths of room, under any `wave_propagator` other than 'asm'
+(through the Fresnel propagator the padded stop-free field was refused by
+the resampler on a call the default runs; the traced element with 'fresnel'
+is usable only on small plates, with either reference), and on a
+prescription with a decentred surface (below).  Where it was measured, and
+against what:
+
+| case | default | option | compared against |
+| --- | --- | --- | --- |
+| exit plane, 64 x 8 / 128 x 4 / 256 x 2 / 6144 x 1 um | 1.1e-2 / 6.1e-2 / 9.2e-2 / 1.0e-2 | 3.5e-5 / 4.8e-5 / 9.2e-5 / 2.7e-5 | complex-q known answer (L2, scale removed) |
+| two singlets with an internal stop | 0.205 | 7.1e-4 | same |
+| a composed relay, the two carrier transports | 12.2 % apart in EE80; one arm 14 % / 11 % off | 0.11 % apart; both within 1 % | Debye oracle (EE50 / EE80) |
+| tangent-facet arm at normal incidence | 1.2e-4 / 1.4e-4 rad | 4.6e-6 / 4.4e-5 rad | the test's phase-gap reference |
+| decentred surface, 'ray_density', image plane | spot 17.6 um | 28.6 um, not grid-converged (now falls back) | split-step element, 16.7 um |
+| beam-filling aberrated singlet, 'screen', image plane (control, decentred / tilted beam, tilted surface) | spot 15.4 - 17.5 um | 16.0 - 18.1 um | split-step element, 14.1 - 16.3 um |
+| a two-group chain's entry reading (residual spread) | 0.001 rad | 0.021 rad | the chain's entry bar, 0.02 rad |
+
+The option is not the default because of the last three rows, and the
+default changes only once the comparison on beam-filling, aberrated,
+decentred and tilted cases is settled against an independent oracle.
+
+#### Fixed -- FGA momentum spacing on coarse grids (a tilted beam came back 5-14 % off)
+
+`apply_real_lens_fga` sized its momentum spacing to a fixed 0.008 (direction
+cosine).  A uniform momentum sum of spacing `dp` makes the reconstruction
+periodic in position with period `wavelength / dp`; on coarse grids (frozen
+beamlet width `w0 = 5 dx` of 40-50 um at 1 um) the replicas sat only 2.9-3.8
+beamlet widths away.  ONE Gaussian beam (w 150 um) tilted by 10 mrad through
+a low-NA singlet came back 0.139 (96 x 10 um) / 0.054 (128 x 8 um) relative L2
+off the wave-exact answer with no warning, and 15-20 mrad was refused by the
+gain guard; `apply_real_lens_auto` sends beam pairs to this member.  The
+spacing is now also bounded by `wavelength / (6.8 w0)` (replica level 1e-5 for
+the Gaussian beamlet frame): tilts 0-15 mrad now read <= 7.5e-4 on both grids
+(against the same reference zero-padded 4x; with the width matched to the
+optics, below).
+Grids with `w0` below about 18 wavelengths keep the released spacing; coarse
+grids use more momenta (n_p 7 -> up to 19 on these fixtures) and run longer.
+
+#### Fixed -- the FGA beamlet width follows the optics, not the pixel (a centred beam came back up to 13 % off)
+
+`apply_real_lens_fga` froze its beamlets at `w0 = 5 dx`.  A frozen Gaussian
+spreads by its own Rayleigh range `pi w0^2 / wavelength`; when that range is
+short against the path the beamlets travel they leave the frame and the
+answer loses power and shape.  ONE Gaussian beam (w 150 um) through a low-NA
+singlet (R +-20 mm, 2 mm, 0.9 mm stop), read 5 mm past it, on a 1.024 mm
+grid, against the split-step element plus the exact angular spectrum, as
+published:
+
+| grid | centred | tilted 10 mrad | two beams 150 um apart, +-10 mrad |
+| --- | --- | --- | --- |
+| 128 x 8 um | 1.213e-3, P 1.0004 | 5.41e-2, P 0.997 | 5.41e-2 |
+| 192 x 5.33 um | 1.011e-2, P 0.9837 | 1.28e-2 | 1.28e-2 |
+| 256 x 4 um | 1.308e-1, P 0.7841 | 8.75e-2, P 0.889 | 8.75e-2 |
+
+-- the finer the grid, the worse.  The width is now matched to the optics:
+Rayleigh range twice the optical path `L` (each gap's thickness over its
+index, air gaps included, plus the output distance), floored at the released
+`5 dx` (where the floor binds the call is the released one); a stated `w0`
+or `w0_factor` is honoured.  The same rows now read 7.45e-4 / 7.45e-4 /
+7.47e-4 (centred) and 5.07e-4 to 5.09e-4 (tilted), power within 1e-4.  A
+0.5-wave spherically aberrated, tilted beam: 8.7e-2 (P 0.898) -> 1.14e-3.
+A stronger singlet (R +-8 mm), which the published code refused as a
+1.32x / 1.15x power gain: 2.48e-3 / 1.16e-3 (centred / tilted).
+Thick-singlet complex-q known answer (w
+61 um, exit plane, 0.512 mm grid): 6.6e-4 / 5.1e-4 / 3.3e-4 at 128 / 192 /
+256 px published, 2.28e-4 / 2.51e-4 / 2.45e-4 now.
+
+Every width -- matched, floor or stated -- is judged a priori by its
+Rayleigh range against `L` (new keyword `on_beamlet_width`, refused below
+0.5: measured 0.2 -> 0.13 relative L2 with 22 % of the power lost, 0.35 ->
+1 %), and recorded with its source and ratio.
+
+A consequence of the wider width, fixed in the same change: a momentum grid
+the caller states (`p_max` and `n_p`) puts every beamlet's replicas
+`wavelength / dp` away at `exp(-(wavelength / (dp w0))^2 / 4)` of its
+weight, and a grid sized for the old `5 dx` width broke that at the matched
+one -- a wide diverging cone 200 um past a flat plate, `p_max` 0.30 /
+`n_p` 31 at the matched 9.0 um: 8.5e-2 relative L2 against 6.6e-3 published,
+silently (P 1.006); a w 150 um beam 5 mm past an R +-40 mm singlet, 0.02 / 9:
+0.19 against 1.0e-2.  (The cone rows are against the exact angular spectrum
+on a grid zero-padded 4x: the same-grid reference wraps what reaches the
+grid edge and read 2.6e-2 too high there.)  The automatic grid already meets
+`wavelength / (dp w0) >= 6.8` (replica level 1e-5).  Now, when the grid is
+stated and the width is not, the automatic width is capped at
+`wavelength / (6.8 dp)` (floored at `5 dx`; recorded as 'capped by the
+stated momentum grid'), and a stated `n_p` that breaks the condition at the
+width in use -- the floor binds, or the width is stated too -- is refused
+under `on_beamlet_width`, the message naming the `n_p` that meets it.  The
+same rows: 0.30 / 15 refused (published 0.144), 0.30 / 31 capped to 4.66 um
+2.0e-3 (published 6.6e-3), 0.02 / 9 refused (published 1.0e-2), 0.03 / 11
+refused (published 5.8e-2); the automatic grid on the cone 5.6e-4 (published
+6.6e-3).  The bar is the replica condition itself, not a
+calibrated one: where the cap cannot reach, stated grids between ratio 5
+and 6.8 are refused although grids there measured 2.0e-3 (5.25) and 1.0e-3
+(5.51) at a stated width.  A stated grid at the floor width that the
+published code ran at ratio 5.17 (`p_max` 0.35 / `n_p` 21, a diverging beam
+50 um past a flat plate) measured 8.3e-3 there (zero-padded reference) and
+is refused.
+
+The power balance now judges BOTH signs: the loss side refuses an output
+carrying less than 0.99 of the power the element's own geometry passes
+(stops and the part of the beamlets leaving the output grid excluded,
+recorded), with the new `PowerLossError` (a `ValueError`, not a
+`PowerGainError`).  Power kept is not the field correct: the published
+tilted row above kept P 0.9975 at 5.4e-2.
+
+#### Known limitation -- an aberrated beam the published code refused now runs outside the target, no reading refuses it
+
+A w 150 um Gaussian carrying one wave of spherical aberration at r = 2 w,
+through the low-NA singlet (R +-20 mm, 0.9 mm stop) on 128 x 8 um, read 5 mm
+past it, comes back 5.93e-3 relative L2 off the split-step element plus the
+exact angular spectrum (zero-padded 4x).  The published code refused this
+call, by accident: at its 40 um beamlet width the power balance read a
+1.023 gain.  At the matched width the power is right and every reading is
+at least five times under its bar (stop 1.8e-6, grid edge 1.3e-5,
+deflection 2.9e-5, Rayleigh-range ratio 2.0, power 0.99998), so it runs
+outside the target with nothing reading it.  How much aberration stays
+inside the target depends on the lens and the distance, and no reading
+tells: on this singlet 0.5 wave with a 10 mrad tilt is 1.14e-3; on an
+R +-25 mm singlet (2.5 mm thick, 3 mm aperture, 128 x 10 um) a w 140 um
+beam tilted 3 mrad with 0.5 wave at r = 2 w is 3.44e-3 / 3.94e-3 /
+4.32e-3 / 5.94e-3 off at 10 / 40 / 60 / 75 mm, deflection reading 1.6e-5,
+and only the 75 mm row is warned (for its output grid, below).  Both
+pinned with their measured values
+(`test_fga_one_wave_of_spherical_aberration_is_off_by_its_measured_error`,
+`test_fga_tilted_beam_with_half_a_wave_of_spherical_aberration_is_off_by_its_measured_error`).
+
+#### Fixed -- the FGA field read past twice the focal length came back with its sign flipped
+
+The frozen-Gaussian amplitude factor `a = sqrt(det Z)` was taken as the
+principal root.  Past a thin lens each principal-axis phase of a beamlet
+passes pi/2 at about twice the focal length; `arg det Z` crosses pi there and
+the principal root changes sign.  A w 150 um Gaussian through an R +-20 mm
+N-BK7 singlet (2.5 mm stop, 128 x 8 um) came back with a phase offset of
+exactly pi from 40 mm on, relative L2 error 2.0, silently, on the scalar,
+vector and coarse paths (the published code's narrower beamlets happened to
+be refused there by the power balance, gain 1.07 at 45 mm and 1.14 at 60 mm).
+One step of pi, not two of pi/2: on an astigmatic singlet (line foci near
+19.7 and 23.6 mm) it came between 42 and 44 mm, where the two axis phases
+sum to pi, and an astigmatic input field on the round singlet flipped where
+the round beam did.  The root is now continued along the image-side leg:
+`Z` moves on a straight line there, so the change of `arg det Z` is exact
+from the two factors of its quadratic determinant, and the principal root
+is multiplied by the sign that matches.  Where no beamlet turns through pi
+the field is unchanged bit for bit.  Measured against the split-step element
+plus the exact angular spectrum (zero-padded 4x), with the centre spacing
+stated at 5 px: offset 0.000 at 40, 45, 52 and 60 mm (was pi), 1.07e-3 at
+45 mm.
+
+A turn inside the prescription is not continued; it is read before the
+transport and refused under `on_beamlet_width`, with its own message ("the
+beamlet frame passes a focus inside the element") and record
+(`fga_frame_focus_phase`, the tracked `|arg det Z| / pi` at the last
+surface; `fga_frame_focus_rays`, how many of a 45-ray beamlet subset
+disagree with the principal root).  The phase is tracked surface by surface
+on those base rays, each leg and each refraction moving `Z` on a straight
+line.  Two R +-20 mm singlets 30 mm apart, read 20 mm past the second:
+tracked 1.15 pi, refused; under 'warn' the field is the reference with its
+sign flipped (offset pi, 8.4e-4 after the sign).  Silent on the singlet at 5
+and 45 mm (0.38 pi and 0.87 pi) and on two singlets 3 mm apart.
+
+#### Known limitation -- a prescription inside which the FGA beamlet frame passes a focus
+
+A relay or any prescription inside which the beamlet amplitude factor turns
+through pi (two R +-20 mm singlets 30 mm or more apart) is refused by
+default, as above; the element has no answer for it.  Split the prescription
+at the internal focus and chain the parts, or use the split-step or traced
+element.
+
+#### Known limitation -- a tilted beam the lens bends: the FGA error grows with the tilt at a fixed deflection reading
+
+Through the f/32 singlet (R = 2 (n - 1) x 30 mm, 2.5 mm aperture), a w
+0.47 mm beam at 1 um on 256 x 10.2 um, read at the exit plane against the
+split-step element (zero-padded 4x), keeps its deflection reading D at
+1.19e-4 whatever its tilt, while its error grows with the tilt: 0 / 10 /
+15 / 20 mrad give 2.21e-3 / 2.58e-3 / 3.21e-3 / 3.98e-3.  The 15 and 20 mrad
+calls are over the 3e-3 target under the bar, silently; a finer lattice and
+a 61-point momentum grid change them by under 1 %.  Tilt alone is harmless: a
+2 mm flat plate (no bending) at 15 / 20 mrad is 9.2e-4 / 8.3e-4.  The cause,
+in plain words: the element carries the slope-to-direction factor as an
+isotropic scalar, and the terms it drops grow with the square of the ray's
+absolute slope and matter only while the rays are being bent -- D counts
+the change of direction, not the direction.  D also does not order rows
+across different lenses (the f/32 centred row at D 1.19e-4 is 2.21e-3, a
+W 150 um beam decentred 200 um on an R +-20 mm singlet at D 1.28e-4 is
+9.2e-4).  Pinned with its measured value
+(`test_fga_tilted_beam_the_lens_bends_is_off_by_its_measured_error`).
+
+#### Known limitation -- an FGA output beam that leaves its grid: warned, not refused
+
+Read far enough past a focus, the output beam outgrows a grid sized for the
+input, and the beamlets landing off the grid are lost to the sum.  A w 150
+um beam through an R +-20 mm singlet (2.5 mm stop, 128 x 8 um, 1 um),
+against the split-step element plus the exact angular spectrum on a grid
+zero-padded 8x that contains the beam, compared inside the call's window,
+at the default centre spacing: 52 / 56 / 60 / 66 / 72 / 80 mm past the
+lens give 2.18e-3 / 3.58e-3 / 4.28e-3 / 5.35e-3 / 1.41e-2 / 1.45e-2, with
+14 / 21 / 28 / 39 / 49 / 60 % of the beamlet power off the output grid.  A
+reading of the off-grid share before the transport (paraxial beamlet
+heights at the output plane) does not track the error well enough to set
+a bar: on this ladder the error reaches 3e-3 between readings of 0.034
+(2.18e-3) and 0.067 (3.58e-3), on a second ladder -- a 10 mrad tilted beam
+walking off the grid behind a 2 mm flat window, 10 to 60 mm -- between
+0.45 (1.84e-3) and 0.69 (4.11e-3), a factor of about 10 apart; the share
+the transport records crosses between 0.14 and 0.21 on the first and
+between 0.52 and 0.69 on the second.  So no reading refuses it.  Power off
+the grid is not the only cause there: the centre spacing, fixed at 0.30 of
+a width that grows with the distance, adds its own error.  A w 140 um beam
+85 mm past an R +-25 mm singlet (128 x 10 um, 33 % of the power off the
+grid) is 1.14e-2 off at 0.30 of the width and 5.2e-3 at 0.25, the same
+width: a factor 2.2 from the spacing alone.  The transport's off-grid share
+now WARNS (`on_aperture_clip`; 'ignore' skips it; never a refusal) above
+0.22 -- on the scalar entry's full-trace path only; the vector entry and the
+coarse-trace path (`coarse_stride` > 1) record no such warning.  On three distance ladders past singlets of 25 and 59 mm focal length
+(17 rows, references zero-padded 4x and 8x) every row inside the target
+reads at most 0.078, the rows over twice it read 0.33 and 0.40 (1.14e-2,
+1.10e-2) -- bar 0.33 / 1.5 -- and the rows between read 0.19 (4.0e-3) and
+0.23 (5.9e-3, warned).  It does not order the error across geometries: the
+walk-off ladder reads 0.31 / 0.42 at 8.8e-4 / 1.2e-3 and is warned (its
+0.52 and 0.69 rows, 1.8e-3 and 4.1e-3, are refused by the power balance's
+loss side).  The cure is a grid that contains the output beam,
+or a smaller stated `dq_step`.  The 60 mm call (centre spacing stated at 6
+px: 3.76e-3, 28 % off the grid, warned) is pinned with its measured value
+(`test_fga_output_beam_leaving_its_grid_is_off_by_its_measured_error`).
+
+#### Known limitation -- a strongly diverging beam on a fine grid, error near 1e-2, no reading refuses it
+
+A strongly diverging Gaussian (w 16 um, radius of curvature 90 um, 0.633 um,
+192 x 0.7 um, read 50 um past a flat plate) comes back 8.9e-3 relative L2
+off the exact angular spectrum (zero-padded 4x) with a stated momentum grid
+that meets the replica condition (`p_max` 0.35 / `n_p` 31, width capped to
+4.0 um), 9.0e-3 on the published code, and 3.5e-3 with the automatic
+sampling (which warns that `n_p` hit its cost cap).  No reading refuses or
+warns on the stated call: stop reading 1.5e-15 (bar 4.7e-5), grid edge
+3.1e-8 (bar 1.04e-2), deflection 2e-34 (bar 2.2e-4), Rayleigh-range ratio
+1.59 (bar 0.5), replica ratio 6.79 (bar 6.79), power ratio 1.0001.  A
+strict expected-failure test pins the call
+(`test_fga_strongly_diverging_beam_reproduces_the_angular_spectrum`).
+
+#### Changed -- the FGA lattice of beamlet centres follows the width
+
+Unless `dq_step` is stated, the centres sit 0.30 beamlet widths apart
+(whole pixels of the coarser axis, at least 2); where the width floor
+`5 dx` binds (any width under 10 pixels) it is the published 2 px, bitwise.
+With the published 2 px kept at the matched width, the number of centres
+grows with the square of the pixel count (a centred beam 5 mm past the
+low-NA singlet on a 1.024 mm grid: 4096 / 9216 / 16384 centres at 128 /
+192 / 256 px); at 0.30 of the width it is 4096 on all three.
+
+The fraction is the largest of 0.40 / 0.35 / 0.30 / 0.25 / 0.20 at which
+every measured row stays within max(2e-3, 1.25x its error at 0.20).  The
+rows: a w 150 um Gaussian through an R +-20 mm singlet at 1 um, relative L2
+against the split-step element plus the exact angular spectrum on a grid
+zero-padded 4x -- with a 2.5 mm stop on 128 x 8 um, read 5 to 52 mm past
+it, on the round singlet and on an astigmatic one (second radius 30 mm in
+y); with the 0.9 mm stop, read 5 mm past it, centred, tilted +-10 mrad, a
+pair 150 um apart at +-10 mrad and a tilted beam with 0.5 wave of
+spherical aberration, on 128 x 8 / 192 x 5.33 / 256 x 4 / 512 x 2 um; and
+the thick-singlet complex-q known answer at 128 / 192 / 256 px.  The rows
+that decide it:
+
+| row | 0.40 | 0.35 | 0.30 | 0.25 | 0.20 |
+| --- | --- | --- | --- | --- | --- |
+| 2.5 mm stop, 10 mm | 2.38e-3 | 2.39e-3 | 2.39e-3 | 2.36e-3 | 2.36e-3 |
+| 2.5 mm stop, 30 mm | 3.83e-3 | 9.53e-4 | 1.03e-3 | 1.64e-3 | 7.90e-4 |
+| 2.5 mm stop, 40 mm | 1.86e-2 | 2.56e-3 | 1.22e-3 | 6.48e-4 | 5.30e-4 |
+| 2.5 mm stop, 48 mm | 1.60e-2 | 2.50e-3 | 1.91e-3 | 1.52e-3 | 1.44e-3 |
+| 2.5 mm stop, 52 mm | 5.79e-2 | 1.52e-2 | 2.17e-3 | 2.35e-3 | 2.18e-3 |
+| astigmatic singlet, 52 mm | 4.22e-2 | 1.08e-2 | 8.88e-4 | 9.81e-4 | 7.85e-4 |
+| 0.9 mm stop, 5 mm, 256 x 4 um | 7.67e-4 | 7.21e-4 | 7.47e-4 | 7.17e-4 | 7.17e-4 |
+| known answer, 256 x 2 um | 4.15e-4 | 4.15e-4 | 2.45e-4 | 2.53e-4 | 2.12e-4 |
+
+The matched width grows with the distance read (141 um at 30 mm, 184 um at
+52 mm) and a stride tied to it grows with it: at 0.40 it reached 8 to 9 px
+past 40 mm and the error left the target from 30 mm on (up to 5.8e-2); at
+0.35 from 40 mm on (up to 1.5e-2).  At 0.30 every row is within the target
+and the worst is the 10 mm row (2.39e-3), which does not depend on the
+spacing.  The cost: 1.96x the centres of 0.40 at the median row, 2.25x at
+most.  The known answer at 128 / 192 / 256 px reads 2.28e-4 / 2.51e-4 /
+2.45e-4 (published 6.6e-4 / 5.1e-4 / 3.3e-4).
+
+Inside the target but read by nothing: a converging beam about halfway to
+its focus.  On the 10 mm row (the focus is near 19.7 mm) the error is
+2.36e-3 to 2.39e-3 at strides of 2 to 4 px and 1.9e-3 to 2.4e-3 at beamlet
+widths of 60 to 120 um, so it is the element's own error at that plane,
+not the lattice's, and no reading is near its bar there.
+
+#### Changed -- the FGA element refuses calls a stop or the grid edge cuts, and warns on strong bending
+
+Every FGA entry now reads three things on every call and records them
+(with the width ratio and the power balance, and which reading refused).
+The two cut readings refuse by default and `'warn'` runs the call; the
+deflection reading warns by default.  Every reading is taken from the input
+and the prescription before the transport, so a refusal does not pay for
+it; a refusal is led by the reading furthest over its bar.  The stop and
+grid-edge bars are each set where measured rows first exceed the 3e-3
+accuracy target, divided by 1.5.  The Rayleigh-range bar (0.5) sits between
+measured ratios 0.35 (1.0e-2) and 0.79 (1.2e-3); the power balance's loss
+bar (an output under 0.99 of the power the element's own geometry passes)
+mirrors the gain side's 1 % passivity margin and is not an accuracy row.
+The stop and grid-edge readings share one keyword, `on_aperture_clip`.
+Unless a row says otherwise, every error is relative L2 against the
+split-step element plus the exact angular spectrum on a zero-padded grid.
+
+* A STOP cuts the beam (`on_aperture_clip`).  The model keeps or drops each
+  beamlet whole at a stop, so a beam a stop cuts comes back wrong whatever
+  the width (a W 400 um beam through a 0.9 mm stop: 6.9e-2 to 0.13, power
+  balance passing).  T is the share of the beamlet weight whose frozen
+  footprint lies beyond a stop -- the system stop and every surface's clear
+  aperture and semi-diameter, each at its own surface (paraxial beamlet
+  heights, per axis) -- refused at T >= 4.7e-5.  The stops are the ones the
+  traced element enumerates, so the prescription's aperture is read centred
+  on the axis even where the first surface is decentred.  Origin: a centred beam on a low-NA
+  singlet with the stop stepped down, and a symmetric beam pair; the first
+  row over 3e-3 is at T 7.06e-5; checked on two more singlets (R 40 and
+  R 12 mm).  Conservative band: between the bar and about 1.2e-4 calls
+  measuring 2.1e-3 to 2.5e-3 are refused.  This element applies no surface
+  clear aperture itself; a beam one cuts is refused, not run.  Where the
+  stop reading at the automatic (matched) width is over its bar, the width
+  is first narrowed to the largest that clears the stop, down to the width
+  at the Rayleigh-range bar or the 5-pixel floor ('stop-limited', recorded
+  with the unlimited width); a stated width is never narrowed.  Measured
+  (zero-padded reference): a w 150 um beam with a stop of radius 2.5 w,
+  128 x 8 um, 5 mm -- published 1.72e-3, the stated published width (40 um)
+  1.73e-3, stop-limited 2.40e-3 (the unlimited matched width was refused);
+  the 0.9 mm stop read at 15 mm, which the published code refused (power
+  gain 1.014) -- the stated 40 um width refused (Rayleigh-range ratio),
+  stop-limited 2.05e-3.  Aiming at half the bar instead gave 1.71e-3 /
+  2.57e-3, not better on both.
+* The GRID EDGE cuts the field (`on_aperture_clip`): the field's largest
+  amplitude on its outermost pixel ring, refused at 1.04e-2 of its peak
+  (first row over 3e-3: a centred beam whose grid cuts it at 1.56e-2,
+  against a reference on a grid zero-padded 4x -- the grid's own reference
+  wraps the field that reaches its edge and read up to 1.3x high).  The
+  lattice of beamlet centres is now extended three widths beyond the grid
+  when the field is not dark at its edge (1e-4 of its peak), so a beamlet
+  reaching past the grid loses nothing: a w 60 um beam 0.12 mm from the edge
+  (256 x 4 um) 3.6e-2 -> 3.8e-3.  The same completion, made by zero-padding
+  the input by three widths, takes a 200 um-wide-beamlet identity from
+  2.6e-3 to 1.8e-4; that field is dark at its edge, so the call itself is not
+  extended and keeps 2.6e-3.  A field dark at its edge runs exactly as
+  before.
+* The LENS BENDS the beam strongly (`on_ray_bending`, WARNS by default): D,
+  the power-weighted mean squared change of slope the prescription gives
+  the input field's own rays (each block of the input a ray at its local
+  phase slope, traced to the exit vertex) -- fixed by the field and the
+  lens; no beamlet width, centre lattice or output distance enters it.  The
+  transport carries ray bending through a scalar part of the beamlets'
+  direction Jacobian, and its error grows with the bending: a 2 mm flat
+  plate stays at 3.3e-4 at every decentre, a thin lens reproduces a thick
+  one of the same power (2.3e-3 / 1.14e-2 against 2.0e-3 / 9.9e-3 at 300 /
+  500 um decentre), and the released code has the same error (exit plane:
+  8.5e-4 / 1.7e-3 at 150 / 300 um).  But D does NOT order the error across
+  lenses, so it does not refuse.  Measured on 88 rows (W 40-600 um beams,
+  centred, decentred and tilted, through singlets of 1.5-80 mm focal
+  length, exit plane to 24 mm): the rows over twice the target start at D
+  2.72e-4 (an R +-80 mm singlet with the beam 1.3 mm off axis, 6.2e-3),
+  while a beam pair 120 um apart at +-15 mrad on an R +-4 mm singlet reads
+  D 3.36e-4 at 1.4e-3; a weak lens far off axis is worse than a strong one
+  near it at the same D (R 40 mm, 850 um: D 4.65e-4, 9.5e-3; R 20 mm, 400
+  um: D 4.26e-4, 4.7e-3).  The warning comes at D 2.2e-4 (an rms change
+  of 0.0148 rad), the geometric mean of the lowest D of a row over 6e-3
+  (2.72e-4) and the highest D of a row under 1.5e-3 other than that pair
+  (1.815e-4: a pair of w 80 um beams at +-15 mrad on the same singlet,
+  7.0e-4).  Every measured row over 6e-3 is warned; under 1.5e-3 only that
+  beam pair is; rows over 3e-3 left silent include a 15-20 mrad tilted beam
+  on an f/32 singlet (3.2e-3 / 4.0e-3, D 1.20e-4) and a w 380 um beam
+  through an R +-20 mm singlet (3.4e-3, D 1.80e-4).
+  `on_ray_bending='error'` refuses over the bar.  An earlier form of this
+  reading, taken on the beamlets after the transport, grew with the output
+  distance through the beamlet width and is gone; the record key
+  `fga_bend_D` now holds this reading (and `fga_bend_blocked`, the share of
+  the input's power on rays that do not reach the exit vertex).
+
+* An UNDER-COMPLETE momentum swarm (`on_uncalibrated_scale`): `p_max` at or
+  below 0.75 of the beamlet completeness floor -- the published condition,
+  which refused it only under `normalize_output='none'` -- is now refused
+  under every normalisation and on every entry (the scalar entry, its
+  coarse-trace path, the vector entry, adaptive sampling).  Such a swarm is
+  wrong in shape as well as in power, so `'power'` only rescaled a wrong
+  field: the swarm the auto sampler sizes to a near-collimated field's
+  content came back 0.62 relative L2 off the split-step element (0.51 after
+  the best complex scale) on an f ~ 6 mm singlet, and 1.9e-2 on an f ~ 50 mm
+  one, under `'power'` on the published code; the vector entry and the
+  coarse-trace path, which judge no power budget, ran it unrefused.  The
+  refusal names the complete swarm (`p_max` at the floor: 1.0e-3 after the
+  best complex scale, power 0.9995, on the f ~ 50 mm input) and no longer
+  names `'power'`.
+
+The remedy the refusals name, measured on the refused rows: the split-step
+element (`apply_real_lens`) followed by the exact angular spectrum
+(`angular_spectrum_propagate`).  Calls these readings now refuse that ran
+before include, measured: a w 150 um beam decentred toward a 0.9 mm stop
+(4.2e-3 at the exit plane), beams 150 and 200 um off axis in front of the
+same stop (8.3e-3, 2.3e-2); a symmetric pair of beams 150 um apart at
++-10 mrad, which the stop reading reads at 2.3e-5, runs (1.4e-3).
+
+`fga_memory_estimate` estimates the frame of the plane it is given: the
+automatic width (and the centre spacing with it) follows the optical path
+INCLUDING `output_plane_distance`, so left at 0 it estimates the exit-plane
+frame -- for a w 150 um beam on 256 x 4 um past an R +-25 mm singlet, 106
+MB and 13723 lattice points, where a run read at 50 mm uses 14.7 MB and 400
+points.  Pass the distance the run will use.
+
+#### Changed -- the routers send a field a member refuses to another member
+
+`apply_real_lens_auto` and `apply_real_lens_universal` chose the FGA (or
+GBD) member and then raised that member's refusal to the caller, whose
+remedy named `apply_real_lens_universal` itself.  The members' remedies now
+name the elements to call (the split-step element followed by the exact
+angular spectrum), never a router.  Now, when the router
+chose the member (`method='auto'`), a refusal -- one of the member's guards
+before its transport, or its power balance after it -- sends the field on:
+`apply_real_lens_auto` tries its other member (not GBD for a field it reads
+as multi-valued: GBD launches one direction per point), then the split-step
+element plus the exact angular spectrum; `apply_real_lens_universal` takes the
+split-step element plus the exact angular spectrum while the prescription
+is inside the sag-screen aberration budget (the reference the refusing
+member is measured against), else the traced element for a single-valued
+field.  The split-step element runs there on a grid zero-padded 4x (2x
+where 4x would pass 4096 px a side; recorded as `router_route_pad`) and
+returns the caller's window; a surface's `form_error` map is continued into
+the pad by edge replication (the convention of the traced element's padded
+reference), and a grid-shaped array in `method_kwargs['phase_screen']`
+(`carrier`, `conjugate`, also inside `geometry` / `config`) is refused by
+name before the run.  The 4x pad is not converged for every field: a w 100
+um beam with two waves of (r / w)^4, cut by its 192 x 2 um grid, through an
+R +-25 mm singlet, read 5 mm past it, is 4.7e-3 off the same run
+zero-padded 16x, and 7.6e-3 read 10 mm past it; the re-route warning says
+that the padding's convergence is not checked and states that worst
+measured row; the 2x-against-4x
+difference does not flag such rows (on 17 measured rows it is 0.14 where
+the 4x run is 5.4e-4 off and 5.1e-2 where it is 7.6e-3 off), so no reading
+of it is made.  A multi-valued field outside that budget has
+no member left and is refused with a router-level `GuardRefusal` that names
+the overrides the entry point accepts and that none was measured to be
+accurate there.  Measured on such a field (a pair of w 450 um beams at +-50
+mrad through an R +-4 mm singlet, 448 x 4 um, 1 mm; aberration 3.2 rad, grid
+edge 0.02), against the traced element run on each beam alone and summed
+(each beam is single-valued; zero-padded 2x against 4x agree to 1.7e-3): the
+split-step element on a grid zero-padded 4x is 0.39 off, so the refusal
+stands; on one beam the obliquity-corrected screen sits 0.11 from the traced
+element and 0.40 from the split-step element, and one router call per beam
+is 0.42 (`apply_real_lens_auto`, GBD) / 4.7e-2 (`apply_real_lens_universal`,
+the traced element on the caller's grid) off.
+Every re-route warns, naming the member's reading, and is recorded
+(`router_refused`, `router_refusal`, `router_route_on`); `return_method`
+returns the member that ran, so `apply_real_lens_auto` can now return
+`'phase_screen'` or `'traced'`.  A member the caller forces
+(`method='fga'` / `'gbd'`) still raises its own refusal.  The guards'
+refusals are now `lumenairy._guards.GuardRefusal` (a `ValueError`).
+
+Call classes that ran on the published code and now go elsewhere or raise:
+a field the routers send to FGA that one of the FGA readings refuses (a
+stop or the grid edge cutting the beam, a beamlet width under the Rayleigh
+bar, a stated momentum grid under the replica condition, a prescription
+inside which the beamlet frame passes a focus, an under-complete swarm) --
+it ran FGA on the published code and now runs the member above, with a
+warning; a field the published FGA refused through its power balance --
+it raised there and now runs the member above; and a field
+`apply_real_lens_auto` sent to GBD that the crossing-beam guard refuses --
+it ran GBD there and now runs FGA or the split-step element.  Measured: a
+pair of w 50 um beams at +-50 mrad through an R +-4 mm singlet (128 x 2 um,
+1 mm), which the published routers sent to FGA at 1.24e-2, now goes to FGA
+and is 7.9e-4 off (its deflection reading, 7.1e-5, is under the bar); the
+same pair at w 70 um, which the grid edge cuts (published: FGA, 1.47e-2),
+now goes to the split-step element on a grid zero-padded 4x, 2.2e-6 off the
+same run zero-padded 16x (on the caller's own grid it would wrap: 0.256
+off); and a
+pair of w 150 um beams at +-8 mrad through an R +-25 mm singlet with a 0.5
+mm stop (128 x 8 um, 5 mm), which the published `apply_real_lens_auto` sent
+to FGA at 4.65e-2 silently, is refused by FGA's stop reading and goes to the
+split-step element on a grid zero-padded 4x: 5.4e-5 off a reference
+zero-padded 16x, with a warning (sent to GBD instead it was 4.43e-2 off,
+power 0.92).
+
+#### Known limitation -- `apply_real_lens_auto` sends a crossing pair through a fast singlet to GBD, 3.7e-2 off, silently
+
+A pair of w 80 um beams at +-15 mrad through an R +-4 mm singlet (1.5 mm
+thick, 2.4 mm aperture, NA 0.33), 128 x 4 um, 1 um, read 1 mm past it:
+`apply_real_lens_auto` sends it to GBD, which returns it 3.74e-2 relative L2
+off the split-step element plus the exact angular spectrum (zero-padded 4x;
+2x against 4x agree to 4.5e-8), with no warning -- the router does not read
+the pair as multi-valued and the GBD crossing-beam guard does not fire.  The
+published code gives the same field.  Pinned with its measured value
+(`test_auto_router_on_a_crossing_pair_through_a_fast_singlet_is_off_by_its_measured_error`).
+
 ### Changed -- one resampler for every complex field moved by interpolation
 
 Interpolating a sampled field whose phase turns quickly from pixel to pixel
@@ -11702,7 +12365,7 @@ it by 2.2e-12 -- a change of basis, not a change of answer.
 
 That is fix D5 / `FIX_G8_PROBE`'s finding for the fit's ORDER, restated for its
 BASIS, and it is now stated on the parameter itself
-(`lumenairy/elements/_lens_traced.py:10364`).  Documentation only: no behaviour
+(`lumenairy/elements/_lens_traced.py:10879`).  Documentation only: no behaviour
 moves, and `scripts/record_history_fingerprints.py --check` is OK without a
 re-record, because both fingerprints drop docstrings.
 
@@ -13551,8 +14214,8 @@ restating those pins; see the WP-B9 report.
 
 `make_rings` is equal-radius / equal-count, so the pupil areal sampling density
 falls off as `~1/r` and every unweighted `spot_rms` built on it is centre-biased
-small.  It gains `pattern={'rings' (default), 'vogel'}` (`raytrace/trace.py:1288`,
-generator at `:1369`): the Vogel / Fibonacci sunflower `r_i = R sqrt(i/N)`,
+small.  It gains `pattern={'rings' (default), 'vogel'}` (`raytrace/trace.py:1369`,
+generator at `:1450`): the Vogel / Fibonacci sunflower `r_i = R sqrt(i/N)`,
 `theta_i = i pi (3 - sqrt(5))`, with `i = 1..N` so the outermost ray sits exactly
 on the rim as the outer ring does.  Threaded through
 `through_focus_rms(pattern=)` (`ray_fan.py:1120`) and
@@ -14656,8 +15319,8 @@ the grazing-cutoff reproducer's numbers.
 `[h0:h1)` and the band's own slice `[lo:hi)` inside it -- in four places, in two
 different spellings.  It is now `_row_bands(n_rows, chunk_rows, halo)`
 (`elements/_lens_real.py:3508`) and `_band_in_halo(r0, r1, h0)` (`:3493`), read
-by `_band_any_sag` (`:7403`), the obliquity band (`:7424`), the plain chunked
-screen (`:7923`) and the slant/fresnel chunked screen (`:8070`).  The halo is
+by `_band_any_sag` (`:7404`), the obliquity band (`:7425`), the plain chunked
+screen (`:7924`) and the slant/fresnel chunked screen (`:8071`).  The halo is
 clipped at the true grid edges by the generator, which is what keeps the first
 and last band's one-sided gradient stencils identical to the whole grid's -- the
 property the banded paths' byte-identity rests on.
@@ -14678,12 +15341,12 @@ and the exact edit each needs are in `docs/lens_configuration.md` section
 
 ### Added -- `LensConfig.to_kwargs(strict=True)`
 
-`elements/lens_config.py:1339`.  Raises instead of dropping when a field the
+`elements/lens_config.py:1344`.  Raises instead of dropping when a field the
 config actually REQUESTS -- one whose value differs from its dataclass default --
 is not a keyword of the named entry point.  A field left at its default is not a
 request and is still dropped quietly, including under `include_defaults=True`,
 because dropping it changes no argument.  `strict=True` without an
-`entry_point` is refused (`:1399`), since nothing is narrowed there and nothing
+`entry_point` is refused (`:1404`), since nothing is narrowed there and nothing
 could be dropped.  `narrowed_to(ep).to_kwargs(entry_point=ep, strict=True)`
 therefore never raises, and remains the explicit "yes, drop them" route.
 Default behaviour is unchanged.
@@ -43058,12 +43721,12 @@ from the v4.13.2 B.4/B.5 thin-lens sweep.  Fixed in this release:
   - Final `normalize_output` step multiplied by a python float
     (float64) which silently promoted complex64 → complex128; final
     cast back to `E_in.dtype` added.
-* **`apply_real_lens_traced_jax`** — `_lens_jax.py:573`: was calling
+* **`apply_real_lens_traced_jax`** — `_lens_jax.py:582`: was calling
   `cdtype = _resolve_jax_complex_dtype()` which returns the library-
   default complex dtype (complex128 when `jax_enable_x64=True`),
   silently upcasting complex64 inputs.  v4.14 passes `E_in.dtype` to
   the resolver so the user's input dtype is honoured.
-* **`apply_real_lens_maslov_jax`** — `_lens_jax.py:810`: same fix.
+* **`apply_real_lens_maslov_jax`** — `_lens_jax.py:826`: same fix.
 
 ### Cache invalidation hygiene
 

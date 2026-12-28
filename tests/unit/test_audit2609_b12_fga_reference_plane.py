@@ -47,6 +47,8 @@ from lumenairy.raytrace.differential import (
 # tests/conftest.py::_module_glass_registry_guard.
 MODULE_GLASSES = {'_B12_N1p6': lambda wl: 1.6000}
 
+from lumenairy.propagators.fga import _FGA_CLIP_BAR as _CLIP_BAR  # noqa: E402
+
 
 # ===========================================================================
 # The oracle -- an exact conic / even-aspheric meridional trace and a
@@ -368,6 +370,12 @@ def test_the_flat_control_field_is_bit_identical_through_the_public_api():
     On a flat last surface the two code paths must be indistinguishable; on the
     curved fixture the SAME comparison must differ, which is asserted here too,
     so the test cannot pass by the forcing failing to take effect.
+
+    Both lenses are this file's shapes at a lower power (plano-convex R 5 mm,
+    biconvex R 8 mm): at R 1.45 / 2.1 mm the w 60 um beam reads over the
+    deflection bar (D 5.8e-4 / 6.1e-4, bar 2.2e-4) and FGA warns on them
+    (measured 3.0e-3 / 1.7e-3 relative L2 against the split-step element);
+    at R 5 / 8 mm D is 4.9e-5 / 4.7e-5 and the error 5.8e-4 / 4.7e-4.
     """
     from lumenairy.raytrace import differential as D
 
@@ -382,16 +390,21 @@ def test_the_flat_control_field_is_bit_identical_through_the_public_api():
                 D.ray_transfer_jacobian_analytic = _pin_surface(saved[1])
             with warnings.catch_warnings():
                 warnings.simplefilter('ignore')
+                # the forced arm is a deliberately broken element (the
+                # surface-plane primitives): on the curved lens it loses power
+                # (0.88 of what the geometry passes), so its power balance is
+                # on 'warn' -- only the default arm is the library's element
                 return np.asarray(la.apply_real_lens_fga(
                     E, prescription=presc, wavelength=_LAM, dx=dx,
-                    output_plane_distance=0.0))
+                    output_plane_distance=0.0,
+                    on_power_gain='warn' if force else 'error'))
         finally:
             D.ray_transfer_jacobian, D.ray_transfer_jacobian_analytic = saved
 
-    flat = _flat_last()
+    flat = _flat_last(R=5e-3)
     assert np.array_equal(_forced(flat, force=False),
                           _forced(flat, force=True))
-    curved = _biconvex()
+    curved = _biconvex(R=8e-3)
     assert not np.array_equal(_forced(curved, force=False),
                               _forced(curved, force=True))
 
@@ -682,6 +695,13 @@ def test_fga_reproduces_a_diffraction_oracle_at_a_caustic_on_a_curved_lens():
     scored here too, so the claim cannot pass on a build where the projection
     silently did nothing.  The premise that this fixture has a curved last
     surface at all is asserted as the sag in waves.
+
+    The caustic needs this fast singlet, whose 0.2 mm stop cuts the
+    w 105 um beam (stop reading 2.8e-3 against the bar 4.7e-5): the default
+    call is refused, which is asserted, and the oracle comparison runs with
+    the cut and deflection readings on 'warn', the warning asserted.  The
+    oracle integrates the rays inside the stop, so it is the reference for
+    the cut beam.
     """
     from lumenairy.raytrace import differential as D
     presc = _biconvex()
@@ -720,6 +740,9 @@ def test_fga_reproduces_a_diffraction_oracle_at_a_caustic_on_a_curved_lens():
     orc = (np.interp(rg.ravel(), rho, hi.real)
            + 1j * np.interp(rg.ravel(), rho, hi.imag)).reshape(rg.shape)
     E = np.exp(-(Xg ** 2 + Yg ** 2) / _W0 ** 2).astype(np.complex128)
+    with pytest.raises(ValueError, match='cuts the beam'):
+        la.apply_real_lens_fga(E, prescription=presc, wavelength=_LAM, dx=_DX,
+                               output_plane_distance=z)
 
     def _run(force_surface):
         saved = (D.ray_transfer_jacobian, D.ray_transfer_jacobian_analytic)
@@ -727,11 +750,20 @@ def test_fga_reproduces_a_diffraction_oracle_at_a_caustic_on_a_curved_lens():
             if force_surface:
                 D.ray_transfer_jacobian = _pin_surface(saved[0])
                 D.ray_transfer_jacobian_analytic = _pin_surface(saved[1])
-            with warnings.catch_warnings():
-                warnings.simplefilter('ignore')
-                return np.asarray(la.apply_real_lens_fga(
+            with warnings.catch_warnings(record=True) as rec:
+                warnings.simplefilter('always')
+                # the forced arm is a deliberately broken element: it loses
+                # power (0.28 of what the geometry passes), so its power
+                # balance is on 'warn' too
+                out = np.asarray(la.apply_real_lens_fga(
                     E, prescription=presc, wavelength=_LAM, dx=_DX,
-                    output_plane_distance=z))
+                    output_plane_distance=z, on_aperture_clip='warn',
+                    on_ray_bending='warn',
+                    on_power_gain='warn' if force_surface else 'error'))
+            assert any('cuts the beam' in str(r.message) for r in rec)
+            res = (la.last_numerics_fingerprint() or {}).get('resolved', {})
+            assert max(c['T'] for c in res['fga_clip_readings']) > 10 * _CLIP_BAR
+            return out
         finally:
             D.ray_transfer_jacobian, D.ray_transfer_jacobian_analytic = saved
 
@@ -750,27 +782,23 @@ def test_the_vector_and_universal_entry_points_follow_the_scalar_one():
     ``apply_real_lens_fga`` (it is a dispatcher, not a second model), and
     ``apply_real_lens_fga_vector``'s Ex channel must reproduce the scalar field
     (the Jones matrix of this air-to-air singlet is diagonal, so the two are
-    the same propagation).  Bar on the vector arm: 0.999, with the scalar
-    field's own agreement with the oracle at 0.9998 above it.
+    the same propagation).  Bar on the vector arm: 0.999.
+
+    Runs on the shared RESOLVED fixture (a w 150 um beam through an R +-20 mm
+    singlet, whose last surface is curved, read 1.2 mm past the vertex;
+    tests/unit/fga_resolved_fixtures.py): this file's 0.2 mm-aperture
+    biconvex cuts a w 80 um beam (stop reading 9.2e-5, bar 4.7e-5), which
+    the element refuses.
     """
     from lumenairy.propagators.fga import apply_real_lens_fga_vector
-    presc = _biconvex()
-    N, dx, w0 = 128, 3.6e-6, 80e-6
-    xs = (np.arange(N) - N / 2) * dx
-    X, Y = np.meshgrid(xs, xs)
-    E = np.exp(-(X ** 2 + Y ** 2) / w0 ** 2).astype(np.complex128)
-    zf = 1.2e-3
+    from .fga_resolved_fixtures import N, singlet_fixture
+    E, kw = singlet_fixture(output_plane_distance=1.2e-3)
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
-        sc = np.asarray(la.apply_real_lens_fga(
-            E, prescription=presc, wavelength=_LAM, dx=dx,
-            output_plane_distance=zf))
-        un = np.asarray(la.apply_real_lens_universal(
-            E, prescription=presc, wavelength=_LAM, dx=dx,
-            output_plane_distance=zf, method='fga'))
+        sc = np.asarray(la.apply_real_lens_fga(E, **kw))
+        un = np.asarray(la.apply_real_lens_universal(E, method='fga', **kw))
         ve = np.asarray(apply_real_lens_fga_vector(
-            np.stack([E, np.zeros_like(E)]), prescription=presc,
-            wavelength=_LAM, dx=dx, output_plane_distance=zf))
+            np.stack([E, np.zeros_like(E)]), **kw))
     assert np.array_equal(sc, un)
     assert ve.shape == (2, N, N)
     assert _fid(ve[0], sc) > 0.999

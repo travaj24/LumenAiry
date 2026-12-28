@@ -1,7 +1,7 @@
 <!-- lumenairy-history-doc
 module: lumenairy/elements/_lens_traced.py
-ast_sha256: 9eae3233bc3424ef830286f82d82511dd644e41e8d8b87090c43056e4c420657
-token_sha256: 1e012bead55afb7b05d3d240a45ef4e0c6405ba0322639e1a58096470a888e5b
+ast_sha256: 74b4c47fa232346045fa83ae16ebcb9ad52ecd292a6b61871cdfbe9a6e2d35d3
+token_sha256: 81e7ccb9112e553fd0f0351795729b9b4a29a0f8777a80e7eb1d10f0fd248ecf
 pre_relocation_lines: 14898
 recorded_by: WP-A17 SWEEP-4 (audit AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11, finding P2-4 / sec. 14 V6)
 checker: tests/unit/test_audit2609_a17_history_relocation.py
@@ -97,6 +97,7 @@ re_recorded: 2026-12-14 -- merge of refactor/stage2 (one local-direction estimat
 re_recorded: 2026-12-14 -- stage 2 round 5: the reads of one prepared field that split one logical read are judged together, once per call (one_logical_read)
 re_recorded: 2026-12-14 -- traced amplitude thread pair re-enters the caller's complex-resampler policy (a context variable threads do not inherit)
 re_recorded: 2026-12-14 -- the element's amplitude legs (thread pair and serial) run under its on_resample or the caller's policy_scope
+re_recorded: 2026-12-28 -- the traced element refuses a non-finite input; a stop-free plane-wave reference is an option (the default stays the stopped one); one stop enumerator for the element family; one convention for continuing form_error maps into a padded grid
 -->
 
 # Version history -- `lumenairy/elements/_lens_traced.py`

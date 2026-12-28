@@ -76,7 +76,11 @@ def _prune_zero_beamlets(bundle: BeamletBundle, rel_thresh: float = 1e-6
     amp = np.asarray(bundle.amplitude)
     mag = np.abs(amp)
     peak = float(mag.max()) if mag.size else 0.0
-    if peak <= 0.0:
+    # ``not (peak > 0)`` also keeps a NaN peak: ``mag > rel_thresh * nan`` is
+    # False everywhere, so a NaN amplitude used to prune EVERY beamlet and
+    # the element returned zeros.  Unpruned, the NaN reaches the
+    # output, where it is seen.
+    if not (peak > 0.0):
         return bundle, int(mag.size)
     keep = mag > rel_thresh * peak
     if bool(np.all(keep)):
@@ -280,6 +284,7 @@ def apply_real_lens_gbd(
     clip_aperture: bool = True,
     roi: Optional[Any] = None,
     normalize_output: str = 'none',
+    on_multi_congruence: str = 'error',
     diagnostics: Optional[Dict[str, Any]] = None,
     progress: Optional[Any] = None,
     verbose: bool = False,
@@ -392,6 +397,25 @@ def apply_real_lens_gbd(
         ``'none'`` (default, raw energy-conserving field) or ``'power'``
         (rescale so the output power equals the aperture-transmitted input
         power -- for like-for-like profile comparison with the other models).
+    on_multi_congruence : {'error', 'warn', 'ignore'}, default 'error'
+        What to do when the input holds SEVERAL congruences (beams crossing
+        at different angles) and the launch directions are read from the
+        field (``direction_sampling`` ``'auto'`` or ``True``).  That launch
+        puts each beamlet along the local wavevector, which where beams
+        overlap is their MEAN direction, so the answer depends on the field
+        and is not linear in it: measured 0.098 relative L2 from the
+        wave-exact answer on two Gaussian beams at +-10 mrad through a
+        low-NA singlet, against 0.0031 for one call per beam, summed
+        (a launch carrying several directions per position
+        is not implemented).  Read with the library's shipped detectors
+        (:mod:`lumenairy.elements._congruence`, C and D; their measured
+        floor and blind spots are listed there).  ``'error'`` refuses,
+        naming what to call instead; ``'warn'`` runs and warns; ``'ignore'``
+        skips the measurement.  Not measured with
+        ``direction_sampling=False`` (the axial launch is linear).  A
+        strongly aberrated SINGLE beam on a coarse grid can read as several
+        (5 waves of spherical aberration: refused on 96- and 128-pixel
+        grids, passed on 256 and 512): pass ``'warn'`` for such an input.
     diagnostics :
         Optional dict; if provided it is populated in place (output unchanged)
         with ``'frame_completeness'`` (reconstructed output power / aperture-
@@ -417,6 +441,8 @@ def apply_real_lens_gbd(
     """
     from .._validation import _check_2d_scalar_field
     _check_2d_scalar_field(E_in, 'apply_real_lens_gbd', input_kind='field')
+    from .._guards import refuse_non_finite_scalars as _rnfs_entry
+    _rnfs_entry('apply_real_lens_gbd', wavelength=wavelength, dx=dx, dy=dy, waist_factor=waist_factor, reexpand_threshold=reexpand_threshold, window=window, mem_budget_mb=mem_budget_mb, output_plane_distance=output_plane_distance, output_plane_n=output_plane_n, sample_step=sample_step, beamlets_per_aperture=beamlets_per_aperture, chunk_beamlets=chunk_beamlets, output_subsample=output_subsample)
     # Config objects, if any, are merged into the keywords and the call is
     # re-entered with them -- so the configured path is the SAME code as the
     # equivalent keyword call, by construction rather than by review.  Four
@@ -425,6 +451,15 @@ def apply_real_lens_gbd(
         return apply_real_lens_gbd(E_in, **_resolve_lens_config(
             apply_real_lens_gbd, locals(), geometry=geometry,
             numerics=numerics, resources=resources, config=config))
+    # One NaN / inf sample anywhere (even in the dark tail, outside the
+    # entrance aperture) made every reduction below read "no power": the
+    # beamlet pruning kept nothing and the call RETURNED AN ALL-ZERO FIELD,
+    # silently.  Refuse it, naming the first index.
+    from .._guards import refuse_non_finite, refuse_non_finite_scalars
+    refuse_non_finite(E_in, 'apply_real_lens_gbd')
+    refuse_non_finite_scalars('apply_real_lens_gbd', dx=dx, dy=dy,
+                              wavelength=wavelength,
+                              output_plane_distance=output_plane_distance)
     if roi is not None:
         raise NotImplementedError(
             "apply_real_lens_gbd: roi windowing is not yet supported; "
@@ -510,6 +545,17 @@ def apply_real_lens_gbd(
         raise ValueError(
             "apply_real_lens_gbd: direction_sampling must be 'auto', True or "
             f"False, got {direction_sampling!r}.")
+    # Guard: a field-read launch is wrong for several crossing
+    # beams.  Measured on the clipped field the frame decomposes, for every
+    # launch read from the field -- including 'auto' resolving to the axial
+    # launch, which is what an equal beam pair (a real fringe) gets.
+    from .._guards import guard_policy as _gp_mc
+    on_multi_congruence = _gp_mc('on_multi_congruence', on_multi_congruence,
+                                 'apply_real_lens_gbd')
+    if direction_sampling == 'auto' or use_direction_sampling:
+        from ..propagators.gbd import _check_one_congruence
+        _check_one_congruence(E_dec, dx, dy, wavelength, on_multi_congruence,
+                              'apply_real_lens_gbd')
 
     if verbose:
         nb = ((Ny + sample_step - 1) // sample_step) * \
@@ -598,6 +644,7 @@ def apply_real_lens_gbd(
             output_shape=(Ny, Nx), output_dx=dx,
             direction_sampling=use_direction_sampling,
             per_surface=False,
+            on_multi_congruence='ignore',   # judged above
             z_image=(float(output_plane_distance)
                      if float(output_plane_distance) != 0.0 else None))
 

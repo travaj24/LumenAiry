@@ -52,6 +52,38 @@ def known(defect, repro, why, raises=AssertionError, where=MM):
                              reason=f'{defect}: {why} (reproducer: {where}{repro})')
 
 
+class FixtureCheckError(RuntimeError):
+    """A strict expected failure's own fixture check failed: deliberately NOT
+    an AssertionError, so the xfail mark (raises=AssertionError) cannot absorb
+    it -- a fixture that no longer reads as stated is a real failure."""
+
+
+def _run_warned(call, required, allowed=()):
+    """Run an element call recording every warning.  Every text in ``required``
+    must be warned and no RuntimeWarning outside ``required + allowed`` may
+    be; returns (result, resolved record).  Raises FixtureCheckError."""
+    with warnings.catch_warnings(record=True) as rec:
+        warnings.simplefilter('always')
+        out = call()
+    msgs = [str(w.message) for w in rec if issubclass(w.category, RuntimeWarning)]
+    texts = tuple(required) + tuple(allowed)
+    if not (all(any(t in m for m in msgs) for t in required)
+            and all(any(t in m for t in texts) for m in msgs)):
+        raise FixtureCheckError(f'warnings {[m[:100] for m in msgs]}; '
+                                f'required {required}, allowed {allowed}')
+    return out, (la.last_numerics_fingerprint() or {}).get('resolved', {})
+
+
+def _within(rec, **bounds):
+    """Each recorded reading inside its (low, high); 'T' is the largest stop
+    reading.  Raises FixtureCheckError."""
+    for key, (lo, hi) in bounds.items():
+        v = (max(c['T'] for c in rec['fga_clip_readings']) if key == 'T'
+             else rec[key])
+        if not lo <= v <= hi:
+            raise FixtureCheckError(f'{key} {v} outside [{lo}, {hi}]')
+
+
 @functools.lru_cache(maxsize=32)
 def _ref(case, N, L):
     return PI.oracle(CASES[case], N, L)
@@ -333,19 +365,91 @@ def test_D11_maslov_stationary_phase_energy_bound_on_axis():
     assert s['P'] <= 1.0 + 1e-6, s['P']
 
 
-@known('D10 (FGA)', 'probe_tilt_ladder.py fplate (fga)',
-       'apply_real_lens_fga with a tilted input on a coarse (but Nyquist-sampled) grid '
-       'returns MORE power than it was given (P 1.46 at 15 mrad); since the passivity '
-       'guard the default call REFUSES it (test_power_gain_guard.py) -- evaluated here '
-       "with on_power_gain='ignore' so the evaluator defect stays tracked")
 def test_D10_fga_energy_bound_tilted():
+    """D10 (FGA), FIXED: apply_real_lens_fga
+    with a tilted input on a coarse but Nyquist-sampled grid returned MORE
+    power than it was given (P 1.46 at 15 mrad), because its uniform momentum
+    sum of spacing 0.008 put the reconstruction's periodic replicas (period
+    wavelength / dp) a few beamlet widths away.  The spacing is now also
+    bounded by wavelength / (6.8 w0) (replica level 1e-5).  Kept as a
+    regression test with its original bounds (energy bound and focal
+    intensity profile)."""
     cs, dx, E = _beam('ss', 256, 0.015)
-    out = la.apply_real_lens_fga(E, prescription=cs['presc'], wavelength=LAM, dx=dx,
-                                 normalize_output='none', on_power_gain='ignore')
+    # The subject is the energy bound; this fixture reads D 1.20e-4 (bar
+    # 2.2e-4), pinned to its measured band to keep it the same call.  The
+    # same fixture at 1 um is the tilted-and-bent limitation's own example
+    # (test_fga_tilted_beam_the_lens_bends_is_off_by_its_measured_error).
+    out, rec = _run_warned(lambda: la.apply_real_lens_fga(
+        E, prescription=cs['presc'], wavelength=LAM, dx=dx, normalize_output='none',
+        on_power_gain='ignore'), required=())
+    _within(rec, fga_bend_D=(1.1e-4, 1.3e-4))
     s = _score('ss', 256, 0.015, out, E)
     assert s['P'] <= 1.0 + 1e-6, s['P']
     _assert_profile(s, I=5e-3, label='D10 fga')
 
+
+
+def test_fga_tilted_beam_the_lens_bends_is_off_by_its_measured_error():
+    """Known limit, pinned at its measured value: the f/32 singlet (2.5 mm
+    aperture), a w 0.47 mm beam tilted 15 mrad, 1 um, 256 x 10.2 um, read at
+    the exit plane, is 3.21e-3 relative L2 off the split-step element
+    (zero-padded 4x), silently, with the deflection reading at 1.20e-4 (bar
+    2.2e-4) -- the same reading as the centred beam, which is 2.21e-3 off.
+    The element carries the slope-to-direction factor as an isotropic
+    scalar; the terms it drops grow with the square of the absolute ray
+    slope while the rays are bent, which the reading does not count."""
+    pytest.importorskip('numba')
+    from lumenairy.propagators import fga as _F
+    lam, N = 1e-6, 256
+    nb = float(la.get_glass_index('N-BK7', lam))
+    R = 2.0 * (nb - 1.0) * 30e-3
+    presc = la.make_singlet(R, -R, 2e-3, 'N-BK7', aperture=2.5e-3)
+    dx = 2.6e-3 / N
+    x = (np.arange(N) - N // 2) * dx
+    E = (np.exp(-(x[None, :] ** 2 + x[:, None] ** 2) / (30e-3 / 64) ** 2)
+         * np.exp(1j * 2 * np.pi / lam * 0.015 * x[None, :])).astype(complex)
+    pad = 3 * N // 2
+    ref = np.asarray(la.apply_real_lens(np.pad(E, pad), prescription=presc,
+                                        wavelength=lam, dx=dx))[pad:pad + N, pad:pad + N]
+    out, rec = _run_warned(lambda: la.apply_real_lens_fga(
+        E, prescription=presc, wavelength=lam, dx=dx), required=())
+    # D measured 1.20e-4 (bar 2.2e-4); the other readings far under theirs
+    _within(rec, fga_bend_D=(1.1e-4, 1.3e-4),
+            T=(0.0, _F._FGA_CLIP_BAR / 5), fga_grid_edge_amplitude=(0.0, _F._FGA_GRID_EDGE_BAR / 5),
+            power_ratio_unscaled=(0.995, 1.005))
+    out = np.asarray(out)
+    err = float(np.linalg.norm(out - ref) / np.linalg.norm(ref))
+    assert 2.9e-3 < err < 3.5e-3, err
+
+
+def test_fga_output_beam_leaving_its_grid_is_off_by_its_measured_error():
+    """Known limit, pinned at its measured value: a w 150 um beam through the
+    R +-20 mm singlet (2.5 mm stop), 1 um, 128 x 8 um, read 60 mm past it
+    with the centre spacing stated at 6 px, is 3.76e-3 relative L2 off the
+    split-step element plus the exact angular spectrum on a grid zero-padded
+    8x (which contains the beam), with 28 % of the beamlet power landing off
+    the output grid -- warned, not refused.  The frame-focus phase reads
+    0.90 pi (refused at pi), so it is bounded to keep this the same call."""
+    pytest.importorskip('numba')
+    from lumenairy.propagators import fga as _F
+    lam, N, dx, z = 1e-6, 128, 8e-6, 60e-3
+    x = (np.arange(N) - N / 2) * dx
+    X, Y = np.meshgrid(x, x)
+    E = np.exp(-(X ** 2 + Y ** 2) / (150e-6) ** 2).astype(complex)
+    p = la.make_singlet(R1=0.02, R2=-0.02, d=2e-3, glass='N-BK7', aperture=2.5e-3)
+    o = 7 * N // 2
+    P = np.zeros((8 * N, 8 * N), complex)
+    P[o:o + N, o:o + N] = E
+    a = np.asarray(la.apply_real_lens(P, prescription=p, wavelength=lam, dx=dx))
+    ref = np.asarray(la.angular_spectrum_propagate(a, z, lam, dx))[o:o + N, o:o + N]
+    out, rec = _run_warned(lambda: la.apply_real_lens_fga(
+        E, prescription=p, wavelength=lam, dx=dx, output_plane_distance=z, dq_step=6),
+        required=('lands off the output grid',))
+    _within(rec, fga_power_off_grid_frac=(0.25, 0.31), fga_bend_D=(0.0, _F._FGA_BEND_BAR / 5),
+            fga_frame_focus_phase=(0.85, 0.95), power_ratio_unscaled=(0.99, 1.01))
+    out = np.asarray(out)
+    err = float(np.linalg.norm(out - ref) / np.linalg.norm(ref))
+    assert 3.4e-3 < err < 4.2e-3, err
 
 @known('D10 (Maslov collimated)', 'probe_maslov.py',
        'collimated_input=True: rank-deficient canonical fit, raw power 0.083, profile '
@@ -472,34 +576,40 @@ def test_maslov_anamorphic_grid_conserves_power():
     assert abs(P - T) < 1e-2, f'Maslov P {P:.4f} vs the analytic element {T:.4f}'
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError,
-    reason='FGA, uniform momentum sampling, wide cone (p_max 0.30, n_p 15) on a concentrated '
-           'spectrum through free space: unscaled P 1.0257, refused by default by the '
-           'passivity guard; the fidelity test accepts the shape (review of s1-maslov-norm '
-           'round 2, section 2; ledger s1-maslov-norm round 3, C3).  Reproducer: '
-           'test_niche_p5_sampling.py::test_adaptive_is_power_normalized_and_a_valid_neutral_'
-           'alternative (its uniform call)')
 def test_fga_wide_cone_uniform_conserves_power():
-    """Target: the exact angular-spectrum propagation of the same field over the
-    same 200 um (lossless; its power is the reference).  Tolerance 1e-2 = the
-    passivity margin."""
+    """Was a strict expected failure: FGA, uniform momentum sampling, a wide
+    cone (p_max 0.30, n_p 15) on a concentrated spectrum through free space
+    returned unscaled P 1.0257.
+    That grid's spacing is too coarse for any beamlet width the 200 um path
+    allows -- wavelength / (spacing x width) 4.2 at the 5-pixel floor, whose
+    Rayleigh range is 0.30 of the path -- and the call is now refused, which
+    is asserted.  The same cone on a grid that meets the replica bound
+    conserves power: kept as a regression test.  Target: the exact
+    angular-spectrum propagation over the same 200 um (lossless; its power is
+    the reference).  Tolerance 1e-2 = the passivity margin."""
     pytest.importorskip('numba')
     N, dx, wl = 256, 0.7e-6, 0.633e-6
     k = 2 * np.pi / wl
     xs = (np.arange(N) - N / 2) * dx
     r2 = xs[None, :] ** 2 + xs[:, None] ** 2
-    E = (np.exp(-r2 / (40e-6) ** 2) * np.exp(1j * k * r2 / (2 * 800e-6))).astype(np.complex128)
+    # w 32 um (40 um reached the 179 um aperture at a stop reading 9.9e-5,
+    # bar 4.7e-5) and a momentum grid of spacing 0.01 (p_max 0.15, n_p 31):
+    # the old 0.30 / 15 is too coarse for the matched 9 um beamlets and is
+    # refused.
+    E = (np.exp(-r2 / (32e-6) ** 2) * np.exp(1j * k * r2 / (2 * 800e-6))).astype(np.complex128)
     flat = {'name': 'flat', 'aperture_diameter': N * dx,
             'surfaces': [{'radius': np.inf, 'conic': 0.0, 'glass_before': 'air',
                           'glass_after': 'air', 'semi_diameter': N * dx / 2}],
             'thicknesses': []}
+    with pytest.raises(ValueError, match='Rayleigh range|stated momentum grid'):
+        la.apply_real_lens_fga(E, prescription=flat, wavelength=wl, dx=dx,
+                               output_plane_distance=200e-6, p_max=0.30, n_p=15,
+                               dq_step=2, momentum_sampling='uniform')
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
         out = np.asarray(la.apply_real_lens_fga(
             E, prescription=flat, wavelength=wl, dx=dx, output_plane_distance=200e-6,
-            p_max=0.30, n_p=15, dq_step=2, momentum_sampling='uniform',
-            on_power_gain='ignore'))
+            p_max=0.15, n_p=31, dq_step=2, momentum_sampling='uniform'))
         ref = np.asarray(la.angular_spectrum_propagate(E, 200e-6, wl, dx))
     pin = float(np.sum(np.abs(E) ** 2))
     P, T = float(np.sum(np.abs(out) ** 2)) / pin, float(np.sum(np.abs(ref) ** 2)) / pin
@@ -509,22 +619,34 @@ def test_fga_wide_cone_uniform_conserves_power():
 @pytest.mark.xfail(
     strict=True, raises=AssertionError,
     reason='apply_real_lens_fga does not apply the clear aperture: a w 0.47 mm beam at '
-           '(0.9, 0.9) mm keeps P 0.716 where the traced element transmits 0.464 (review of '
-           's1-maslov-norm round 2, finding F4; the fix is on the s1-apertures list).  A stop '
-           'alone will NOT turn this into a pass: on the aperture-masked input FGA returns '
-           '0.5753, 1.23x the power it is given (second defect, round 3 A2, its own entry '
-           'test_fga_hard_edged_input_is_passive).  '
-           f'{_REVIEW_S1MN_R2}r2_passivity.py <tree> false')
+           '(0.9, 0.9) mm through the 2.5 mm aperture keeps P 0.430 where the traced '
+           'element transmits 0.464 (the published code kept 0.716); the default call is '
+           'refused by the stop reading.  A stop alone does not make this pass: on the '
+           'aperture-masked input the element is also off '
+           '(test_fga_hard_edged_input_is_passive).  Reproducer: this test')
 def test_fga_applies_the_clear_aperture():
     """Target: the traced element's transmitted power; tolerance 5e-3, the spread
     of the independent stopped references on this fixture (see
-    test_maslov_applies_the_clear_aperture)."""
+    test_maslov_applies_the_clear_aperture).  The default call is now refused
+    (the stop cuts 0.53 of the beamlet weight; test_fga_refuses_the_beams_its_stop_cuts);
+    the defect is measured with that reading on 'warn'."""
     pytest.importorskip('numba')
     cs, dx, E = _beam('ss', 256, x0=0.9e-3, y0=0.9e-3)
+    # Every FGA reading fires on this beam and is on 'warn', each warning
+    # required and its reading bounded (measured: stop 0.53, grid edge 0.50,
+    # deflection D 1.3e-3, power 0.922 of what the geometry passes).
+    out, rec = _run_warned(
+        lambda: la.apply_real_lens_fga(E, prescription=cs['presc'], wavelength=LAM,
+                                       dx=dx, on_power_gain='warn',
+                                       on_aperture_clip='warn', on_ray_bending='warn'),
+        required=('the entrance aperture cuts the beam', 'cut by its own grid edge',
+                  'changes the direction', 'the unscaled output carries'))
+    _within(rec, T=(0.4, 0.7), fga_grid_edge_amplitude=(0.3, 0.7),
+            fga_bend_D=(6e-4, 3e-3), power_ratio_unscaled=(0.35, 0.5))
+    out = np.asarray(out)
     with warnings.catch_warnings():
+        # the reference's own readings are not under test here
         warnings.simplefilter('ignore')
-        out = np.asarray(la.apply_real_lens_fga(E, prescription=cs['presc'], wavelength=LAM,
-                                                dx=dx, on_power_gain='ignore'))
         ref = np.asarray(la.apply_real_lens_traced(E, prescription=cs['presc'], wavelength=LAM,
                                                    dx=dx, ray_subsample=4, n_workers=NW))
     pin = float(np.sum(np.abs(E) ** 2))
@@ -534,11 +656,11 @@ def test_fga_applies_the_clear_aperture():
 
 @pytest.mark.xfail(
     strict=True, raises=AssertionError,
-    reason='apply_real_lens_fga on a HARD-EDGED input (the beam at (0.9, 0.9) mm masked by '
-           'the 2.5 mm aperture, 0.4668 of its power kept) returns 0.5753 of the original '
-           'power: 1.23x what it is given, refused by default by the passivity guard (review '
-           'of s1-maslov-norm round 3, finding A2).  Reproducer: larch '
-           'reports/review_s1_maslov_norm/r3/r3_mutate.py (FGA stop, masked input)')
+    reason='apply_real_lens_fga on a HARD-EDGED input (the beam at (0.9, 0.9) mm masked '
+           'by the 2.5 mm aperture, 0.4668 of its power kept) returns 0.4215 of the '
+           'original power, 0.903 of what it is given, where the traced element returns '
+           '0.4636 (the published code returned 0.5753, 1.23x what it was given); the '
+           'default call is refused by the stop reading.  Reproducer: this test')
 def test_fga_hard_edged_input_is_passive():
     """Target: the traced element on the same masked input; tolerance 5e-3, the
     stopped references' spread (see test_maslov_applies_the_clear_aperture)."""
@@ -547,16 +669,129 @@ def test_fga_hard_edged_input_is_passive():
     x = PI.grid(256, dx)
     a = 0.5 * float(cs['presc']['aperture_diameter'])
     Em = np.where(x[None, :] ** 2 + x[:, None] ** 2 <= a * a, E, 0)
+    # The stop reading is required (measured 0.057); the deflection (D 1.3e-3)
+    # and the power balance (0.982 of what the geometry passes, near its 0.99
+    # bar) may warn and are bounded.
+    out, rec = _run_warned(
+        lambda: la.apply_real_lens_fga(Em, prescription=cs['presc'], wavelength=LAM,
+                                       dx=dx, on_power_gain='warn',
+                                       on_aperture_clip='warn', on_ray_bending='warn'),
+        required=('the entrance aperture cuts the beam',),
+        allowed=('changes the direction', 'the unscaled output carries'))
+    _within(rec, T=(0.03, 0.12), fga_bend_D=(6e-4, 3e-3),
+            power_ratio_unscaled=(0.85, 0.96))
+    out = np.asarray(out)
     with warnings.catch_warnings():
+        # the reference's own readings are not under test here
         warnings.simplefilter('ignore')
-        out = np.asarray(la.apply_real_lens_fga(Em, prescription=cs['presc'], wavelength=LAM,
-                                                dx=dx, on_power_gain='ignore'))
         ref = np.asarray(la.apply_real_lens_traced(Em, prescription=cs['presc'],
                                                    wavelength=LAM, dx=dx, ray_subsample=4,
                                                    n_workers=NW))
     pin = float(np.sum(np.abs(E) ** 2))
     P, T = float(np.sum(np.abs(out) ** 2)) / pin, float(np.sum(np.abs(ref) ** 2)) / pin
     assert abs(P - T) < 5e-3, f'FGA P {P:.4f} vs the traced element on the masked input {T:.4f}'
+
+
+def test_fga_refuses_the_beams_its_stop_cuts():
+    """The two inputs of the clear-aperture defects above: the default call no
+    longer returns them silently -- the stop reading (the beamlet weight whose
+    frozen footprint lies beyond the 2.5 mm aperture) is 0.53 on the
+    decentred beam and 0.057 on the masked one, against the bar 4.7e-5."""
+    pytest.importorskip('numba')
+    cs, dx, E = _beam('ss', 256, x0=0.9e-3, y0=0.9e-3)
+    x = PI.grid(256, dx)
+    a = 0.5 * float(cs['presc']['aperture_diameter'])
+    Em = np.where(x[None, :] ** 2 + x[:, None] ** 2 <= a * a, E, 0)
+    for field in (E, Em):
+        with pytest.raises(ValueError, match='cuts the beam'):
+            la.apply_real_lens_fga(field, prescription=cs['presc'], wavelength=LAM, dx=dx)
+
+
+@pytest.mark.xfail(
+    strict=True, raises=AssertionError,
+    reason='apply_real_lens_fga on a strongly diverging Gaussian (w 16 um, radius of '
+           'curvature 90 um, 0.633 um, 192 x 0.7 um, 50 um past a flat plate), stated '
+           'momentum grid p_max 0.35 / n_p 31 that meets the replica condition: 8.9e-3 '
+           'relative L2 off the exact angular spectrum zero-padded 4x (published code '
+           '9.0e-3), and no reading refuses or warns (stop 1.5e-15, grid edge 3.1e-8, '
+           'deflection 2e-34 (bar 2.2e-4), Rayleigh-range ratio 1.59, replica ratio 6.79, power '
+           '1.0001).  Reproducer: this test')
+def test_fga_strongly_diverging_beam_reproduces_the_angular_spectrum():
+    """Target: the exact angular-spectrum propagation over the same 50 um on a
+    grid zero-padded 4x (2x against 4x agree to 2.8e-5); tolerance the 3e-3
+    accuracy target."""
+    pytest.importorskip('numba')
+    N, dx, wl, z = 192, 0.7e-6, 0.633e-6, 50e-6
+    xs = (np.arange(N) - N / 2) * dx
+    r2 = xs[None, :] ** 2 + xs[:, None] ** 2
+    E = (np.exp(-r2 / (16e-6) ** 2)
+         * np.exp(1j * 2 * np.pi / wl * r2 / (2 * 90e-6))).astype(np.complex128)
+    flat = {'name': 'flat', 'aperture_diameter': N * dx,
+            'surfaces': [{'radius': np.inf, 'conic': 0.0, 'glass_before': 'air',
+                          'glass_after': 'air', 'semi_diameter': N * dx / 2}],
+            'thicknesses': []}
+    M = 4 * N
+    o = (M - N) // 2
+    P = np.zeros((M, M), complex)
+    P[o:o + N, o:o + N] = E
+    ref = np.asarray(la.angular_spectrum_propagate(P, z, wl, dx))[o:o + N, o:o + N]
+    # every guard on its default, and none warns: the defect is silent
+    out, rec = _run_warned(lambda: la.apply_real_lens_fga(
+        E, prescription=flat, wavelength=wl, dx=dx, output_plane_distance=z,
+        p_max=0.35, n_p=31, dq_step=2, mem_budget_mb=2000), required=())
+    _within(rec, fga_rayleigh_ratio=(1.0, 2.5), fga_momentum_replica_ratio=(3.0, 12.0),
+            power_ratio_unscaled=(0.995, 1.005))
+    out = np.asarray(out)
+    err = float(np.linalg.norm(out - ref) / np.linalg.norm(ref))
+    assert err < 3e-3, err
+
+
+def _fga_collimated_f50(N):
+    """A w 0.6 mm beam on a 3.6 mm grid through an f ~ 50 mm N-BK7 singlet
+    (3.2 mm aperture) at 1.31 um, and the split-step element on a 2x grid."""
+    lam = 1.31e-6
+    nb = float(la.get_glass_index('N-BK7', lam))
+    p = la.make_singlet(2 * (nb - 1) * 50e-3, -2 * (nb - 1) * 50e-3, 2e-3, 'N-BK7',
+                        aperture=3.2e-3)
+    dx = 3.6e-3 / N
+    x = (np.arange(N) - N // 2) * dx
+    X, Y = np.meshgrid(x, x)
+    E = np.exp(-(X ** 2 + Y ** 2) / 0.6e-3 ** 2).astype(complex)
+    S = np.fft.fftshift(np.fft.fft2(E))
+    P = np.zeros((2 * N, 2 * N), complex)
+    P[N // 2:N // 2 + N, N // 2:N // 2 + N] = S
+    up = np.fft.ifft2(np.fft.ifftshift(P)) * 4
+    a = np.asarray(la.apply_real_lens(up, prescription=p, wavelength=lam, dx=dx / 2))
+    S = np.fft.fftshift(np.fft.fft2(a))
+    ref = np.fft.ifft2(np.fft.ifftshift(S[N // 2:N // 2 + N, N // 2:N // 2 + N])) / 4
+    return E, dict(prescription=p, wavelength=lam, dx=dx), ref
+
+
+@pytest.mark.parametrize('N', [288])
+@pytest.mark.xfail(
+    strict=True, raises=AssertionError,
+    reason="apply_real_lens_fga with momentum_sampling='adaptive' and "
+           "normalize_output='power' runs by default and returns a field 8.8e-3 "
+           "relative L2 off the split-step element (288 x 12.5 um; 2.4e-3 after the "
+           "best complex scale), on this tree and the published one; its swarm is "
+           "complete.  The non-adaptive call on the same input: 1.2e-3.  (On 384 x "
+           "9.375 um the auto sampler sizes the swarm to the field's content, "
+           "under-complete, and every normalisation is refused -- "
+           "test_fga_none_means_none.py; the published code ran it at 1.86e-2.)  "
+           "Reproducer: this test")
+def test_fga_adaptive_power_reproduces_the_split_step_element(N):
+    """Target: the split-step element on a 2x grid (converged to 1.1e-4 on the
+    384 grid); tolerance the 3e-3 accuracy target."""
+    pytest.importorskip('numba')
+    E, kw, ref = _fga_collimated_f50(N)
+    # runs by default with no warning (the unscaled power, 1.68 here, is not
+    # judged on the adaptive swarm under 'power' by design)
+    out, rec = _run_warned(lambda: la.apply_real_lens_fga(
+        E, momentum_sampling='adaptive', normalize_output='power', **kw), required=())
+    _within(rec, power_ratio_unscaled=(1.2, 2.2))
+    out = np.asarray(out)
+    err = float(np.linalg.norm(out - ref) / np.linalg.norm(ref))
+    assert err < 3e-3, err
 
 
 def _decentred_stop_singlet(stop_index=None):
@@ -1440,3 +1675,130 @@ def test_an_envelope_pointed_off_its_collimated_carrier_is_right_or_read():
     assert sc < 1e-6, sc
     err = _rel(F, ref)
     assert err < 1e-3, err
+
+
+def test_fga_one_wave_of_spherical_aberration_is_off_by_its_measured_error():
+    """Known limit, pinned at its measured value: a w 150 um Gaussian with one
+    wave of spherical aberration at r = 2 w (low-NA singlet, 128 x 8 um, 5
+    mm) is 5.93e-3 relative L2 off the split-step element (zero-padded
+    reference), silently, every reading at least five times under its bar;
+    the published code refused it (power gain 1.023 at its narrower width)."""
+    pytest.importorskip('numba')
+    n, dx, z, w = 128, 8e-6, 5e-3, 150e-6
+    x = (np.arange(n) - n / 2) * dx
+    X, Y = np.meshgrid(x, x)
+    r = np.sqrt(X ** 2 + Y ** 2) / (2 * w)
+    E = (np.exp(-(X ** 2 + Y ** 2) / w ** 2) * np.exp(1j * 2 * np.pi * r ** 4)).astype(complex)
+    p = la.make_singlet(R1=0.02, R2=-0.02, d=2e-3, glass='N-BK7', aperture=0.9e-3)
+    pad = 3 * n // 2
+    a = np.asarray(la.apply_real_lens(np.pad(E, pad), prescription=p, wavelength=1e-6, dx=dx))
+    ref = np.asarray(la.angular_spectrum_propagate(a, z, 1e-6, dx))[pad:pad + n, pad:pad + n]
+    # silent; every reading well under its bar (measured: stop 1.8e-6, grid
+    # edge 1.3e-5, deflection 2.9e-5, Rayleigh-range ratio 2.0, power 0.99998)
+    out, rec = _run_warned(lambda: la.apply_real_lens_fga(
+        E, prescription=p, wavelength=1e-6, dx=dx, output_plane_distance=z), required=())
+    from lumenairy.propagators import fga as _F
+    _within(rec, T=(0.0, _F._FGA_CLIP_BAR / 5), fga_grid_edge_amplitude=(0.0, _F._FGA_GRID_EDGE_BAR / 5),
+            fga_bend_D=(0.0, _F._FGA_BEND_BAR / 5), fga_rayleigh_ratio=(2 * _F._FGA_ZR_RATIO_MIN, 10.0),
+            power_ratio_unscaled=(0.995, 1.005))
+    out = np.asarray(out)
+    err = float(np.linalg.norm(out - ref) / np.linalg.norm(ref))
+    assert 5.4e-3 < err < 6.5e-3, err
+
+
+def test_fga_tilted_beam_with_half_a_wave_of_spherical_aberration_is_off_by_its_measured_error():
+    """Known limit, pinned at its measured value (not a pass / fail on the
+    target): a w 140 um Gaussian tilted 3 mrad, carrying 0.5 wave of
+    spherical aberration at r = 2 w, through an R +-25 mm singlet (2.5 mm,
+    3 mm aperture), 128 x 10 um, 1 um, read 10 mm past it, is 3.44e-3
+    relative L2 off the split-step element plus the exact angular spectrum
+    (zero-padded 4x), with no reading near its bar (D 1.6e-5); the same beam
+    is 3.94e-3 / 4.32e-3 / 5.94e-3 off at 40 / 60 / 75 mm (only the last is
+    warned, for its output grid).  The 0.5-wave row of the published
+    low-NA fixture (1.14e-3) is inside the target; this one is not."""
+    pytest.importorskip('numba')
+    n, dx, z, w, lam = 128, 10e-6, 10e-3, 140e-6, 1e-6
+    x = (np.arange(n) - n / 2) * dx
+    X, Y = np.meshgrid(x, x)
+    r2 = (X ** 2 + Y ** 2) / (2 * w) ** 2
+    E = (np.exp(-(X ** 2 + Y ** 2) / w ** 2) * np.exp(1j * 2 * np.pi / lam * 3e-3 * X)
+         * np.exp(1j * 2 * np.pi * 0.5 * r2 ** 2)).astype(complex)
+    p = la.make_singlet(R1=0.025, R2=-0.025, d=2.5e-3, glass='N-BK7', aperture=3e-3)
+    pad = 3 * n // 2
+    a = np.asarray(la.apply_real_lens(np.pad(E, pad), prescription=p, wavelength=lam, dx=dx))
+    ref = np.asarray(la.angular_spectrum_propagate(a, z, lam, dx))[pad:pad + n, pad:pad + n]
+    out, rec = _run_warned(lambda: la.apply_real_lens_fga(
+        E, prescription=p, wavelength=lam, dx=dx, output_plane_distance=z), required=())
+    from lumenairy.propagators import fga as _F
+    _within(rec, fga_bend_D=(0.0, _F._FGA_BEND_BAR / 5))
+    err = float(np.linalg.norm(np.asarray(out) - ref) / np.linalg.norm(ref))
+    assert 3.1e-3 < err < 3.8e-3, err
+
+
+def test_auto_router_on_a_crossing_pair_through_a_fast_singlet_is_off_by_its_measured_error():
+    """Known miss, pinned at its measured value: apply_real_lens_auto sends a
+    pair of w 80 um beams at +-15 mrad through an R +-4 mm singlet (NA 0.33,
+    128 x 4 um, 1 mm) to GBD, which returns it 3.74e-2 relative L2 off the
+    split-step element (zero-padded 4x), power 0.929 of the reference,
+    silently: the router does not read the pair as multi-valued and the GBD
+    crossing-beam guard does not fire (the same on the published code)."""
+    pytest.importorskip('numba')
+    n, dx, z, lam = 128, 4e-6, 1e-3, 1e-6
+    x = (np.arange(n) - n / 2) * dx
+    X, Y = np.meshgrid(x, x)
+    g = np.exp(-(X ** 2 + Y ** 2) / (80e-6) ** 2)
+    E = (g * (np.exp(1j * 2 * np.pi / lam * 15e-3 * X)
+              + np.exp(-1j * 2 * np.pi / lam * 15e-3 * X))).astype(complex)
+    p = la.make_singlet(R1=0.004, R2=-0.004, d=1.5e-3, glass='N-BK7', aperture=2.4e-3)
+    pad = 3 * n // 2
+    a = np.asarray(la.apply_real_lens(np.pad(E, pad), prescription=p, wavelength=lam, dx=dx))
+    ref = np.asarray(la.angular_spectrum_propagate(a, z, lam, dx))[pad:pad + n, pad:pad + n]
+    with warnings.catch_warnings(record=True) as wl:
+        warnings.simplefilter('always')
+        out, method = la.apply_real_lens_auto(E, prescription=p, wavelength=lam, dx=dx,
+                                              output_plane_distance=z, return_method=True)
+    warned = [str(w.message)[:100] for w in wl if issubclass(w.category, RuntimeWarning)]
+    out = np.asarray(out)
+    err = float(np.linalg.norm(out - ref) / np.linalg.norm(ref))
+    P = float(np.sum(np.abs(out) ** 2) / np.sum(np.abs(ref) ** 2))
+    assert method == 'gbd' and not warned, (method, warned)
+    assert 3.4e-2 < err < 4.1e-2, err
+    assert 0.91 < P < 0.95, P
+
+
+def _gbd_guard_value(name):
+    for g in (la.last_numerics_fingerprint() or {}).get('guards') or []:
+        if g.get('guard') == name:
+            return g.get('value')
+    raise FixtureCheckError(f'no {name} reading recorded')
+
+
+@pytest.mark.parametrize('label', ['elliptical 220 x 60 um', 'decentred 250 um'])
+@pytest.mark.xfail(
+    strict=True, raises=AssertionError,
+    reason='apply_real_lens_gbd on flat-wavefront inputs (96 x 10 um, low-NA singlet, '
+           '5 mm): an elliptical 220 x 60 um Gaussian 1.2e-2 and a w 150 um one decentred '
+           '250 um 9.9e-3 relative L2 off the split-step element (zero-padded reference), '
+           'no reading refusing -- the same on the published code.  Reproducer: this test')
+def test_gbd_flat_wavefront_inputs_reproduce_the_split_step_element(label):
+    n, dx, z = 96, 10e-6, 5e-3
+    x = (np.arange(n) - n / 2) * dx
+    X, Y = np.meshgrid(x, x)
+    if label.startswith('elliptical'):
+        E = np.exp(-X ** 2 / (220e-6) ** 2 - Y ** 2 / (60e-6) ** 2)
+    else:
+        E = np.exp(-((X - 250e-6) ** 2 + Y ** 2) / (150e-6) ** 2)
+    E = E.astype(complex)
+    p = la.make_singlet(R1=0.02, R2=-0.02, d=2e-3, glass='N-BK7', aperture=0.9e-3)
+    pad = 3 * n // 2
+    a = np.asarray(la.apply_real_lens(np.pad(E, pad), prescription=p, wavelength=1e-6, dx=dx))
+    ref = np.asarray(la.angular_spectrum_propagate(a, z, 1e-6, dx))[pad:pad + n, pad:pad + n]
+    # silent; the multi-beam reading far under its warning band (from 0.10)
+    out, _ = _run_warned(lambda: la.apply_real_lens_gbd(
+        E, prescription=p, wavelength=1e-6, dx=dx, output_plane_distance=z), required=())
+    v = _gbd_guard_value('gbd:multi_congruence')
+    if not 0.0 <= v <= 0.05:
+        raise FixtureCheckError(f'multi-congruence reading {v} outside [0, 0.05]')
+    out = np.asarray(out)
+    err = float(np.linalg.norm(out - ref) / np.linalg.norm(ref))
+    assert err < 3e-3, err

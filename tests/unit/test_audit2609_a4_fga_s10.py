@@ -471,26 +471,21 @@ def test_s10_fga_vector_normalises_the_jones_components_jointly():
 
     MEASURED on a (2, 48, 48) Jones input with ``P_x/P_y = 4`` exactly, through
     an f = 1.2 mm singlet to 1 mm past the vertex: ``normalize_output='none'``
-    and ``'power'`` return ``P_x/P_y = 3.9999998702357877`` and
-    ``3.999999870235787`` -- the same to **2.2e-16** (1 ulp) -- while the total
-    power is restored to 1.0000000000000002.  The 3.2e-08 departure from the
-    input ratio is the s/p diattenuation the system really applies, and it
-    SURVIVES the normalisation.
+    and ``'power'`` returned ``P_x/P_y`` equal to 1 ulp.  That fixture
+    overfilled the singlet's 0.2 mm stop (stop reading 2.5e-2 against the
+    bar 4.7e-5), which the element now refuses; the test runs on the shared
+    RESOLVED fixture instead (a w 150 um beam through an R +-20 mm singlet,
+    1 mm past the vertex; tests/unit/fga_resolved_fixtures.py).
     """
     pytest.importorskip('numba')
     from lumenairy.propagators.fga import apply_real_lens_fga_vector
-    n, dx = 48, 4.0e-6
-    xs = (np.arange(n) - n / 2) * dx
-    xx, yy = np.meshgrid(xs, xs)
-    g = np.exp(-(xx ** 2 + yy ** 2) / (60e-6) ** 2).astype(np.complex128)
+    from .fga_resolved_fixtures import singlet_fixture
+    g, kw = singlet_fixture(output_plane_distance=1.0e-3)
     E_vec = np.stack([g, 0.5 * g])                   # P_x/P_y = 4 exactly
-    rx = la.make_singlet(1.2e-3, -1.2e-3, 0.8e-3, 'N-BK7', aperture=0.20e-3)
 
     def ratio(E):
         return float(np.sum(np.abs(E[0]) ** 2) / np.sum(np.abs(E[1]) ** 2))
 
-    kw = dict(prescription=rx, wavelength=LAM, dx=dx,
-              output_plane_distance=1.0e-3)
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
         raw = np.asarray(apply_real_lens_fga_vector(

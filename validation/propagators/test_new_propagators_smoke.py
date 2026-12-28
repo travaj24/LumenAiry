@@ -173,7 +173,9 @@ def t_fga_runs_finite():
     from lumenairy.propagators.fga import apply_real_lens_fga
     N = 64
     dx = 24e-6
-    u0 = _collimated(N, dx)
+    # a beam that fits its grid (1.4e-4 of its peak on the outermost pixel
+    # ring): FGA refuses a field its own grid edge cuts (next check)
+    u0 = _collimated(N, dx, w=250e-6)
     E = apply_real_lens_fga(
         u0, prescription=_singlet(), wavelength=_WL, dx=dx,
         output_plane_distance=25e-3)
@@ -182,6 +184,27 @@ def t_fga_runs_finite():
     ok = (E.shape == (N, N) and np.all(np.isfinite(E))
           and np.isfinite(power) and power > 0.0)
     return ok, f'fga power {power:.3e}'
+
+
+def t_fga_refuses_a_grid_cut_field():
+    """FGA refuses, by default, a field that its own grid edge cuts (here
+    0.5 of the peak on the outermost pixel ring): such a field has no
+    Gaussian decomposition on that grid."""
+    try:
+        import numba  # noqa: F401
+    except ImportError:
+        return True, 'skipped: numba not installed'
+    from lumenairy._guards import GuardRefusal
+    from lumenairy.propagators.fga import apply_real_lens_fga
+    N = 64
+    dx = 24e-6
+    try:
+        apply_real_lens_fga(
+            _collimated(N, dx), prescription=_singlet(), wavelength=_WL,
+            dx=dx, output_plane_distance=25e-3)
+    except GuardRefusal as exc:
+        return 'grid edge' in str(exc), 'refused: field cut by its grid edge'
+    return False, 'ran on a field its grid edge cuts'
 
 
 def main():
@@ -194,6 +217,7 @@ def main():
     H.section('Heavy-propagator finite-output smoke')
     H.run('multibranch runs to finite field', t_multibranch_runs_finite)
     H.run('fga runs to finite field', t_fga_runs_finite)
+    H.run('fga refuses a grid-cut field', t_fga_refuses_a_grid_cut_field)
 
     sys.exit(H.summary())
 

@@ -56,6 +56,13 @@ class PowerGainError(ValueError):
     """An element returned more power than it was given (passivity violated)."""
 
 
+class PowerLossError(ValueError):
+    """The loss side of :func:`check_passive`: an element returned less
+    power than its own geometry passes.  Not a :class:`PowerGainError` -- a
+    handler for a gain does not catch a loss; both are ``ValueError`` (the
+    common base every refusal of this module shares)."""
+
+
 class UncalibratedScaleError(ValueError):
     """``normalize_output='none'`` was asked for on a path whose unscaled
     absolute power is not a physical quantity (FGA's content-sized and adaptive
@@ -85,14 +92,26 @@ def power_gain_policy(value, fn):
     return guard_policy('on_power_gain', value, fn)
 
 
-def check_passive(p_in, p_out, *, policy, fn, guard, causes):
+def check_passive(p_in, p_out, *, policy, fn, guard, causes,
+                  p_expected=None, loss_bar=None, loss_causes=None,
+                  loss_skipped=None):
     """Judge ``p_out / p_in`` against ``1 + PASSIVITY_MARGIN``.
 
     Records the verdict (``note_guard``) whatever ``policy`` is, then raises
     (``'error'``), warns (``'warn'``) or returns (``'ignore'``).  Returns the
     measured ratio (``nan`` when ``p_in`` is not positive -- nothing to judge,
     recorded as not measured).  ``causes`` is the plain-language list of the
-    likely causes for this element, quoted in the message."""
+    likely causes for this element, quoted in the message.
+
+    LOSS SIDE (optional; only callers that pass ``p_expected`` and
+    ``loss_bar`` judge it, every other caller is unchanged): ``p_out /
+    p_expected`` below ``1 - loss_bar`` -- ``p_expected`` the power the
+    element's own geometry passes (vignetting and power leaving the output
+    grid excluded by the caller) -- is judged by the SAME policy and recorded
+    under ``guard`` with its suffix ``power_gain`` replaced by ``power_loss``.
+    ``loss_skipped`` (a reason) records the loss side as not measured.  Power
+    kept is necessary, not sufficient: a field can keep its power and still be
+    wrong."""
     threshold = 1.0 + PASSIVITY_MARGIN
     p_in = float(p_in)
     p_out = float(p_out)
@@ -118,6 +137,48 @@ def check_passive(p_in, p_out, *, policy, fn, guard, causes):
             _fpr.note_resolved(normalize_output_applied='refused',
                                power_ratio_unscaled=ratio, refused_by=guard)
             raise PowerGainError(msg)
+        if policy == 'warn':
+            from .elements._lens_kernels import caller_stacklevel
+            warnings.warn(msg, RuntimeWarning, caller_stacklevel())
+    if p_expected is not None or loss_skipped is not None:
+        _check_loss(p_out, p_expected, policy=policy, fn=fn,
+                    guard=guard.replace('power_gain', 'power_loss'),
+                    bar=loss_bar, causes=loss_causes, skipped=loss_skipped)
+    return ratio
+
+
+def _check_loss(p_out, p_expected, *, policy, fn, guard, bar, causes,
+                skipped):
+    """The loss side of :func:`check_passive` (see there)."""
+    if skipped is not None or bar is None:
+        _fpr.note_guard(guard, fired=None, disposition=policy,
+                        message=f'not measured: {skipped}')
+        return float('nan')
+    threshold = 1.0 - float(bar)
+    p_expected = float(p_expected)
+    if not (p_expected > 0.0) or not math.isfinite(p_expected):
+        _fpr.note_guard(guard, fired=None, disposition=policy,
+                        threshold=threshold,
+                        message='not measured: expected power is zero or '
+                                'non-finite')
+        return float('nan')
+    ratio = float(p_out) / p_expected
+    fired = ratio < threshold
+    msg = None
+    if fired:
+        msg = (f"{fn}: the unscaled output carries {ratio:.6g} of the power "
+               f"the element's own geometry passes (limit {threshold:.6g}; "
+               f"vignetting and power leaving the output grid are already "
+               f"excluded).  The decomposition lost power, so this result is "
+               f"wrong.  Likely cause: {causes}.  on_power_gain='warn' returns "
+               f"it anyway (recorded), 'ignore' records only.")
+    _fpr.note_guard(guard, fired=bool(fired), disposition=policy, value=ratio,
+                    threshold=threshold, message=msg)
+    if fired:
+        if policy == 'error':
+            _fpr.note_resolved(normalize_output_applied='refused',
+                               power_ratio_unscaled=ratio, refused_by=guard)
+            raise PowerLossError(msg)
         if policy == 'warn':
             from .elements._lens_kernels import caller_stacklevel
             warnings.warn(msg, RuntimeWarning, caller_stacklevel())

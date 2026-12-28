@@ -76,6 +76,20 @@ BASE = dict(prescription=RX, wavelength=LAM, dx=DX)
 #: advances >= 0.5 pi rad/px) and the input-sampling guard refuses it; this file
 #: pins config / keyword identity, not that input's physics.
 TRACED_BASE = dict(BASE, ray_subsample=1, on_input_sampling='ignore')
+#: The GBD arm reads its launch directions from the field, and the aliased
+#: sphere above reads to it as several crossing beams (local spectral impurity
+#: 0.95), which it refuses.  It gets the same fixture with its source 10 m
+#: away instead -- resolved on this grid (0.4 rad per pixel at the grid edge)
+#: -- so no guard is switched off.
+E_GBD = lens_covering_array_fixture(source_z=-10.0)[0]
+GBD_BASE = BASE
+#: The FGA arm runs on the shared RESOLVED fixture (a w 150 um beam through
+#: an R +-20 mm singlet on 128 x 8 um, 4e-4 - 8e-4 from the split-step element;
+#: tests/unit/fga_resolved_fixtures.py): the aliased sphere above overfills
+#: the doublet's stop (stop reading 9.6e-3 against the bar 4.7e-5) and was
+#: 30 - 180 relative L2 off on both this tree and the published one.
+from .fga_resolved_fixtures import singlet_fixture as _fga_fixture  # noqa: E402
+E_FGA, FGA_BASE = _fga_fixture()
 
 #: ``(id, fn, base kwargs, settings to configure)``.  The settings are spelled
 #: the way the ENTRY POINT spells them, so ``LensConfig.from_kwargs(
@@ -101,11 +115,11 @@ CASES = [
     ('maslov', apply_real_lens_maslov, BASE, dict(
         dy=DX, output_plane_distance=1.0e-3, output_plane_n=1.0,
         output_subsample=1, use_gpu=False, verbose=False)),
-    ('gbd', apply_real_lens_gbd, BASE, dict(
+    ('gbd', apply_real_lens_gbd, GBD_BASE, dict(
         dy=DX, output_plane_distance=1.0e-3, output_plane_n=1.0,
         clip_aperture=False, output_subsample=1, verbose=False)),
-    ('fga', apply_real_lens_fga, BASE, dict(
-        dy=DX, output_plane_distance=1.0e-3)),
+    ('fga', apply_real_lens_fga, FGA_BASE, dict(
+        dy=FGA_BASE['dx'], output_plane_distance=1.0e-3)),
     ('multibranch', apply_real_lens_traced_multibranch, BASE, dict(
         output_plane_distance=2.0e-3, output_plane_n=1.0, ray_subsample=2,
         min_area_ratio=1e-6, caustic_band='plain')),
@@ -135,16 +149,12 @@ def _call(fn, base, **extra):
         # so several arms emit the library's (correct) diagnostics.  They are
         # not the subject of this file.
         warnings.simplefilter('always')
-        if fn is apply_real_lens_fga:
-            # The passivity guard (on_power_gain, default 'error') refuses FGA
-            # on this fixture: unscaled P_out/P_in 1.7e3 - 1.9e3 (non-collimated,
-            # clipped, coarse).  This file tests config/keyword identity, not
-            # the answer, so the guard records only here.
-            extra = dict(extra, on_power_gain='ignore')
         if fn is apply_real_lens_maslov:
             # the fixture's sphere is aliased on its grid; this file checks bit identity
             extra = dict(extra, on_resample='warn')
-        out = _as_field(fn(E_IN, **base, **extra))
+        e_in = (E_GBD if fn is apply_real_lens_gbd else
+                E_FGA if fn is apply_real_lens_fga else E_IN)
+        out = _as_field(fn(e_in, **base, **extra))
     if fn is apply_real_lens_maslov:
         assert any(issubclass(m.category, RuntimeWarning)
                    and 'in the SAMPLES themselves' in str(m.message)
@@ -283,8 +293,8 @@ def test_a_shared_config_reaches_four_engines_through_narrowed_to():
             caustic_ray_subsample=1, caustic_band='plain'),
     }
     for fn, base in ((apply_real_lens_maslov, BASE),
-                     (apply_real_lens_gbd, BASE),
-                     (apply_real_lens_fga, BASE),
+                     (apply_real_lens_gbd, GBD_BASE),
+                     (apply_real_lens_fga, FGA_BASE),
                      (apply_real_lens_traced, TRACED_BASE)):
         ep = fn.__name__
         narrowed = cfg.narrowed_to(ep)

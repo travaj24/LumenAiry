@@ -117,10 +117,11 @@ def _singlet(decentred: bool = False) -> dict:
         thicknesses=[4.0e-3], aperture_diameter=APERTURE)
 
 
-def _fixture(dtype=np.complex128, decentred: bool = False):
+def _fixture(dtype=np.complex128, decentred: bool = False, source=80.0e-3):
     """``(E_in, dx, dy, prescription)`` -- an OFF-CENTRE diverging wave on an
     anamorphic grid, so the decentred arm has something to be asymmetric
-    about and ``dy`` is never silently equal to ``dx``."""
+    about and ``dy`` is never silently equal to ``dx``.  ``source``: the
+    distance of the wave's origin (80 mm: aliased on this grid)."""
     dx = 1.30 * APERTURE / N_GRID
     dy = 1.15 * dx
     x = (np.arange(N_GRID) - (N_GRID - 1) / 2.0) * dx
@@ -128,7 +129,7 @@ def _fixture(dtype=np.complex128, decentred: bool = False):
     xx, yy = np.meshgrid(x, y)
     amp = np.exp(-((xx - 0.4e-3) ** 2 + (yy + 0.25e-3) ** 2)
                  / (0.28 * APERTURE) ** 2)
-    phase = (2.0 * np.pi / LAM) * (xx ** 2 + yy ** 2) / (2.0 * 80.0e-3)
+    phase = (2.0 * np.pi / LAM) * (xx ** 2 + yy ** 2) / (2.0 * source)
     return ((amp * np.exp(1j * phase)).astype(dtype), dx, dy,
             _singlet(decentred))
 
@@ -142,12 +143,6 @@ def _call(fn, e_in, base, _seen=None, **extra):
         # the fixture is deliberately non-collimated, off-centre and clipped,
         # so several arms emit the library's (correct) advisories.
         warnings.simplefilter('always')
-        if fn is apply_real_lens_fga:
-            # The passivity guard (on_power_gain, default 'error') refuses FGA
-            # on this off-centre diverging anamorphic fixture (unscaled
-            # P_out/P_in up to 885x).  This file tests config/keyword identity,
-            # not the answer, so the guard records only here.
-            extra = dict(extra, on_power_gain='ignore')
         out = _field(fn(e_in, **base, **extra))
     if _seen is not None:
         _seen.extend(rec)
@@ -193,8 +188,24 @@ def test_configured_call_equals_the_keyword_call_on_an_independent_fixture(
     settings MOVE the field, or an all-dropping resolver would pass.
     """
     fn = ENTRY_POINTS[ep]
-    e_in, dx, dy, rx = _fixture(dtype, decentred)
+    # the GBD arm reads its launch directions from the field: it gets the
+    # wave from 10 m (resolved on this grid, 0.4 rad per pixel at the edge)
+    # instead of the aliased 80 mm one, which it reads as several crossing
+    # beams and refuses -- so no guard is switched off
+    e_in, dx, dy, rx = _fixture(
+        dtype, decentred,
+        source=10.0 if ep == 'apply_real_lens_gbd' else 80.0e-3)
     base = dict(prescription=rx, wavelength=LAM, dx=dx)
+    if ep == 'apply_real_lens_fga':
+        # the FGA arm runs on the shared RESOLVED fixture on an anamorphic
+        # grid (8 x 10 um; tests/unit/fga_resolved_fixtures.py): the 40-pixel
+        # field above overfills its stop (stop reading 3.3e-2, bar 4.7e-5)
+        # and came back 960 - 4800 relative L2 off on this tree and the
+        # published one -- so no guard is switched off
+        from .fga_resolved_fixtures import DX as _fdx, singlet_fixture
+        dx, dy = _fdx, 1.25 * _fdx
+        e_in, base = singlet_fixture(dy=None)
+        e_in = singlet_fixture(dy=dy)[0].astype(dtype)
     if 'dy' in inspect.signature(fn).parameters:
         settings = dict(settings, dy=dy)
     cfg = LensConfig.from_kwargs(entry_point=ep, **settings)

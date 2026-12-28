@@ -343,14 +343,27 @@ def test_b7b_both_members_reproduce_the_oracle_and_fga_is_the_closer_one():
     orc[inside] = (CubicSpline(rho, hi.real)(rg[inside])
                    + 1j * CubicSpline(rho, hi.imag)(rg[inside]))
     E = _beam()
-    with warnings.catch_warnings():
-        warnings.simplefilter('ignore')
+    # The caustic needs this fast singlet, whose 0.3 mm aperture cuts the
+    # w 80 um beam (stop reading 2.3e-3 against the bar 4.7e-5): the default
+    # FGA call is refused, which is asserted, and the oracle comparison runs
+    # with the cut and deflection readings on 'warn', the warning asserted.
+    # The oracle integrates the rays inside the aperture, so it is the
+    # reference for the cut beam.
+    with pytest.raises(ValueError, match='cuts the beam'):
+        apply_real_lens_fga(E, prescription=p, wavelength=_LAM, dx=_DX,
+                            output_plane_distance=z)
+    with warnings.catch_warnings(record=True) as rec:
+        warnings.simplefilter('always')
         ps = angular_spectrum_propagate(
             np.asarray(la.apply_real_lens(E, prescription=p, wavelength=_LAM,
                                           dx=_DX)), z, _LAM, _DX, None)
         fg = np.asarray(apply_real_lens_fga(
             E, prescription=p, wavelength=_LAM, dx=_DX,
-            output_plane_distance=z))
+            output_plane_distance=z, on_aperture_clip='warn',
+            on_ray_bending='warn'))
+    assert any('cuts the beam' in str(r.message) for r in rec)
+    res = (la.last_numerics_fingerprint() or {}).get('resolved', {})
+    assert max(c['T'] for c in res['fga_clip_readings']) > 10 * fga._FGA_CLIP_BAR
     f_ps, f_fga = _fid(orc, ps), _fid(orc, fg)
     assert f_ps > 0.99, f'phase_screen {f_ps:.6f} (oracle conv {conv:.2e})'
     assert f_fga > 0.99, f'fga {f_fga:.6f} (oracle conv {conv:.2e})'

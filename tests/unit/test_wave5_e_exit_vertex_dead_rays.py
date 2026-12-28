@@ -503,8 +503,15 @@ def test_an_air_terminated_prescription_is_not_refused(site):
     Only the guard is under test here, so the call's own numerical outcome is
     not asserted; what is asserted is that no ``NotImplementedError`` naming
     an immersed exit escapes it.
+
+    The air-terminated singlet here ends in an R -4 mm conic, not the
+    immersed fixture's R -0.9 mm: that one changes the direction of the w 40
+    um beam's rays by 0.019 rad rms (deflection reading D 3.6e-4, bar 2.2e-4)
+    and FGA warns on it (measured 2.8e-3 relative L2 against the split-step
+    element plus the exact angular spectrum, 2.9e-2 with coarse_stride=3).  At
+    R -4 mm: D 1.8e-5, 7.0e-4 (2.9e-3 with coarse_stride=3).
     """
-    presc = _air_presc()
+    presc = _presc({'radius': -4.0e-3, 'conic': -0.60}, glass_after='air')
     E = _E()
     kw = dict(prescription=presc, wavelength=_LAM, dx=6.0e-6,
               output_plane_distance=0.30e-3)

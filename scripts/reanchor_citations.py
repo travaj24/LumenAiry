@@ -251,7 +251,9 @@ EDITED_IN_PLACE_REFUSALS = []
 #: tree, so it is re-measured whenever the cited modules move (the content,
 #: the enclosing definition and the label do not change).  Re-measured after
 #: the carrier-chain fixes
-#: moved lines of ``carrier.py`` (13 entries) and ``mft.py`` (2 entries).
+#: moved lines of ``carrier.py`` (13 entries) and ``mft.py`` (2 entries), and
+#: after the element-model changes moved lines of ``_lens_real.py`` (4),
+#: ``raytrace/trace.py`` (1) and ``lens_config.py`` (1).
 CORRECTED_BASE = '9d8c9b4d'
 CORRECTED_AT_BASE = {
     ('lumenairy/elements/_lens_real.py', 2347):
@@ -336,7 +338,7 @@ CORRECTED_AT_BASE = {
         (747, 'def _surface_normal(x, y, surface, *, analytic_sphere=False):',
          'def _surface_normal', '_surface_normal'),
     ('lumenairy/raytrace/trace.py', 1285):
-        (1369, "if pattern == 'vogel':",
+        (1450, "if pattern == 'vogel':",
          'def make_rings', "make_rings' Vogel generator"),
     ('lumenairy/raytrace/differential.py', 629):
         (826, 'def _adrt_step(x, y, ux, uy, surf, wavelength, apply_transfer, O,',
@@ -384,19 +386,19 @@ CORRECTED_AT_BASE = {
         (3493, 'def _band_in_halo(r0: int, r1: int, h0: int):',
          'def _band_in_halo', '_band_in_halo'),
     ('lumenairy/elements/_lens_real.py', 6747):
-        (7403, 'for _r0, _r1, *_ in _row_bands(Ny, cr):',
+        (7404, 'for _r0, _r1, *_ in _row_bands(Ny, cr):',
          'def _apply_real_lens_impl', '_band_any_sag reads the bands'),
     ('lumenairy/elements/_lens_real.py', 6768):
-        (7424, '_lo, _hi = _band_in_halo(r0, r1, _h0)',
+        (7425, '_lo, _hi = _band_in_halo(r0, r1, _h0)',
          'def _apply_real_lens_impl', 'the obliquity band'),
     ('lumenairy/elements/_lens_real.py', 7262):
-        (7923, ('for r0, r1, _h0, _h1, _lo, _hi in _row_bands(Ny, cr, _hw):', 'if _obl_here or _tf_here:'),
+        (7924, ('for r0, r1, _h0, _h1, _lo, _hi in _row_bands(Ny, cr, _hw):', 'if _obl_here or _tf_here:'),
          'def _apply_real_lens_impl', 'the plain chunked screen'),
     ('lumenairy/elements/_lens_real.py', 7409):
-        (8070, ('for r0, r1, _h0, _h1, _lo, _hi in _row_bands(Ny, cr, _hw):', 'h_sq_halo = _x_sq[None, :] + _y_sq[_h0:_h1, None]'),
+        (8071, ('for r0, r1, _h0, _h1, _lo, _hi in _row_bands(Ny, cr, _hw):', 'h_sq_halo = _x_sq[None, :] + _y_sq[_h0:_h1, None]'),
          'def _apply_real_lens_impl', 'the slant / fresnel chunked screen'),
     ('lumenairy/elements/lens_config.py', 1159):
-        (1399, 'if strict and entry_point is None:',
+        (1404, 'if strict and entry_point is None:',
          'class LensConfig', 'strict=True without entry_point'),
     ('lumenairy/elements/pmm/twod_jones.py', 1058):
         (1065, 'ops = _tensor_layer_modes(',

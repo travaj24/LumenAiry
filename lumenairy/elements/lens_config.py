@@ -1168,12 +1168,17 @@ KWARG_ONLY: Dict[str, Dict[str, str]] = {
             "docs/lens_configuration.md.",
         'normalize_output':
             "VALUE-SET CLASH -- see the maslov entry.",
+        'on_multi_congruence': "per-call diagnostic policy knob.",
         'diagnostics':
             "MUTABLE out-parameter (the call fills the dict the caller "
             "passes); a frozen config must not carry one.",
     },
     'apply_real_lens_fga': {
         'w0_factor': _MODEL_PRIVATE,
+        'w0': _MODEL_PRIVATE,
+        'on_beamlet_width': "per-call diagnostic guard policy.",
+        'on_aperture_clip': "per-call diagnostic guard policy.",
+        'on_ray_bending': "per-call diagnostic guard policy.",
         'dq_step': _MODEL_PRIVATE,
         'p_max': _MODEL_PRIVATE,
         'n_p': _MODEL_PRIVATE,

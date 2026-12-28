@@ -112,6 +112,8 @@ from __future__ import annotations
 
 import functools
 
+import warnings
+
 import numpy as np
 import pytest
 
@@ -426,6 +428,8 @@ _ENERGY = {
     'maslov_stationary_phase': lambda E, p, dx: la.apply_real_lens_maslov(
         E, prescription=p, wavelength=LAM, dx=dx, integration_method='stationary_phase',
         normalize_output='none'),
+    # the subject is the energy bound; this fixture reads D 1.20e-4 (bar
+    # 2.2e-4), pinned to its measured band in the test below
     'fga': lambda E, p, dx: la.apply_real_lens_fga(E, prescription=p, wavelength=LAM, dx=dx,
                                                    normalize_output='none'),
 }
@@ -460,7 +464,19 @@ def test_energy_bounds_and_profile(method, L):
         out = la.apply_real_lens_gbd(E, prescription=cs['presc'], wavelength=LAM, dx=dx,
                                      normalize_output='none')
     else:
-        out = _ENERGY[method](E, cs['presc'], dx)
+        with warnings.catch_warnings(record=True) as wl:
+            warnings.simplefilter('always')
+            out = _ENERGY[method](E, cs['presc'], dx)
+        if method == 'fga':
+            # D in its measured band (1.20e-4); the call is silent
+            D = (la.last_numerics_fingerprint() or {}).get('resolved', {}).get('fga_bend_D')
+            assert D is not None and 1.1e-4 < D < 1.3e-4, D
+            msgs = [str(w.message) for w in wl if issubclass(w.category, RuntimeWarning)
+                    and 'apply_real_lens_fga' in str(w.message)]
+            assert not msgs, [m[:100] for m in msgs]
+        else:
+            for w in wl:
+                warnings.warn_explicit(w.message, w.category, w.filename, w.lineno)
     O, rays = _ref('ss', N, L)
     s = PI.score(np.asarray(out), E, dx, O, rays, cs['w'])
     assert s['P'] <= 1.0 + 1e-6, s['P']

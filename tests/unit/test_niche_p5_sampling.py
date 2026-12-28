@@ -217,13 +217,13 @@ def test_h5_diverging_keeps_floor_path():
 # ==========================================================================
 # NUMBA -- small propagations: weight correctness + byte-identical default
 # ==========================================================================
-def _wide_cone(N, dx):
+def _wide_cone(N, dx, w=40e-6):
     """A concentrated-spectrum beam (narrow divergence) sampled in a WIDE
     momentum cone -- the regime where adaptive sampling helps (p_max >> content)."""
     xs = (np.arange(N) - N / 2) * dx
     X, Y = np.meshgrid(xs, xs)
     r2 = X ** 2 + Y ** 2
-    return (np.exp(-r2 / (40e-6) ** 2)
+    return (np.exp(-r2 / w ** 2)
             * np.exp(1j * _K * r2 / (2 * 800e-6))).astype(np.complex128)
 
 
@@ -237,8 +237,11 @@ def test_uniform_flag_is_byte_identical_to_default():
     E = _diverging(N, dx)
     presc = _flat_presc(N, dx)
     kw = dict(prescription=presc, wavelength=WL, dx=dx,
-              output_plane_distance=50e-6, p_max=0.35, n_p=21, dq_step=2,
+              output_plane_distance=50e-6, p_max=0.35, n_p=31, dq_step=2,
               mem_budget_mb=2000)
+    # this call is 8.9e-3 off the exact field, over the 3e-3 target with no
+    # guard reading it: test_propagation_known_defects.py::
+    # test_fga_strongly_diverging_beam_reproduces_the_angular_spectrum
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         a = apply_real_lens_fga(E, **kw)
@@ -259,7 +262,7 @@ def test_adaptive_is_power_normalized_and_a_valid_neutral_alternative():
     pytest.importorskip("numba")
     from lumenairy.propagators.asm import angular_spectrum_propagate
     N, dx = 256, 0.7e-6
-    E = _wide_cone(N, dx)
+    E = _wide_cone(N, dx, w=32e-6)
     presc = _flat_presc(N, dx)
     z = 200e-6
     gt = angular_spectrum_propagate(E, z, WL, dx)
@@ -272,8 +275,13 @@ def test_adaptive_is_power_normalized_and_a_valid_neutral_alternative():
 
     # passivity guard off: the UNIFORM call on this wide cone returns 1.0257x
     # the input power (refused by default); this test compares fidelities.
+    # RE-RECORDED with the matched beamlet width: w 32 um (40 um reached the
+    # aperture at a stop reading 9.9e-5, bar 4.7e-5) and a momentum grid of
+    # spacing 0.01 (p_max 0.15 / n_p 31; 0.30 / 15 is too coarse for the 9 um
+    # beamlets and is refused).  The measured numbers in the comments below
+    # are the earlier fixture's.
     kw = dict(prescription=presc, wavelength=WL, dx=dx, output_plane_distance=z,
-              p_max=0.30, n_p=15, dq_step=2, mem_budget_mb=2000,
+              p_max=0.15, n_p=31, dq_step=2, mem_budget_mb=2000,
               on_power_gain='ignore')
     # RE-RECORDED (conventions audit item 9, 'none' means none): this pinned the
     # AUTOMATIC power normalisation of the adaptive path on purpose.  It no

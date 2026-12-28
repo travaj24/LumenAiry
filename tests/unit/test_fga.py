@@ -24,6 +24,8 @@ chunked against unchunked, cached against uncached), so both arms move
 together.  Re-measured on both builds after the repair: green, no bar
 restated.
 """
+import warnings
+
 import numpy as np
 import pytest
 
@@ -112,7 +114,10 @@ def test_fga_through_singlet_matches_gbd_and_asm():
     image-leg) is correct."""
     from lumenairy.elements import apply_real_lens, apply_real_lens_gbd
     presc = _singlet()
-    u0, dx = _collimated_gaussian()
+    # w 0.5 mm: the w 0.9 mm beam overfilled the 2.8 mm aperture (stop reading
+    # 3.2e-3 against the bar 4.7e-5; 6.0e-2 relative L2 off, the published
+    # tree 0.51), which the element now refuses.
+    u0, dx = _collimated_gaussian(w=0.5e-3)
     # on_uncalibrated_scale='ignore': this collimated beam into a lens takes FGA's
     # content-sized momentum swarm, whose unscaled power is not calibrated, so
     # normalize_output='none' is refused by default; this test compares
@@ -162,9 +167,24 @@ def test_fga_beats_gbd_at_spherical_aberration_caustic():
         # this is the dominant cost) -- verified: FGA peak error ~0.08 vs GBD
         # ~0.13 at z/F=0.9 either way.  Keep N=256 + the rigorous GBD oracle so
         # the peak-error margin the assertion checks is unchanged.
-        fga = apply_real_lens_fga(uc, prescription=flat, wavelength=_WL, dx=dx,
-                                  output_plane_distance=z, w0_factor=4.0,
-                                  p_max=0.14, n_p=15)
+        # The stated 2.8 um beamlets have a Rayleigh range 0.17 of the path
+        # (bar 0.5): refused by default, which is asserted; the peak check runs
+        # on 'warn' with the warning asserted.  MEASURED: this field is 0.61
+        # relative L2 off the exact one at that width, on this tree and the
+        # published one alike -- the caustic PEAK below is what the test pins.
+        fkw = dict(prescription=flat, wavelength=_WL, dx=dx,
+                   output_plane_distance=z, w0_factor=4.0, p_max=0.14, n_p=15)
+        with pytest.raises(ValueError, match='Rayleigh range'):
+            apply_real_lens_fga(uc, **fkw)
+        with warnings.catch_warnings(record=True) as rec:
+            warnings.simplefilter('always')
+            fga = apply_real_lens_fga(uc, on_beamlet_width='warn',
+                                      on_power_gain='warn', **fkw)
+        msgs = [str(r.message) for r in rec]
+        assert any('Rayleigh range 0.0389 mm, only 0.173' in m for m in msgs), msgs
+        # the narrow frame also loses power (0.55 of what the geometry passes)
+        assert any("of the power the element's own geometry passes" in m
+                   for m in msgs), msgs
         # sample_step=3 (not 2) is the dominant cost here; a coarser GBD only
         # makes GBD's caustic peak WORSE, so it can only strengthen the
         # ef < eg assertion -- it never masks an FGA regression.  Verified:
@@ -217,13 +237,19 @@ def test_fga_diverging_beam_auto_sampling():
     ref = angular_spectrum_propagate(div, z, _WL, dx)
     # DEFAULT (auto) sampling -> high fidelity (the fix; was ~0.93)
     auto = apply_real_lens_fga(div, prescription=flat, wavelength=_WL, dx=dx,
-                               output_plane_distance=z, w0_factor=5.0)
+                               output_plane_distance=z)
     fa = _fid(auto, ref)
     assert fa > 0.99
-    # a deliberately COARSE fixed sampling reproduces the old under-resolved cap
-    coarse = apply_real_lens_fga(div, prescription=flat, wavelength=_WL, dx=dx,
-                                 output_plane_distance=z, w0_factor=5.0,
-                                 p_max=0.14, n_p=13)   # dp ~ 0.023, too coarse
+    # a deliberately COARSE fixed sampling reproduces the old under-resolved
+    # cap.  dp ~ 0.023 caps the beamlet width at 4.0 um, whose Rayleigh range
+    # is 0.16 of the path: refused by default (asserted), run on 'warn' with
+    # the warning asserted.
+    ckw = dict(prescription=flat, wavelength=_WL, dx=dx, output_plane_distance=z,
+               p_max=0.14, n_p=13)
+    with pytest.raises(ValueError, match='Rayleigh range'):
+        apply_real_lens_fga(div, **ckw)
+    with pytest.warns(RuntimeWarning, match='capped by the stated momentum grid'):
+        coarse = apply_real_lens_fga(div, on_beamlet_width='warn', **ckw)
     assert _fid(coarse, ref) < fa                      # sampling IS the lever
 
 
@@ -267,10 +293,16 @@ def test_fga_flat_prescription_no_na_cap_on_wide_angle():
     z = 0.3e-3
     ref = angular_spectrum_propagate(div, z, _WL, dx)
     auto = apply_real_lens_fga(div, prescription=flat, wavelength=_WL, dx=dx,
-                               output_plane_distance=z, w0_factor=5.0)
-    capped = apply_real_lens_fga(div, prescription=flat, wavelength=_WL, dx=dx,
-                                 output_plane_distance=z, w0_factor=5.0,
-                                 p_max=0.075)      # reproduces the old NA clamp
+                               output_plane_distance=z)
+    # the old NA clamp truncates the swarm: the power balance refuses it (0.88
+    # of the power the geometry passes), asserted; it runs on 'warn'
+    ckw = dict(prescription=flat, wavelength=_WL, dx=dx, output_plane_distance=z,
+               p_max=0.075)                       # reproduces the old NA clamp
+    from lumenairy._passivity import PowerLossError
+    with pytest.raises(PowerLossError):
+        apply_real_lens_fga(div, **ckw)
+    with pytest.warns(RuntimeWarning, match="of the power the element's own geometry"):
+        capped = apply_real_lens_fga(div, on_power_gain='warn', **ckw)
     fa = _fid(auto, ref)
     assert fa > 0.99                              # the fix (was ~0.96)
     assert fa > _fid(capped, ref) + 0.02          # the NA cap WAS the lever
@@ -332,10 +364,13 @@ def test_fga_coarse_stride_matches_full():
     N, dx = 128, 12e-6
     xs = (np.arange(N) - N / 2) * dx
     Xg, Yg = np.meshgrid(xs, xs)
-    coll = np.exp(-(Xg ** 2 + Yg ** 2) / (0.6e-3) ** 2).astype(np.complex128)
-    kw = dict(prescription=_singlet(), wavelength=_WL, dx=dx, w0_factor=5.0,
-              output_plane_distance=30e-3, n_p=11, dq_step=2, prune_frac=0.0,
-              coeff_frac=0.0)
+    # w 0.3 mm: a w 0.6 mm beam reaches this grid's edge at 0.2 of its peak
+    # (bar 1.04e-2), which the element refuses; the width is the matched one
+    # and the stated grid meets the replica bound there.
+    coll = np.exp(-(Xg ** 2 + Yg ** 2) / (0.3e-3) ** 2).astype(np.complex128)
+    kw = dict(prescription=_singlet(), wavelength=_WL, dx=dx,
+              output_plane_distance=30e-3, p_max=4e-3, n_p=11, dq_step=2,
+              prune_frac=0.0, coeff_frac=0.0)
     full = apply_real_lens_fga(coll, coarse_stride=1, **kw)           # exact
     for M in (4, 6):
         coarse = apply_real_lens_fga(coll, coarse_stride=M, **kw)
@@ -350,10 +385,13 @@ def test_fga_exact_jacobian_matches_fd():
     N, dx = 128, 12e-6
     xs = (np.arange(N) - N / 2) * dx
     Xg, Yg = np.meshgrid(xs, xs)
-    coll = np.exp(-(Xg ** 2 + Yg ** 2) / (0.6e-3) ** 2).astype(np.complex128)
-    kw = dict(prescription=_singlet(), wavelength=_WL, dx=dx, w0_factor=5.0,
-              output_plane_distance=30e-3, n_p=11, dq_step=2, prune_frac=0.0,
-              coeff_frac=0.0)
+    # w 0.3 mm: a w 0.6 mm beam reaches this grid's edge at 0.2 of its peak
+    # (bar 1.04e-2), which the element refuses; the width is the matched one
+    # and the stated grid meets the replica bound there.
+    coll = np.exp(-(Xg ** 2 + Yg ** 2) / (0.3e-3) ** 2).astype(np.complex128)
+    kw = dict(prescription=_singlet(), wavelength=_WL, dx=dx,
+              output_plane_distance=30e-3, p_max=4e-3, n_p=11, dq_step=2,
+              prune_frac=0.0, coeff_frac=0.0)
     fd = apply_real_lens_fga(coll, exact_jacobian=False, **kw)        # FD default
     an = apply_real_lens_fga(coll, exact_jacobian=True, **kw)         # analytic
     assert _fid(an, fd) > 0.9999           # analytic == FD to the truncation floor
@@ -368,13 +406,15 @@ def test_fga_cache_trace_reuses_and_is_identical():
     N, dx = 128, 12e-6
     xs = (np.arange(N) - N / 2) * dx
     Xg, Yg = np.meshgrid(xs, xs)
-    b1 = np.exp(-(Xg ** 2 + Yg ** 2) / (0.6e-3) ** 2).astype(np.complex128)
+    # w 0.3 mm: a w 0.6 mm beam reaches this grid's edge at 0.2 of its peak
+    # (bar 1.04e-2), which the element refuses.
+    b1 = np.exp(-(Xg ** 2 + Yg ** 2) / (0.3e-3) ** 2).astype(np.complex128)
     b2 = (b1 * np.exp(1j * 0.3 * Xg / dx)).astype(np.complex128)   # diff field
     # EXPLICIT p_max/n_p so both fields share the SAME momentum lattice (the reuse
     # condition -- with the default AUTO sampler each field's angular content sets
     # its own p_max, so differing fields make differing swarms and MISS the cache).
-    kw = dict(prescription=_singlet(), wavelength=_WL, dx=dx, w0_factor=5.0,
-              output_plane_distance=30e-3, p_max=0.08, n_p=11, dq_step=2,
+    kw = dict(prescription=_singlet(), wavelength=_WL, dx=dx,
+              output_plane_distance=30e-3, p_max=6e-3, n_p=17, dq_step=2,
               prune_frac=0.0, coeff_frac=0.0, coarse_stride=4,
               # passivity guard off: with this explicit narrow swarm the
               # tilted field b2 comes back with 1.0e3x the input power (refused
@@ -397,7 +437,9 @@ def test_auto_dispatcher_routes_and_matches():
     (a true dispatch, not a re-implementation)."""
     from lumenairy.propagators.fga import _caustic_zone, apply_real_lens_auto
     presc = _singlet()                       # f ~ 38.8 mm
-    u0, dx = _collimated_gaussian(N=128)     # routing is grid-size-independent
+    # w 0.25 mm: the w 0.9 mm beam reaches the 128-pixel grid's edge at 0.61
+    # of its peak (bar 1.04e-2) and the FGA route refuses it.
+    u0, dx = _collimated_gaussian(N=128, w=0.25e-3)  # routing is grid-size-independent
     zone = _caustic_zone(u0, dx, presc, _WL)
     assert zone is not None and 30e-3 < zone[0] < 45e-3   # focus detected
     # far from focus -> GBD; near focus -> FGA
@@ -487,14 +529,32 @@ def test_universal_dispatcher_multivalued_avoids_traced():
     # passivity guard off on the FGA route: the multi-valued inputs come back
     # with up to 85x the input power at this coarse n_p (refused by default);
     # this test checks the ROUTING decision, not the answer.
-    fkw = {'fga': {'n_p': 7, 'w0_factor': 4.0, 'on_power_gain': 'ignore'}}
+    #
+    # The FGA route's answer on these inputs is refused by default (beamlet
+    # width 4 um: Rayleigh range 0.02 of the 3.65 mm path, bar 0.5; and the
+    # stated n_p=7 is too coarse for it), which is asserted; the ROUTING
+    # decision -- the subject -- is checked with those readings on 'warn' and
+    # each routed-to-FGA call's warning asserted.  Nothing here asserts on the
+    # field the FGA route returns.
+    fga_guards = {'on_power_gain': 'ignore', 'on_beamlet_width': 'warn',
+                  'on_aperture_clip': 'warn', 'on_ray_bending': 'warn'}
+    fkw = {'fga': {'n_p': 7, 'w0_factor': 4.0, **fga_guards}}
     far = 2e-3                             # a smooth plane, well before any focus
+    with pytest.raises(ValueError, match='Rayleigh range'):
+        apply_real_lens_fga(two, prescription=presc, wavelength=_WL, dx=dx,
+                            output_plane_distance=far, n_p=7, w0_factor=4.0)
 
     def route(E, **kw):
-        return apply_real_lens_universal(
-            E, prescription=presc, wavelength=_WL, dx=dx,
-            output_plane_distance=far, return_method=True,
-            method_kwargs=fkw, **kw)[1]
+        with warnings.catch_warnings(record=True) as rec:
+            warnings.simplefilter('always')
+            m = apply_real_lens_universal(
+                E, prescription=presc, wavelength=_WL, dx=dx,
+                output_plane_distance=far, return_method=True,
+                method_kwargs=fkw, **kw)[1]
+        if m == 'fga':
+            assert any(str(r.message).startswith('apply_real_lens_fga: beamlet width')
+                       for r in rec), [str(r.message)[:80] for r in rec]
+        return m
 
     # single-valued high-NA smooth far plane -> traced ; multi-valued -> fga
     assert route(gauss.astype(np.complex128)) == "traced"
@@ -582,19 +642,22 @@ def test_fga_normalization_identity_and_energy():
     xs = (np.arange(N) - N / 2) * dx
     Xg, Yg = np.meshgrid(xs, xs)
     u0 = np.exp(-(Xg ** 2 + Yg ** 2) / (18e-6) ** 2).astype(np.complex128)
-    flat = {'name': 'flat', 'aperture_diameter': N * dx,
+    # the flat window is wider than the grid: its edge would cut the wider
+    # (matched / 12-pixel) beamlets' footprints (stop reading 1.8e-4 - 2.1e-3,
+    # bar 4.7e-5); free space is the subject, not the window
+    flat = {'name': 'flat', 'aperture_diameter': 4 * N * dx,
             'surfaces': [{'radius': np.inf, 'conic': 0.0, 'glass_before': 'air',
-                          'glass_after': 'air', 'semi_diameter': N * dx / 2}],
+                          'glass_after': 'air', 'semi_diameter': 2 * N * dx}],
             'thicknesses': []}
 
     def pr(a, b):
         return float(np.sum(np.abs(a) ** 2) / np.sum(np.abs(b) ** 2))
     ident = apply_real_lens_fga(u0, prescription=flat, wavelength=_WL, dx=dx,
-                                output_plane_distance=0.0, w0_factor=8.0,
+                                output_plane_distance=0.0, w0_factor=12.0,
                                 p_max=0.06, n_p=15)
     assert abs(pr(ident, u0) - 1.0) < 0.02        # resolution of identity
     prop = apply_real_lens_fga(u0, prescription=flat, wavelength=_WL, dx=dx,
-                               output_plane_distance=300e-6, w0_factor=8.0,
+                               output_plane_distance=300e-6, w0_factor=12.0,
                                p_max=0.06, n_p=15)
     ref = angular_spectrum_propagate(u0, 300e-6, _WL, dx)
     assert abs(pr(prop, u0) - 1.0) < 0.03         # free-space energy conserved
@@ -611,9 +674,12 @@ def test_fga_memory_chunking_numerically_identical():
     xs = (np.arange(N) - N / 2) * dx
     Xg, Yg = np.meshgrid(xs, xs)
     u0 = np.exp(-(Xg ** 2 + Yg ** 2) / (18e-6) ** 2).astype(np.complex128)
-    flat = {'name': 'flat', 'aperture_diameter': N * dx,
+    # the flat window is wider than the grid: its edge would cut the wider
+    # (matched / 12-pixel) beamlets' footprints (stop reading 1.8e-4 - 2.1e-3,
+    # bar 4.7e-5); free space is the subject, not the window
+    flat = {'name': 'flat', 'aperture_diameter': 4 * N * dx,
             'surfaces': [{'radius': np.inf, 'conic': 0.0, 'glass_before': 'air',
-                          'glass_after': 'air', 'semi_diameter': N * dx / 2}],
+                          'glass_after': 'air', 'semi_diameter': 2 * N * dx}],
             'thicknesses': []}
     # separable=False pins ONE analysis method so this tests the momentum-chunk
     # additive reorder in isolation (the separable-vs-direct round-off is covered
@@ -621,7 +687,7 @@ def test_fga_memory_chunking_numerically_identical():
     # Nq-chunk by test_fga_nq_chunk_bounds_memory).  Here mem_budget_mb=2 exercises
     # BOTH the momentum chunk and Nq-chunking on the same direct path.
     kw = dict(prescription=flat, wavelength=_WL, dx=dx,
-              output_plane_distance=300e-6, w0_factor=8.0, p_max=0.06, n_p=13,
+              output_plane_distance=300e-6, w0_factor=12.0, p_max=0.06, n_p=13,
               separable=False)
     full = apply_real_lens_fga(u0, **kw)
     for c in (apply_real_lens_fga(u0, chunk=1, **kw),
@@ -655,12 +721,18 @@ def test_fga_nq_chunk_bounds_memory():
     xs = (np.arange(N) - N / 2) * dx
     Xg, Yg = np.meshgrid(xs, xs)
     u0 = np.exp(-(Xg ** 2 + Yg ** 2) / (14e-6) ** 2).astype(np.complex128)
-    flat = {'name': 'flat', 'aperture_diameter': N * dx,
+    # the flat window is wider than the grid: its edge would cut the wider
+    # (matched / 12-pixel) beamlets' footprints (stop reading 1.8e-4 - 2.1e-3,
+    # bar 4.7e-5); free space is the subject, not the window
+    flat = {'name': 'flat', 'aperture_diameter': 4 * N * dx,
             'surfaces': [{'radius': np.inf, 'conic': 0.0, 'glass_before': 'air',
-                          'glass_after': 'air', 'semi_diameter': N * dx / 2}],
+                          'glass_after': 'air', 'semi_diameter': 2 * N * dx}],
             'thicknesses': []}
+    # matched width (9.0 um; the stated 4.2 um had a Rayleigh range 0.44 of
+    # the path, bar 0.5) and a grid that meets the replica bound there; the
+    # 2-pixel lattice is stated so Nq stays 2304.
     kw = dict(prescription=flat, wavelength=_WL, dx=dx,
-              output_plane_distance=200e-6, w0_factor=6.0, p_max=0.1, n_p=13)
+              output_plane_distance=200e-6, p_max=0.06, n_p=13, dq_step=2)
     # Nq = (96/2)^2 = 2304; mem_budget_mb=2 chunks it into many lattice pieces
     for sep, cf in ((True, 1e-3), (False, 0.0)):
         full = apply_real_lens_fga(u0, separable=sep, coeff_frac=cf, **kw)
@@ -681,8 +753,9 @@ def test_fga_position_pruning_no_loss():
     """Position-support pruning (``prune_frac``) drops launch-lattice points where
     the windowed input is negligible.  On a concentrated field it changes the
     result by nothing (Cauchy-Schwarz bounds the dropped Gabor coefficients) while
-    cutting the beamlet count; a grid-filling field prunes ~nothing."""
-    N, dx = 160, 0.7e-6
+    cutting the beamlet count; a grid-filling field prunes ~nothing.  (224
+    pixels: with the 12-pixel beamlets a 160-pixel grid is mostly support.)"""
+    N, dx = 224, 0.7e-6
     xs = (np.arange(N) - N / 2) * dx
     Xg, Yg = np.meshgrid(xs, xs)
     conc = np.exp(-(Xg ** 2 + Yg ** 2) / (9e-6) ** 2).astype(np.complex128)
@@ -690,14 +763,17 @@ def test_fga_position_pruning_no_loss():
             'surfaces': [{'radius': np.inf, 'conic': 0.0, 'glass_before': 'air',
                           'glass_after': 'air', 'semi_diameter': N * dx / 2}],
             'thicknesses': []}
+    # w0 8.4 um (12 px; the stated 4.2 um had a Rayleigh range 0.35 of the
+    # path, bar 0.5), a grid that meets the replica bound, the 2-px lattice
     kw = dict(prescription=flat, wavelength=_WL, dx=dx,
-              output_plane_distance=250e-6, w0_factor=6.0, p_max=0.06, n_p=13)
+              output_plane_distance=250e-6, w0_factor=12.0, p_max=0.06, n_p=13,
+              dq_step=2)
     unpruned = apply_real_lens_fga(conc, prune_frac=0.0, **kw)
     pruned = apply_real_lens_fga(conc, prune_frac=1e-3, **kw)   # default-scale
     assert _fid(pruned, unpruned) > 0.99999                    # no-loss
     # the pruned run keeps far fewer lattice points (concentrated field)
     from lumenairy.propagators.fga import _lattice_support_mask
-    keep = _lattice_support_mask(conc, dx, dx, 2, 6.0 * dx, 3.0, 1e-3)
+    keep = _lattice_support_mask(conc, dx, dx, 2, 12.0 * dx, 3.0, 1e-3)
     assert keep.sum() < 0.6 * keep.size                        # meaningfully pruned
 
 
@@ -709,13 +785,18 @@ def test_fga_coefficient_pruning_no_loss():
     N, dx = 160, 0.7e-6
     xs = (np.arange(N) - N / 2) * dx
     Xg, Yg = np.meshgrid(xs, xs)
-    u0 = np.exp(-(Xg ** 2 + Yg ** 2) / (30e-6) ** 2).astype(np.complex128)
-    flat = {'name': 'flat', 'aperture_diameter': N * dx,
+    # w 20 um: 30 um reaches this 112 um grid's edge at 0.03 of its peak
+    # (bar 1.04e-2)
+    u0 = np.exp(-(Xg ** 2 + Yg ** 2) / (20e-6) ** 2).astype(np.complex128)
+    # the flat window is wider than the grid: its edge would cut the wider
+    # (matched / 12-pixel) beamlets' footprints (stop reading 1.8e-4 - 2.1e-3,
+    # bar 4.7e-5); free space is the subject, not the window
+    flat = {'name': 'flat', 'aperture_diameter': 4 * N * dx,
             'surfaces': [{'radius': np.inf, 'conic': 0.0, 'glass_before': 'air',
-                          'glass_after': 'air', 'semi_diameter': N * dx / 2}],
+                          'glass_after': 'air', 'semi_diameter': 2 * N * dx}],
             'thicknesses': []}
     kw = dict(prescription=flat, wavelength=_WL, dx=dx,
-              output_plane_distance=250e-6, w0_factor=6.0, p_max=0.15, n_p=17,
+              output_plane_distance=250e-6, w0_factor=12.0, p_max=0.10, n_p=21,
               prune_frac=0.0)
     base = apply_real_lens_fga(u0, coeff_frac=0.0, **kw)
     pruned = apply_real_lens_fga(u0, coeff_frac=1e-3, **kw)
@@ -744,8 +825,10 @@ def test_fga_separable_kernels_match_direct_and_oracle():
                           'glass_after': 'air', 'semi_diameter': N * dx / 2}],
             'thicknesses': []}
     z = 200e-6
+    # w0 8.4 um (12 px; the stated 3.5 um had a Rayleigh range 0.30 of the
+    # path, bar 0.5) and a grid that meets the replica bound there
     kw = dict(prescription=flat, wavelength=_WL, dx=dx, output_plane_distance=z,
-              w0_factor=5.0, p_max=0.12, n_p=13, prune_frac=0.0, coeff_frac=0.0)
+              w0_factor=12.0, p_max=0.06, n_p=13, prune_frac=0.0, coeff_frac=0.0)
     direct = apply_real_lens_fga(u0, separable=False, **kw)
     sep = apply_real_lens_fga(u0, separable=True, **kw)
     assert _fid(direct, sep) > 0.99999                  # numerically equivalent
@@ -765,9 +848,11 @@ def test_fga_separable_kernels_match_direct_and_oracle():
 def test_fga_kernels_bit_identical_at_integer_R_over_dx():
     """Seam S2-7: the separable analysis + recurrence scatter kernels must agree
     with their direct counterparts to ULP even at INTEGER ``R/dx`` -- which is
-    the DEFAULT (``R/dx = nsig * w0_factor = 3 * 5 = 15`` on a square grid),
-    exactly where the boundary pixel sits at ``r == R`` and float rounding of the
-    window bound can flip its membership.
+    the released default (``R/dx = nsig * w0_factor = 3 * 5 = 15`` on a square
+    grid), exactly where the boundary pixel sits at ``r == R`` and float
+    rounding of the window bound can flip its membership.  Run here at
+    ``3 * 10 = 30`` (also integer): 3.5 um beamlets have a Rayleigh range
+    0.30 of this 200 um path, which the element refuses (bar 0.5).
 
     Before the fix the direct box was tighter than the separable superset (worst
     analysis-coefficient rel-diff ~7e-5) and the separable scatter gated on the
@@ -786,7 +871,7 @@ def test_fga_kernels_bit_identical_at_integer_R_over_dx():
 
     N, dx = 128, 0.7e-6
     dyg = dx
-    nsig, w0_factor = 3.0, 5.0                       # -> R/dx = 15 exactly
+    nsig, w0_factor = 3.0, 10.0                      # -> R/dx = 30 exactly
     assert abs(nsig * w0_factor - round(nsig * w0_factor)) < 1e-12
     xs = (np.arange(N) - N / 2) * dx
     Xg, Yg = np.meshgrid(xs, xs)
@@ -797,7 +882,7 @@ def test_fga_kernels_bit_identical_at_integer_R_over_dx():
             'thicknesses': []}
     z = 200e-6
     kw = dict(prescription=flat, wavelength=_WL, dx=dx, output_plane_distance=z,
-              w0_factor=w0_factor, p_max=0.12, n_p=13, prune_frac=0.0,
+              w0_factor=w0_factor, p_max=0.06, n_p=13, prune_frac=0.0,
               coeff_frac=0.0)
 
     # (1) end-to-end: the two kernels now agree to machine precision, not 1.3e-4.
@@ -823,7 +908,7 @@ def test_fga_kernels_bit_identical_at_integer_R_over_dx():
     qx = (x0 + qi.ravel() * dx).astype(np.float64)
     qy = (y0 + qj.ravel() * dyg).astype(np.float64)
     n_p = 13
-    pv = np.linspace(-0.12, 0.12, n_p)
+    pv = np.linspace(-0.06, 0.06, n_p)
     pxg, pyg = np.meshgrid(pv, pv)               # ip = a*n_p + b : px=pv[b], py=pv[a]
     px, py = pxg.ravel().astype(np.float64), pyg.ravel().astype(np.float64)
 
@@ -860,15 +945,17 @@ def test_fga_vector_polarization():
     xs = (np.arange(N) - N / 2) * dx
     Xg, Yg = np.meshgrid(xs, xs)
     u0 = np.exp(-(Xg ** 2 + Yg ** 2) / (18e-6) ** 2).astype(np.complex128)
-    flat = {'name': 'flat', 'aperture_diameter': N * dx,
+    # the flat window is wider than the grid: its edge would cut the wider
+    # (matched / 12-pixel) beamlets' footprints (stop reading 1.8e-4 - 2.1e-3,
+    # bar 4.7e-5); free space is the subject, not the window
+    flat = {'name': 'flat', 'aperture_diameter': 4 * N * dx,
             'surfaces': [{'radius': np.inf, 'conic': 0.0, 'glass_before': 'air',
-                          'glass_after': 'air', 'semi_diameter': N * dx / 2}],
+                          'glass_after': 'air', 'semi_diameter': 2 * N * dx}],
             'thicknesses': []}
-    # on_uncalibrated_scale='ignore': p_max 0.06 is 0.69 of this grid's beamlet
-    # completeness floor, below the 0.75 at which the unscaled power reaches its
-    # plateau, so 'none' is refused by default; this test compares the vector and
-    # scalar propagators on the SAME swarm (scale cancels), not the power.
-    KW = dict(w0_factor=5.0, p_max=0.06, n_p=13, on_uncalibrated_scale='ignore')
+    # w0 8.4 um (12 px): the stated 3.5 um had a Rayleigh range 0.20 of the
+    # 300 um path (bar 0.5).  p_max 0.06 is then 1.7x the beamlet completeness
+    # floor, so the unscaled-power guard no longer needs to be set aside.
+    KW = dict(w0_factor=12.0, p_max=0.06, n_p=13)
     z = 300e-6
     sc = apply_real_lens_fga(u0, prescription=flat, wavelength=_WL, dx=dx,
                              output_plane_distance=z, **KW)
@@ -887,7 +974,9 @@ def test_fga_vector_polarization():
 
 def test_fga_power_normalization_and_guards():
     presc = _singlet()
-    u0, dx = _collimated_gaussian(N=128)
+    # w 0.25 mm: the w 0.9 mm beam reaches the 128-pixel grid's edge at 0.61
+    # of its peak (bar 1.04e-2), which the element refuses.
+    u0, dx = _collimated_gaussian(N=128, w=0.25e-3)
     out = apply_real_lens_fga(u0, prescription=presc, wavelength=_WL, dx=dx,
                               output_plane_distance=20e-3,
                               normalize_output="power")
@@ -919,26 +1008,28 @@ def test_fga_anamorphic_grid_matches_asm():
     u0 = np.exp(-(Xg ** 2 + Yg ** 2) / (16e-6) ** 2).astype(np.complex128)
     z = 250e-6
     fga = apply_real_lens_fga(u0, prescription=flat, wavelength=_WL, dx=dx,
-                              dy=dy, output_plane_distance=z, w0_factor=8.0,
+                              dy=dy, output_plane_distance=z, w0_factor=12.0,
                               p_max=0.06, n_p=15)
     ref = angular_spectrum_propagate(u0, z, _WL, dx, dy)
     assert _fid(fga, ref) > 0.99
     # dy=None must still equal dy=dx exactly (backward-compatible default)
     sq = apply_real_lens_fga(u0, prescription=flat, wavelength=_WL, dx=dx,
-                             output_plane_distance=z, w0_factor=8.0,
+                             output_plane_distance=z, w0_factor=12.0,
                              p_max=0.06, n_p=15)
     sq2 = apply_real_lens_fga(u0, prescription=flat, wavelength=_WL, dx=dx,
-                              dy=dx, output_plane_distance=z, w0_factor=8.0,
+                              dy=dx, output_plane_distance=z, w0_factor=12.0,
                               p_max=0.06, n_p=15)
     assert np.array_equal(sq, sq2)
     # (b) rectangular array (Ny != Nx), square pixels -> correct shape + matches
-    Ny, Nx = 96, 128
+    # (Ny 112: at 96 the beam reaches the short axis's edge at 0.015 of its
+    # peak, bar 1.04e-2, which the element refuses)
+    Ny, Nx = 112, 128
     xr = (np.arange(Nx) - Nx / 2) * dx
     yr = (np.arange(Ny) - Ny / 2) * dx
     Xr, Yr = np.meshgrid(xr, yr)
     ur = np.exp(-(Xr ** 2 + Yr ** 2) / (16e-6) ** 2).astype(np.complex128)
     rect = apply_real_lens_fga(ur, prescription=flat, wavelength=_WL, dx=dx,
-                               output_plane_distance=z, w0_factor=8.0,
+                               output_plane_distance=z, w0_factor=12.0,
                                p_max=0.06, n_p=15)
     assert rect.shape == (Ny, Nx)
     assert _fid(rect, angular_spectrum_propagate(ur, z, _WL, dx)) > 0.99
@@ -947,7 +1038,7 @@ def test_fga_anamorphic_grid_matches_asm():
     from lumenairy.propagators.fga import apply_real_lens_fga_vector
     vec = apply_real_lens_fga_vector(
         np.stack([u0, np.zeros_like(u0)]), prescription=flat, wavelength=_WL,
-        dx=dx, dy=dy, output_plane_distance=z, w0_factor=8.0, p_max=0.06,
+        dx=dx, dy=dy, output_plane_distance=z, w0_factor=12.0, p_max=0.06,
         n_p=15)
     assert vec.shape == (2, N, N)
     assert _fid(vec[0], fga) > 0.999

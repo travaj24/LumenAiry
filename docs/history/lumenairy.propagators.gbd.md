@@ -1,7 +1,7 @@
 <!-- lumenairy-history-doc
 module: lumenairy/propagators/gbd.py
-ast_sha256: 49c59fb613da442cf80ea5090c4dcdc3bf334754f6e80f4d3d811d640a059492
-token_sha256: adc0cd009b12f519d6547808c2d38a8957acef89f96d7cbdbd2e20174cf0d40c
+ast_sha256: bb7f79da8bdbb855b92e95d8e0cc11426afd213df251a8ad259c845cfcd45c2f
+token_sha256: 23fdcfd56b4787e2325bb0c418af7cd25229a282c140807eb731b1ded8249bc6
 pre_relocation_lines: 3845
 recorded_by: WP-A17 SWEEP-4 (audit AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11, finding P2-4 / sec. 14 V6)
 checker: tests/unit/test_audit2609_a17_history_relocation.py
@@ -21,6 +21,7 @@ re_recorded: 2026-12-05 -- refactor 1c: public entry point(s) record a numerics 
 re_recorded: 2026-12-05 -- merge of the integration head (numerics record 1c, config-block order, stationary-phase launch slope span and beam fit disc, GPU ring on host) into refactor 1b
 re_recorded: 2026-12-13 -- refactor stage 2, one local-direction estimator: every local direction / wavevector / curvature reading off a sampled field goes through lumenairy._math.local_direction (angle form, each axis on its own pitch); the biased central-difference forms and the y-with-x-pitch and half-pixel-offset copies are replaced; see the CHANGELOG entry and validation/refactor/direction_estimator_table.py
 re_recorded: 2026-12-14 -- the mean input tilt reads the local-momentum mean of the one direction estimator (kind='momentum'): the angle-form mean over-read beam pairs across interference nulls (83x on a 1e-3 imbalanced pair)
+re_recorded: 2026-12-28 -- the GBD entries refuse non-finite inputs and arguments; the crossing-beam guard refuses or warns on several congruences, names measured remedies (elements, not routers) and raises a GuardRefusal
 -->
 
 # Version history -- `lumenairy/propagators/gbd.py`

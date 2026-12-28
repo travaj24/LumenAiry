@@ -156,23 +156,50 @@ def _fga_tilted():
     return E, presc, dx
 
 
-def test_fga_tilted_gain_is_refused_by_default():
-    """f/32 singlet, w 0.47 mm, 15 mrad, N 256: unscaled 1.457x."""
+#: The tilted fixture and the wide one below read a deflection D of 1.20e-4
+#: (bar 2.2e-4, a warning).  These tests are about the power balance, so
+#: their calls state the deflection reading's default ('warn') and pin D to
+#: its measured band, which keeps each fixture the same call.
+_BEND = dict(on_ray_bending='warn')
+
+
+def _bend_bounded():
+    D = (la.last_numerics_fingerprint() or {}).get('resolved', {}).get('fga_bend_D')
+    assert D is not None and 1.1e-4 < D < 1.3e-4, D
+
+
+def _released_fga_spacing(monkeypatch):
+    """The FGA momentum spacing as released (0.008, without the replica
+    bound ``wavelength / (6.8 w0)`` that now keeps the tilted fixture below
+    passive): the guard still needs a call that gains to be exercised."""
+    from lumenairy.propagators import fga
+    monkeypatch.setattr(fga, '_DP_REPLICA_FACTOR', 1e-12)
+
+
+def test_fga_tilted_gain_is_refused_by_default(monkeypatch):
+    """f/32 singlet, w 0.47 mm, 15 mrad, N 256, at the released momentum
+    spacing: unscaled 1.457x.  (At the default spacing the same call is
+    passive -- the replica bound removed the gain.)"""
+    _released_fga_spacing(monkeypatch)
     E, presc, dx = _fga_tilted()
     with pytest.raises(PowerGainError, match='passive element'):
-        la.apply_real_lens_fga(E, prescription=presc, wavelength=LAM, dx=dx)
+        la.apply_real_lens_fga(E, prescription=presc, wavelength=LAM, dx=dx, **_BEND)
+    _bend_bounded()
     with pytest.warns(RuntimeWarning, match='passive element'):
         la.apply_real_lens_fga(E, prescription=presc, wavelength=LAM, dx=dx,
-                               on_power_gain='warn')
+                               on_power_gain='warn', **_BEND)
+    _bend_bounded()
     g = _guard('fga:power_gain')
     assert g['fired'] is True and 1.4 < g['value'] < 1.5
 
 
-def test_fga_vector_is_guarded():
+def test_fga_vector_is_guarded(monkeypatch):
+    _released_fga_spacing(monkeypatch)
     E, presc, dx = _fga_tilted()
     with pytest.raises(PowerGainError):
         la.apply_real_lens_fga_vector(np.stack([E, 0.2 * E]), prescription=presc,
-                                      wavelength=LAM, dx=dx)
+                                      wavelength=LAM, dx=dx, **_BEND)
+    _bend_bounded()
 
 
 def test_fga_adaptive_power_is_recorded_not_judged():
@@ -187,7 +214,8 @@ def test_fga_adaptive_power_is_recorded_not_judged():
     x = (np.arange(N) - N // 2) * dx
     E = np.exp(-(x[None, :] ** 2 + x[:, None] ** 2) / (30e-3 / 64) ** 2).astype(np.complex128)
     la.apply_real_lens_fga(E, prescription=presc, wavelength=LAM, dx=dx,
-                           momentum_sampling='adaptive', normalize_output='power')
+                           momentum_sampling='adaptive', normalize_output='power', **_BEND)
+    _bend_bounded()
     g = _guard('fga:power_gain')
     assert g['fired'] is None and g['value'] > 1.0 + PASSIVITY_MARGIN
     # 'none' on the adaptive swarm is refused first by on_uncalibrated_scale
@@ -195,7 +223,9 @@ def test_fga_adaptive_power_is_recorded_not_judged():
     # passivity guard judges the 1.4-1.7x unscaled power and refuses it.
     with pytest.raises(PowerGainError):
         la.apply_real_lens_fga(E, prescription=presc, wavelength=LAM, dx=dx,
-                               momentum_sampling='adaptive', on_uncalibrated_scale='ignore')
+                               momentum_sampling='adaptive', on_uncalibrated_scale='ignore',
+                               **_BEND)
+    _bend_bounded()
 
 
 def test_a_refused_call_records_what_happened():

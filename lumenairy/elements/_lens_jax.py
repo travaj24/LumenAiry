@@ -276,10 +276,14 @@ def _amp_callback_numpy(E_in_np, lens_prescription, wavelength, dx,
     if preserve_input_phase:
         # Need the analytic lens phase on a unit plane wave for the
         # delta-phase correction.
+        # the traced family's ONE plane-wave reference (window chosen by the
+        # traced_plane_wave_reference knob; 'legacy' is this call's old form)
+        from ._lens_traced import _plane_wave_reference_phase
         ones = np.ones_like(E_in_np)
-        E_lens_pw = apply_real_lens(
-            ones, prescription=lens_prescription, wavelength=wavelength, dx=dx, bandlimit=bandlimit)
-        phase_pw = np.angle(E_lens_pw)
+        phase_pw, _ = _plane_wave_reference_phase(
+            ones, lens_prescription, wavelength, dx,
+            dict(bandlimit=bandlimit))
+        phase_pw = np.asarray(phase_pw)
     else:
         phase_pw = np.zeros_like(np.asarray(E_in_np).real, dtype=np.float64)
     return E_analytic, phase_pw
@@ -545,6 +549,11 @@ def apply_real_lens_traced_jax(
     lens_prescription = prescription
 
     E_in = jnp.asarray(E_in)
+    # Refuse a NaN / inf sample, naming the first index (the
+    # NumPy elements do the same).  Inside ``jax.jit`` the field has no
+    # values to check and the check is skipped rather than breaking jit.
+    from .._guards import refuse_non_finite
+    _nf_checked = refuse_non_finite(E_in, 'apply_real_lens_traced_jax', xp=jnp, skip_if_traced=True)
     Ny, Nx = E_in.shape
     if Ny != Nx:
         raise ValueError("apply_real_lens_traced_jax requires a square grid")
@@ -727,6 +736,13 @@ def apply_real_lens_traced_jax(
         ap = float(aperture) / 2.0
         E_out = jnp.where(Xw * Xw + Yw * Yw <= ap * ap,
                           E_out, jnp.zeros_like(E_out))
+    if not _nf_checked:
+        # inside jax.jit / jax.vmap the Python check above cannot read
+        # the field: a NaN / inf sample then makes the whole output NaN
+        # in-graph (it used to be dropped when it fell outside the
+        # aperture, leaving a finite output)
+        from .._guards import poison_non_finite
+        E_out = poison_non_finite(E_out, E_in, jnp)
     return E_out
 
 

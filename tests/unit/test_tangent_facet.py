@@ -616,3 +616,19 @@ def test_a_nan_annulus_does_not_reach_a_later_surface():
     core = (X ** 2 + Y ** 2) <= (0.6e-3) ** 2
     assert not np.allclose(out[core], ref[core]), \
         'the screen was silently zeroed rather than evaluated'
+
+
+def test_the_stop_free_reference_option_lowers_the_tangent_facet_floor():
+    """With the traced element's stop-free plane-wave reference option, the
+    tangent-facet arm at normal incidence no longer carries the floor of about
+    1.2e-4 rad the released (default) reference leaves; the blind arm is
+    unchanged.  Measured: tangent_facet 4.58e-6 / 4.39e-5 rad on the
+    R 19.6 / 12.6 mm biconvex (default 1.21e-4 / 1.40e-4), blind 6.99e-4 /
+    2.62e-3 (default 7.10e-4 / 2.62e-3).  Bars: twice the measured arm."""
+    with la.override(traced_plane_wave_reference='soft_stop_pad'):
+        shallow = _traced_gap(_biconvex(R=19.6e-3), N=768, dx=4.0e-6, w=0.8e-3,
+                              r_probe=0.55e-3, tilt=0.0)
+        steep = _traced_gap(_biconvex(R=12.6e-3), N=768, dx=4.0e-6, w=0.8e-3,
+                            r_probe=0.55e-3, tilt=0.0)
+    assert shallow['tangent_facet'] < 2 * 4.58e-6, shallow
+    assert steep['tangent_facet'] < 2 * 4.39e-5, steep

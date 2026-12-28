@@ -526,6 +526,20 @@ def validate_prescription(
     def _fail(key: str, reason: str) -> None:
         issues.append((key, reason))
 
+    def _nonfinite_array(where, v):
+        """Fail when ``v`` (an array, list, tuple or dict of numbers) holds
+        a NaN or infinite entry; anything not numeric is left alone."""
+        if v is None or isinstance(v, (str, bytes, bool)):
+            return
+        vals = list(v.values()) if isinstance(v, dict) else v
+        try:
+            a = np.asarray(vals, dtype=complex)
+        except (TypeError, ValueError):
+            return
+        if a.size and not np.all(np.isfinite(a)):
+            _fail(where, f'must be finite: {int(np.size(a) - np.count_nonzero(np.isfinite(a)))} '
+                         f'non-finite entr(y/ies)')
+
     if not isinstance(prescription, dict):
         _fail('prescription',
               f'must be a dict, got {type(prescription).__name__}')
@@ -558,6 +572,17 @@ def validate_prescription(
                               f'surface has a forward thickness) or '
                               f'len(surfaces) - 1 (between-surface '
                               f'thicknesses).')
+                    else:
+                        # a NaN thickness gave an all-zero field at the
+                        # beamlet elements; an infinite one is no element
+                        for _ti, _t in enumerate(thicks):
+                            try:
+                                _tf = float(_t)
+                            except (TypeError, ValueError):
+                                continue
+                            if not np.isfinite(_tf):
+                                _fail(f'thicknesses[{_ti}]',
+                                      f'must be finite, got {_t!r}')
 
                 for i, ps in enumerate(surfs):
                     if not isinstance(ps, dict):
@@ -584,6 +609,62 @@ def validate_prescription(
                             except (TypeError, ValueError):
                                 _fail(f'surfaces[{i}].radius',
                                       f'is {r!r}, not a real number')
+                    # the shape fields of the surface must be finite (a
+                    # NaN / inf conic gave an all-zero field at the beamlet
+                    # elements, silently); a radius may be inf.  The
+                    # aperture fields keep their published meaning: an
+                    # infinite semi-diameter / clear aperture is an open
+                    # stop, and a NaN one falls back to the default
+                    for nk in ('conic', 'conic_y', 'radius_y'):
+                        nv = ps.get(nk)
+                        if nv is None:
+                            continue
+                        try:
+                            nf = float(nv)
+                        except (TypeError, ValueError):
+                            continue
+                        if np.isnan(nf) or (np.isinf(nf)
+                                            and nk != 'radius_y'):
+                            _fail(f'surfaces[{i}].{nk}',
+                                  f'must be finite, got {nv!r}')
+                    for vk in ('decenter', 'tilt'):
+                        vv = ps.get(vk)
+                        if vv is None:
+                            continue
+                        try:
+                            vf = [float(t) for t in vv]
+                        except (TypeError, ValueError):
+                            continue
+                        if not all(np.isfinite(t) for t in vf):
+                            _fail(f'surfaces[{i}].{vk}',
+                                  f'must be finite, got {vv!r}')
+                    for ak in ('aspheric_coeffs', 'aspheric_coeffs_y'):
+                        ac = ps.get(ak)
+                        if isinstance(ac, dict):
+                            for pw, cv in ac.items():
+                                try:
+                                    cf = float(cv)
+                                except (TypeError, ValueError):
+                                    continue
+                                if not np.isfinite(cf):
+                                    _fail(f'surfaces[{i}].{ak}[{pw}]',
+                                          f'must be finite, got {cv!r}')
+                        elif isinstance(ac, (list, tuple, np.ndarray)):
+                            _nonfinite_array(f'surfaces[{i}].{ak}', ac)
+                    # numeric maps and coefficient sets: a sag map
+                    # (form_error) and the freeform coefficients, in the
+                    # unified 'freeform' dict or the flat keys.  An all-NaN
+                    # map gave a finite answer at the beamlet elements.
+                    _nonfinite_array(f'surfaces[{i}].form_error',
+                                     ps.get('form_error'))
+                    ffd = ps.get('freeform')
+                    for fk in ('xy_coeffs', 'zernike_coeffs', 'cheb_coeffs',
+                               'q_bfs_coeffs', 'q_con_coeffs', 'norm_radius',
+                               'norm_x', 'norm_y', 'r_max'):
+                        _nonfinite_array(f'surfaces[{i}].{fk}', ps.get(fk))
+                        if isinstance(ffd, dict):
+                            _nonfinite_array(f'surfaces[{i}].freeform.{fk}',
+                                             ffd.get(fk))
                     for gk in ('glass_before', 'glass_after'):
                         if gk not in ps:
                             _fail(f'surfaces[{i}]',

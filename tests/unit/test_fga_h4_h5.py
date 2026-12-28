@@ -42,6 +42,7 @@ of every comparison are re-referenced together and the differences they bound
 are unchanged.  Re-measured on both builds after the repair: green.
 """
 import math
+import warnings
 
 import numpy as np
 import pytest
@@ -257,11 +258,28 @@ def test_h4_h5_default_call_is_sane_not_garbage(presc):
     # unscaled power on this fixture is recorded below (measured 0.0231 of the
     # input, scale 6.58: the content-sized swarm is under-complete; see
     # test_fga_none_means_none.py for the strict expected failure).
-    with pytest.warns(RuntimeWarning, match="near-collimated"):
-        out = apply_real_lens_fga(E0, prescription=presc, wavelength=WL, dx=dx,
-                                  output_plane_distance=Z, coarse_stride=2,
-                                  dq_step=3, mem_budget_mb=3000,
-                                  normalize_output='power')
+    #
+    # This f 50 mm lens changes the direction of a w 5 mm beam's rays by 0.071
+    # rad rms (deflection reading D 5.0e-3, bar 2.2e-4: warned) and the
+    # content-sized swarm is under-complete: the default call is refused,
+    # which is asserted; the spot-size checks -- the subject -- run with the
+    # swarm's reading on 'warn', both warnings asserted.  (The swarm carries 0.02
+    # of the input power; the power balance's loss side is not judged on the
+    # coarse-trace path, which records why.)  Not judged against a
+    # converged reference: the split-step ladder on this 2048 x 12 um grid did
+    # not converge (0.68 between its last two steps).
+    kw = dict(prescription=presc, wavelength=WL, dx=dx, output_plane_distance=Z,
+              coarse_stride=2, dq_step=3, mem_budget_mb=3000,
+              normalize_output='power')
+    with pytest.raises(ValueError, match='completeness floor'):
+        apply_real_lens_fga(E0, **kw)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter('always')
+        out = apply_real_lens_fga(E0, on_ray_bending='warn',
+                                  on_uncalibrated_scale='warn', **kw)
+    msgs = [str(c.message) for c in caught]
+    assert any('near-collimated' in m for m in msgs)
+    assert any('changes the direction' in m for m in msgs), msgs
     from lumenairy import last_numerics_fingerprint
     rec = (last_numerics_fingerprint() or {}).get('resolved', {})
     assert rec['fga_content_override'] is True
@@ -290,18 +308,25 @@ def test_h5_coarse_stride_faithful_to_full_trace(presc):
     assert N * dx / 2 >= 12e-3     # the coarse-interp resolution the <1e-3 needs
     E0, X, Y, x = _gauss(N, dx)
     Z = 49.163e-3
-    # on_uncalibrated_scale='ignore': this collimated beam into a lens takes FGA's
-    # content-sized momentum swarm, whose unscaled power is not calibrated, so
-    # normalize_output='none' is refused by default; this test compares
-    # two traces of the same swarm (same scale), so the unscaled field serves.
-
-    full = apply_real_lens_fga(E0, prescription=presc, wavelength=WL, dx=dx,
-                               output_plane_distance=Z, coarse_stride=1,
-                               exact_jacobian=True, mem_budget_mb=3000,
-                               on_uncalibrated_scale='ignore')
-    coarse = apply_real_lens_fga(E0, prescription=presc, wavelength=WL, dx=dx,
-                                 output_plane_distance=Z, coarse_stride=2,
-                                 mem_budget_mb=3000, on_uncalibrated_scale='ignore')
+    # The auto sampler's content-sized swarm for this collimated beam is
+    # under-complete (and the deflection reading is over its bar, a warning):
+    # the default call is refused (test_h4_h5_default_call_is_sane_not_garbage
+    # asserts it).  This test compares two traces of the SAME swarm, nothing
+    # against a reference, with those readings (and the full trace's power
+    # balance) on 'warn' and their warnings asserted.
+    warn = dict(on_uncalibrated_scale='warn', on_ray_bending='warn',
+                on_power_gain='warn')
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter('always')
+        full = apply_real_lens_fga(E0, prescription=presc, wavelength=WL, dx=dx,
+                                   output_plane_distance=Z, coarse_stride=1,
+                                   exact_jacobian=True, mem_budget_mb=3000, **warn)
+        coarse = apply_real_lens_fga(E0, prescription=presc, wavelength=WL, dx=dx,
+                                     output_plane_distance=Z, coarse_stride=2,
+                                     mem_budget_mb=3000, **warn)
+    msgs = [str(c.message) for c in caught]
+    assert sum('changes the direction' in m for m in msgs) >= 2, msgs
+    assert sum('normalize_output' in m and 'content' in m for m in msgs) >= 2, msgs
     rel = np.linalg.norm(coarse - full) / np.linalg.norm(full)
     assert rel < 1e-3            # measured 2.7e-4 (N=1024), 2.4e-4 (N=2048)
 
@@ -314,7 +339,9 @@ def test_h5_coarse_stride_faithful_to_full_trace(presc):
 def test_h4_mem_budget_chunk_lossless(presc):
     pytest.importorskip("numba")
     N, dx = 256, 6e-6
-    E0, X, Y, x = _gauss(N, dx)
+    # w 0.3 mm: the 5 mm beam fills this 1.5 mm grid (grid-edge amplitude
+    # 0.98 of the peak, bar 1.04e-2), which the element refuses.
+    E0, X, Y, x = _gauss(N, dx, w0m=0.3e-3)
     Z = 49.163e-3
     # explicit large chunk pins OFF momentum chunking so only the position
     # lattice is chunked (a strict reorder of the outer additive sum).
@@ -404,16 +431,21 @@ def test_c2_memory_estimate_matches_resolvers(presc):
     E = (np.exp(-(X ** 2 + Y ** 2) / (1.5e-3) ** 2)
          * np.exp(1j * 2 * np.pi / WL * (X ** 2 + Y ** 2) / (2 * 100e-3))
          ).astype(np.complex128)
-    w0 = 5.0 * dx
+    # the width the run itself resolves (matched to the optics, floored at
+    # 5 dx), not the released 5 dx
+    w0 = fga._beamlet_width(presc, WL, dx, dx, 0.0, on_beamlet_width='ignore')
     import warnings as _w
     with _w.catch_warnings():
         _w.simplefilter('ignore')
         pm, npv = fga._resolve_sampling(E, dx, dx, WL, w0, presc, None, None)
-    est = fga_memory_estimate(N, dx, presc, WL, E_in=E, dq_step=2)
+    # prune_frac=0: the full lattice, so its count is the lattice size
+    est = fga_memory_estimate(N, dx, presc, WL, E_in=E, dq_step=2, prune_frac=0.0)
     assert est['p_max'] == pytest.approx(pm, rel=1e-12)
     assert est['n_p'] == npv and est['Np'] == npv * npv
     assert est['sampling_basis'] == 'field_content'
-    assert est['Nq_full'] == len(range(0, N, 2)) ** 2
+    # the lattice the run uses, extended past a grid edge the field reaches
+    m = fga._lattice_margin(E, w0, dx, dx)
+    assert est['Nq_full'] == len(range(0, N + 2 * m, 2)) ** 2
     # per-lattice-point bytes = the shared primitive (analytic conic -> no FD)
     assert est['exact_jacobian'] is True
     per = fga._fga_lattice_point_bytes(est['Np'], est['Np'],

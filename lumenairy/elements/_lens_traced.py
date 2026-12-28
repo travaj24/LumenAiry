@@ -4468,6 +4468,515 @@ def _zernike_value_and_grad(coeffs, u, v, order, xp=None):
     return f, fu, fv
 
 
+#: Plane-wave reference of the traced element (the phase the split-step
+#: element imprints on a unit field, subtracted from ``E_analytic`` before the
+#: traced OPL is added).  ``'legacy'``: the released reference, a unit field
+#: through the prescription WITH its stops -- the stop's edge diffraction
+#: ripple is then subtracted from every field (the traced element was 1.1e-2 /
+#: 6.1e-2 / 8.5e-2 off a paraxial complex-q known answer on 64 x 8 / 128 x 4 /
+#: 256 x 2 um, growing with refinement).  The other windows run the reference
+#: WITHOUT any stop (the stop stays applied to the field) and differ only in
+#: how the unit field is ended: see :func:`_plane_wave_reference_phase`.
+#: DEFAULT ``'legacy'`` (the released reference).  ``'soft_stop_pad'`` is an
+#: OPTION, the only stop-free window accurate on every exit-plane case
+#: measured -- against the complex-q answer (Gaussian w 61 um) 3.5e-5 on
+#: 64 x 8 um, 9.2e-5 on 256 x 2 um, 2.7e-5 on 6144 x 1 um (legacy 1.1e-2 /
+#: 9.2e-2 / 1.0e-2); a beam reaching into the grid-edge taper stays at the
+#: split-step level (the in-grid tapers fail there, 0.12-0.37); two singlets
+#: with an internal stop 7.1e-4 (legacy 0.205); and a surface whose sag is
+#: undefined or runs away beyond its stop is never evaluated there (the
+#: un-stopped windows light that region).  Cost about 1.2x the legacy
+#: reference (4.9 s / 2.4 GB at 4096^2, 22 s / 9.8 GB at 8192^2).  It is
+#: not the default because on beam-filling aberrated singlets read at the
+#: image plane it was measured further from a split-step reference than the
+#: released one with the 'screen' amplitude (spot rms 16.0 against 15.4 um,
+#: reference 14.15 um), 1.7x worse with 'ray_density' on a decentred surface
+#: (where it falls back, below), and it moved a chain's entry reading from
+#: 0.001 to 0.021 rad; the default changes only once that comparison is
+#: settled.  Selected with
+#: ``lumenairy.override(traced_plane_wave_reference='soft_stop_pad')``.
+_PLANE_WAVE_REFERENCE = 'legacy'
+_PLANE_WAVE_REFERENCE_WINDOWS = ('legacy', 'tukey', 'pad_tukey', 'soft_stop',
+                                 'soft_stop_pad', 'soft_stop_in',
+                                 'soft_stop_in_pad')
+#: Width of the grid-edge taper, per side, as a fraction of the grid (the
+#: library's one Tukey window, ``lenses_maslov._tukey_taper``, with
+#: ``alpha = 2 * _PW_REF_EDGE_FRAC``).
+_PW_REF_EDGE_FRAC = 0.125
+#: End the soft stop's roll-off where a surface departs from its own
+#: second-order continuation at the stop edge by a quarter wave
+#: (:func:`_tame_rolloff`).
+_PW_REF_CONTINUATION_LIMIT = True
+#: Smallest roll-off, in in-glass Fresnel widths, a soft stop may have; a
+#: stop that leaves less falls back (recorded) to the released reference.
+_PW_REF_MIN_ROLLOFF_FRESNEL = 3.0
+#: Pad of the padded windows, in in-glass Fresnel widths per side (at least
+#: 4 samples); ``None`` sizes it as ``_PW_REF_EDGE_FRAC`` of the grid.
+_PW_REF_PAD_FRESNEL = 3.5
+#: Width of the soft stop's roll-off, in units of ``sqrt(wavelength d / n)``
+#: (``d`` the element's total axial length, ``n`` its largest index).
+_PW_REF_ROLLOFF_FRESNEL = 6.0
+
+
+def _note_reference_not_used(reason):
+    """Record, when the stop-free reference option is selected but this call
+    builds no plane-wave reference, that it was requested and not used."""
+    if _PLANE_WAVE_REFERENCE != 'legacy':
+        _note_resolved(traced_plane_wave_reference={
+            'window': None, 'requested': _PLANE_WAVE_REFERENCE,
+            'not_used': reason})
+
+
+def get_traced_plane_wave_reference():
+    """The traced element's plane-wave reference window
+    (:data:`_PLANE_WAVE_REFERENCE`)."""
+    return _PLANE_WAVE_REFERENCE
+
+
+def set_traced_plane_wave_reference(window):
+    """Set the traced element's plane-wave reference window process-wide
+    (one of :data:`_PLANE_WAVE_REFERENCE_WINDOWS`)."""
+    global _PLANE_WAVE_REFERENCE
+    if window not in _PLANE_WAVE_REFERENCE_WINDOWS:
+        raise ValueError(
+            f"traced plane-wave reference must be one of "
+            f"{_PLANE_WAVE_REFERENCE_WINDOWS}, got {window!r}.")
+    _PLANE_WAVE_REFERENCE = window
+
+
+_register_knob(
+    'traced_plane_wave_reference',
+    getter=get_traced_plane_wave_reference,
+    setter=set_traced_plane_wave_reference,
+    doc="Plane-wave reference window of the traced element family "
+        "(see _plane_wave_reference_phase); 'legacy' reproduces the released "
+        "reference bit for bit.")
+
+
+def _strip_apertures(prescription):
+    """A copy of ``prescription`` with EVERY stop removed: the global
+    ``aperture_diameter`` (and ``stop_index``) and each surface's
+    ``clear_aperture``.  The surfaces themselves are unchanged."""
+    out = dict(prescription)
+    out.pop('aperture_diameter', None)
+    out.pop('stop_index', None)
+    surfs = []
+    for sf in prescription.get('surfaces') or []:
+        if isinstance(sf, dict):
+            sf = dict(sf)
+            sf.pop('clear_aperture', None)
+        surfs.append(sf)
+    out['surfaces'] = surfs
+    return out
+
+
+def _declared_stops(prescription, semi_diameters=False):
+    """Every stop the split-step element applies, as ``(surface index,
+    radius, (cx, cy), kind)`` in the grid's frame: the global
+    ``aperture_diameter`` (at the entrance, axis-centred, or at
+    ``stop_index``, centred on that surface's ``decenter``) and each
+    surface's ``clear_aperture`` (centred on the surface's ``decenter``; on a
+    TILTED surface the split-step mask is the ellipse ``r / cos(tilt)`` wide,
+    and the circle of radius ``r`` -- the inscribed one -- is used, ``kind``
+    saying so).  These are all the aperture forms the split-step element
+    knows: circular, possibly decentred or on a tilted surface; it has no
+    rectangular, annular or obscuring stop (an obscuration is part of the
+    field, not the prescription).  ``semi_diameters=True`` adds each
+    surface's ``semi_diameter`` the same way (for an element that applies
+    no stop itself and judges every edge a surface declares); a
+    semi-diameter equal to a stop already listed at that surface is not
+    listed twice.  This is the library's one stop enumerator."""
+    out = []
+    surfs = [sf for sf in (prescription.get('surfaces') or [])]
+    ap = prescription.get('aperture_diameter')
+    si = prescription.get('stop_index')
+    if ap:
+        c = (0.0, 0.0)
+        idx = 0
+        kind = 'entrance aperture'
+        if si is not None and 0 <= int(si) < len(surfs) and isinstance(
+                surfs[int(si)], dict):
+            idx = int(si)
+            d = surfs[idx].get('decenter') or (0.0, 0.0)
+            c = (float(d[0]), float(d[1]))
+            kind = f'aperture stop at surface {idx}'
+        out.append((idx, 0.5 * float(ap), c, kind))
+    keys = [('clear_aperture', 'clear aperture', 0.5)]
+    if semi_diameters:
+        keys.append(('semi_diameter', 'semi-diameter', 1.0))
+    for i, sf in enumerate(surfs):
+        if not isinstance(sf, dict):
+            continue
+        d = sf.get('decenter') or (0.0, 0.0)
+        t = sf.get('tilt') or (0.0, 0.0)
+        tilted = tuple(float(v) for v in t) != (0.0, 0.0)
+        for key, name, scale in keys:
+            if not sf.get(key):
+                continue
+            r = scale * float(sf[key])
+            if any(o[0] == i and abs(o[1] - r) <= 1e-12 * max(r, 1e-30)
+                   for o in out):
+                continue
+            kind = f'{name} of surface {i}'
+            if tilted:
+                kind += ' (tilted: inscribed circle)'
+            out.append((i, r, (float(d[0]), float(d[1])), kind))
+    return out
+
+
+def _sag_domain_radius(prescription, r_need):
+    """Smallest radius, about the grid axis, at which a surface's sag stops
+    being finite (a sphere or conic beyond its own domain), searched out to
+    ``r_need``; ``None`` when every surface is finite there.  Evaluated with
+    the split-step element's own sag kernel on a radial line, per surface in
+    its own frame, less its ``decenter`` (conservative)."""
+    from ._lens_kernels import surface_sag_general
+    rr = np.linspace(0.0, float(r_need), 4097)
+    best = None
+    for sf in prescription.get('surfaces') or []:
+        if not isinstance(sf, dict):
+            continue
+        d = sf.get('decenter') or (0.0, 0.0)
+        off = float(np.hypot(float(d[0]), float(d[1])))
+        r_loc = rr + off
+        for R in (sf.get('radius'), sf.get('radius_y')):
+            if R is None:
+                continue
+            with np.errstate(all='ignore'):
+                z = surface_sag_general(r_loc * r_loc, float(R),
+                                        float(sf.get('conic') or 0.0),
+                                        sf.get('aspheric_coeffs'))
+            bad = ~np.isfinite(np.asarray(z, dtype=float))
+            if bad.any():
+                r_dom = float(rr[int(np.argmax(bad))])
+                best = r_dom if best is None else min(best, r_dom)
+    return best
+
+
+def _tame_rolloff(prescription, r_s, c, delta, wavelength):
+    """Largest roll-off ``<= delta`` beyond a stop of radius ``r_s`` (centre
+    ``c``) over which every surface CONTINUES its in-stop shape: the optical
+    path of its departure from its own second-order continuation at the stop
+    edge, ``|n2 - n1| |z(r) - z2(r)|``, stays below a quarter wave (the
+    Rayleigh limit).  WHY: the reference lit beyond the stop must carry only
+    the phase the surface would have there if it went on as it does inside;
+    a surface that runs away (a high-order asphere) refracts that light
+    inward and corrupts the reference inside the stop (measured: a runaway
+    asphere 0.13 rad rms from the k OPL reference with a nominal roll-off,
+    against 0.063 for the stopped legacy reference).  Evaluated with the
+    split-step element's own sag kernel on a radial line, per surface in its
+    own frame (less its decenter)."""
+    from ._lens_kernels import surface_sag_general
+    best = float(delta)
+    for sf in prescription.get('surfaces') or []:
+        if not isinstance(sf, dict) or sf.get('radius') is None:
+            continue
+        try:
+            n1 = float(np.real(get_glass_index(sf.get('glass_before'),
+                                               wavelength)))
+            n2 = float(np.real(get_glass_index(sf.get('glass_after'),
+                                               wavelength)))
+        except (KeyError, ValueError, TypeError):
+            continue
+        dn = abs(n2 - n1)
+        if not (dn > 0.0):
+            continue
+        d = sf.get('decenter') or (0.0, 0.0)
+        r0 = max(float(r_s) - float(np.hypot(float(d[0]) - c[0],
+                                             float(d[1]) - c[1])), 1e-12)
+        h = 1e-3 * r0
+        rr = r0 + np.linspace(0.0, float(delta), 2049)
+        pts = np.concatenate([[r0 - h, r0, r0 + h], rr])
+        with np.errstate(all='ignore'):
+            z = np.asarray(surface_sag_general(
+                pts * pts, float(sf['radius']), float(sf.get('conic') or 0.0),
+                sf.get('aspheric_coeffs')), dtype=float)
+        if not np.all(np.isfinite(z[:3])):
+            continue
+        z1 = (z[2] - z[0]) / (2 * h)
+        z2 = (z[2] - 2 * z[1] + z[0]) / (h * h)
+        cont = z[1] + z1 * (rr - r0) + 0.5 * z2 * (rr - r0) ** 2
+        dep = dn * np.abs(z[3:] - cont)
+        bad = ~(dep <= 0.25 * float(wavelength))
+        if bad.any():
+            best = min(best, float(rr[int(np.argmax(bad))] - r0))
+    return best
+
+
+def _reference_pad(lens_prescription, wavelength, dx, nx, ny, window=None):
+    """``(fresnel_width, pad_px)`` of the plane-wave reference: the element's
+    in-glass Fresnel width ``sqrt(wavelength d / n)`` (the scale over which an
+    edge in the reference diffracts inward on its way through the glass) and
+    the pad, per side, the window adds around the grid (0 when unpadded).
+    One computation for the reference and for the memory decision that has
+    to count it."""
+    if window is None:
+        window = _PLANE_WAVE_REFERENCE
+    L_ax = float(sum(lens_prescription.get('thicknesses') or [0.0]))
+    n_max = 1.0
+    for sf in lens_prescription.get('surfaces') or []:
+        if not isinstance(sf, dict):
+            continue
+        for key in ('glass_before', 'glass_after'):
+            try:
+                n_max = max(n_max, float(np.real(get_glass_index(
+                    sf.get(key), wavelength))))
+            except (KeyError, ValueError, TypeError):
+                pass
+    fres = float(np.sqrt(wavelength * max(L_ax, 1e-12) / n_max))
+    if window not in ('pad_tukey', 'soft_stop_pad', 'soft_stop_in_pad'):
+        return fres, 0
+    if _PW_REF_PAD_FRESNEL is None:
+        return fres, int(np.ceil(_PW_REF_EDGE_FRAC * max(nx, ny)))
+    return fres, max(int(np.ceil(_PW_REF_PAD_FRESNEL * fres / dx)), 4)
+
+
+def _pad_form_error_maps(prescription, pad):
+    """The prescription with every surface's ``form_error`` map continued
+    into a zero-padded field grid (``pad``: as for ``numpy.pad``, per side).
+    A form_error map is a sag on the FIELD's grid, so it is continued into
+    the pad the way the field is: by edge replication.  The one convention
+    for every padded run of the split-step element."""
+    fsurfs = []
+    for sf in prescription.get('surfaces') or []:
+        fe = sf.get('form_error') if isinstance(sf, dict) else None
+        if fe is not None and np.ndim(fe) == 2:
+            sf = dict(sf)
+            fe_np = cp.asnumpy(fe) if _is_cupy_array(fe) else np.asarray(fe)
+            fe_big = np.pad(fe_np, pad, mode='edge')
+            sf['form_error'] = cp.asarray(fe_big) if _is_cupy_array(fe) else fe_big
+        fsurfs.append(sf)
+    return dict(prescription, surfaces=fsurfs)
+
+
+def _plane_wave_reference_phase(ref_input, lens_prescription, wavelength, dx,
+                                call_kw, window=None):
+    """THE one plane-wave reference of the traced element family.
+
+    Returns ``(phase, record)``: ``phase`` the angle of the split-step element
+    applied to ``ref_input`` (the unit field, or the carrier phasor) on the
+    field's grid, ``record`` what was done.  ``window`` (default
+    :data:`_PLANE_WAVE_REFERENCE`):
+
+    * ``'legacy'`` -- the released reference: ``ref_input`` through the
+      prescription WITH its stops (bit-for-bit the released output).
+    * ``'tukey'`` -- every stop removed; ``ref_input`` tapered over the outer
+      ``_PW_REF_EDGE_FRAC`` of each axis of the grid.
+    * ``'pad_tukey'`` -- every stop removed; the grid padded by
+      ``_PW_REF_EDGE_FRAC`` of its size on each side and the taper placed in
+      the pad, so every sample of the field's grid sees an untapered
+      reference (``ref_input`` continued into the pad by edge replication).
+      Cost: ``(1 + 2 _PW_REF_EDGE_FRAC)^2`` = 1.56x the area.
+    * ``'soft_stop'`` / ``'soft_stop_pad'`` -- every stop removed; for EACH
+      declared stop (:func:`_declared_stops`: circular, at the entrance or a
+      surface, decentred with its surface; a tilted surface's clear aperture
+      by its inscribed circle) the unit field is kept at 1 inside it and
+      rolled off to 0 over ``_PW_REF_ROLLOFF_FRESNEL`` in-glass Fresnel
+      widths ``sqrt(wavelength d / n)`` outside it, cut to 0 at the end of
+      the roll-off (so the surfaces are never illuminated beyond it); the
+      windows multiply.  Times the grid-edge taper in the grid
+      (``'soft_stop'``) or in the pad (``'soft_stop_pad'``).  Where a
+      surface's sag stops being defined within a roll-off of a stop (a
+      near-hemisphere), that stop's roll-off is SHRUNK to end inside the
+      domain and the record says so; a stop that itself reaches past the
+      domain is refused (no finite reference exists).  With no declared
+      stop, the sag domain, if it lies inside the grid, acts as the stop;
+      otherwise these are ``'tukey'`` / ``'pad_tukey'``.
+
+    A non-finite reference sample (a surface undefined where it is
+    illuminated) is REFUSED, naming the window; nothing is clamped here."""
+    from .lenses_maslov import _tukey_taper
+    if window is None:
+        window = _PLANE_WAVE_REFERENCE
+    if window not in _PLANE_WAVE_REFERENCE_WINDOWS:
+        raise ValueError(
+            f"traced plane-wave reference must be one of "
+            f"{_PLANE_WAVE_REFERENCE_WINDOWS}, got {window!r}.")
+    rec = {'window': window}
+
+    def _legacy(rec):
+        E = apply_real_lens(ref_input, prescription=lens_prescription,
+                            wavelength=wavelength, dx=dx, **call_kw)
+        xp_ = cp if _is_cupy_array(E) else np
+        return xp_.angle(E), rec
+    if window == 'legacy':
+        return _legacy(rec)
+    prop = call_kw.get('wave_propagator')
+    if prop is None:
+        from ..propagators.propagation import get_default_wave_propagator
+        prop = get_default_wave_propagator()
+    if str(prop).lower() != 'asm':
+        # The stop-free references were measured with the angular-spectrum
+        # propagator only.  Under another one the released stopped reference
+        # stays (bit-for-bit the released numbers): through the Fresnel
+        # propagator a padded, stop-free unit field was refused by the
+        # resampler (2.4 % of the power predicted lost on a 64-pixel flat
+        # plate the released reference ran).
+        import warnings as _w
+        _w.warn(
+            f"apply_real_lens_traced: the plane-wave reference falls back to "
+            f"the released stopped reference: wave_propagator={prop!r} keeps "
+            f"it (the stop-free reference is measured for 'asm' only), so "
+            f"this call carries the stop's edge ripple that the default "
+            f"propagator no longer has.", RuntimeWarning, _caller_stacklevel())
+        return _legacy({'window': 'legacy', 'requested': window,
+                        'fallback': (f"wave_propagator={prop!r}: the stop-free "
+                                     f"reference is measured for 'asm' only")})
+    dec = [i for i, sf in enumerate(lens_prescription.get('surfaces') or [])
+           if isinstance(sf, dict) and any(
+               float(v) != 0.0 for v in (sf.get('decenter') or (0.0, 0.0)))]
+    if dec:
+        # A fault of the stop-free reference, measured: on a singlet with its
+        # first surface decentred 2 mm (w 4 mm beam, 'ray_density', image
+        # plane) the image spot came back 28.6 / 30.6 um at 1024 / 1536 px
+        # against 16.7 um for the split-step element and 17.6 um for the
+        # released reference -- 1.7x worse and not grid-converged.
+        import warnings as _w
+        _w.warn(
+            f"apply_real_lens_traced: the plane-wave reference falls back to "
+            f"the released stopped reference: surface(s) {dec} are decentred "
+            f"(any nonzero decentre), "
+            f"where the stop-free reference was measured wrong (1.7x the "
+            f"image-spot size of the released one), so this call carries the "
+            f"stop's edge ripple.", RuntimeWarning, _caller_stacklevel())
+        return _legacy({'window': 'legacy', 'requested': window,
+                        'fallback': (f"surface(s) {dec} decentred: the "
+                                     f"stop-free reference is measured wrong "
+                                     f"there")})
+    xp = cp if _is_cupy_array(ref_input) else np
+    ny, nx = ref_input.shape[-2], ref_input.shape[-1]
+    padded = window in ('pad_tukey', 'soft_stop_pad', 'soft_stop_in_pad')
+    inside = window in ('soft_stop_in', 'soft_stop_in_pad')
+    fres, p = _reference_pad(lens_prescription, wavelength, dx, nx, ny,
+                             window)
+    Ny, Nx = ny + 2 * p, nx + 2 * p
+    alpha = (2.0 * p / max(Nx, Ny)) if padded else 2.0 * _PW_REF_EDGE_FRAC
+    ux = np.linspace(-1.0, 1.0, Nx)
+    uy = np.linspace(-1.0, 1.0, Ny)
+    win = np.outer(_tukey_taper(uy, alpha), _tukey_taper(ux, alpha))
+    presc = _strip_apertures(lens_prescription)
+    if window in ('soft_stop', 'soft_stop_pad', 'soft_stop_in',
+                  'soft_stop_in_pad'):
+        stops = _declared_stops(lens_prescription)
+        delta = _PW_REF_ROLLOFF_FRESNEL * fres
+        x = (np.arange(Nx) - Nx / 2) * dx
+        y = (np.arange(Ny) - Ny / 2) * dx
+        half_diag = float(np.hypot(x[0], y[0]))
+        reach = max([half_diag] + [r + float(np.hypot(*c)) + delta
+                                   for _i, r, c, _ in stops])
+        r_dom = _sag_domain_radius(lens_prescription, reach)
+        if r_dom is not None and not stops and r_dom < half_diag:
+            # no declared stop, but the surface is undefined inside the
+            # grid: the reference must not light that region either
+            stops = [(None, max(r_dom - delta, 0.0), (0.0, 0.0),
+                      'sag domain of the surfaces (no stop declared)')]
+        srec = []
+        for _i, r_i, c_i, kind in stops:
+            d_i = delta
+            if r_dom is not None:
+                room = r_dom - float(np.hypot(*c_i)) - r_i
+                if not (room > 0.0):
+                    raise ValueError(
+                        f"apply_real_lens_traced: the {kind} (radius "
+                        f"{r_i * 1e3:.4g} mm) reaches past the radius where "
+                        f"a surface's sag stops being defined "
+                        f"({r_dom * 1e3:.4g} mm about the axis): no finite "
+                        f"plane-wave reference exists inside the stop.  Check "
+                        f"the prescription (a stop larger than its surface).")
+                if not inside:
+                    d_i = min(delta, 0.98 * room)
+            _shrunk_dom = (not inside) and d_i < delta
+            d_tame = (_tame_rolloff(lens_prescription, r_i, c_i, d_i,
+                                    wavelength)
+                      if (not inside and _PW_REF_CONTINUATION_LIMIT)
+                      else d_i)
+            if d_tame < d_i:
+                d_i = max(d_tame, 0.0)
+                _shrunk_tame = True
+            else:
+                _shrunk_tame = False
+            if (not inside) and d_i < _PW_REF_MIN_ROLLOFF_FRESNEL * fres:
+                # Less roll-off than the edge needs: the soft stop would put
+                # its own edge ripple back (measured on two singlets with an
+                # internal stop: 3.0e-3 at 1.5 widths against 2.2e-4 at
+                # 6).  FALL BACK, recorded, to the released stopped
+                # reference -- never a third, shortened behaviour.
+                import warnings as _w
+                _w.warn(
+                    f"apply_real_lens_traced: the plane-wave reference falls "
+                    f"back to the released stopped reference: the {kind} "
+                    f"leaves {d_i * 1e6:.1f} um of soft roll-off, below "
+                    f"{_PW_REF_MIN_ROLLOFF_FRESNEL:g} in-glass Fresnel widths "
+                    f"(a surface's sag ends or departs from its own shape "
+                    f"just beyond the stop).  This call has the released "
+                    f"reference's accuracy there (its stop-edge ripple), not "
+                    f"the soft-stop reference's.", RuntimeWarning,
+                    _caller_stacklevel())
+                return _legacy({
+                    'window': 'legacy', 'requested': window,
+                    'fallback': (f"the {kind} leaves {d_i * 1e6:.1f} um of "
+                                 f"roll-off (a surface's sag "
+                                 + ("ends" if _shrunk_dom else
+                                    "departs from its continuation")
+                                 + f" there), below "
+                                 f"{_PW_REF_MIN_ROLLOFF_FRESNEL:g} in-glass "
+                                 f"Fresnel widths ({_PW_REF_MIN_ROLLOFF_FRESNEL * fres * 1e6:.1f} um)"),
+                    'fresnel_width': fres})
+            if inside:
+                # roll-off INSIDE the stop: nothing beyond the stop is lit,
+                # where a surface may be defined but wild (a runaway asphere)
+                d_i = min(delta, 0.5 * r_i)
+                r_out = r_i
+            else:
+                r_out = r_i + d_i
+            ri = np.sqrt((x[None, :] - c_i[0]) ** 2
+                         + (y[:, None] - c_i[1]) ** 2)
+            soft = (_tukey_taper(np.clip(ri / r_out, 0.0, 1.0), d_i / r_out)
+                    if d_i > 0.0 else np.ones_like(ri))
+            soft[ri > r_out] = 0.0
+            win = win * soft
+            srec.append({'kind': kind, 'radius': r_i, 'centre': c_i,
+                         'rolloff': d_i,
+                         'rolloff_inside_stop': bool(inside),
+                         'rolloff_shrunk_to_surface_continuation':
+                             bool(_shrunk_tame),
+                         'rolloff_shrunk_to_sag_domain': bool(_shrunk_dom)})
+        if stops:
+            rec.update(stops=srec, rolloff_nominal=delta,
+                       sag_domain_radius=r_dom)
+    if padded:
+        ref_np = (cp.asnumpy(ref_input) if xp is cp else np.asarray(ref_input))
+        big = np.pad(ref_np, p, mode='edge') * win
+        if p:
+            presc = _pad_form_error_maps(presc, p)
+    else:
+        big = (cp.asnumpy(ref_input) if xp is cp
+               else np.asarray(ref_input)) * win
+    if xp is cp:
+        big = cp.asarray(big)
+    E = apply_real_lens(big.astype(ref_input.dtype), prescription=presc,
+                        wavelength=wavelength, dx=dx, **call_kw)
+    xp = cp if _is_cupy_array(E) else np
+    if p:
+        E = E[p:p + ny, p:p + nx]
+    ph = xp.angle(E)
+    bad = int(xp.count_nonzero(~xp.isfinite(ph)))
+    rec.update(pad=p, edge_frac=_PW_REF_EDGE_FRAC,
+               pad_fresnel=_PW_REF_PAD_FRESNEL, fresnel_width=fres,
+               non_finite=bad)
+    if bad:
+        raise ValueError(
+            f"apply_real_lens_traced: the plane-wave reference "
+            f"(window {window!r}, stops removed) holds {bad} non-finite "
+            f"sample(s): a surface is undefined where the reference "
+            f"illuminates it (beyond a sphere's radius, or a sag that is "
+            f"not finite).  Use the 'soft_stop' window, which does not "
+            f"illuminate the surfaces beyond the stop, or the legacy "
+            f"reference (lumenairy.override(traced_plane_wave_reference="
+            f"'legacy')).")
+    return ph, rec
+
+
 def _geometric_lens_phase(lens_prescription, wavelength, dx, N):
     """Compute the analytic per-surface sag-phase-screen sum for a lens.
 
@@ -5560,6 +6069,10 @@ def _carrier_residual_rms(E_in, W_full, wavelength, dx, dy):
     even though its raw angular spread is large -- so it is well within the
     carrier-referenced traced model's validity.  Uses the wrapping-safe
     nearest-neighbour phase-increment estimator.
+
+    Returns NaN when the field (or the carrier) holds a NaN / inf sample:
+    it returned 0.0, "collimated", which no caller could tell from a real
+    reading.  0.0 stays the answer for a dark field.
     """
     k0 = 2.0 * np.pi / wavelength
     E = np.asarray(E_in)
@@ -5567,7 +6080,9 @@ def _carrier_residual_rms(E_in, W_full, wavelength, dx, dy):
         E = E * np.exp(-1j * k0 * np.asarray(W_full))
     mag = np.abs(E)
     mx = mag.max()
-    if not np.isfinite(mx) or mx <= 0:
+    if not np.isfinite(mx):
+        return float('nan')
+    if mx <= 0:
         return 0.0
     mask = mag > 0.05 * mx
     del mag
@@ -12459,7 +12974,15 @@ def apply_real_lens_traced(
             # required, floored at 2 GB for the fixed interpreter/BLAS
             # overhead.  An explicitly-passed ``parallel_amp_min_free_gb``
             # still wins outright -- the caller's number is a hard floor.
-            _need_gb = max(2.0, 6.0 * float(np.asarray(E_in).nbytes) / 1e9)
+            # the reference runs on a PADDED grid (see _reference_pad): its
+            # half of the doubled working set grows with the padded area
+            _ny_in, _nx_in = np.shape(E_in)[-2], np.shape(E_in)[-1]
+            _, _pad_px = _reference_pad(lens_prescription, wavelength, dx,
+                                        _nx_in, _ny_in)
+            _pad_area = (((_ny_in + 2 * _pad_px) * (_nx_in + 2 * _pad_px))
+                         / float(_ny_in * _nx_in))
+            _need_gb = max(2.0, 3.0 * (1.0 + _pad_area)
+                           * float(np.asarray(E_in).nbytes) / 1e9)
             _explicit_floor = _kwarg_differs_from_default(
                 parallel_amp_min_free_gb, 48.0)
             _gate_gb = (max(_need_gb, float(parallel_amp_min_free_gb))
@@ -12533,30 +13056,31 @@ def apply_real_lens_traced(
                 lens_prescription, wavelength, dx, E_in.shape[0])
             if _xp is cp:
                 phase_analytic_lens = cp.asarray(phase_analytic_lens)
+            _note_reference_not_used('fast_analytic_phase=True uses the '
+                                     'geometric sag phase, not a reference')
         else:
             ones_input = _reference_input()  # carrier wavefront or plane wave
 
             def _amp_pw_call():
                 with _policy_scope(_amp_policy):
-                    return apply_real_lens(
-                        ones_input, prescription=lens_prescription,
-                        wavelength=wavelength, dx=dx,
-                        bandlimit=bandlimit, use_gpu=amp_use_gpu,
-                        wave_propagator=wave_propagator,
-                        sag_dtype=sag_dtype, sag_chunk_rows=_sag_chunk_rows_raw,
-                        progress=None)
+                    return _plane_wave_reference_phase(
+                        ones_input, lens_prescription, wavelength, dx,
+                        dict(bandlimit=bandlimit, use_gpu=amp_use_gpu,
+                             wave_propagator=wave_propagator,
+                             sag_dtype=sag_dtype,
+                             sag_chunk_rows=_sag_chunk_rows_raw,
+                             progress=None))
 
             with ThreadPoolExecutor(max_workers=2,
                                     thread_name_prefix='rlt_amp') as _tp:
                 fut_amp = _tp.submit(_amp_call)
                 fut_pw = _tp.submit(_amp_pw_call)
                 E_analytic = fut_amp.result()
-                E_analytic_pw = fut_pw.result()
+                phase_analytic_lens, _pw_rec = fut_pw.result()
             del ones_input
             _xp = cp if _is_cupy_array(E_analytic) else np
             amp = _abs_analytic(E_analytic, _xp)
-            phase_analytic_lens = _xp.angle(E_analytic_pw)
-            del E_analytic_pw  # free ~17 GB at N=32768 before Newton starts
+            _note_resolved(traced_plane_wave_reference=_pw_rec)
     else:
         # Sequential fallback (preserve_input_phase=False or RAM tight).
         E_analytic = apply_real_lens(
@@ -12586,21 +13110,25 @@ def apply_real_lens_traced(
                     lens_prescription, wavelength, dx, E_in.shape[0])
                 if _xp is cp:
                     phase_analytic_lens = cp.asarray(phase_analytic_lens)
+                _note_reference_not_used('fast_analytic_phase=True uses the '
+                                         'geometric sag phase, not a reference')
             else:
                 analytic_pw_cb = ProgressScaler(progress, 'real_lens_traced',
                                                  lo=0.40, hi=0.50)
-                E_analytic_pw = apply_real_lens(
-                    _reference_input(), prescription=lens_prescription, wavelength=wavelength, dx=dx,
-                    bandlimit=bandlimit, use_gpu=amp_use_gpu,
-                    wave_propagator=wave_propagator,
-                    sag_dtype=sag_dtype, sag_chunk_rows=_sag_chunk_rows_raw,
-                    on_resample=_amp_policy,
-                    progress=lambda stage, frac, msg='':
-                        analytic_pw_cb(frac, f'amp(pw): {msg}'))
-                phase_analytic_lens = _xp.angle(E_analytic_pw)
-                del E_analytic_pw
+                phase_analytic_lens, _pw_rec = _plane_wave_reference_phase(
+                    _reference_input(), lens_prescription, wavelength, dx,
+                    dict(bandlimit=bandlimit, use_gpu=amp_use_gpu,
+                         wave_propagator=wave_propagator,
+                         sag_dtype=sag_dtype,
+                         sag_chunk_rows=_sag_chunk_rows_raw,
+                         on_resample=_amp_policy,
+                         progress=lambda stage, frac, msg='':
+                             analytic_pw_cb(frac, f'amp(pw): {msg}')))
+                _note_resolved(traced_plane_wave_reference=_pw_rec)
         else:
             phase_analytic_lens = None
+            _note_reference_not_used('preserve_input_phase is off (or '
+                                     "'remap'): no plane-wave reference is built")
     # When amp_use_gpu=True the amp pipeline returns CuPy arrays.  The
     # rest of apply_real_lens_traced (ray trace, Newton, final E_out
     # assembly) is CPU-only, so pull the amp outputs back to the host

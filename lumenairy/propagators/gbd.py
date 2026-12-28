@@ -110,11 +110,16 @@ def _mean_input_tilt(E_in, dx, dy, wavelength) -> float:
     tilted by 4.2e-3 where the power-weighted truth is 5.0e-5 (measured,
     validation/refactor/direction_estimator_round4.py 'sites').  This reading
     feeds a 0.02 warning bar, where a bounded under-read of a steep single
-    tilt is the lesser error."""
+    tilt is the lesser error.
+
+    A field holding a NaN / inf sample returns NaN (it returned 0.0, "no
+    tilt", which a caller cannot tell from a collimated beam)."""
     from .._math.local_direction import mean_wavevector
     E = np.asarray(E_in)
     tot = float((np.abs(E) ** 2).sum())
-    if not np.isfinite(tot) or tot <= 0.0:
+    if not np.isfinite(tot):
+        return float('nan')
+    if tot <= 0.0:
         return 0.0
     kmag = 2.0 * np.pi / wavelength
     kx, ky = mean_wavevector(E, dx, dy, kind='momentum', xp=np)
@@ -176,10 +181,14 @@ def _input_angular_spread(E_in: np.ndarray, dx: float, dy: float,
     Nyquist, and restricts to the bright support (``|E| > 0.05 max``) so
     dark-region phase noise does not inflate it.  Returns ``0.0`` exactly for a
     real / globally-phased (flat-wavefront) field, so the ``'auto'`` launch is a
-    strict no-op there.  NumPy host-side (a cheap eager reduction)."""
+    strict no-op there.  NumPy host-side (a cheap eager reduction).  A field
+    holding a NaN / inf sample returns NaN (it returned 0.0, which read as a
+    flat wavefront)."""
     E = np.asarray(E_in)
     mag = np.abs(E)
     peak = float(mag.max()) if mag.size else 0.0
+    if not np.all(np.isfinite(E)):
+        return float('nan')
     if peak <= 0.0:
         return 0.0
     k = 2.0 * np.pi / wavelength
@@ -193,6 +202,234 @@ def _input_angular_spread(E_in: np.ndarray, dx: float, dy: float,
     if vals.size == 0:
         return 0.0
     return float(np.sqrt(np.mean(vals ** 2)))
+
+
+#: Tolerance of the shared-wavefront test (:func:`_lobes_share_one_wavefront`)
+#: in diffraction angles ``wavelength / (2 pi sigma)`` of the smaller lobe of
+#: a pair.  WHY ONE: a beamlet of that lobe's size spreads over one
+#: diffraction angle, so launching both lobes along one wavefront that misses
+#: a lobe's own mean direction by less than that puts no beamlet outside its
+#: own divergence.  MEASURED (128 x 8 and 256 x 4 um, 48 x 20 .. 256 x 4 um for
+#: the single beams): one diverging beam in lobes (Hermite-Gauss 10 / 20
+#: modes, R +5 / +10 mm) leaves <= 0.04 of this unit; two beams 150 um apart
+#: at +-10 mrad leave 3.65-3.78 (the first reading's hit stands), +-20 mrad
+#: 7.4-20.7.
+_ONE_WAVEFRONT_TOL = 1.0
+
+
+def _lobes_share_one_wavefront(E, dx, dy, wavelength):
+    """Do the field's separated bright lobes share ONE wavefront?
+    ``(shared, record)``; ``shared`` is ``None`` when it cannot be judged
+    (fewer than two lobes of detector D's size).
+
+    THE TEST.  One congruence has one phase ``phi``; its local direction is
+    ``t(r) = grad(phi) / k``.  To second order about a point,
+    ``t(r) = t0 + K r`` with ``K`` the wavefront's curvature (the Hessian of
+    ``phi`` over ``k``), so the power-weighted mean directions of two lobes
+    obey ``t_j - t_i = K (r_j - r_i)`` (``r`` their power centroids), where
+    ``K`` is the SAME curvature that makes the direction vary INSIDE each
+    lobe.  ``K_i`` is measured inside lobe ``i`` alone (power-weighted fit of
+    its local direction deviations against position, about its own mean:
+    nothing from the other lobes enters it), and a pair is predicted with
+    ``(K_i + K_j) / 2`` -- exact while the curvature varies linearly between
+    them (a cubic wavefront: coma), not only for a sphere.  The pair's
+    residual ``|t_j - t_i - (K_i + K_j)/2 (r_j - r_i)|`` must stay within
+    ``_ONE_WAVEFRONT_TOL`` diffraction angles of the smaller lobe.
+
+    What it separates: one diverging beam whose power sits in lobes (a
+    Hermite-Gauss mode, the cross-polarised part of a diverging beam) has the
+    curvature ``1 / R`` inside every lobe and between them; two beams with
+    their own (near-flat) wavefronts whose centres and directions happen to
+    line up as if from one sphere do NOT -- the inside curvature explains
+    only a part of the jump in direction between them.  Lobes come from
+    detector D's own labelling level and power floor
+    (:mod:`lumenairy.elements._congruence`), and the local directions from
+    the library's one neighbour-product estimator, evaluated inside each
+    lobe's bounding box only."""
+    from ..elements._congruence import separated_lobes
+    rec = {'lobes': 0, 'worst_residual_diffraction_angles': None}
+    found, _ = separated_lobes(np.asarray(E), float(dx), float(dy),
+                               float(wavelength), curvature=True)
+    lobes = [(lb['power_frac'], np.array(lb['direction']),
+              np.array(lb['centroid']), lb['rms_radius'], lb['curvature'])
+             for lb in found]
+    rec['lobes'] = len(lobes)
+    if len(lobes) < 2:
+        return None, rec
+    worst, at = -1.0, None
+    for i in range(len(lobes)):
+        for j in range(i + 1, len(lobes)):
+            dt = lobes[j][1] - lobes[i][1]
+            dr = lobes[j][2] - lobes[i][2]
+            pred = 0.5 * (lobes[i][4] + lobes[j][4]) @ dr
+            res = float(np.hypot(*(dt - pred)))
+            unit = float(wavelength) / (2.0 * np.pi * min(lobes[i][3],
+                                                          lobes[j][3]))
+            if res / unit > worst:
+                worst = res / unit
+                at = (float(np.hypot(*dt)), float(np.hypot(*pred)), res,
+                      unit)
+    rec.update(worst_residual_diffraction_angles=worst,
+               direction_difference_rad=at[0],
+               predicted_by_curvature_rad=at[1], residual_rad=at[2],
+               diffraction_angle_rad=at[3],
+               curvature_per_m=[[float(v) for v in lb[4].ravel()]
+                                for lb in lobes[:8]])
+    return bool(worst <= _ONE_WAVEFRONT_TOL), rec
+
+
+#: Lower edge of the guard's WARNING band.  The impurity of two resolved
+#: beams equals the weaker beam's share of the local power (measured 0.50 /
+#: 0.336 / 0.203 / 0.095 for 1:1 / 1:2 / 1:4 / 1:10 pairs on 128 x 8 and
+#: 256 x 4 um), and single beams spread over the same range (95 % of 286
+#: single-congruence fields below 0.134, the largest 0.48): no threshold
+#: separates them.  At or above ``SPECTRAL_IMPURITY_THRESH`` (0.20, a 1:4
+#: pair) the call is refused; in ``[0.10, 0.20)`` -- a second beam carrying
+#: 10-20 % of the power, or an aberrated single beam -- it WARNS (13 of the
+#: 286 single-beam fields read there); below 0.10 it is silent.
+_IMPURITY_WARN_FROM = 0.10
+
+
+def _check_one_congruence(E_in, dx, dy, wavelength, action, fn):
+    """Guard: refuse (``action='error'``) or warn about an
+    input that holds SEVERAL congruences (beams crossing at different
+    angles) before a beamlet decomposition whose launch directions are read
+    from the field (``direction_sampling`` ``'auto'`` or ``True``).
+
+    WHY.  The Husimi launch puts each beamlet along the field's LOCAL
+    wavevector.  Where two beams overlap that is their mean direction (and
+    on an equal pair, a real cosine fringe, it is 0 everywhere, so ``'auto'``
+    takes the axial launch), so the decomposition depends on the field and
+    the element is not linear: two Gaussian beams w 150 um at +-10 mrad
+    through a low-NA singlet (96 x 10 um, 1 um, read 5 mm past the lens)
+    came back 0.098 relative L2 from the wave-exact answer, where one call
+    per beam, summed, is 0.0031.  A launch that carries several directions
+    per position is not implemented.
+
+    THE VERDICT is the shipped detectors'
+    (:func:`lumenairy.elements._congruence.is_multi_congruence`: C, local
+    spectral impurity over beam-sized tiles, and D, spatially separated
+    bright lobes whose mean directions differ), with ONE exception: a hit
+    from D alone is cleared when the lobes share one wavefront
+    (:func:`_lobes_share_one_wavefront` -- the direction jump between lobes
+    is the curvature measured inside them; one diverging beam in lobes).  A
+    hit from C is never cleared.  The record (guard ``gbd:multi_congruence``)
+    carries the first reading and, when it was cleared, why.
+
+    THRESHOLDS.  The impurity of two resolved beams IS the weaker beam's
+    share of the local power, so the reading cannot tell a weak second beam
+    from an aberrated single beam (see ``_IMPURITY_WARN_FROM``): refused at
+    0.20 and above (a 1:4 pair sits on it: 0.197-0.204), warned in
+    [0.10, 0.20), silent below.  On 286 single-congruence fields: 9 refused
+    (spherical aberration of 5-10 waves, astigmatism of 10 waves, a random
+    phase of 1.5 rad, under-sampled 48 x 20 um grids), 13 warned.
+
+    OPEN LIMITATION -- what the detectors miss.  Measured against the
+    wave-exact answer (low-NA singlet above, 5 mm past it), pairs the guard
+    does not refuse and GBD then gets wrong: 1:4 power at +-40 mrad 0.604
+    relative L2 (impurity 0.197: warned); 1:10 at +-20 mrad 0.218 (0.095:
+    SILENT -- every 1:10 pair reads 0.09); two beams 150 um apart at +-20 mrad
+    on 128 x 8 um 0.208 (0.177: warned); a curved beam crossing a tilted one
+    0.071 (0.172: warned); equal pairs at +-5 mrad (0.09-0.10, unresolved by
+    the tiles) 0.028; a flat beam overlapping a curved one (impurity
+    0.05-0.09, silent) 0.063; a 1:6 pair under a common R +8 mm curvature
+    (0.076, silent) 0.069, one call per beam summed 0.042, nonlinearity
+    0.052.  Equal crossing pairs under a common curvature
+    read as ONE wavefront to the lobe test and are refused by the impurity
+    reading alone (0.37-0.50).  Unequal-power pairs are a stated limitation of these
+    detectors; the remedy is a launch that carries several directions per
+    position, not this guard.
+
+    ``action='ignore'`` skips the measurement.  Returns the impurity reading
+    (``None`` when skipped)."""
+    if action == 'ignore':
+        return None
+    from ..elements._congruence import (
+        SPECTRAL_IMPURITY_THRESH,
+        is_multi_congruence,
+        spectral_impurity,
+    )
+    E = np.asarray(E_in)
+    imp, info = spectral_impurity(E, float(dx), float(dy), float(wavelength))
+    hit, why = is_multi_congruence(imp, info)
+    sep = info.get('separated') or {}
+    first = 'C' if imp > SPECTRAL_IMPURITY_THRESH else (
+        'D' if sep.get('hit') else None)
+    cleared = None
+    wf = None
+    if first == 'D':
+        shared, wf = _lobes_share_one_wavefront(E, float(dx), float(dy),
+                                                float(wavelength))
+        if shared:
+            hit = False
+            cleared = (f"detector D's lobes share one wavefront: the "
+                       f"direction jump between them is the curvature "
+                       f"inside them to "
+                       f"{wf['worst_residual_diffraction_angles']:.3f} "
+                       f"diffraction angles (tolerance "
+                       f"{_ONE_WAVEFRONT_TOL:g})")
+        elif shared is False:
+            why += (f"; the lobes do not share one wavefront (residual "
+                    f"{wf['worst_residual_diffraction_angles']:.2f} "
+                    f"diffraction angles > {_ONE_WAVEFRONT_TOL:g})")
+    band = (not hit) and imp >= _IMPURITY_WARN_FROM
+    _fpr.note_guard('gbd:multi_congruence', fired=bool(hit),
+                    disposition=action, value=float(imp),
+                    threshold=SPECTRAL_IMPURITY_THRESH, where=fn,
+                    separated=sep.get('hit'), first_reading=first,
+                    cleared=cleared, one_wavefront=wf,
+                    warn_band=bool(band), warn_from=_IMPURITY_WARN_FROM)
+    if band:
+        warnings.warn(
+            f"{fn}: local spectral impurity {imp:.3f} is in the guard's "
+            f"warning band [{_IMPURITY_WARN_FROM:g}, "
+            f"{SPECTRAL_IMPURITY_THRESH:g}): a second beam crossing this one "
+            f"and carrying 10-20 % of the power reads like this, and so does "
+            f"an aberrated single beam or a single higher-order mode (a flat "
+            f"TEM11 beam reads 0.116, and GBD is 0.005 off on it) -- the "
+            f"reading of a pair equals the weaker "
+            f"beam's power share and cannot tell them apart.  If it is a "
+            f"second beam, this element is not linear on it: measured "
+            f"through a low-NA singlet, pairs reading in this band came back "
+            f"0.604 (1:4 power at +-40 mrad, 0.197), 0.208 (two beams 150 um "
+            f"apart at +-20 mrad, 0.177) and 0.071 (a curved beam crossing a "
+            f"tilted one, 0.172) relative L2 from the wave-exact answer.  "
+            f"Several beams: one call per beam, summed.  One beam: "
+            f"on_multi_congruence='ignore' skips the measurement.",
+            RuntimeWarning, stacklevel=3)
+    if not hit:
+        return float(imp)
+    msg = (f"{fn}: the input reads as SEVERAL congruences -- beams crossing "
+           f"at different angles -- not one: {why} (detectors C/D of "
+           f"lumenairy.elements._congruence; one beam reads <= 0.1).  The "
+           f"beamlets are launched along the field's local wavevector, "
+           f"which where beams overlap is their MEAN direction, so the "
+           f"answer depends on the field and the element is not linear "
+           f"(measured on two Gaussian beams at +-10 mrad through a low-NA "
+           f"singlet: 0.098 relative L2 from the wave-exact answer, against "
+           f"0.0031 for one call per beam, summed).  INSTEAD (measured on "
+           f"the refused pairs through that singlet, 96 x 10 to 256 x 4 um): "
+           f"call this element once per beam and add the output fields -- "
+           f"linear by construction, 5e-4 to 3.1e-3 from the wave-exact "
+           f"answer (0.023-0.044 where one beam is itself strongly curved, "
+           f"GBD's own error on that beam; the larger on a 64 x 10 um grid "
+           f"narrower than the aperture); or, at low NA, the thin-element "
+           f"screen (apply_real_lens) followed by the exact angular spectrum "
+           f"(angular_spectrum_propagate), the wave-optics answer itself on "
+           f"every one of them.  "
+           f"apply_real_lens_fga was 1.4e-3 to 1.5e-3 off on two beams 150 um apart "
+           f"at +-10 mrad (128 x 8 to 256 x 4 um); it judges its own range "
+           f"and refuses calls outside it.  direction_sampling=False (axial launch) is "
+           f"linear but carries each beam's tilt in the beamlet amplitudes "
+           f"(0.016-0.64 off on the same pairs).  A strongly aberrated "
+           f"SINGLE beam can read like this on a coarse grid: if that is "
+           f"your input, on_multi_congruence='warn' runs anyway and records "
+           f"the reading, 'ignore' skips it.")
+    if action == 'error':
+        from .._guards import GuardRefusal
+        raise GuardRefusal(msg)
+    warnings.warn(msg, RuntimeWarning, stacklevel=3)
+    return float(imp)
 
 
 def _warn_if_tilted_no_dirsample(E_in, dx, dy, wavelength,
@@ -479,6 +716,10 @@ def decompose_field_to_beamlets(
         so it never produces NaNs.  The local gradient must be resolved by
         the grid (phase change ``< pi`` per pixel); beyond that use HFPI.
     """
+    from .._guards import refuse_non_finite_scalars as _rnfs_entry
+    _rnfs_entry('decompose_field_to_beamlets', dx=dx, wavelength=wavelength, dy=dy, waist_factor=waist_factor, z_input_plane=z_input_plane, sample_step=sample_step)
+    from .._guards import refuse_non_finite as _rnf_entry
+    _rnf_entry(E_in, 'decompose_field_to_beamlets', skip_if_traced=True)
     xp = array_namespace(E_in)
     Ny, Nx = E_in.shape[-2], E_in.shape[-1]
     # v5.21: anamorphic sampling.  dy == dx (the default) keeps the scalar-Q
@@ -652,6 +893,10 @@ def recommend_gbd_sampling(
     """
     from .._validation import _check_2d_scalar_field
     _check_2d_scalar_field(E_in, 'recommend_gbd_sampling', input_kind='field')
+    from .._guards import refuse_non_finite_scalars as _rnfs_entry
+    _rnfs_entry('recommend_gbd_sampling', dx=dx, target_overlap=target_overlap, oversample=oversample, dy=dy)
+    from .._guards import refuse_non_finite as _rnf_entry
+    _rnf_entry(E_in, 'recommend_gbd_sampling', skip_if_traced=True)
     xp = array_namespace(E_in)
     Ny, Nx = E_in.shape[-2], E_in.shape[-1]
     dy = dx if dy is None else float(dy)
@@ -767,6 +1012,10 @@ def converge_gbd_sampling(
     """
     from .._validation import _check_2d_scalar_field
     _check_2d_scalar_field(E_in, 'converge_gbd_sampling', input_kind='field')
+    from .._guards import refuse_non_finite_scalars as _rnfs_entry
+    _rnfs_entry('converge_gbd_sampling', dx=dx, wavelength=wavelength, test_distance=test_distance, dy=dy, rtol=rtol, window=window, sample_step=sample_step)
+    from .._guards import refuse_non_finite as _rnf_entry
+    _rnf_entry(E_in, 'converge_gbd_sampling', skip_if_traced=True)
     from ..propagators.asm import angular_spectrum_propagate
     xp = array_namespace(E_in)
     Ny, Nx = E_in.shape[-2], E_in.shape[-1]
@@ -912,6 +1161,10 @@ def decompose_field_adaptive(
     from .._validation import _check_2d_scalar_field
     _check_2d_scalar_field(E_in, 'decompose_field_adaptive',
                            input_kind='field')
+    from .._guards import refuse_non_finite_scalars as _rnfs_entry
+    _rnfs_entry('decompose_field_adaptive', dx=dx, wavelength=wavelength, dy=dy, refine_ratio=refine_ratio, target_overlap=target_overlap)
+    from .._guards import refuse_non_finite as _rnf_entry
+    _rnf_entry(E_in, 'decompose_field_adaptive', skip_if_traced=True)
     xp = array_namespace(E_in)
     if xp is not np:
         raise NotImplementedError(
@@ -998,6 +1251,8 @@ def propagate_beamlets_freespace(
     n_medium: float = 1.0,
 ) -> BeamletBundle:
     """Advance every beamlet by free-space distance ``z_distance``."""
+    from .._guards import refuse_non_finite_scalars as _rnfs_entry
+    _rnfs_entry('propagate_beamlets_freespace', z_distance=z_distance, wavelength=wavelength, n_medium=n_medium)
     xp = array_namespace(beamlets.positions)
 
     Nz = beamlets.directions[..., 2]
@@ -1059,6 +1314,8 @@ def apply_thin_lens_to_beamlets(
     centre: Tuple[float, float] = (0.0, 0.0),
 ) -> BeamletBundle:
     """Apply an ideal thin lens to every beamlet."""
+    from .._guards import refuse_non_finite_scalars as _rnfs_entry
+    _rnfs_entry('apply_thin_lens_to_beamlets', focal_length=focal_length, wavelength=wavelength, centre=centre)
     xp = array_namespace(beamlets.positions)
     cx, cy = centre
 
@@ -1169,6 +1426,8 @@ def apply_aperture_to_beamlets(
         soft-edge width is the propagated amplitude-1/e radius from ``Im(Q)``;
         when ``None`` it falls back to the launch-time ``beamlets.waist0``.
     """
+    from .._guards import refuse_non_finite_scalars as _rnfs_entry
+    _rnfs_entry('apply_aperture_to_beamlets', semi_diameter=semi_diameter, centre=centre, wavelength=wavelength)
     xp = array_namespace(beamlets.positions)
     cx, cy = centre
     x = beamlets.positions[..., 0] - cx
@@ -1290,6 +1549,10 @@ def frame_completeness(
     the decomposition plane against the (aperture-clipped) input field.  NumPy
     host-side reduction; the reconstruction backend follows ``bundle``.
     """
+    from .._guards import refuse_non_finite_scalars as _rnfs_entry
+    _rnfs_entry('frame_completeness', dx=dx, wavelength=wavelength, dy=dy, centre=centre, window=window, mem_budget_mb=mem_budget_mb)
+    from .._guards import refuse_non_finite as _rnf_entry
+    _rnf_entry(E_ref, 'frame_completeness', skip_if_traced=True)
     E_ref = np.asarray(E_ref)
     Ny, Nx = E_ref.shape[-2], E_ref.shape[-1]
     E_rec = reconstruct_field_from_beamlets(
@@ -1351,6 +1614,8 @@ def reconstruct_field_from_beamlets(
     floored at one beamlet column; the dense path WARNS there rather than
     exceeding the budget silently.
     """
+    from .._guards import refuse_non_finite_scalars as _rnfs_entry
+    _rnfs_entry('reconstruct_field_from_beamlets', dx=dx, centre=centre, wavelength=wavelength, dy=dy, window=window, mem_budget_mb=mem_budget_mb, chunk_beamlets=chunk_beamlets)
     xp = array_namespace(beamlets.positions)
     cx, cy = centre
     if dy is None:
@@ -1396,7 +1661,7 @@ def reconstruct_field_from_beamlets(
     # chunk (so small-N default runs stay byte-identical); only shrinks when a
     # chunk would blow the budget.  Which per-cell cost is used is
     # :data:`DENSE_MEM_BUDGET_ACCOUNTING`, 'measured' by default.
-    if mem_budget_mb and mem_budget_mb > 0:
+    if mem_budget_mb and 0 < mem_budget_mb < float('inf'):   # inf: no budget
         _cell_bytes = _dense_cell_bytes()
         _bytes_per_col = Ny * Nx * _cell_bytes
         _max_chunk = max(1, int(mem_budget_mb * 1e6 / max(1.0, _bytes_per_col)))
@@ -1876,8 +2141,13 @@ def _reconstruct_windowed(
         # estimate is unchanged from the pre-B3 32 B/cell, so with the default
         # budget the chunk boundaries -- and hence the output -- are identical.
         cells = by * bx
-        chunk = max(1, int(mem_budget_mb * 1e6
-                           / max(1.0, cells * _WINDOWED_CELL_BYTES)))
+        if float(mem_budget_mb) in (float('inf'), float('-inf')):
+            # +inf: no budget (the whole bucket); -inf: the floor every
+            # non-positive budget gets here (one beamlet at a time)
+            chunk = sel.size if mem_budget_mb > 0 else 1
+        else:
+            chunk = max(1, int(mem_budget_mb * 1e6
+                               / max(1.0, cells * _WINDOWED_CELL_BYTES)))
         off_x = np.arange(-Wx, Wx + 1, dtype=np.int64)
         off_y = np.arange(-Wy, Wy + 1, dtype=np.int64)
         for cs in range(0, sel.size, chunk):
@@ -2216,6 +2486,10 @@ def propagate_gbd(
     ``(E_in, dx, *, z, wavelength, ...)`` order for backwards
     compatibility).
     """
+    from .._guards import refuse_non_finite_scalars as _rnfs_entry
+    _rnfs_entry('propagate_gbd', z=z, wavelength=wavelength, dx=dx)
+    from .._guards import refuse_non_finite as _rnf_entry
+    _rnf_entry(E_in, 'propagate_gbd', skip_if_traced=True)
     return propagate_gbd_freespace(
         E_in, dx, z=z, wavelength=wavelength, **kwargs)
 
@@ -2264,6 +2538,17 @@ def propagate_gbd_freespace(
         The legacy ``output_grid`` form still works but emits a
         ``DeprecationWarning``.
     """
+    from .._guards import refuse_non_finite_scalars as _rnfs_entry
+    _rnfs_entry('propagate_gbd_freespace', dx=dx, z=z, wavelength=wavelength, output_dx=output_dx, output_centre=output_centre, dy=dy, output_dy=output_dy, waist_factor=waist_factor, sample_step=sample_step, chunk_beamlets=chunk_beamlets)
+    from .._guards import poison_non_finite, refuse_non_finite
+    # one NaN / inf sample returned an ALL-ZERO field (the beamlet sum
+    # dropped it); refused, naming the index; a JAX tracer (no values to
+    # check) gets an all-NaN output in-graph instead
+    _checked = refuse_non_finite(E_in, 'propagate_gbd_freespace',
+                                 skip_if_traced=True)
+    from .._guards import refuse_non_finite_scalars
+    refuse_non_finite_scalars('propagate_gbd_freespace', dx=dx, dy=dy, z=z,
+                              wavelength=wavelength)
     Ny, Nx = _resolve_output_shape(
         output_shape, output_grid,
         fn_name='propagate_gbd_freespace',
@@ -2286,11 +2571,14 @@ def propagate_gbd_freespace(
     )
     bundle = propagate_beamlets_freespace(bundle, z_distance=z,
                                           wavelength=wavelength)
-    return reconstruct_field_from_beamlets(
+    _out = reconstruct_field_from_beamlets(
         bundle, Ny=Ny, Nx=Nx, dx=output_dx, dy=output_dy,
         centre=output_centre, wavelength=wavelength,
         chunk_beamlets=chunk_beamlets, window=_GBD_RECONSTRUCT_WINDOW,
     )
+    if not _checked:
+        _out = poison_non_finite(_out, E_in, array_namespace(E_in))
+    return _out
 
 
 # ============================================================================
@@ -2385,6 +2673,10 @@ def propagate_gbd_freespace_spectral(
     from .._validation import _check_2d_scalar_field
     _check_2d_scalar_field(E_in, 'propagate_gbd_freespace_spectral',
                            input_kind='field')
+    from .._guards import refuse_non_finite_scalars as _rnfs_entry
+    _rnfs_entry('propagate_gbd_freespace_spectral', dx=dx, z=z, wavelengths=wavelengths, weights=weights)
+    from .._guards import refuse_non_finite as _rnf_entry
+    _rnf_entry(E_in, 'propagate_gbd_freespace_spectral', skip_if_traced=True)
     xp = array_namespace(E_in)
     lams = [float(_l) for _l in wavelengths]
     if not lams:
@@ -2472,6 +2764,10 @@ def propagate_gbd_freespace_vector(
     array ``(2, Ny, Nx)`` complex, or ``(3, Ny, Nx)`` if
     ``return_longitudinal`` -- the propagated Jones field ``(E_x, E_y[, E_z])``.
     """
+    from .._guards import refuse_non_finite_scalars as _rnfs_entry
+    _rnfs_entry('propagate_gbd_freespace_vector', dx=dx, z=z, wavelength=wavelength)
+    from .._guards import refuse_non_finite as _rnf_entry
+    _rnf_entry(E_vec, 'propagate_gbd_freespace_vector', skip_if_traced=True)
     xp = array_namespace(E_vec)
     E_vec = xp.asarray(E_vec)
     if E_vec.shape[0] != 2 or E_vec.ndim != 3:
@@ -2544,6 +2840,8 @@ def reconstruct_vector_field_with_ez(
     -------
     array ``(3, Ny, Nx)`` complex -- the ``(E_x, E_y, E_z)`` field.
     """
+    from .._guards import refuse_non_finite_scalars as _rnfs_entry
+    _rnfs_entry('reconstruct_vector_field_with_ez', dx=dx, wavelength=wavelength, dy=dy, window=window)
     xp = array_namespace(bundle_x.positions)
     L = bundle_x.directions[..., 0]
     M = bundle_x.directions[..., 1]
@@ -2724,6 +3022,19 @@ def propagate_gbd_freespace_csp(
     from .._validation import _check_2d_scalar_field
     _check_2d_scalar_field(E_in, 'propagate_gbd_freespace_csp',
                            input_kind='field')
+    from .._guards import refuse_non_finite_scalars as _rnfs_entry
+    _rnfs_entry('propagate_gbd_freespace_csp', dx=dx, z=z, wavelength=wavelength, dy=dy, waist_factor=waist_factor, window=window, sample_step=sample_step, chunk_beamlets=chunk_beamlets)
+    if window is not None and float(window) in (float('inf'), float('-inf')):
+        # an infinite window is the full sum (window=None); a negative one
+        # has no meaning (it died converting to an integer pixel box)
+        if float(window) < 0:
+            raise ValueError("propagate_gbd_freespace_csp: window=-inf has no "
+                             "meaning; pass a positive number of beam radii, "
+                             "or None (or inf) for the full sum.")
+        window = None
+    from .._guards import poison_non_finite, refuse_non_finite
+    _checked = refuse_non_finite(E_in, 'propagate_gbd_freespace_csp',
+                                 skip_if_traced=True)
     xp = array_namespace(E_in)
     if dy is None:
         dy = dx
@@ -2744,6 +3055,8 @@ def propagate_gbd_freespace_csp(
         Xg.reshape(-1), Yg.reshape(-1), float(z),
         b.positions, b.directions, b.waist0, wavelength, b.amplitude,
         chunk_beamlets=chunk_beamlets)
+    if not _checked:
+        return poison_non_finite(Ef.reshape(Ny, Nx), E_in, xp)
     return Ef.reshape(Ny, Nx)
 
 
@@ -3289,12 +3602,29 @@ def propagate_gbd_vector_through_prescription(
     -------
     array ``(2, Ny, Nx)`` complex -- the ``(E_x, E_y)`` output Jones field.
     """
+    from .._guards import refuse_non_finite_scalars as _rnfs_entry
+    _rnfs_entry('propagate_gbd_vector_through_prescription', dx=dx, wavelength=wavelength)
     E_vec = np.asarray(E_vec)
     if E_vec.shape[0] != 2 or E_vec.ndim != 3:
         raise ValueError(
             "propagate_gbd_vector_through_prescription: E_vec must be "
             f"(2, Ny, Nx); got {E_vec.shape}.")
+    from .._guards import refuse_non_finite
+    refuse_non_finite(E_vec, 'propagate_gbd_vector_through_prescription',
+                      what='input Jones field (E_x, E_y)')
     sample_step = int(kwargs.get('sample_step', 1))
+    # Several crossing beams: judged ONCE, on the input Jones field (its brighter
+    # component), not on the Fresnel-mixed components below: the
+    # cross-coupled component of one diverging beam is several curved lobes.
+    from .._guards import guard_policy as _gp_mc
+    _mc = _gp_mc('on_multi_congruence',
+                 kwargs.pop('on_multi_congruence', 'error'),
+                 'propagate_gbd_vector_through_prescription')
+    if direction_sampling == 'auto' or direction_sampling is True:
+        _p = (np.abs(E_vec[0]) ** 2).sum() >= (np.abs(E_vec[1]) ** 2).sum()
+        _check_one_congruence(E_vec[0] if _p else E_vec[1], dx, dx,
+                              wavelength, _mc,
+                              'propagate_gbd_vector_through_prescription')
     # A7 (2026-07-21): resolve the shared carrier launch on the ORIGINAL Jones
     # field and build the per-component Fresnel-mixed inputs (dense for Husimi,
     # sparse-scatter for axial) -- ONE construction shared with the equivalence
@@ -3308,6 +3638,7 @@ def propagate_gbd_vector_through_prescription(
     _fpr.note_resolved(direction_sampling=ds, sample_step=sample_step)
     kw = dict(kwargs)
     kw['sample_step'] = sample_step
+    kw['on_multi_congruence'] = 'ignore'      # judged above
     out_x = propagate_gbd_through_prescription(
         ExF, dx, prescription, wavelength=wavelength, per_surface=per_surface,
         direction_sampling=ds, **kw)
@@ -3357,6 +3688,11 @@ def propagate_gbd_thin_lens(
         ``output_grid`` -> ``output_shape`` rename (AUDIT_V4_13_1 Part 2
         P1-A); see :func:`propagate_gbd_freespace`.
     """
+    from .._guards import refuse_non_finite_scalars as _rnfs_entry
+    _rnfs_entry('propagate_gbd_thin_lens', dx=dx, z_to_lens=z_to_lens, focal_length=focal_length, z_lens_to_output=z_lens_to_output, wavelength=wavelength, output_dx=output_dx, output_centre=output_centre, lens_centre=lens_centre, waist_factor=waist_factor, aperture_semi_diameter=aperture_semi_diameter, sample_step=sample_step, chunk_beamlets=chunk_beamlets)
+    from .._guards import poison_non_finite, refuse_non_finite
+    _checked = refuse_non_finite(E_in, 'propagate_gbd_thin_lens',
+                                 skip_if_traced=True)
     Ny, Nx = _resolve_output_shape(
         output_shape, output_grid,
         fn_name='propagate_gbd_thin_lens',
@@ -3385,11 +3721,14 @@ def propagate_gbd_thin_lens(
                                          centre=lens_centre)
     bundle = propagate_beamlets_freespace(bundle, z_distance=z_lens_to_output,
                                           wavelength=wavelength)
-    return reconstruct_field_from_beamlets(
+    _out = reconstruct_field_from_beamlets(
         bundle, Ny=Ny, Nx=Nx, dx=output_dx,
         centre=output_centre, wavelength=wavelength,
         chunk_beamlets=chunk_beamlets, window=_GBD_RECONSTRUCT_WINDOW,
     )
+    if not _checked:
+        _out = poison_non_finite(_out, E_in, array_namespace(E_in))
+    return _out
 
 
 # ============================================================================
@@ -3429,6 +3768,8 @@ def apply_abcd_to_beamlets(
     wavelength : float
         Vacuum wavelength.
     """
+    from .._guards import refuse_non_finite_scalars as _rnfs_entry
+    _rnfs_entry('apply_abcd_to_beamlets', A=A, B=B, C=C, D=D, wavelength=wavelength, axial_opl=axial_opl)
     xp = array_namespace(beamlets.positions)
 
     # Q evolution.
@@ -3800,6 +4141,8 @@ def apply_prescription_persurface_to_beamlets(
         plane [m].  Defaults to the system back focal length
         (``system_abcd_prescription`` BFL).
     """
+    from .._guards import refuse_non_finite_scalars as _rnfs_entry
+    _rnfs_entry('apply_prescription_persurface_to_beamlets', wavelength=wavelength, z_image=z_image)
     import copy as _copy
 
     from ..raytrace import surfaces_from_prescription, system_abcd_prescription
@@ -4062,6 +4405,7 @@ def propagate_gbd_through_prescription(
     world_output_plane: Any = None,
     jacobian: str = 'auto',
     use_gpu: bool = False,
+    on_multi_congruence: str = 'error',
 ) -> np.ndarray:
     """End-to-end GBD through a sequential lumenairy prescription
     via system ABCD evolution.
@@ -4122,6 +4466,10 @@ def propagate_gbd_through_prescription(
         focus).  Ignored on the default ``per_surface=False`` path, which
         always lands at the exit vertex; passing it there emits a
         ``RuntimeWarning``.
+    on_multi_congruence : {'error', 'warn', 'ignore'}, default 'error'
+        Refuse / warn about an input holding several crossing beams when the
+        launch is read from the field (``direction_sampling`` ``'auto'`` or
+        ``True``); see :func:`_check_one_congruence`.
 
     Returns
     -------
@@ -4134,8 +4482,18 @@ def propagate_gbd_through_prescription(
         ``output_grid`` -> ``output_shape`` rename (AUDIT_V4_13_1 Part 2
         P1-A); see :func:`propagate_gbd_freespace`.
     """
+    from .._guards import refuse_non_finite_scalars as _rnfs_entry
+    _rnfs_entry('propagate_gbd_through_prescription', dx=dx, wavelength=wavelength, output_dx=output_dx, output_centre=output_centre, waist_factor=waist_factor, z_image=z_image, sample_step=sample_step, chunk_beamlets=chunk_beamlets)
+    from .._guards import refuse_non_finite
     from ..raytrace import system_abcd_prescription
 
+    # One NaN / inf sample turned the launch-policy reading into
+    # "flat" and left NaNs in the reconstruction; refuse it, naming the index.
+    refuse_non_finite(E_in, 'propagate_gbd_through_prescription')
+    from .._guards import refuse_non_finite_scalars
+    refuse_non_finite_scalars('propagate_gbd_through_prescription', dx=dx,
+                              wavelength=wavelength, z_image=z_image,
+                              output_dx=output_dx)
     Ny, Nx = _resolve_output_shape(
         output_shape, output_grid,
         fn_name='propagate_gbd_through_prescription',
@@ -4170,6 +4528,12 @@ def propagate_gbd_through_prescription(
     _fpr.note_resolved(direction_sampling=direction_sampling,
                        direction_sampling_requested=_ds_requested,
                        output_shape=(Ny, Nx), output_dx=output_dx)
+    from .._guards import guard_policy as _gp_mc
+    on_multi_congruence = _gp_mc('on_multi_congruence', on_multi_congruence,
+                                 'propagate_gbd_through_prescription')
+    if _ds_requested == 'auto' or direction_sampling:
+        _check_one_congruence(E_in, dx, dx, wavelength, on_multi_congruence,
+                              'propagate_gbd_through_prescription')
 
     _warn_if_tilted_no_dirsample(E_in, dx, None, wavelength, direction_sampling)
     bundle = decompose_field_to_beamlets(

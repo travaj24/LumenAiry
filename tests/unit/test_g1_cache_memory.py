@@ -95,7 +95,9 @@ def test_coarse_cache_fifo_bound_and_eviction():
     _fga.clear_coarse_trace_cache()
     N = 256
     dx = 12e-3 / N
-    E = _gauss(N, dx, 1e-3)
+    # w 0.6 mm: deflection reading 7.2e-5 (bar 2.2e-4); a w 1 mm beam reads
+    # 2.0e-4 on this lens, close to the bar.
+    E = _gauss(N, dx, 0.6e-3)
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
         for th in (5.0e-3, 5.5e-3, 6.0e-3, 6.5e-3):     # 4 distinct keys
@@ -124,7 +126,7 @@ def test_coarse_cache_drained_by_registry_walker():
     dx = 12e-3 / N
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
-        _fga.apply_real_lens_fga(_gauss(N, dx, 1e-3), prescription=_singlet(),
+        _fga.apply_real_lens_fga(_gauss(N, dx, 0.6e-3), prescription=_singlet(),
                                  wavelength=_WL, dx=dx, coarse_stride=3,
                                  cache_trace=True, mem_budget_mb=2000.0)
     assert len(_fga._COARSE_CACHE) >= 1

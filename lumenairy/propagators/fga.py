@@ -22,7 +22,10 @@ Validation (vs the exact angular-spectrum field): reproduces free-space
 diffraction to fidelity 0.9998, matches :func:`apply_real_lens_gbd` and the
 angular-spectrum oracle through a real lens to 0.997-0.999, and **beats GBD at a
 spherical-aberration caustic** on both field fidelity and peak-intensity error
-(GBD peak error 0.03-0.34 vs FGA 0.01-0.07).
+(GBD peak error 0.03-0.34 vs FGA 0.01-0.07).  These comparisons state their own
+beamlet widths, some under the width bar and some on beams an aperture cuts:
+the default call refuses them, and they were measured with those readings on
+'warn'.
 
 Accuracy knobs.  The reconstruction is normalized so the ``t=0`` resolution of
 identity conserves energy (ratio ~1.0) PROVIDED the momentum swarm covers each
@@ -95,6 +98,7 @@ from typing import Any, Dict, Optional
 import numpy as np
 
 from .. import _fingerprint as _fpr  # numerics fingerprint (census H1/H6)
+from .._guards import GuardRefusal as _GuardRefusal
 from .._numba_cache import kernel_cache as _kernel_cache
 from .._passivity import (
     PASSIVITY_MARGIN as _PASSIVITY_MARGIN,
@@ -420,7 +424,21 @@ def _det2(M: np.ndarray) -> np.ndarray:
     return M[..., 0, 0] * M[..., 1, 1] - M[..., 0, 1] * M[..., 1, 0]
 
 
-def _hk_prefactor(M, go, gi, kw2):
+def _hk_matrix(M, go, gi, kw2):
+    """The complex Herman-Kluk matrix ``Z = (A + D) + i (kw2 C - B / kw2)`` of
+    the (Nq, 4, 4) slope-state monodromy ``M`` with the output / input
+    slope -> direction-cosine factors ``go`` (Nq,) and ``gi`` (a scalar for
+    one momentum column, or (Nq,) for rays of different input slopes)."""
+    if np.ndim(gi):
+        gi = np.asarray(gi)[:, None, None]
+    A = M[:, 0:2, 0:2]
+    B = M[:, 0:2, 2:4] * gi
+    Cc = M[:, 2:4, 0:2] * go[:, None, None]
+    D = M[:, 2:4, 2:4] * (go[:, None, None] * gi)
+    return (A + D) + 1j * (kw2 * Cc - B / kw2)
+
+
+def _hk_prefactor(M, go, gi, kw2, M_exit=None, z_leg=0.0):
     """Herman-Kluk prefactor ``a = sqrt(det Z)`` (continuous branch) for one
     momentum column -- shared by the scalar, vector, and coarse FGA paths.
 
@@ -430,16 +448,54 @@ def _hk_prefactor(M, go, gi, kw2):
     scalar-vs-2x2 Jacobian choice (audit S2-16) stays in the caller: this helper
     only assembles the complex Herman-Kluk matrix
     ``Z = (A + D) + i (kw2 * C - B / kw2)`` from the go/gi-scaled monodromy blocks
-    (``kw2 = k * w0**2``) and returns ``a = sqrt(det Z)`` on the branch that is
-    continuous through the identity (``Re a >= 0``)."""
-    A = M[:, 0:2, 0:2]
-    B = M[:, 0:2, 2:4] * gi
-    Cc = M[:, 2:4, 0:2] * go[:, None, None]
-    D = M[:, 2:4, 2:4] * (go[:, None, None] * gi)
-    Z = (A + D) + 1j * (kw2 * Cc - B / kw2)
+    (``kw2 = k * w0**2``) and returns ``a = sqrt(det Z)``.
+
+    The principal root (``Re a >= 0``) is the continuous branch only while
+    ``arg det Z`` stays inside (-pi, pi).  Past a thin lens each principal-axis
+    phase of a beamlet passes pi/2 at about twice the focal length, ``arg det
+    Z`` crosses pi there, and the principal root flips sign -- the sum of
+    beamlets read beyond that plane came back with the wrong sign.  With
+    ``M_exit`` (the exit-vertex monodromy, ``M`` being it followed by a
+    free-space leg of length ``z_leg``) the root is put on the branch that is
+    continuous along that leg (:func:`_hk_arg_change`); where no beamlet
+    crosses, the sign is +1 and the value is unchanged bit for bit.  A crossing
+    inside the prescription is not tracked here: it is read before the
+    transport (:func:`_judge_frame_focus`)."""
+    Z = _hk_matrix(M, go, gi, kw2)
     a = np.sqrt(_det2(Z))
     a = np.where(a.real < 0, -a, a)
+    if M_exit is not None and z_leg != 0.0:
+        Z0 = _hk_matrix(M_exit, go, gi, kw2)
+        a0 = np.sqrt(_det2(Z0))
+        a0 = np.where(a0.real < 0, -a0, a0)
+        track = np.angle(a0) + 0.5 * _hk_arg_change(Z0, Z)
+        a = a * np.where(np.cos(np.angle(a) - track) < 0, -1.0, 1.0)
     return a
+
+
+def _hk_arg_change(Za, Zb):
+    """Continuous change of ``arg det Z`` along the straight path
+    ``Z(s) = Za + s (Zb - Za)``, ``s`` from 0 to 1, per beamlet (stacks of
+    2 x 2 complex matrices).  ``det Z(s)`` is a quadratic ``c0 + c1 s + c2
+    s^2``; written as ``c0 (1 - s c2 / q)(1 - s q / c0)`` (``q`` the
+    numerically stable root product) each factor runs from 1 along a straight
+    line, which meets the negative real axis only where ``det Z`` vanishes on
+    the path -- so the sum of the two factors' principal arguments at ``s = 1``
+    is the continuous change, exactly.  A free-space leg moves ``Z`` along such
+    a straight line (``A -> A + s C``, ``B -> B + s D``)."""
+    Dz = Zb - Za
+    c0 = _det2(Za)
+    c2 = _det2(Dz)
+    c1 = (Za[:, 0, 0] * Dz[:, 1, 1] + Za[:, 1, 1] * Dz[:, 0, 0]
+          - Za[:, 0, 1] * Dz[:, 1, 0] - Za[:, 1, 0] * Dz[:, 0, 1])
+    sd = np.sqrt(c1 * c1 - 4.0 * c2 * c0)
+    sd = np.where((np.conj(c1) * sd).real < 0, -sd, sd)
+    q = -0.5 * (c1 + sd)
+    safe = np.abs(q) > 0
+    qs = np.where(safe, q, 1.0)
+    f1 = np.where(safe, 1.0 - c2 / qs, 1.0)
+    f2 = np.where(safe, 1.0 - qs / c0, 1.0)
+    return np.angle(f1) + np.angle(f2)
 
 
 def _coeff_keep_mask(qbounds, Np, coeff_frac, chunk_peak):
@@ -683,6 +739,25 @@ def _default_p_max(prescription, wavelength, powerless_uncapped=False):
 
 
 _DP_TARGET = 0.008          # auto momentum spacing (direction cosine); see below
+
+#: The auto momentum spacing is also bounded by the beamlet width:
+#: ``dp <= wavelength / (_DP_REPLICA_FACTOR * w0)``.  WHY: a uniform momentum
+#: sum of spacing ``dp`` makes the reconstruction periodic in position with
+#: period ``wavelength / dp`` (Poisson summation); each beamlet then carries
+#: replicas that far away, weighted by its own Gaussian profile
+#: ``exp(-x^2 / (2 w0^2))`` in both the analysis and the synthesis (their
+#: overlap at a separation ``L`` is ``exp(-L^2 / (4 w0^2))``), i.e. by
+#: ``exp(-(wavelength / (dp w0))^2 / 4)``.  A replica level ``eps`` needs
+#: ``wavelength / (dp w0) >= 2 sqrt(ln(1 / eps))``: 6.8 for ``eps = 1e-5``.
+#: The fixed 0.008 alone left that ratio at 2.9-3.8 on coarse grids
+#: (``w0 = 5 dx`` of 40-50 um at 1 um): ONE Gaussian beam tilted by 10 mrad
+#: through a low-NA singlet came back 0.054-0.139 relative L2 off, silently,
+#: and 15-20 mrad was refused by the gain guard.  MEASURED (w 150 um, 96 x 10
+#: and 128 x 8 um, read 5 mm past the lens, against the split-step element
+#: plus the exact angular spectrum): ratio 2.9-3.8 -> 0.054-0.139; 4.8-6.4
+#: -> 1.1e-3..8.6e-3; >= 6.9 -> <= 7e-4 at every tilt 0-15 mrad.  Fine grids
+#: (``w0 < 18 wavelengths``) keep the 0.008 spacing, unchanged.
+_DP_REPLICA_FACTOR = 2.0 * math.sqrt(math.log(1e5))
 _PMAX_BEAMLET_C = 3.0       # p_max completeness floor = C/(k*w0) (beamlet momentum
 #                             width); C~2-3 keeps the t=0 identity power >0.99
 
@@ -975,6 +1050,240 @@ def _field_angular_content(E_in, dx, dyg, wavelength, frac=0.999):
     return float(pr[order][min(int(np.searchsorted(cum, frac)), pr.size - 1)])
 
 
+#: Beamlet width rule (one helper, :func:`_beamlet_width`, for every FGA
+#: entry).  WHY NOT THE PIXEL: the released width was ``5 dx``, so refining the
+#: grid shrank the beamlets, and once a beamlet's Rayleigh range
+#: ``pi w0^2 / wavelength`` fell well below the optical path it travels the
+#: frozen frame lost power -- a centred w 150 um beam through a low-NA singlet,
+#: 5 mm downstream, came back 1.2e-3 / 1.0e-2 / 0.131 (P 0.78) relative L2
+#: off on 128 x 8 / 192 x 5.3 / 256 x 4 um, silently; a fixed 40 um width
+#: gave 1.2e-3 on all three.  The width is now MATCHED to the optics: its
+#: Rayleigh range equals ``_FGA_W0_MATCH_RATIO`` times the optical path ``L``
+#: (each gap's thickness over its index, air gaps included, plus the output
+#: distance) -- measured error plateau at 0.7-2 x L on the lens at 5 and
+#: 15 mm, the exit plane and a stronger lens -- floored at the released
+#: ``5 dx``.  The floor is a COMPATIBILITY floor (where it binds the output
+#: is bitwise the released one); 2-2.5 dx measured as accurate.
+_FGA_W0_FLOOR_FACTOR = 5.0
+_FGA_W0_MATCH_RATIO = 2.0
+#: A PRIORI guard: the beamlet Rayleigh range over the optical path below
+#: which the frame is refused (``on_beamlet_width``) -- set from the measured
+#: error against that ratio (see :func:`_beamlet_width`).
+_FGA_ZR_RATIO_MIN = 0.5
+
+
+def _fga_optical_path(prescription, wavelength, z_image):
+    """``L``: each gap's thickness over the index after its surface, plus the
+    output distance (the path a beamlet travels)."""
+    from ..glass import get_glass_index
+    L = float(z_image)
+    surfs = prescription.get('surfaces') or []
+    for i, t in enumerate(prescription.get('thicknesses') or []):
+        n = 1.0
+        if i < len(surfs) and isinstance(surfs[i], dict):
+            try:
+                n = float(np.real(get_glass_index(surfs[i].get('glass_after'),
+                                                  wavelength)))
+            except (KeyError, ValueError, TypeError):
+                n = 1.0
+        L += float(t) / max(n, 1.0)
+    return L
+
+
+def _stated_grid_spacing(p_max, n_p):
+    """The momentum spacing ``2 p_max / (n_p - 1)`` of a grid the caller
+    stated in full (both ``p_max`` and ``n_p``), else ``None``."""
+    if p_max is None or n_p is None or int(n_p) < 2:
+        return None
+    return 2.0 * float(p_max) / (int(n_p) - 1)
+
+
+def _beamlet_width(prescription, wavelength, dx, dyg, z_image, *,
+                   w0_factor=None, w0=None, on_beamlet_width='error',
+                   fn='apply_real_lens_fga', p_max=None, n_p=None):
+    """The beamlet width ``w0`` of every FGA entry (see
+    ``_FGA_W0_MATCH_RATIO``): a caller's ``w0`` or ``w0_factor`` (times
+    ``sqrt(dx dy)``) is honoured; otherwise the width whose Rayleigh range is
+    ``_FGA_W0_MATCH_RATIO`` times the optical path, floored at
+    ``_FGA_W0_FLOOR_FACTOR sqrt(dx dy)``.  When the caller states the momentum
+    grid (``p_max`` and ``n_p``) but not the width, the automatic width also
+    meets that grid's replica condition: it is capped at
+    ``wavelength / (_DP_REPLICA_FACTOR dp)`` (still floored at
+    ``_FGA_W0_FLOOR_FACTOR sqrt(dx dy)``; a grid too coarse even there is
+    refused by :func:`_judge_stated_momentum_grid`).  Every width -- matched,
+    capped, floor or the caller's -- is judged by the same a-priori guard on
+    the Rayleigh-range ratio and recorded (width, source, ratio)."""
+    from .._guards import guard_policy
+    pitch = math.sqrt(float(dx) * dyg)
+    L = _fga_optical_path(prescription, float(wavelength), z_image)
+    if w0 is not None:
+        width, source = float(w0), 'caller (w0)'
+    elif w0_factor is not None:
+        width, source = float(w0_factor) * pitch, 'caller (w0_factor)'
+    else:
+        floor = float(_FGA_W0_FLOOR_FACTOR) * pitch
+        matched = (math.sqrt(_FGA_W0_MATCH_RATIO * float(wavelength) * L
+                             / math.pi) if L > 0.0 else 0.0)
+        if matched > floor:
+            width, source = matched, 'matched'
+        else:
+            width, source = floor, 'floor'
+        dp = _stated_grid_spacing(p_max, n_p)
+        if dp is not None and dp > 0.0 and source == 'matched':
+            cap = float(wavelength) / (_DP_REPLICA_FACTOR * dp)
+            if cap < width:
+                if cap > floor:
+                    width, source = cap, 'capped by the stated momentum grid'
+                else:
+                    width, source = floor, 'floor'
+    zr = math.pi * width * width / float(wavelength)
+    ratio = zr / L if L > 0.0 else float('inf')
+    _fpr.note_resolved(fga_w0=width, fga_w0_source=source,
+                       fga_optical_path=L, fga_rayleigh_ratio=ratio)
+    pol = guard_policy('on_beamlet_width', on_beamlet_width or 'error', fn)
+    fired = ratio < _FGA_ZR_RATIO_MIN
+    msg = None
+    if fired:
+        msg = (f"{fn}: beamlet width {width * 1e6:.3g} um ({source}) has a "
+               f"Rayleigh range {zr * 1e3:.3g} mm, only {ratio:.3g} of the "
+               f"optical path it travels ({L * 1e3:.3g} mm; limit "
+               f"{_FGA_ZR_RATIO_MIN:g}).  Frozen beamlets that narrow spread "
+               f"out of the frame and the answer loses power and shape "
+               f"(measured: ratio 0.2 -> 0.13 relative L2 with 22 % of the "
+               f"power lost, 0.35 -> 1 %).  Leave w0 / w0_factor unset (the "
+               f"width is then matched to the optics) or pass a wider one.  "
+               f"on_beamlet_width='warn' / 'ignore' runs anyway.")
+    _fpr.note_guard('fga:beamlet_width', fired=bool(fired), disposition=pol,
+                    value=ratio, threshold=_FGA_ZR_RATIO_MIN, where=fn,
+                    message=msg)
+    if fired and pol == 'error':
+        raise _GuardRefusal(msg)
+    if fired and pol == 'warn':
+        warnings.warn(msg, RuntimeWarning, stacklevel=3)
+    return width
+
+
+#: The position-lattice stride (beamlet-centre spacing) when the caller does
+#: not state ``dq_step``: ``_FGA_SPACING_FRACTION`` of the beamlet width, in
+#: whole pixels along the coarser axis, at least 2.  Where the width floor
+#: ``5 dx`` binds (any width under 10 px) the stride is the published 2 px
+#: and the output bitwise the published one.  ORIGIN: the largest of 0.40 /
+#: 0.35 / 0.30 / 0.25 / 0.20 at which every measured row is within
+#: max(2e-3, 1.25 x its error at 0.20).  Rows: a w 150 um Gaussian at 1 um
+#: through an R +-20 mm N-BK7 singlet read the given distance past it,
+#: relative L2 against the split-step element plus the exact angular
+#: spectrum on a grid zero-padded 4x (the last row: a w 61 um beam at the
+#: exit plane of an R +-50 mm singlet against its complex-q law).  The
+#: matched width grows with the distance (141 um at 30 mm, 184 um at 52 mm),
+#: and the stride with it:
+#:
+#:   row (128 x 8 um, 2.5 mm stop)         0.40     0.35     0.30     0.20
+#:   10 mm                                 2.38e-3  2.39e-3  2.39e-3  2.36e-3
+#:   30 mm                                 3.83e-3  9.53e-4  1.03e-3  7.90e-4
+#:   40 mm                                 1.86e-2  2.56e-3  1.22e-3  5.30e-4
+#:   48 mm                                 1.60e-2  2.50e-3  1.91e-3  1.44e-3
+#:   52 mm                                 5.79e-2  1.52e-2  2.17e-3  2.18e-3
+#:   astigmatic singlet (R_y 30 mm), 52 mm 4.22e-2  1.08e-2  8.88e-4  7.85e-4
+#:   0.9 mm stop, 5 mm, 256 x 4 um         7.67e-4  7.21e-4  7.47e-4  7.17e-4
+#:   the same, 0.5 wave SA + 10 mrad       1.18e-3  1.12e-3  1.14e-3  1.14e-3
+#:   thick-singlet q law, 256 x 2 um       4.15e-4  4.15e-4  2.45e-4  2.12e-4
+#:
+#: 0.40 fails from 30 mm on, 0.35 from 40 mm on; 0.30 passes every row (its
+#: worst, 2.39e-3 at 10 mm, does not depend on the spacing: 2.36e-3 at 0.20).
+#: The cost: the beamlet count is 1.96x that of 0.40 at the median row,
+#: 2.25x at most.  The momentum replica bound ``exp(-(pi w0 / dq)^2)`` would
+#: allow 0.93 w0 at 1e-5, so it is not what limits the stride.
+_FGA_SPACING_FRACTION = 0.30
+
+
+def _lattice_stride(w0, dx, dyg, dq_step=None):
+    """The position-lattice stride in pixels (see ``_FGA_SPACING_FRACTION``):
+    a stated ``dq_step`` is honoured unchanged; otherwise the fraction of the
+    beamlet width in whole pixels of the coarser axis, at least 2.  Recorded
+    as ``fga_dq_step`` with its source ('default' or 'stated')."""
+    if dq_step is not None:
+        stride, source = int(dq_step), 'stated'
+    else:
+        pix = max(float(dx), float(dyg))
+        # the small offset keeps a whole product (0.3 x 10 px = 3) whole
+        # against float rounding
+        stride = max(2, int(math.floor(_FGA_SPACING_FRACTION * float(w0) / pix
+                                       + 1e-9)))
+        source = 'default'
+    _fpr.note_resolved(fga_dq_step=stride, fga_dq_step_source=source)
+    return stride
+
+
+def _beamlet_frame(prescription, wavelength, dx, dyg, z_image, *,
+                   w0_factor=None, w0=None, dq_step=None,
+                   on_beamlet_width='error', fn='apply_real_lens_fga',
+                   p_max=None, n_p=None):
+    """``(w0, dq_step)`` of every FGA entry: the beamlet width
+    (:func:`_beamlet_width`, judged and recorded; ``p_max`` / ``n_p`` are
+    the caller's, for the stated-grid cap) and the lattice stride tied to it
+    (:func:`_lattice_stride`)."""
+    width = _beamlet_width(prescription, wavelength, dx, dyg, z_image,
+                           w0_factor=w0_factor, w0=w0,
+                           on_beamlet_width=on_beamlet_width, fn=fn,
+                           p_max=p_max, n_p=n_p)
+    return width, _lattice_stride(width, dx, dyg, dq_step)
+
+
+def _judge_stated_momentum_grid(wavelength, w0, p_max, n_p, on_beamlet_width,
+                                fn):
+    """Refuse (policy ``on_beamlet_width``) a momentum grid with a STATED
+    ``n_p`` whose spacing ``dp = 2 p_max / (n_p - 1)`` breaks the replica
+    condition ``wavelength / (dp w0) >= _DP_REPLICA_FACTOR`` at the width in
+    use (see ``_DP_REPLICA_FACTOR``).  The automatic grid meets it by
+    construction (:func:`_dp_target`) and an automatic width is capped to a
+    fully stated grid (:func:`_beamlet_width`), so this fires only where the
+    cap could not reach (the width floor binds) or the caller stated the width
+    too.  MEASURED (guards on 'warn'; against the exact angular spectrum on a
+    grid zero-padded 4x, or the split-step element): ratio 3.53 -> 8.5e-2
+    relative L2 (P 1.006) on a wide diverging cone 200 um past a flat plate;
+    3.15 -> 0.19 and 2.63 -> 0.49 on a w 150 um beam 5 mm past a low-NA
+    singlet; 5.25 -> 2.0e-3, 5.51 -> 1.0e-3; >= 6.8 -> <= 7e-4 (the
+    published floor-width runs of the same grids: 6.6e-3, 1.0e-2, 5.8e-2)."""
+    from .._guards import guard_policy
+    dp = _stated_grid_spacing(p_max, n_p)
+    if dp is None or dp <= 0.0:
+        return
+    r = float(wavelength) / (dp * float(w0))
+    _fpr.note_resolved(fga_momentum_replica_ratio=float(f'{r:.4g}'))
+    fired = r < _DP_REPLICA_FACTOR * (1.0 - 1e-9)
+    pol = guard_policy('on_beamlet_width', on_beamlet_width or 'error', fn)
+    msg = None
+    if fired:
+        n_need = int(math.ceil(2.0 * float(p_max) * _DP_REPLICA_FACTOR
+                               * float(w0) / float(wavelength))) + 1
+        w_need = float(wavelength) / (_DP_REPLICA_FACTOR * dp)
+        msg = (f"{fn}: the stated momentum grid (p_max {float(p_max):.3g}, "
+               f"n_p {int(n_p)}: spacing {dp:.3g}) is too coarse for beamlet "
+               f"width {float(w0) * 1e6:.3g} um: wavelength / (spacing x width) "
+               f"= {r:.3g}, under {_DP_REPLICA_FACTOR:.3g}, so every beamlet "
+               f"carries periodic replicas {float(wavelength) / dp * 1e6:.3g} um "
+               f"away at {math.exp(-r * r / 4.0):.2g} of its weight (measured: "
+               f"ratio 3.15 -> 0.19 relative L2, 3.53 -> 8.5e-2, 5.25 -> "
+               f"2.0e-3).  Pass n_p >= {n_need} at this width, or a beamlet "
+               f"width w0 <= {w_need * 1e6:.3g} um for this grid (subject to "
+               f"the Rayleigh-range guard), or leave n_p unset.  "
+               f"on_beamlet_width='warn' / 'ignore' runs anyway.")
+    _fpr.note_guard('fga:momentum_replica', fired=bool(fired), disposition=pol,
+                    value=r, threshold=_DP_REPLICA_FACTOR, where=fn,
+                    message=msg)
+    if fired and pol == 'error':
+        raise _GuardRefusal(msg)
+    if fired and pol == 'warn':
+        warnings.warn(msg, RuntimeWarning, stacklevel=3)
+
+
+def _dp_target(wavelength, w0):
+    """The auto momentum spacing: ``_DP_TARGET`` bounded by the replica
+    condition ``wavelength / (_DP_REPLICA_FACTOR w0)`` (one expression for
+    every site)."""
+    return min(_DP_TARGET, float(wavelength) / (_DP_REPLICA_FACTOR * float(w0)))
+
+
 def _resolve_sampling(E_in, dx, dyg, wavelength, w0, prescription, p_max, n_p,
                       info=None):
     """Resolve ``(p_max, n_p)``, auto-sizing either when ``None`` so the
@@ -1025,11 +1334,12 @@ def _resolve_sampling(E_in, dx, dyg, wavelength, w0, prescription, p_max, n_p,
                 f"of the beamlet completeness floor {beamlet_floor:.3g}). Sizing "
                 f"p_max to the field content ({p_max:.3g}) instead of the floor "
                 "to avoid a spurious focused-halo artifact.  The content-sized "
-                "swarm is under-complete, so the unscaled output's absolute power "
-                "is NOT the transmitted power (its shape is): normalize_output="
-                "'none' is refused on this path (on_uncalibrated_scale); pass "
-                "normalize_output='power', or an explicit p_max to choose the "
-                "swarm yourself.",
+                "swarm is under-complete, so neither the unscaled output's "
+                "absolute power nor its shape is right (shape 0.51 relative L2 "
+                "after the best complex scale on an f ~ 6 mm singlet, 5.8e-3 on "
+                "f ~ 50 mm): the call is refused under every normalize_output "
+                "(on_uncalibrated_scale); pass an explicit p_max at the "
+                "beamlet completeness floor to choose a complete swarm.",
                 RuntimeWarning, stacklevel=2)
         else:
             p_max = float(min(1.5 * na_cap, max(beamlet_floor, 1.5 * content)))
@@ -1044,7 +1354,8 @@ def _resolve_sampling(E_in, dx, dyg, wavelength, w0, prescription, p_max, n_p,
         # p_max (more), both converging at this spacing -- so n_p scales with
         # p_max, not with the beam size.  The frame stays hugely over-complete
         # (Nyquist allows dp up to ~lambda/dq >> this).
-        n_p_want = int(np.ceil(2.0 * p_max / _DP_TARGET)) | 1
+        dp_target = _dp_target(wavelength, w0)
+        n_p_want = int(np.ceil(2.0 * p_max / dp_target)) | 1
         n_p = int(min(61, max(7, n_p_want)))  # clamp: >=7 samples, <=61 (cost)
         # audit S2-15: the <=61 cap silently re-enters the under-sampled dp
         # regime for a wide p_max (p_max > ~0.24 at _DP_TARGET=0.008): after the
@@ -1061,7 +1372,7 @@ def _resolve_sampling(E_in, dx, dyg, wavelength, w0, prescription, p_max, n_p,
                 # can size the exact run the clamp declined.
                 info['n_p_target'] = int(n_p_want)
                 info['n_p_clamped'] = int(n_p)
-            if dp_ach > _DP_TARGET * (1.0 + 1e-9):
+            if dp_ach > dp_target * (1.0 + 1e-9):
                 # the momentum-swarm memory scales with Np = n_p**2, so meeting
                 # the target costs (n_p_want / n_p)**2 x the swarm arrays.  Give
                 # the caller the explicit n_p AND that factor so they can weigh
@@ -1070,7 +1381,7 @@ def _resolve_sampling(E_in, dx, dyg, wavelength, w0, prescription, p_max, n_p,
                 mem_factor = (float(n_p_want) / float(n_p)) ** 2
                 warnings.warn(
                     "FGA auto momentum sampling: n_p clamped to the cost cap "
-                    f"({n_p}) yields dp={dp_ach:.4g} > target {_DP_TARGET:.4g} "
+                    f"({n_p}) yields dp={dp_ach:.4g} > target {dp_target:.4g} "
                     f"for p_max={p_max:.4g}; the phase-space quadrature is "
                     "under-sampled and a diverging / high-NA field may lose "
                     f"fidelity. To restore dp <= target pass n_p={n_p_want} "
@@ -1150,11 +1461,21 @@ def _chunk_from_budget(shape, dq_step, chunk, mem_budget_mb):
     the whole swarm at once."""
     if chunk is not None:
         return int(chunk)
-    if mem_budget_mb is None:
-        return None
+    if mem_budget_mb is None or float(mem_budget_mb) == float('inf'):
+        return None                                  # inf: no budget
     ny, nx = shape
     nq = len(range(0, nx, dq_step)) * len(range(0, ny, dq_step))
     return max(1, int(float(mem_budget_mb) * 1e6 / (nq * 100.0)))
+
+
+def _refuse_negative_infinite_budget(mem_budget_mb, fn):
+    """``mem_budget_mb=-inf`` has no meaning (a finite non-positive budget
+    is refused by the chunk sizer as too small for one lattice point; ``inf``
+    means no budget): refused by name."""
+    if mem_budget_mb is not None and float(mem_budget_mb) == float('-inf'):
+        raise ValueError(f"{fn}: mem_budget_mb=-inf has no meaning; pass a "
+                         f"positive budget in MB, inf for no budget, or None "
+                         f"for the default.")
 
 
 def _resolve_nq_chunk(Nq, Np, use_sep, cw, mem_budget_mb, fn, cfull_mult=1.0,
@@ -1179,8 +1500,8 @@ def _resolve_nq_chunk(Nq, Np, use_sep, cw, mem_budget_mb, fn, cfull_mult=1.0,
 
     Only raises if even a SINGLE lattice point exceeds the budget (absurdly tiny
     budget / huge ``n_p``) -- otherwise it always finds a workable chunk."""
-    if mem_budget_mb is None:
-        return None
+    if mem_budget_mb is None or float(mem_budget_mb) == float('inf'):
+        return None                                  # inf: no budget
     budget = float(mem_budget_mb) * 1e6
     per = _fga_lattice_point_bytes(Np, cw, use_sep, cfull_mult, fd_bundle)
     nqc = int(budget / per)
@@ -1437,7 +1758,7 @@ def _fga_coarse(u0, dx, dyg, x0, y0, Ny, Nx, k, w0, nsig, Ag, C, kw2, surfs,
         # tests/unit/test_audit_g06_perf.py::test_s2_16_*).
         go = 1.0 / (1.0 + uxo ** 2 + uyo ** 2) ** 1.5
         gi = (1.0 + (pxi / pz) ** 2 + (pyi / pz) ** 2) ** 1.5
-        a = _hk_prefactor(Mm, go, gi, kw2)
+        a = _hk_prefactor(Mm, go, gi, kw2, dt.jacobian, z_image)
         return xv, yv, uxo, uyo, opd, a, np.asarray(dt.alive, bool)
 
     # ---- FIELD-INDEPENDENT coarse pre-trace (per-momentum coarse ray-data grids
@@ -1558,8 +1879,18 @@ def _fga_through_lens(u0, dx, dyg, prescription, wavelength, w0, z_image,
                       dq_step, p_max, n_p, nsig, chunk=None, prune_frac=0.0,
                       coeff_frac=0.0, separable="auto", mem_budget_mb=None,
                       coarse_stride=1, exact_jacobian=None, cache_trace=False,
-                      momentum_nodes=None):
+                      momentum_nodes=None, footprint=None, crop=0):
     """Core FGA transport through a prescription to (last vertex + z_image).
+
+    ``crop`` (pixels): ``u0`` carries the lattice extension on each side (the
+    caller crops the output back), so the footprint budget is counted against
+    the inner, caller's, grid.
+
+    ``footprint`` (a dict, optional) receives the beamlet power budget the
+    loss side of the power balance needs: ``total``, ``vignetted`` (rays the
+    prescription stops) and ``off_grid`` (the part of each live beamlet's
+    Gaussian footprint that lands outside the output grid), each a sum of
+    ``|c|^2`` over the analysed beamlets.
 
     ``dx`` / ``dyg`` are the (possibly anamorphic) x / y pixel pitches.  ``chunk``
     (momenta per batch, ``None`` = all at once) bounds the MOMENTUM dimension;
@@ -1574,6 +1905,8 @@ def _fga_through_lens(u0, dx, dyg, prescription, wavelength, w0, z_image,
     + recurrence scatter kernel -- both ULP-identical to the direct kernels but
     faster; 'auto' enables them when ``n_p >= 5`` (below that the ~``n_p`` x
     analysis win is negligible)."""
+    if footprint is not None:
+        footprint.update(total=0.0, vignetted=0.0, off_grid=0.0)
     from ..raytrace import surfaces_from_prescription
 
     k = 2.0 * np.pi / wavelength
@@ -1714,7 +2047,8 @@ def _fga_through_lens(u0, dx, dyg, prescription, wavelength, w0, z_image,
                 # S2-16).
                 go = 1.0 / (1.0 + uxo ** 2 + uyo ** 2) ** 1.5     # dp/du at output
                 gi = (1.0 + (pxi / pz_in) ** 2 + (pyi / pz_in) ** 2) ** 1.5  # du/dp
-                a = _hk_prefactor(M, go, gi, kw2)             # continuous branch
+                a = _hk_prefactor(M, go, gi, kw2, dt.jacobian,  # continuous branch
+                                  z_image)
                 invo = 1.0 / np.sqrt(1.0 + uxo ** 2 + uyo ** 2)
                 QX[:, j] = xv
                 QY[:, j] = yv
@@ -1725,9 +2059,691 @@ def _fga_through_lens(u0, dx, dyg, prescription, wavelength, w0, z_image,
                 ALV[:, j] = np.asarray(dt.alive, bool)
             W = c * AW
             W[~ALV] = 0.0
+            if footprint is not None:
+                _footprint_accumulate(footprint, c, ALV, QX, QY,
+                                      x0 + crop * dx, y0 + crop * dyg, dx,
+                                      dyg, Nx - 2 * crop, Ny - 2 * crop, w0)
             _reconstruct_into(outr, outi, QX, QY, PX, PY, W, x0, y0, dx, dyg,
                               Ny, Nx, w0, k, Ag, nsig, sep=use_sep)
     return outr + 1j * outi
+
+
+def _footprint_accumulate(fp, c, alive, QX, QY, x0, y0, dx, dyg, Nx, Ny, w0):
+    """Add one chunk of beamlets to the power budget (see
+    :func:`_fga_through_lens`): ``|c|^2`` of every analysed beamlet, of those
+    the prescription stops, and of the fraction of each live beamlet's
+    intensity profile ``exp(-r^2 / w0^2)`` (sigma ``w0 / sqrt 2`` per axis)
+    that lands outside the output grid."""
+    from scipy.special import erf
+    c2 = np.abs(c) ** 2
+    analysed = np.broadcast_to(np.any(c != 0.0, axis=0)[None, :], alive.shape)
+    s = float(w0) / math.sqrt(2.0)
+    xl, xh = x0 - 0.5 * dx, x0 + (Nx - 0.5) * dx
+    yl, yh = y0 - 0.5 * dyg, y0 + (Ny - 0.5) * dyg
+
+    def _inside(q, lo, hi):
+        return 0.5 * (erf((hi - q) / (math.sqrt(2.0) * s))
+                      - erf((lo - q) / (math.sqrt(2.0) * s)))
+    live = alive & analysed
+    fin = np.where(live, _inside(np.where(live, QX, 0.0), xl, xh)
+                   * _inside(np.where(live, QY, 0.0), yl, yh), 1.0)
+    fp['total'] += float(c2[analysed].sum())
+    fp['vignetted'] += float(c2[analysed & ~alive].sum())
+    fp['off_grid'] += float((c2 * (1.0 - fin))[live].sum())
+
+
+#: A field is NEGLIGIBLE at its grid edge when no sample on the outermost
+#: pixel ring reaches this fraction of the field's peak amplitude (the same
+#: level the lattice support pruning uses, ``prune_frac``'s default).  Only a
+#: field above it gets the lattice extension below; under it the call is the
+#: unextended one, bitwise.
+_FGA_EDGE_NEGLIGIBLE = 1e-4
+#: The lattice of beamlet centres is extended this many beamlet widths beyond
+#: the input grid (where the field is dark by the library's convention), so
+#: the frame is complete up to the grid edge.  MEASURED (the input
+#: zero-padded by 3 w0, output cropped back): the 200 um identity on a
+#: 1.024 mm grid 2.6e-3 -> 1.8e-4, a w 60 um beam 0.12 mm from the grid edge
+#: 3.6e-2 -> 3.8e-3 (5 mm past a low-NA singlet, 256 x 4 um).  The identity's
+#: field is dark at its edge, so the element itself does not extend it.
+_FGA_LATTICE_MARGIN_WIDTHS = 3.0
+
+
+def _grid_edge_amplitude(E):
+    """``(max, rms)`` of the field's amplitude on its outermost pixel ring,
+    each as a share of the field's peak amplitude (0 for a dark field)."""
+    a = np.abs(np.asarray(E))
+    if a.ndim == 3:
+        a = np.sqrt(np.sum(a * a, axis=0))
+    peak = float(a.max()) if a.size else 0.0
+    if peak <= 0.0:
+        return 0.0, 0.0
+    ring = np.concatenate([a[0, :], a[-1, :], a[1:-1, 0], a[1:-1, -1]])
+    return (float(ring.max()) / peak,
+            float(np.sqrt(np.mean(ring * ring))) / peak)
+
+
+def _lattice_margin(E, w0, dx, dyg):
+    """Pixels to extend the lattice by on each side (0 when the field is
+    negligible at its grid edge, see ``_FGA_EDGE_NEGLIGIBLE``); recorded."""
+    ring_max, _ring_rms = _grid_edge_amplitude(E)
+    m = (int(math.ceil(_FGA_LATTICE_MARGIN_WIDTHS * float(w0)
+                       / min(float(dx), float(dyg))))
+         if ring_max > _FGA_EDGE_NEGLIGIBLE else 0)
+    _fpr.note_resolved(fga_lattice_margin_px=m,
+                       fga_lattice_margin_widths=(m * min(float(dx), float(dyg))
+                                                  / float(w0)))
+    return m
+
+
+#: The aperture-clip guard's bar (``on_aperture_clip``) on T, the share of the
+#: beamlet weight whose frozen footprint lies beyond a stop (each declared stop
+#: at its own surface; paraxial beamlet heights).  At a stop the model keeps or
+#: drops each beamlet whole, so beamlets straddling it are wrong: a W 400 um
+#: beam through a 0.9 mm stop came back 6.9e-2 to 0.13 off whatever the width.
+#: ORIGIN, measured on the stop alone (a CENTRED W 150 um beam on a low-NA
+#: singlet, stop radius 260-450 um, exit plane and 5 mm, and a symmetric beam
+#: pair at +-10 mrad, 5 mm; matched width, 256 x 4 um, against the split-step
+#: element plus the exact angular spectrum; 32 rows): ordered by T, the first
+#: row over the 3e-3 target is the centred beam at the exit plane at T 7.06e-5
+#: (3.54e-3); every row below it is within the target (exit 3.99e-5: 2.70e-3;
+#: pair 6.24e-5: 2.40e-3).  Bar = 7.06e-5 / 1.5.  CHECKED on two more lenses
+#: (R 40 mm and R 12 mm singlets, centred beam, 5 mm): T 2e-5 -> 1.19e-3 /
+#: 2.27e-3, T 5e-5 -> 2.03e-3 / 2.78e-3, T 1.5e-4 -> 3.86e-3 / 4.23e-3.
+#: Between the bar and about 1.2e-4 the 5 mm and pair rows (2.1e-3 to
+#: 2.5e-3) are refused: conservative there.  The setting rows re-measured
+#: against 2x / 4x zero-padded references agree with the grid's own
+#: reference to 1 % (the beam is dark at the grid edge).  (Decentred beams are judged
+#: by this reading AND the deflection reading below; the two mechanisms were
+#: calibrated apart.)
+_FGA_CLIP_BAR = 4.7e-5
+#: The grid-edge reading's bar (``on_aperture_clip``): the field's largest
+#: amplitude on its outermost pixel ring, as a share of its peak.  At the grid
+#: edge the lattice is extended beyond the grid, so a beamlet reaching past it
+#: loses nothing; what costs accuracy is a field the grid itself cuts, a hard
+#: edge in the input.  ORIGIN, measured (a CENTRED W 150 um beam on 4 um grids
+#: stepped smaller, low-NA singlet, exit plane and 5 mm, lattice extended;
+#: against the split-step element plus the exact angular spectrum on a grid
+#: ZERO-PADDED 4x -- the grid's own reference wraps the field that reaches its
+#: edge and read up to 1.3x high here; 2x and 4x padding agree to 1e-3 of the
+#: error): edge amplitude 1.1e-4 / 1.2e-3 / 5.5e-3 / 8.9e-3 / 1.25e-2 ->
+#: 7.0e-4 / 7.5e-4 / 1.4e-3 / 2.1e-3 / 2.9e-3 (the 5 mm plane, the worse
+#: one); the first row over 3e-3 is at 1.56e-2 (3.5e-3).  Bar = 1.56e-2 / 1.5.
+#: (The lattice extension engages above ``_FGA_EDGE_NEGLIGIBLE``, far below
+#: this bar.)
+_FGA_GRID_EDGE_BAR = 1.04e-2
+#: The deflection reading's bar (``on_ray_bending``) on D, the power-weighted
+#: mean squared change of slope the prescription gives the input field's own
+#: rays (:func:`_input_deflection`).  The transport carries the bending through
+#: a scalar part of the beamlets' direction Jacobian, and its error grows with
+#: the bending: a flat plate shows none (3.3e-4 at every decentre), a thin
+#: lens reproduces a thick one of the same power.  But D does not order the
+#: error across lenses: measured (W 40-600 um beams, centred, decentred or
+#: tilted, through singlets of 1.5-80 mm focal length, exit plane to 24 mm;
+#: relative L2 against the split-step element plus the exact angular
+#: spectrum on grids zero-padded 4x; 88 rows), the rows over twice the 3e-3
+#: target start at D 2.72e-4 (an R +-80 mm singlet, a beam 1.3 mm off axis:
+#: 6.2e-3) while a beam pair on an R +-4 mm singlet reads D 3.36e-4 at
+#: 1.4e-3, and a weak lens far off axis is worse than a strong one near it at
+#: the same D (R 40 mm, 850 um: 4.65e-4 -> 9.5e-3; R 20 mm, 400 um: 4.26e-4
+#: -> 4.7e-3).  No bar on D separates the rows under half the target from
+#: the rows over twice it, so the reading WARNS by default.  Bar: the
+#: geometric mean of the lowest D of a row over 6e-3 (2.72e-4) and the
+#: highest D of a row under 1.5e-3 other than that pair (1.815e-4, a pair of
+#: w 80 um beams at +-15 mrad on the R +-4 mm singlet, 7.0e-4).  Every
+#: measured row over 6e-3 is warned; the one row warned under 1.5e-3 is the
+#: pair above; rows over 3e-3 left silent: a tilted beam on an f/32 singlet
+#: (D 1.20e-4: 3.2e-3 at 15 mrad, 4.0e-3 at 20 mrad), a w 380 um beam
+#: through an R +-20 mm singlet (D 1.80e-4: 3.4e-3).
+_FGA_BEND_BAR = 2.2e-4
+
+
+def _fga_stops(prescription):
+    """``[(surface index, radius, (cx, cy), kind)]``: every stop the
+    split-step element applies (the library's one enumerator,
+    :func:`~lumenairy.elements._lens_traced._declared_stops`) and, because
+    this element applies none itself, every surface's ``semi_diameter``
+    too."""
+    from ..elements._lens_traced import _declared_stops
+    return _declared_stops(prescription, semi_diameters=True)
+
+
+def _paraxial_heights(prescription, wavelength):
+    """``[((A_x, B_x), (A_y, B_y)) or None]`` per surface: the paraxial height
+    at surface ``i`` of a ray launched at the first vertex with height ``h``
+    and slope ``u`` is ``A h + B u`` on each axis (``y`` from ``radius_y``
+    where a surface sets it), from the paraxial module's pre-stop matrix
+    (:func:`~lumenairy.raytrace.seidel._pre_stop_abcd`).  ``None`` from the
+    first mirror on (not judged; see the guard)."""
+    import copy as _cp
+
+    from ..glass import get_glass_index
+    from ..raytrace import surfaces_from_prescription
+    from ..raytrace.seidel import _pre_stop_abcd
+    surfs = surfaces_from_prescription(prescription)
+    if len(surfs) != len(prescription.get('surfaces') or []):
+        return [None] * len(prescription.get('surfaces') or [])
+    sx, sy = [], []
+    for q in surfs:
+        a, b = _cp.copy(q), _cp.copy(q)
+        if getattr(q, 'radius_y', None) is not None:
+            b.radius = q.radius_y
+        a.radius_y = b.radius_y = None
+        sx.append(a)
+        sy.append(b)
+    n0 = abs(float(np.real(get_glass_index(surfs[0].glass_before, wavelength))))
+    out, mirror = [], False
+    for i, q in enumerate(surfs):
+        mirror = mirror or bool(getattr(q, 'is_mirror', False))
+        if mirror:
+            out.append(None)
+            continue
+        Mx = _pre_stop_abcd(sx, wavelength, i)
+        My = _pre_stop_abcd(sy, wavelength, i)
+        out.append(((float(Mx[0, 0]), float(Mx[0, 1]) * n0),
+                    (float(My[0, 0]), float(My[0, 1]) * n0)))
+    return out
+
+
+def _smooth_window(A, w0, dx, dyg):
+    """``A`` convolved with the beamlet intensity window
+    ``exp(-2 r^2 / w0^2)`` (unit sum), by FFT."""
+    ny, nx = A.shape
+    kx = np.fft.fftfreq(nx, d=dx)
+    ky = np.fft.fftfreq(ny, d=dyg)
+    G = np.exp(-(np.pi * float(w0)) ** 2
+               * (kx[None, :] ** 2 + ky[:, None] ** 2) / 2.0)
+    return np.real(np.fft.ifft2(np.fft.fft2(A) * G))
+
+
+def _clip_readings(E, w0, dx, dyg, prescription, wavelength):
+    """T per declared stop (paraxial beamlet heights at the stop's own
+    surface, the input's local slope from its momentum-form phase gradient,
+    the frozen intensity footprint of sigma ``w0 / 2`` per axis), with the
+    beam's 1e-4 edge, in beamlet widths, inside each.  (The input grid edge is
+    judged separately, by :func:`_grid_edge_amplitude`.)  Returns ``(readings, cannot_judge)``: ``readings`` a list of dicts,
+    ``cannot_judge`` the reasons a stop could not be judged."""
+    from scipy.stats import ncx2
+    a = np.asarray(E)
+    F0 = a if a.ndim == 2 else a[int(np.argmax(np.sum(np.abs(a) ** 2, axis=(1, 2))))]
+    ny, nx = F0.shape
+    # Everything below is smooth on the beamlet scale: the field's intensity
+    # and the numerator of its momentum-form phase gradient are summed over
+    # blocks of ``s`` pixels (exact aggregation, a quarter of a beamlet width
+    # or less), so only three full-resolution arrays ever exist.
+    s = max(1, int(math.floor(float(w0) / (4.0 * max(float(dx), float(dyg))))))
+    py_, px_ = (-ny) % s, (-nx) % s
+
+    def _blocks(A):
+        A = np.pad(A, ((0, py_), (0, px_)))
+        return A.reshape(A.shape[0] // s, s, A.shape[1] // s, s).sum(axis=(1, 3))
+    I0 = (np.abs(a) ** 2 if a.ndim == 2 else np.sum(np.abs(a) ** 2, axis=0))
+    Ic = _blocks(I0)
+    Fp = np.pad(F0, 1)
+    gxc = _blocks(np.imag(np.conj(F0) * (Fp[1:-1, 2:] - Fp[1:-1, :-2])) / (2 * dx))
+    gyc = _blocks(np.imag(np.conj(F0) * (Fp[2:, 1:-1] - Fp[:-2, 1:-1])) / (2 * dyg))
+    Imax = float(I0.max()) if I0.size else 0.0
+    edge_c = _blocks((I0 > 1e-4 * Imax).astype(float)) > 0 if Imax > 0 else None
+    del Fp, I0
+    cdx, cdy = s * float(dx), s * float(dyg)
+    m = int(math.ceil(_FGA_LATTICE_MARGIN_WIDTHS * float(w0) / min(cdx, cdy)))
+    I = np.pad(Ic, m)
+    gx = np.pad(gxc, m)
+    gy = np.pad(gyc, m)
+    edge = np.pad(edge_c, m) if edge_c is not None else None
+    Ny, Nx = I.shape
+    # block centres in the grid's frame (pixel j at (j - n/2) d)
+    x = (np.arange(Nx) - m) * cdx - (nx / 2) * dx + 0.5 * (s - 1) * dx
+    y = (np.arange(Ny) - m) * cdy - (ny / 2) * dyg + 0.5 * (s - 1) * dyg
+    X, Y = np.meshgrid(x, y)
+    w = np.clip(_smooth_window(I, w0, cdx, cdy), 0.0, None)
+    wsum = float(w.sum())
+    k = 2.0 * np.pi / float(wavelength)
+    den = k * np.maximum(w, 1e-300)
+    ux = _smooth_window(gx, w0, cdx, cdy) / den
+    uy = _smooth_window(gy, w0, cdx, cdy) / den
+    live = w > 1e-12 * float(w.max()) if wsum > 0 else np.zeros_like(w, bool)
+    if edge is None:
+        edge = live
+    sig = 0.5 * float(w0)
+    out, cannot = [], []
+    hts = _paraxial_heights(prescription, wavelength)
+    for idx, r, c, kind in _fga_stops(prescription):
+        ab = hts[idx] if idx < len(hts) else None
+        if ab is None:
+            cannot.append(f'the {kind}: after a mirror (paraxial heights not '
+                          f'carried through a reflection)')
+            continue
+        (Ax, Bx), (Ay, By) = ab
+        hx = Ax * X[live] + Bx * ux[live] - c[0]
+        hy = Ay * Y[live] + By * uy[live] - c[1]
+        d2 = (hx * hx + hy * hy) / (sig * sig)
+        Fo = ncx2.sf((r / sig) ** 2, 2, d2)
+        T = float(np.sum(w[live] * Fo) / wsum) if wsum > 0 else 0.0
+        ex = Ax * X[edge] + Bx * ux[edge] - c[0]
+        ey = Ay * Y[edge] + By * uy[edge] - c[1]
+        reach = float((r - np.sqrt(ex * ex + ey * ey).max()) / float(w0)) if ex.size else float('inf')
+        out.append(dict(where='the ' + kind, surface=idx, T=T, edge_widths=reach))
+    return out, cannot
+
+
+def _aperture_clip_findings(E, w0, dx, dyg, prescription, wavelength, policy,
+                            fn):
+    """The stop reading T (see ``_FGA_CLIP_BAR``) at every declared stop and
+    the grid-edge reading (``_FGA_GRID_EDGE_BAR``), recorded on every call;
+    returned as findings for :func:`_judge_findings` (nothing is raised
+    here).  A stop that cannot be judged counts as above its bar."""
+    from .._guards import guard_policy
+    pol = guard_policy('on_aperture_clip', policy or 'error', fn)
+    if pol == 'ignore':
+        _fpr.note_guard('fga:aperture_clip', fired=None, disposition=pol,
+                        where=fn)
+        return []
+    rd, cannot = _clip_readings(E, w0, float(dx), float(dyg), prescription,
+                                float(wavelength))
+    edge_max, edge_rms = _grid_edge_amplitude(E)
+    _fpr.note_resolved(fga_grid_edge_amplitude=float(f'{edge_max:.4g}'),
+                       fga_grid_edge_amplitude_rms=float(f'{edge_rms:.4g}'))
+    worst = (max(rd, key=lambda r: r['T']) if rd else
+             dict(where='no declared stop', surface=None, T=0.0,
+                  edge_widths=float('inf')))
+    _fpr.note_resolved(fga_clip_readings=[
+        {k: (float(f'{v:.4g}') if isinstance(v, float) else v)
+         for k, v in r.items()} for r in rd],
+        fga_clip_cannot_judge=list(cannot))
+    out = []
+    if cannot:
+        out.append(dict(guard='fga:aperture_clip', policy=pol,
+                        over=float('inf'), value=float('nan'), bar=_FGA_CLIP_BAR,
+                        msg=(f"{fn}: cannot judge whether the beam is cut by "
+                             f"{'; '.join(cannot)}, so the call is refused "
+                             f"rather than run unverified.  "
+                             f"on_aperture_clip='warn' / 'ignore' runs "
+                             f"anyway.")))
+    out.append(dict(
+        guard='fga:aperture_clip', policy=pol, value=float(worst['T']),
+        bar=_FGA_CLIP_BAR, over=float(worst['T']) / _FGA_CLIP_BAR,
+        msg=(f"{fn}: {worst['where']} cuts the beam: {worst['T']:.2g} of the "
+             f"beamlet weight has its frozen footprint beyond it (bar "
+             f"{_FGA_CLIP_BAR:g}, measured: where the error reaches 3e-3; "
+             f"paraxial beamlet heights at that surface) -- the beam's 1e-4 "
+             f"edge is {worst['edge_widths']:.2f} beamlet widths (w0 "
+             f"{float(w0) * 1e6:.3g} um) inside it.  A frozen Gaussian beamlet "
+             f"cannot carry a hard edge: measured on beams a 0.9 mm stop cuts, "
+             f"this element was 3.5e-3 to 0.13 off, and a narrower stated w0 "
+             f"lowered that by 15-30 % without reaching 3e-3.  An automatic "
+             f"width is already narrowed as far as the Rayleigh-range bar "
+             f"allows to clear the stop ('stop-limited').  A narrower stated "
+             f"w0 is judged by the same readings and may clear it (the "
+             f"5-pixel width reproduced 1.73e-3 on a w 150 um beam a stop "
+             f"of radius 2.5 w cuts, read 5 mm on).  {_CLIP_REMEDY}"
+             f"on_aperture_clip='warn' / 'ignore' runs anyway.")))
+    out.append(dict(
+        guard='fga:grid_edge', policy=pol, value=float(edge_max),
+        bar=_FGA_GRID_EDGE_BAR, over=float(edge_max) / _FGA_GRID_EDGE_BAR,
+        msg=(f"{fn}: the field is cut by its own grid edge: its amplitude on "
+             f"the outermost pixel ring reaches {edge_max:.2g} of its peak "
+             f"(bar {_FGA_GRID_EDGE_BAR:g}, measured: where the error reaches "
+             f"3e-3), a hard edge the frozen Gaussian beamlets cannot carry "
+             f"through the lens.  Pass a grid on which the field is dark at "
+             f"its edge (measured on a centred w 150 um beam: edge amplitude "
+             f"2.3e-2 -> 4.3e-3 off, 5.5e-3 -> 1.1e-3).  "
+             f"on_aperture_clip='warn' / 'ignore' runs anyway.")))
+    return out
+
+
+def _input_deflection(E, dx, dyg, prescription, wavelength):
+    """The deflection reading D of an INPUT field: the power-weighted mean
+    squared change of slope that the prescription gives the field's own rays
+    -- blocks of at most 1/64 of the grid each launched at the block centre
+    along the block's power-weighted local phase slope (the momentum-form
+    gradient), traced through the prescription to the exit vertex.  Fixed by
+    the input and the lens: no beamlet width, centre lattice or output
+    distance enters it.  Returns ``(D, blocked)``, ``blocked`` the share of
+    the power on rays that do not reach the exit vertex (``(None, 1.0)``
+    when none does)."""
+    from ..raytrace import surfaces_from_prescription
+    from ..raytrace.differential import ray_transfer_jacobian
+    a = np.asarray(E)
+    I0 = np.abs(a) ** 2 if a.ndim == 2 else np.sum(np.abs(a) ** 2, axis=0)
+    F0 = a if a.ndim == 2 else a[int(np.argmax(np.sum(np.abs(a) ** 2, axis=(1, 2))))]
+    ny, nx = F0.shape
+    s = max(1, int(math.ceil(max(nx, ny) / 64.0)))
+    py_, px_ = (-ny) % s, (-nx) % s
+
+    def _blocks(A):
+        A = np.pad(A, ((0, py_), (0, px_)))
+        return A.reshape(A.shape[0] // s, s, A.shape[1] // s, s).sum(axis=(1, 3))
+    Fp = np.pad(F0, 1)
+    gx = _blocks(np.imag(np.conj(F0) * (Fp[1:-1, 2:] - Fp[1:-1, :-2])) / (2 * dx))
+    gy = _blocks(np.imag(np.conj(F0) * (Fp[2:, 1:-1] - Fp[:-2, 1:-1])) / (2 * dyg))
+    i0 = _blocks(np.abs(F0) ** 2)
+    W = _blocks(I0)
+    del Fp
+    live = (W > 1e-9 * float(W.max())) & (i0 > 0.0) if W.size and W.max() > 0 else None
+    if live is None or not live.any():
+        return None, 1.0
+    k = 2.0 * np.pi / float(wavelength)
+    xs = (np.arange(W.shape[1]) * s - nx / 2 + 0.5 * (s - 1)) * float(dx)
+    ys = (np.arange(W.shape[0]) * s - ny / 2 + 0.5 * (s - 1)) * float(dyg)
+    X, Y = np.meshgrid(xs, ys)
+    ux = gx[live] / (k * i0[live])
+    uy = gy[live] / (k * i0[live])
+    w = W[live]
+    surfs = [_copy.copy(q) for q in surfaces_from_prescription(prescription)]
+    surfs[-1].thickness = 0.0
+    ex = ray_transfer_jacobian(X[live].copy(), Y[live].copy(), ux.copy(), uy.copy(),
+                               surfs, wavelength, per_surface=False,
+                               reference='exit_vertex')
+    ok = np.asarray(ex.alive, bool)
+    if not ok.any():
+        return None, 1.0
+    d2 = (np.asarray(ex.ux) - ux) ** 2 + (np.asarray(ex.uy) - uy) ** 2
+    D = float(np.sum(w[ok] * d2[ok]) / np.sum(w[ok]))
+    return D, float(np.sum(w[~ok]) / np.sum(w))
+
+
+def _ray_bending_finding(E, dx, dyg, prescription, wavelength, policy, fn):
+    """The deflection reading D of the input field (see ``_FGA_BEND_BAR``
+    and :func:`_input_deflection`), read before the transport and recorded
+    on every call; returned as a finding."""
+    from .._guards import guard_policy
+    pol = guard_policy('on_ray_bending', policy or 'warn', fn)
+    if pol == 'ignore':
+        _fpr.note_guard('fga:ray_bending', fired=None, disposition=pol,
+                        where=fn)
+        return []
+    D, blocked = _input_deflection(E, float(dx), float(dyg), prescription,
+                                   float(wavelength))
+    if D is None:
+        _fpr.note_resolved(fga_bend_D=None, fga_bend_blocked=blocked)
+        return []
+    _fpr.note_resolved(fga_bend_D=float(f'{D:.4g}'),
+                       fga_bend_rms=float(f'{math.sqrt(D):.4g}'),
+                       fga_bend_blocked=float(f'{blocked:.4g}'))
+    return [dict(
+        guard='fga:ray_bending', policy=pol, value=D, bar=_FGA_BEND_BAR,
+        over=D / _FGA_BEND_BAR,
+        msg=(f"{fn}: the lens changes the direction of the input field's rays "
+             f"by {math.sqrt(D):.3g} rad rms (D {D:.2g}, the power-weighted "
+             f"mean squared change of slope of the field's rays traced through "
+             f"the prescription; bar {_FGA_BEND_BAR:g}, an rms change of "
+             f"{math.sqrt(_FGA_BEND_BAR):.3g} rad).  This element carries the "
+             f"bending through a scalar part of the beamlets' direction "
+             f"Jacobian.  Measured on singlets of 1.5-80 mm focal length: no "
+             f"row under the bar was more than 6e-3 off, rows over it were "
+             f"1.4e-3 to 3.3e-2 off, and D does not order the error across "
+             f"lenses (a weak lens far off axis is worse than a strong one "
+             f"near it at the same D).  {_CLIP_REMEDY}"
+             + ("on_ray_bending='warn' (the default) runs such a call with "
+                "this warning, 'ignore' skips the reading." if pol == 'error'
+                else "on_ray_bending='error' refuses such a call, 'ignore' "
+                     "skips the reading.")))]
+
+
+#: The output-grid reading's bar (under ``on_aperture_clip``, WARN only, never a
+#: refusal): the share of the launched beamlet power whose frozen footprint
+#: lands off the output grid, recorded by the transport.  Read far past a
+#: focus the output beam outgrows a grid sized for the input; the beamlets
+#: landing off it are lost and the centre spacing, fixed at 0.30 of a width
+#: that grows with the distance, adds its own error there (85 mm past an
+#: R +-25 mm singlet, w 140 um, 128 x 10 um: 1.14e-2 at 0.30 of the width,
+#: 5.2e-3 at 0.25, same width, 33 % off the grid).  ORIGIN, measured on three
+#: distance ladders past singlets of 25 and 59 mm focal length (17 rows,
+#: relative L2 against the split-step element plus the exact angular
+#: spectrum, zero-padded 4x and 8x): every row inside the 3e-3 target reads
+#: at most 0.078; the rows over twice the target read 0.33 and 0.40 (1.14e-2,
+#: 1.10e-2); between them 0.19 (4.0e-3) and 0.23 (5.9e-3).  Bar = 0.33 / 1.5.
+#: It does not order the error across geometries: a tilted beam walking off
+#: the grid behind a flat window reads 0.31 / 0.42 at 8.8e-4 / 1.2e-3
+#: (warned).
+_FGA_OFF_GRID_BAR = 0.22
+
+
+def _off_grid_warning(footprint, policy, fn):
+    """Warn (never refuse) when the share of the launched beamlet power that
+    lands off the output grid is over ``_FGA_OFF_GRID_BAR`` (policy
+    ``on_aperture_clip``; 'ignore' skips it)."""
+    from .._guards import guard_policy
+    pol = guard_policy('on_aperture_clip', policy or 'error', fn)
+    tot = (footprint or {}).get('total') or 0.0
+    if pol == 'ignore' or not tot > 0.0:
+        return
+    share = float(footprint['off_grid']) / tot
+    fired = share > _FGA_OFF_GRID_BAR
+    msg = None
+    if fired:
+        msg = (f"{fn}: {share:.2g} of the launched beamlet power lands off the "
+               f"output grid (bar {_FGA_OFF_GRID_BAR:g}).  Measured on three "
+               f"distance ladders past singlets: rows inside the 3e-3 target "
+               f"read at most 0.078, the rows over 6e-3 read 0.33 and 0.40 "
+               f"(1.1e-2); but a tilted beam walking off the grid behind a "
+               f"flat window read 0.31 / 0.42 at 8.8e-4 / 1.2e-3, so the share "
+               f"does not order the error across geometries.  The output beam "
+               f"outgrows the grid, and "
+               f"the centre spacing, fixed at 0.30 of a width that grows with "
+               f"the distance, adds its own error there.  Pass a grid that "
+               f"contains the output beam, or state a smaller dq_step.  "
+               f"(A warning only; on_aperture_clip='ignore' skips it.)")
+        warnings.warn(msg, RuntimeWarning, stacklevel=3)
+    _fpr.note_guard('fga:off_grid', fired=bool(fired), disposition='warn',
+                    value=share, threshold=_FGA_OFF_GRID_BAR, where=fn,
+                    message=msg)
+
+
+#: Where the stop-limited width aims: this share of the stop bar (the reading
+#: triggers the narrowing at the bar itself).  MEASURED against aiming at half
+#: the bar, on a w 150 um beam with a stop radius of 2.5 w (5 mm) and a 0.9 mm
+#: stop read at 15 mm: at the bar 2.40e-3 / 2.05e-3, at half 1.71e-3 /
+#: 2.57e-3 -- not better on both, so the bar itself.
+_FGA_STOP_LIMIT_TARGET = 1.0
+
+
+def _frame_focus_rays(E, dx, dyg, p_max):
+    """Base rays of a coarse beamlet subset for :func:`_judge_frame_focus`:
+    a 3 x 3 grid of positions (the field's intensity centroid and +-2 rms
+    radii in x and y) times five momenta (on axis, +-p_max in x and in y)."""
+    I = np.abs(np.asarray(E)) ** 2
+    tot = float(I.sum())
+    Ny, Nx = I.shape
+    x = -(Nx / 2) * dx + np.arange(Nx) * dx
+    y = -(Ny / 2) * dyg + np.arange(Ny) * dyg
+    if not tot > 0.0:
+        return None
+    Ix, Iy = I.sum(axis=0), I.sum(axis=1)
+    cx, cy = float(Ix @ x) / tot, float(Iy @ y) / tot
+    sx = math.sqrt(max(float(Ix @ (x - cx) ** 2) / tot, 0.0))
+    sy = math.sqrt(max(float(Iy @ (y - cy) ** 2) / tot, 0.0))
+    qs = [(cx + i * 2 * sx, cy + j * 2 * sy) for i in (-1, 0, 1) for j in (-1, 0, 1)]
+    ps = [(0.0, 0.0), (p_max, 0.0), (-p_max, 0.0), (0.0, p_max), (0.0, -p_max)]
+    qx = np.array([q[0] for q in qs for _ in ps])
+    qy = np.array([q[1] for q in qs for _ in ps])
+    px = np.array([p[0] for _ in qs for p in ps])
+    py = np.array([p[1] for _ in qs for p in ps])
+    return qx, qy, px, py
+
+
+def _judge_frame_focus(E, w0, dx, dyg, prescription, wavelength, p_max,
+                       on_beamlet_width, fn):
+    """Refuse, before the transport, a prescription inside which the beamlet
+    frame passes a focus: the Herman-Kluk prefactor's phase ``arg det Z`` has
+    crossed pi between the input and the exit vertex, so the principal root
+    the transport takes there has the wrong sign (the image-side leg is
+    tracked exactly by :func:`_hk_prefactor`; the inside is not).  Read on
+    the base rays of a coarse beamlet subset (:func:`_frame_focus_rays`): the
+    phase is tracked surface by surface -- each free-space leg and each
+    refraction moves ``Z`` along a straight line in the monodromy, whose
+    ``arg det`` change :func:`_hk_arg_change` gives exactly -- and compared
+    with the principal root at the exit vertex.  Recorded as
+    ``fga_frame_focus_phase`` (the largest tracked ``|arg det Z| / pi`` at the
+    exit vertex) and ``fga_frame_focus_rays`` (how many of the subset's rays
+    disagree with the principal root); judged under ``on_beamlet_width``."""
+    from .._guards import guard_policy
+    from ..raytrace import surfaces_from_prescription
+    from ..raytrace.differential import ray_transfer_jacobian
+    rays = _frame_focus_rays(E, dx, dyg, p_max)
+    if rays is None:
+        return
+    qx, qy, px, py = rays
+    pz = np.sqrt(np.maximum(1.0 - px * px - py * py, 1e-12))
+    ux, uy = px / pz, py / pz
+    surfs = [_copy.copy(s) for s in surfaces_from_prescription(prescription)]
+    surfs[-1].thickness = 0.0
+    loc = ray_transfer_jacobian(qx.copy(), qy.copy(), ux.copy(), uy.copy(), surfs,
+                                wavelength, per_surface=True, reference='surface')
+    ex = ray_transfer_jacobian(qx.copy(), qy.copy(), ux.copy(), uy.copy(), surfs,
+                               wavelength, per_surface=False, reference='exit_vertex')
+    ok = np.asarray(ex.alive, bool) & np.asarray(loc.alive, bool)
+    k = 2.0 * np.pi / float(wavelength)
+    kw2 = k * w0 * w0
+    gi = (1.0 + ux ** 2 + uy ** 2) ** 1.5
+    one = np.ones_like(gi)
+    go = 1.0 / (1.0 + ex.ux ** 2 + ex.uy ** 2) ** 1.5
+
+    def Zof(J, g):
+        return _hk_matrix(J, g, gi, kw2)
+
+    n = qx.size
+    J = np.broadcast_to(np.eye(4), (n, 4, 4)).copy()
+    Zp = Zof(J, one)
+    phase = np.zeros(n)
+    for kk in range(loc.jacobian.shape[0]):
+        t = float(surfs[kk - 1].thickness) if kk > 0 else 0.0
+        Leg = np.broadcast_to(np.eye(4), (n, 4, 4)).copy()
+        Leg[:, 0, 2] = t
+        Leg[:, 1, 3] = t
+        Jl = Leg @ J
+        Zl = Zof(Jl, one)
+        phase += _hk_arg_change(Zp, Zl)
+        J = loc.jacobian[kk] @ J
+        Zn = Zof(J, one)
+        phase += _hk_arg_change(Zl, Zn)
+        Zp = Zn
+    Ze = Zof(ex.jacobian, one)
+    phase += _hk_arg_change(Zp, Ze)
+    Zg = Zof(ex.jacobian, go)
+    phase += _hk_arg_change(Ze, Zg)
+    a = np.sqrt(_det2(Zg))
+    a = np.where(a.real < 0, -a, a)
+    wrong = ok & (np.cos(np.angle(a) - 0.5 * phase) < 0)
+    reading = float(np.max(np.abs(phase[ok])) / np.pi) if ok.any() else 0.0
+    n_wrong = int(np.count_nonzero(wrong))
+    _fpr.note_resolved(fga_frame_focus_phase=round(reading, 4),
+                       fga_frame_focus_rays=n_wrong)
+    pol = guard_policy('on_beamlet_width', on_beamlet_width or 'error', fn)
+    fired = n_wrong > 0
+    msg = None
+    if fired:
+        msg = (f"{fn}: the beamlet frame passes a focus inside the element: "
+               f"for {n_wrong} of {int(ok.sum())} sampled beamlets the phase "
+               f"of the frozen-Gaussian amplitude factor turns past pi between "
+               f"the input and the last surface (tracked {reading:.3g} pi), "
+               f"so the amplitude this element uses there has the wrong sign "
+               f"and the beamlet sum comes back wrong (a sign flip of the "
+               f"whole field on a two-lens relay).  This element tracks that "
+               f"phase only on the image-side leg; split the prescription at "
+               f"the internal focus and chain the parts, or use the "
+               f"split-step element (apply_real_lens) or the traced element.  "
+               f"on_beamlet_width='warn' / 'ignore' runs anyway.")
+    _fpr.note_guard('fga:frame_focus', fired=bool(fired), disposition=pol,
+                    value=n_wrong, threshold=0, where=fn, message=msg)
+    if fired and pol == 'error':
+        raise _GuardRefusal(msg)
+    if fired and pol == 'warn':
+        warnings.warn(msg, RuntimeWarning, stacklevel=3)
+
+
+def _stop_limited_width(E, w0, automatic, dx, dyg, prescription, wavelength,
+                        z_image, dq_step):
+    """The automatic width narrowed, where a stop's reading at it is over its
+    bar, to the largest width whose stop reading is under the bar -- provided
+    that width keeps the Rayleigh-range ratio at or above its own bar; else
+    the width is left as it is (the readings then refuse, naming both).  A
+    stated width or ``w0_factor`` is never narrowed.  Recorded as
+    'stop-limited'.  Returns ``(w0, dq_step)``."""
+    if not automatic:
+        return w0, None
+    def T_of(w):
+        rd, cannot = _clip_readings(E, w, float(dx), float(dyg), prescription,
+                                    wavelength)
+        if cannot:
+            return float('inf')
+        return max((r['T'] for r in rd), default=0.0)
+    if T_of(w0) < _FGA_CLIP_BAR:
+        return w0, None
+    target = _FGA_STOP_LIMIT_TARGET * _FGA_CLIP_BAR
+    pitch = math.sqrt(float(dx) * float(dyg))
+    floor = float(_FGA_W0_FLOOR_FACTOR) * pitch
+    L = _fga_optical_path(prescription, float(wavelength), z_image)
+    w_min = max(floor, math.sqrt(_FGA_ZR_RATIO_MIN * float(wavelength) * L / math.pi)
+                if L > 0.0 else floor)
+    if w_min >= w0 or T_of(w_min) >= target:
+        _fpr.note_resolved(fga_w0_stop_limited='no width between the Rayleigh '
+                                               'bar and the automatic one clears the stop')
+        return w0, None
+    lo, hi = w_min, float(w0)
+    for _ in range(14):
+        mid = 0.5 * (lo + hi)
+        if T_of(mid) < target:
+            lo = mid
+        else:
+            hi = mid
+    w_new = lo
+    ratio = math.pi * w_new * w_new / float(wavelength) / L if L > 0.0 else float('inf')
+    _fpr.note_resolved(fga_w0=w_new, fga_w0_source='stop-limited',
+                       fga_rayleigh_ratio=ratio, fga_w0_unlimited=float(w0))
+    return w_new, _lattice_stride(w_new, dx, dyg, dq_step)
+
+
+def _refuse_before_transport(findings, fn):
+    """Refuse at once when a reading known before the transport (the cut
+    readings and the deflection reading; the width ratio refuses in its own
+    helper) is over its bar at a refusing policy: a refusal does not pay for
+    the transport.  The record says the power balance was not evaluated."""
+    if any(f['over'] >= 1.0 and f['policy'] == 'error' for f in findings):
+        _fpr.note_resolved(fga_transport_readings='not evaluated: refused '
+                                                  'before the transport')
+        _judge_findings(findings, fn)
+
+
+def _judge_findings(findings, fn):
+    """Record every finding; refuse (``ValueError``) when any finding whose
+    policy is 'error' is at or above its bar, the message led by the one
+    furthest over its bar; warn for 'warn' ones."""
+    fired = [f for f in findings if f['over'] >= 1.0]
+    for f in findings:
+        _fpr.note_guard(f['guard'], fired=f in fired, disposition=f['policy'],
+                        value=f['value'], threshold=f['bar'], where=fn,
+                        message=f['msg'] if f in fired else None)
+    _fpr.note_resolved(fga_guard_refusing=[f['guard'] for f in fired
+                                           if f['policy'] == 'error'])
+    errs = sorted((f for f in fired if f['policy'] == 'error'),
+                  key=lambda f: -f['over'])
+    if errs:
+        msg = errs[0]['msg']
+        if len(errs) > 1:
+            msg += '  Also refused here: ' + '; '.join(
+                f"{f['guard']} ({f['value']:.2g} against {f['bar']:g})"
+                for f in errs[1:]) + '.'
+        raise _GuardRefusal(msg)
+    for f in sorted((f for f in fired if f['policy'] == 'warn'),
+                    key=lambda f: -f['over']):
+        warnings.warn(f['msg'], RuntimeWarning, stacklevel=3)
+
+
+#: Remedies named by the clip refusal: only those measured on the refused
+#: rows (filled from the measurement; see the guard's docstring).
+_CLIP_REMEDY = (
+    "Use the split-step element (apply_real_lens) followed by the exact "
+    "angular spectrum (angular_spectrum_propagate): the reference the "
+    "numbers above are measured against (measured on the refused rows: a "
+    "W 400 um beam a 0.9 mm stop cuts, a W 150 um beam decentred 150 um "
+    "toward it, a beam 200 um off axis; exit plane and 5 mm).  ")
+
+
+#: Loss bar of the FGA power balance (``on_power_gain`` judges both signs):
+#: the output may carry no less than ``1 - _FGA_LOSS_BAR`` of the power the
+#: element's own geometry passes.
+_FGA_LOSS_BAR = 1e-2
 
 
 @_fpr.records_numerics
@@ -1739,8 +2755,12 @@ def apply_real_lens_fga(
     dx: float,
     dy: Optional[float] = None,
     output_plane_distance: float = 0.0,
-    w0_factor: float = 5.0,
-    dq_step: int = 2,
+    w0_factor: Optional[float] = None,
+    w0: Optional[float] = None,
+    on_beamlet_width: str = 'error',
+    on_aperture_clip: str = 'error',
+    on_ray_bending: str = 'warn',
+    dq_step: Optional[int] = None,
     p_max: Optional[float] = None,
     n_p: Optional[int] = None,
     nsig: float = 3.0,
@@ -1789,13 +2809,52 @@ def apply_real_lens_fga(
         by the NA, not by the pixel pitch).
     output_plane_distance : float
         Axial distance past the last surface vertex to evaluate [m].
-    w0_factor : float
-        Frozen beamlet width in units of the pixel pitch
-        (``w0 = w0_factor * sqrt(dx*dy)``).  The FGA convergence parameter:
-        larger conserves energy / smooth-field accuracy better, smaller resolves
-        finer caustic structure.
-    dq_step : int
-        Position-lattice stride (beamlet spacing in pixels).
+    w0_factor, w0 : float, optional
+        Frozen beamlet width, in units of the pixel pitch (``w0 = w0_factor *
+        sqrt(dx*dy)``) or in metres.  ``None`` (default): MATCHED to the
+        optics -- the width whose Rayleigh range is twice the optical path
+        the beamlets travel (each gap's thickness over its index, air gaps
+        included, plus the output distance), floored at the released
+        ``5 sqrt(dx dy)``.  The floor is a COMPATIBILITY floor: where it binds
+        the output is the released one, bitwise; 2-2.5 dx measured as
+        accurate.  The released default tied the width to the pixel, and
+        refining the grid shrank the beamlets until the frame lost power (a
+        centred beam 0.131 off with P 0.78 on a 256 x 4 um grid).  Every
+        width, matched or the caller's, is judged by ``on_beamlet_width``
+        (refused when its Rayleigh range is below half the optical path) and
+        recorded with its source.
+    on_beamlet_width : {'error', 'warn', 'ignore'}
+        Policy of that a-priori width check, and of the replica check of a
+        stated ``n_p``: the momentum spacing ``dp = 2 p_max / (n_p - 1)``
+        must meet ``wavelength / (dp w0) >= 6.8`` (replica level 1e-5).
+        When ``p_max`` and ``n_p`` are both stated and the width is not, the
+        automatic width is capped at ``wavelength / (6.8 dp)`` (floored at
+        ``5 sqrt(dx dy)``; recorded as 'capped by the stated momentum
+        grid'); a stated grid that breaks the condition at the width in use
+        is refused, the message naming the ``n_p`` that meets it.
+    on_aperture_clip : {'error', 'warn', 'ignore'}
+        Policy of the two cut readings, recorded on every call: T, the share
+        of the beamlet weight whose frozen footprint lies beyond a stop (the
+        system stop and every surface's clear aperture and semi-diameter, at
+        its own surface; bar ``_FGA_CLIP_BAR``), and the field's amplitude on
+        its grid edge (bar ``_FGA_GRID_EDGE_BAR``).  This element applies no
+        surface clear aperture itself: a beam one cuts is refused, not run.
+    on_ray_bending : {'warn', 'error', 'ignore'}
+        Policy of the deflection reading D: the power-weighted mean squared
+        change of slope that the prescription gives the INPUT field's own
+        rays (traced through it), fixed by the field and the lens -- not by
+        the beamlet width or the output distance (bar ``_FGA_BEND_BAR``).
+        Default ``'warn'``: the reading does not order the error across
+        lenses (see ``_FGA_BEND_BAR``), so it warns and records rather than
+        refusing.  Every reading (the cut readings, the width ratio and D)
+        is judged before the transport: a call one refuses does not pay for
+        it (its record says the power balance was not evaluated), and a
+        refusal is led by the reading furthest over its bar.
+    dq_step : int, optional
+        Position-lattice stride (beamlet-centre spacing in pixels).  ``None``
+        (default): 0.30 of the beamlet width in whole pixels, at least 2 (the
+        published 2 px wherever the width floor ``5 dx`` binds); a stated
+        stride is honoured.  Recorded as ``fga_dq_step`` with its source.
     p_max : float, optional
         Momentum (direction-cosine) half-range of the swarm.  ``None`` (default)
         auto-sizes it to the FIELD's angular content (capped by the system NA) --
@@ -1807,6 +2866,8 @@ def apply_real_lens_fga(
         resolve the phase-space quadrature -- the lever that makes FGA accurate on
         diverging beams (their broad phase-space footprint under-samples at a
         fixed small ``n_p``).  Clamped to ``[7, 61]`` when auto.
+        A stated ``n_p`` is honoured and judged by the replica check (see
+        ``on_beamlet_width``).
     nsig : float
         Frozen-beamlet window radius in sigmas (per-beamlet cost scales as
         ``nsig**2``).  Default ``3.0``: overlapping beamlets fill the >3-sigma
@@ -1991,6 +3052,9 @@ def apply_real_lens_fga(
     """
     from .._validation import _check_2d_scalar_field
     _check_2d_scalar_field(E_in, 'apply_real_lens_fga', input_kind='field')
+    from .._guards import refuse_non_finite_scalars as _rnfs_entry
+    _rnfs_entry('apply_real_lens_fga', wavelength=wavelength, dx=dx, dy=dy, output_plane_distance=output_plane_distance, w0_factor=w0_factor, w0=w0, p_max=p_max, nsig=nsig, mem_budget_mb=mem_budget_mb, prune_frac=prune_frac, coeff_frac=coeff_frac, n_p=n_p, dq_step=dq_step, chunk=chunk, coarse_stride=coarse_stride)
+    _refuse_negative_infinite_budget(mem_budget_mb, 'apply_real_lens_fga')
     # Config objects, if any, are merged into the keywords and the call is
     # re-entered with them -- so the configured path is the SAME code as the
     # equivalent keyword call, by construction rather than by review.  Four
@@ -2004,6 +3068,14 @@ def apply_real_lens_fga(
         raise NotImplementedError(
             "apply_real_lens_fga is NumPy-only (the ray trace + numba swarm "
             "sum). Pass a NumPy array.")
+    # One NaN in the dark tail died here with an unrelated
+    # "zero-size array to reduction operation" from the sampler; refuse it
+    # with its cause and index.
+    from .._guards import refuse_non_finite, refuse_non_finite_scalars
+    refuse_non_finite(E_in, 'apply_real_lens_fga', xp=np)
+    refuse_non_finite_scalars('apply_real_lens_fga', dx=dx, dy=dy,
+                              wavelength=wavelength,
+                              output_plane_distance=output_plane_distance)
     E_in = np.asarray(E_in, dtype=np.complex128)
     if normalize_output not in ("none", "power"):
         raise ValueError(
@@ -2019,25 +3091,54 @@ def apply_real_lens_fga(
     if mem_budget_mb is None:                       # H4a: engage the chunk loop
         mem_budget_mb = _default_mem_budget_mb()
     dyg = float(dx) if dy is None else float(dy)
-    w0 = float(w0_factor) * math.sqrt(float(dx) * dyg)
+    _w_auto, _dq_in = (w0 is None and w0_factor is None), dq_step
+    w0, dq_step = _beamlet_frame(
+        prescription, float(wavelength), float(dx), dyg,
+        float(output_plane_distance), w0_factor=w0_factor, w0=w0,
+        dq_step=dq_step, on_beamlet_width=on_beamlet_width, fn='apply_real_lens_fga',
+        p_max=p_max, n_p=n_p)
+    _w_lim, _dq_lim = _stop_limited_width(
+        E_in, w0, _w_auto, float(dx), dyg, prescription, float(wavelength),
+        float(output_plane_distance), _dq_in)
+    if _dq_lim is not None:
+        w0, dq_step = _w_lim, _dq_lim
+    _findings = _aperture_clip_findings(E_in, w0, float(dx), dyg, prescription,
+                                        float(wavelength), on_aperture_clip,
+                                        'apply_real_lens_fga')
+    _findings += _ray_bending_finding(E_in, float(dx), dyg, prescription,
+                                      float(wavelength), on_ray_bending,
+                                      'apply_real_lens_fga')
+    _refuse_before_transport(_findings, 'apply_real_lens_fga')
+    _m = _lattice_margin(E_in, w0, float(dx), dyg)
+    E_run = np.pad(E_in, _m) if _m else E_in
     _samp = {}
+    _n_p_stated = n_p is not None
     p_max, n_p = _resolve_sampling(E_in, float(dx), dyg, float(wavelength), w0,
                                    prescription, p_max, n_p, info=_samp)
+    if _n_p_stated:
+        _judge_stated_momentum_grid(float(wavelength), w0, p_max, n_p,
+                                    on_beamlet_width, 'apply_real_lens_fga')
     _fga_uncalibrated_scale_guard(
         normalize_output, bool(_samp.get('content_override', False)), momentum_sampling,
         on_uncalibrated_scale, float(wavelength), w0, float(p_max), "apply_real_lens_fga")
+    _judge_frame_focus(E_in, w0, float(dx), dyg, prescription, float(wavelength),
+                       float(p_max), on_beamlet_width, 'apply_real_lens_fga')
     nodes = (None if momentum_sampling == "uniform" else
              _adaptive_momentum_nodes(E_in, float(dx), dyg, float(wavelength),
                                       w0, float(p_max), int(n_p)))
-    chunk_eff = _chunk_from_budget(E_in.shape, int(dq_step), chunk, mem_budget_mb)
+    chunk_eff = _chunk_from_budget(E_run.shape, int(dq_step), chunk, mem_budget_mb)
+    _foot = {}
     out = _fga_through_lens(
-        E_in, float(dx), dyg, prescription, float(wavelength), w0,
+        E_run, float(dx), dyg, prescription, float(wavelength), w0,
         float(output_plane_distance), int(dq_step), float(p_max), int(n_p),
         float(nsig), chunk=chunk_eff, prune_frac=float(prune_frac),
         coeff_frac=float(coeff_frac), separable=separable,
         mem_budget_mb=mem_budget_mb, coarse_stride=int(coarse_stride),
         exact_jacobian=exact_jacobian, cache_trace=bool(cache_trace),
-        momentum_nodes=nodes)
+        momentum_nodes=nodes, footprint=_foot, crop=_m)
+    if _m:
+        out = out[_m:-_m, _m:-_m]
+    _judge_findings(_findings, 'apply_real_lens_fga')
     # Conventions audit item 9 (user decision 2026-12-05: no rescaling by default
     # for every method): 'none' means none.  Before, the H5 content-sized swarm
     # (near-collimated input, under-complete) and momentum_sampling='adaptive'
@@ -2049,7 +3150,8 @@ def apply_real_lens_fga(
         out, float(np.sum(np.abs(E_in) ** 2)), normalize_output,
         content_override=bool(_samp.get('content_override', False)),
         momentum_sampling=momentum_sampling, on_power_gain=on_power_gain,
-        fn='apply_real_lens_fga')
+        fn='apply_real_lens_fga', footprint=_foot)
+    _off_grid_warning(_foot, on_aperture_clip, 'apply_real_lens_fga')
     return out
 
 
@@ -2102,9 +3204,10 @@ def _pmax_remedy(floor):
 
 def _fga_uncalibrated_scale_guard(normalize_output, content_override, momentum_sampling,
                                   policy, wavelength, w0, p_max, fn):
-    """Refuse (policy 'error', the default), warn or record when
-    ``normalize_output='none'`` meets a momentum swarm whose UNSCALED power is
-    not a physical quantity.
+    """Refuse (policy 'error', the default), warn or record an
+    under-complete momentum swarm under ANY normalisation (its shape is wrong
+    too, so rescaling is no remedy), and ``normalize_output='none'`` on the
+    adaptive swarm, whose UNSCALED power is not a physical quantity.
 
     The criterion judges the SWARM, whoever chose it (review round 3, B1): an
     under-complete swarm, ``p_max`` at or below ``PMAX_COMPLETE_FRACTION`` (0.75) of
@@ -2132,9 +3235,26 @@ def _fga_uncalibrated_scale_guard(normalize_output, content_override, momentum_s
     path = ('content-sized' if content_override else
             'adaptive' if momentum_sampling == 'adaptive' else
             'under-complete' if under else None)
-    fired = normalize_output == 'none' and path is not None
+    # an under-complete swarm (the content-sized one included) is refused
+    # whatever the normalisation: rescaling does not repair its shape; the
+    # adaptive swarm only under 'none' (its absolute scale is the issue there)
+    fired = bool(under) or (normalize_output == 'none' and path is not None)
     msg = None
-    if fired:
+    if fired and normalize_output != 'none':
+        how = ("the auto sampler sized the momentum swarm to the field's angular "
+               f"content (p_max {p_max:.3g}; a near-collimated input)"
+               if content_override else
+               f"the momentum swarm is under-complete (p_max {p_max:.3g})")
+        msg = (f"{fn}: {how}: p_max is {ratio:.4f} of the beamlet completeness floor "
+               f"{floor:.5g}, at or below {PMAX_COMPLETE_FRACTION}, so the swarm cannot "
+               "reconstruct the field -- its shape is wrong as well as its power "
+               "(measured 0.51 relative L2 after the best complex scale on an f ~ 6 mm "
+               "singlet, 5.8e-3 on f ~ 50 mm), and "
+               f"normalize_output={normalize_output!r} only rescales it.  Pass an "
+               f"explicit p_max >= {_pmax_remedy(floor)} (above {PMAX_COMPLETE_FRACTION} "
+               "of the floor, rounded up: a complete swarm).  "
+               "on_uncalibrated_scale='warn' runs anyway.")
+    elif fired:
         how = {
             'content-sized': ("the auto sampler sized the momentum swarm to the field's "
                               f"angular content (p_max {p_max:.3g}; a near-collimated input "
@@ -2156,8 +3276,10 @@ def _fga_uncalibrated_scale_guard(normalize_output, content_override, momentum_s
                "swarm's absolute power scale is not calibrated (measured 0.065-0.29 of "
                "the transmitted power on an f ~ 6 mm singlet, falling as dx^2, for the "
                "content-sized swarm; 1.4-1.7x for the adaptive one).  Pass "
-               "normalize_output='power' (the field's shape at the input power; it "
-               f"hides any loss in the lens), {fix}.  "
+               f"{fix[3:]}.  normalize_output='power' does not fix it: it rescales the "
+               "same swarm, whose shape is off too (measured 0.51 relative L2 after "
+               "the best complex scale on an f ~ 6 mm singlet, 5.8e-3 on f ~ 50 mm; "
+               "the adaptive swarm 2.4e-3 to 5.8e-3).  "
                "on_uncalibrated_scale='warn' returns the unscaled field anyway.")
     _fpr.note_guard('fga:uncalibrated_scale', fired=bool(fired), disposition=policy,
                     value=path, threshold=PMAX_COMPLETE_FRACTION, message=msg,
@@ -2175,7 +3297,7 @@ def _fga_uncalibrated_scale_guard(normalize_output, content_override, momentum_s
 
 def _fga_apply_normalisation(out, pin, normalize_output, *, content_override,
                              momentum_sampling, extra=(), on_power_gain='error',
-                             fn='apply_real_lens_fga'):
+                             fn='apply_real_lens_fga', footprint=None):
     """Apply ``normalize_output`` to the transverse field ``out`` (one array, or
     a tuple of arrays whose powers add) and record what was applied: the
     applied mode, the unscaled ``P_out / P_in`` and the scale factor (1.0 when
@@ -2196,13 +3318,35 @@ def _fga_apply_normalisation(out, pin, normalize_output, *, content_override,
                         message="not judged: momentum_sampling='adaptive' has no "
                                 "calibrated absolute scale and 'power' was asked for")
     else:
+        loss = {}
+        if footprint is None:
+            pass                                       # loss side not judged
+        elif not footprint.get('total'):
+            loss = dict(loss_skipped='the beamlet power budget was not '
+                                     'accumulated on this path (coarse '
+                                     'trace or an empty swarm)')
+        elif momentum_sampling == "adaptive":
+            loss = dict(loss_skipped="momentum_sampling='adaptive' has no "
+                                     "calibrated absolute scale")
+        else:
+            tot = footprint['total']
+            kept = 1.0 - (footprint['vignetted'] + footprint['off_grid']) / tot
+            _fpr.note_resolved(
+                fga_power_vignetted_frac=footprint['vignetted'] / tot,
+                fga_power_off_grid_frac=footprint['off_grid'] / tot)
+            loss = dict(p_expected=pin * kept, loss_bar=_FGA_LOSS_BAR,
+                        loss_causes=(
+                            "a beamlet frame that cannot hold the field -- "
+                            "beamlets narrower than the element's own "
+                            "propagation scale spread out of the swarm "
+                            "(see the recorded Rayleigh-range ratio)"))
         _check_passive(
             pin, pout, policy=on_power_gain, fn=fn, guard='fga:power_gain',
             causes=("phase-space sampling too coarse for the field: an exit-plane "
                     "phase near the grid's Nyquist limit (residual tilt or a "
                     "coarse pitch -- refine dx), or a momentum swarm that does "
                     "not match the field (momentum_sampling='adaptive' under "
-                    "'none' has no calibrated absolute scale)"))
+                    "'none' has no calibrated absolute scale)"), **loss)
     scale = 1.0
     if normalize_output == "power" and pout > 0.0 and pin > 0.0:
         scale = math.sqrt(pin / pout)
@@ -2224,11 +3368,14 @@ def fga_memory_estimate(
     *,
     dy: Optional[float] = None,
     E_in: Optional[np.ndarray] = None,
+    output_plane_distance: float = 0.0,
     p_max: Optional[float] = None,
     n_p: Optional[int] = None,
-    dq_step: int = 2,
-    w0_factor: float = 5.0,
+    dq_step: Optional[int] = None,
+    w0_factor: Optional[float] = None,
+    w0: Optional[float] = None,
     nsig: float = 3.0,
+    prune_frac: float = 1e-4,
     vector: bool = False,
     exact_jacobian: Optional[bool] = None,
     mem_budget_mb: Optional[float] = None,
@@ -2281,6 +3428,14 @@ def fga_memory_estimate(
     p_max, n_p : optional
         Explicit swarm sampling (bypasses auto-sizing), matching the same kwargs
         on ``apply_real_lens_fga``.
+    output_plane_distance : float, default 0.0
+        The plane the run will read.  The automatic beamlet width is matched
+        to the optical path INCLUDING this distance, and the centre spacing
+        follows the width, so the estimate is of the run's frame only when the
+        same distance is passed: left at 0 it estimates the exit-plane frame
+        (a w 150 um beam on 256 x 4 um past an R +-25 mm singlet: 106 MB and
+        13723 lattice points at 0, against 14.7 MB and 400 points for the
+        frame a 50 mm run uses).
     dq_step, w0_factor, nsig, exact_jacobian, mem_budget_mb :
         As on :func:`apply_real_lens_fga`.  ``mem_budget_mb=None`` uses the
         library default (env override or 25%-of-RAM).  ``nsig`` sizes the
@@ -2313,6 +3468,12 @@ def fga_memory_estimate(
         ``peak_unchunked_mb`` / ``peak_chunked_mb`` grow by
         ``gabor_window_mb``.
     """
+    from .._guards import refuse_non_finite_scalars as _rnfs_entry
+    _rnfs_entry('fga_memory_estimate', N=N, dx=dx, wavelength=wavelength, dy=dy, output_plane_distance=output_plane_distance, p_max=p_max, w0_factor=w0_factor, w0=w0, nsig=nsig, prune_frac=prune_frac, mem_budget_mb=mem_budget_mb, n_p=n_p, dq_step=dq_step)
+    _refuse_negative_infinite_budget(mem_budget_mb, 'fga_memory_estimate')
+    from .._guards import refuse_non_finite as _rnf_entry
+    if E_in is not None:
+        _rnf_entry(E_in, 'fga_memory_estimate', skip_if_traced=True)
     from ..raytrace import surfaces_from_prescription
 
     if E_in is not None:
@@ -2322,7 +3483,11 @@ def fga_memory_estimate(
     else:
         Ny = Nx = int(N)
     dyg = float(dx) if dy is None else float(dy)
-    w0 = float(w0_factor) * math.sqrt(float(dx) * dyg)
+    w0, dq_step = _beamlet_frame(
+        prescription, float(wavelength), float(dx), dyg,
+        float(output_plane_distance), w0_factor=w0_factor, w0=w0,
+        dq_step=dq_step, on_beamlet_width='ignore', fn='fga_memory_estimate',
+        p_max=p_max, n_p=n_p)
     k = 2.0 * np.pi / float(wavelength)
 
     # ---- resolve the momentum swarm (p_max, n_p) -----------------------
@@ -2356,7 +3521,7 @@ def fga_memory_estimate(
         if n_p is not None:
             n_p_r = int(n_p)
         else:
-            n_p_want = int(np.ceil(2.0 * p_max_r / _DP_TARGET)) | 1
+            n_p_want = int(np.ceil(2.0 * p_max_r / _dp_target(wavelength, w0))) | 1
             n_p_r = int(min(61, max(7, n_p_want)))
             if n_p_r < n_p_want:
                 n_p_target = int(n_p_want)
@@ -2373,8 +3538,21 @@ def fga_memory_estimate(
     fd_bundle = not (exact and analytic_ok)
 
     # ---- lattice + per-point memory ------------------------------------
-    Nq_full = (len(range(0, Nx, int(dq_step)))
-               * len(range(0, Ny, int(dq_step))))
+    # the lattice extension the run would apply (0 for a field dark at its
+    # grid edge, and when no field is given)
+    _m = (_lattice_margin(np.asarray(E_in), w0, float(dx), dyg)
+          if E_in is not None else 0)
+    Nq_full = (len(range(0, Nx + 2 * _m, int(dq_step)))
+               * len(range(0, Ny + 2 * _m, int(dq_step))))
+    if E_in is not None and float(prune_frac) > 0.0:
+        # the run drops lattice points with negligible windowed |u0|
+        # (_lattice_support_mask); count the ones it keeps, or a beam-sized
+        # field is estimated as if it filled the grid (measured 5.0 / 14.2 GB
+        # predicted at 256 / 512 x 10 um against a 0.44 GB peak)
+        _Ei = np.asarray(E_in)
+        Nq_full = int(np.count_nonzero(_lattice_support_mask(
+            np.pad(_Ei, _m) if _m else _Ei, float(dx), dyg, int(dq_step), w0,
+            float(nsig), float(prune_frac))))
     per = _fga_lattice_point_bytes(Np, Np, use_sep, cfull_mult, fd_bundle)
     swarm_peak_mb = Nq_full * per / 1e6
     grid_bytes = _FGA_GRID_BYTES_PER_PX_SCALAR * (2.0 if vector else 1.0)
@@ -2562,7 +3740,7 @@ def _fga_vector_through_lens(Ex, Ey, dx, dyg, prescription, wavelength, w0,
                 # S2-16).
                 go = 1.0 / (1.0 + uxo ** 2 + uyo ** 2) ** 1.5
                 gi = (1.0 + (pxi / pz_in) ** 2 + (pyi / pz_in) ** 2) ** 1.5
-                a = _hk_prefactor(M, go, gi, kw2)
+                a = _hk_prefactor(M, go, gi, kw2, dt.jacobian, z_image)
                 cj = C if Cp is None else Cp[cs + j]     # per-momentum quad weight
                 base = cj * a * np.exp(1j * k * opd_tot)  # scalar beamlet weight
                 invo = 1.0 / np.sqrt(1.0 + uxo ** 2 + uyo ** 2)
@@ -2599,8 +3777,12 @@ def apply_real_lens_fga_vector(
     dx: float,
     dy: Optional[float] = None,
     output_plane_distance: float = 0.0,
-    w0_factor: float = 5.0,
-    dq_step: int = 2,
+    w0_factor: Optional[float] = None,
+    w0: Optional[float] = None,
+    on_beamlet_width: str = 'error',
+    on_aperture_clip: str = 'error',
+    on_ray_bending: str = 'warn',
+    dq_step: Optional[int] = None,
     p_max: Optional[float] = None,
     n_p: Optional[int] = None,
     nsig: float = 3.0,
@@ -2630,10 +3812,19 @@ def apply_real_lens_fga_vector(
     misses.  NumPy-only; requires ``numba``.  Other parameters as
     :func:`apply_real_lens_fga`.
     """
+    from .._guards import refuse_non_finite_scalars as _rnfs_entry
+    _rnfs_entry('apply_real_lens_fga_vector', wavelength=wavelength, dx=dx, dy=dy, output_plane_distance=output_plane_distance, w0_factor=w0_factor, w0=w0, p_max=p_max, nsig=nsig, mem_budget_mb=mem_budget_mb, prune_frac=prune_frac, coeff_frac=coeff_frac, n_p=n_p, dq_step=dq_step, chunk=chunk)
+    _refuse_negative_infinite_budget(mem_budget_mb, 'apply_real_lens_fga_vector')
     E_vec = np.asarray(E_vec, dtype=np.complex128)
     if E_vec.ndim != 3 or E_vec.shape[0] != 2:
         raise ValueError(
             "apply_real_lens_fga_vector: E_vec must be (2, Ny, Nx) = (Ex, Ey).")
+    from .._guards import refuse_non_finite, refuse_non_finite_scalars
+    refuse_non_finite(E_vec, 'apply_real_lens_fga_vector', xp=np,
+                      what='input Jones field (E_x, E_y)')
+    refuse_non_finite_scalars('apply_real_lens_fga_vector', dx=dx, dy=dy,
+                              wavelength=wavelength,
+                              output_plane_distance=output_plane_distance)
     if normalize_output not in ("none", "power"):
         raise ValueError(
             "normalize_output must be 'none' or 'power', got "
@@ -2652,25 +3843,54 @@ def apply_real_lens_fga_vector(
     # beam geometry, so its extent/angular-content set the sampling for both)
     _rep = E_vec[0] if (np.sum(np.abs(E_vec[0]) ** 2)
                         >= np.sum(np.abs(E_vec[1]) ** 2)) else E_vec[1]
-    w0 = float(w0_factor) * math.sqrt(float(dx) * dyg)
+    _w_auto, _dq_in = (w0 is None and w0_factor is None), dq_step
+    w0, dq_step = _beamlet_frame(
+        prescription, float(wavelength), float(dx), dyg,
+        float(output_plane_distance), w0_factor=w0_factor, w0=w0,
+        dq_step=dq_step, on_beamlet_width=on_beamlet_width, fn='apply_real_lens_fga_vector',
+        p_max=p_max, n_p=n_p)
+    _w_lim, _dq_lim = _stop_limited_width(
+        np.asarray(E_vec), w0, _w_auto, float(dx), dyg, prescription,
+        float(wavelength), float(output_plane_distance), _dq_in)
+    if _dq_lim is not None:
+        w0, dq_step = _w_lim, _dq_lim
+    _findings = _aperture_clip_findings(
+        np.asarray(E_vec), w0, float(dx), dyg, prescription, float(wavelength),
+        on_aperture_clip, 'apply_real_lens_fga_vector')
+    _findings += _ray_bending_finding(np.asarray(E_vec), float(dx), dyg,
+                                      prescription, float(wavelength),
+                                      on_ray_bending, 'apply_real_lens_fga_vector')
+    _refuse_before_transport(_findings, 'apply_real_lens_fga_vector')
+    _m = _lattice_margin(np.asarray(E_vec), w0, float(dx), dyg)
     _samp = {}
+    _n_p_stated = n_p is not None
     p_max, n_p = _resolve_sampling(_rep, float(dx), dyg, float(wavelength), w0,
                                    prescription, p_max, n_p, info=_samp)
+    if _n_p_stated:
+        _judge_stated_momentum_grid(float(wavelength), w0, p_max, n_p,
+                                    on_beamlet_width, 'apply_real_lens_fga_vector')
     _fga_uncalibrated_scale_guard(
         normalize_output, bool(_samp.get('content_override', False)), momentum_sampling,
         on_uncalibrated_scale, float(wavelength), w0, float(p_max),
         "apply_real_lens_fga_vector")
+    _judge_frame_focus(_rep, w0, float(dx), dyg, prescription, float(wavelength),
+                       float(p_max), on_beamlet_width, 'apply_real_lens_fga_vector')
     nodes = (None if momentum_sampling == "uniform" else
              _adaptive_momentum_nodes(_rep, float(dx), dyg, float(wavelength),
                                       w0, float(p_max), int(n_p)))
-    chunk_eff = _chunk_from_budget(E_vec[0].shape, int(dq_step), chunk,
+    _ex_in = np.pad(E_vec[0], _m) if _m else E_vec[0]
+    _ey_in = np.pad(E_vec[1], _m) if _m else E_vec[1]
+    chunk_eff = _chunk_from_budget(_ex_in.shape, int(dq_step), chunk,
                                    mem_budget_mb)
     ex, ey, ez = _fga_vector_through_lens(
-        E_vec[0], E_vec[1], float(dx), dyg, prescription, float(wavelength), w0,
+        _ex_in, _ey_in, float(dx), dyg, prescription, float(wavelength), w0,
         float(output_plane_distance), int(dq_step), float(p_max), int(n_p),
         float(nsig), chunk=chunk_eff, prune_frac=float(prune_frac),
         coeff_frac=float(coeff_frac), separable=separable,
         mem_budget_mb=mem_budget_mb, momentum_nodes=nodes)
+    if _m:
+        ex, ey, ez = (q[_m:-_m, _m:-_m] for q in (ex, ey, ez))
+    _judge_findings(_findings, 'apply_real_lens_fga_vector')
     # 'none' means none (as in apply_real_lens_fga): the H5 content-sized swarm and
     # the adaptive swarm no longer rescale unless normalize_output='power'.  The
     # 'power' rescale is of the transverse (Ex, Ey) pair to the RAW input pair
@@ -2707,12 +3927,16 @@ def _global_mean_tilt(E_in, dx, dy, wavelength):
     -------
     (float, float)
         ``(tx, ty)`` in direction cosines; ``(0.0, 0.0)`` for an empty or
-        zero-power field.
+        zero-power field; ``(nan, nan)`` for a field holding a NaN / inf
+        sample (it returned ``(0.0, 0.0)``, "untilted", which a caller could
+        not tell from a real reading).
     """
     E = np.asarray(E_in)
     a2 = np.abs(E) ** 2
     tot = float(a2.sum())
-    if not np.isfinite(tot) or tot <= 0.0:
+    if not np.isfinite(tot):
+        return float('nan'), float('nan')
+    if tot <= 0.0:
         return 0.0, 0.0
     # The library's one local-direction estimator, NODE form (the mean of
     # the two steps either side of each pixel), weighted by the pixel's a2.
@@ -2858,6 +4082,190 @@ def _caustic_zone(E_in, dx, prescription, wavelength, n_rays=25):
     return float(np.percentile(zf, 5)), float(np.percentile(zf, 95))
 
 
+#: The refusals a router reads as "this member will not take the field":
+#: a guard over its bar (before the member's transport) and the power balance
+#: (after it).  Anything else a member raises propagates.
+def _router_refusals():
+    from .._passivity import PowerGainError, PowerLossError, UncalibratedScaleError
+    return (_GuardRefusal, PowerGainError, PowerLossError,
+            UncalibratedScaleError)
+
+
+def _first_sentence(msg):
+    """The refusal's reading: its text up to the first sentence end."""
+    head = str(msg).split('.  ', 1)[0]
+    return head if head.endswith('.') else head + '.'
+
+
+def _try_member(call):
+    """Run a member the router chose; ``(out, None)`` when it runs (its
+    warnings re-issued), ``(None, refusal)`` when one of its guards or its
+    power balance refuses (its warnings dropped -- it returned nothing)."""
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter('always')
+        try:
+            out = call()
+        except _router_refusals() as e:
+            return None, e
+    for w in caught:
+        warnings.warn_explicit(w.message, w.category, w.filename, w.lineno)
+    return out, None
+
+
+#: Largest side of the zero-padded grid the routers' re-route runs the
+#: split-step element on (see :func:`_split_step_member`).
+_ROUTE_PAD_MAX_PX = 4096
+
+#: The sentence every re-route warning carries when the padded split-step run
+#: is taken (the measured worst case; see :func:`_split_step_member`).
+_ROUTE_PAD_UNCHECKED = (
+    "The padding's convergence is not checked: on a w 100 um beam with two "
+    "waves of (r / w)^4 spherical aberration, cut by its 192 x 2 um grid and "
+    "read 10 mm past an R +-25 mm singlet, the run zero-padded 4x was 7.6e-3 "
+    "off the same run zero-padded 16x.")
+
+
+#: Keywords of the split-step element whose ndarray value is tied to the
+#: caller's grid (a field-shaped wavefront); the padded re-route cannot take
+#: one.  Also read inside a ``geometry`` / ``config`` object.
+_GRID_TIED_KWARGS = ('carrier', 'conjugate')
+
+def _grid_tied_values(kwargs):
+    """Names of the grid-tied ndarray values in split-step keywords."""
+    found = []
+    for name in _GRID_TIED_KWARGS:
+        if np.ndim(kwargs.get(name)) >= 1:
+            found.append(name)
+    for holder in ('geometry', 'config'):
+        obj = kwargs.get(holder)
+        if obj is None:
+            continue
+        geo = getattr(obj, 'geometry', obj)
+        for name in _GRID_TIED_KWARGS:
+            if np.ndim(getattr(geo, name, None)) >= 1:
+                found.append(f'{holder}.{name}' if geo is obj
+                             else f'{holder}.geometry.{name}')
+    return found
+
+
+def _split_step_member(E_in, prescription, wavelength, dx, dy, opd,
+                       pad=False, kwargs=None, fn='the router'):
+    """The split-step element plus the exact angular spectrum to the output
+    plane (the routers' 'phase_screen' member).  ``kwargs``: passed to the
+    split-step element (the caller's ``method_kwargs['phase_screen']``).
+
+    ``pad``: run it on a grid zero-padded 4x per axis, as the references the
+    refusing members are measured against are (2x where 4x would pass
+    ``_ROUTE_PAD_MAX_PX`` a side, none where 2x would), and return the
+    caller's window; recorded as ``router_route_pad``.  On the caller's own
+    grid a field that reaches its edge wraps: a pair of w 70 um beams at
+    +-50 mrad on 128 x 2 um through an R +-4 mm singlet, read 1 mm past it,
+    was 0.256 relative L2 off the 4x reference unpadded.  A surface's
+    ``form_error`` map is continued into the pad by the convention of the
+    traced element's padded reference (``_pad_form_error_maps``).  A
+    grid-tied ndarray keyword (``_GRID_TIED_KWARGS``, also inside
+    ``geometry`` / ``config``) is refused by name before the run.
+
+    The 4x pad is not converged for every field: a w 100 um beam with two
+    waves of (r / w)^4, cut by its 192 x 2 um grid, through an R +-25 mm
+    singlet and read 5 mm past it is 4.7e-3 off the same run zero-padded
+    16x (8x against 16x: 1.4e-4), and 7.6e-3 read 10 mm past it (the worst
+    measured row, which the re-route warning states, ``_ROUTE_PAD_UNCHECKED``).
+    The 2x-against-4x difference does not
+    flag such rows: on 17 measured rows it reaches 0.14 where the 4x run is
+    5.4e-4 off and is 5.1e-2 where it is 7.6e-3 off, so no reading of it is
+    made."""
+    from ..elements import apply_real_lens
+    from ..elements._lens_traced import _pad_form_error_maps
+    from .asm import angular_spectrum_propagate
+    kwargs = dict(kwargs or {})
+    E = np.asarray(E_in)
+    ny, nx = E.shape[-2:]
+    q = 1
+    if pad:
+        tied = _grid_tied_values(kwargs)
+        if tied:
+            raise ValueError(
+                f"{fn}: method_kwargs['phase_screen'] holds {', '.join(tied)} "
+                f"as an array tied to the caller's grid.  The re-route runs "
+                f"the split-step element on a zero-padded grid and cannot take "
+                f"a grid-shaped value.  method='phase_screen' takes it on the "
+                f"caller's grid, where a field that reaches the grid edge "
+                f"wraps; that call was not measured on this field.")
+        q = next((f for f in (4, 2) if f * max(ny, nx) <= _ROUTE_PAD_MAX_PX), 1)
+        _fpr.note_resolved(router_route_pad=q)
+
+    py, px = (q - 1) * ny // 2, (q - 1) * nx // 2
+    presc = prescription
+    if q > 1:
+        E = np.pad(E, [(0, 0)] * (E.ndim - 2) + [(py, py), (px, px)])
+        presc = _pad_form_error_maps(prescription, ((py, py), (px, px)))
+    out = apply_real_lens(E, prescription=presc, wavelength=wavelength,
+                          dx=dx, dy=dy, **kwargs)
+    if opd != 0.0:
+        out = angular_spectrum_propagate(out, opd, wavelength, dx, dy)
+    if q > 1:
+        out = np.asarray(out)[..., py:py + ny, px:px + nx]
+    return out
+
+
+def _route_on(fn, refused, why, E_in, prescription, wavelength, dx, dyg,
+              aberration_threshold, multivalued):
+    """The member a router takes when the one it chose refuses the field:
+    the split-step element plus the exact angular spectrum while the
+    prescription is inside the sag-screen aberration budget (the reference
+    the refusing members are measured against), else the traced element for
+    a single-valued field.  A multi-valued field outside the budget has no
+    member left: refused with a message naming what the caller can change.
+    The re-route is recorded and warned."""
+    aberr = _sag_screen_aberration_rad(E_in, float(dx), float(dyg),
+                                       prescription, float(wavelength))
+    reason = _first_sentence(why)
+    if aberr <= float(aberration_threshold):
+        to = 'phase_screen'
+    elif not multivalued:
+        to = 'traced'
+    else:
+        # MEASURED (the refusal is right): a pair of w 450 um beams at +-50
+        # mrad through an R +-4 mm singlet (448 x 4 um, 1 mm; aberration 3.2
+        # rad, grid edge 0.02).  Against the traced element run on each beam
+        # alone and summed (each beam is single-valued; zero-padded 2x vs 4x
+        # agree to 1.7e-3), the split-step element on a grid zero-padded 4x
+        # is 0.39 off; on one beam it is 0.39 off the traced element, and the
+        # obliquity-corrected screen sits 0.11 from the traced element and
+        # 0.40 from the split-step one.
+        if fn == 'apply_real_lens_auto':
+            overrides = ("method='fga' (its refusing reading set to 'warn' "
+                         "in fga_kwargs) or method='gbd' (with "
+                         "on_multi_congruence='warn' in gbd_kwargs)")
+        else:
+            overrides = ("method='fga' (its refusing reading set to 'warn' "
+                         "in method_kwargs), 'phase_screen' or 'traced'")
+        raise _GuardRefusal(
+            f"{fn}: no member takes this field.  It holds several beams "
+            f"(read multi-valued), which only the frozen-Gaussian element "
+            f"transports, and that element refuses it ({reason}); the "
+            f"split-step element is outside its aberration budget here "
+            f"({aberr:.1f} rad against {float(aberration_threshold):.1f} "
+            f"rad): on a pair of beams through a fast singlet at 3.2 rad it "
+            f"was 0.39 relative L2 off a per-beam traced reference.  This "
+            f"entry point accepts {overrides}, each outside its measured "
+            f"range here; none was measured to be accurate on such a field.")
+    _fpr.note_resolved(router_refused=refused, router_refusal=reason,
+                       router_route_on=to)
+    warnings.warn(
+        f"{fn}: the '{refused}' member refuses this field ({reason}); it "
+        f"went to '{to}' instead"
+        + (" (the split-step element plus the exact angular spectrum on a "
+           "zero-padded grid, the reference that member is measured against).  "
+           + _ROUTE_PAD_UNCHECKED
+           if to == 'phase_screen'
+           else " (the field is single-valued and the prescription outside "
+                "the sag-screen aberration budget)."),
+        RuntimeWarning, stacklevel=3)
+    return to
+
+
 @_fpr.records_numerics
 def apply_real_lens_auto(
     E_in: np.ndarray,
@@ -2914,7 +4322,11 @@ def apply_real_lens_auto(
     decided before the caustic zone with the detector, threshold and override
     of :func:`apply_real_lens_universal`: ``multivalued=None`` (default)
     detects it (:func:`_tilt_dispersion` above ``multivalued_threshold``),
-    ``True`` / ``False`` force it.  See :func:`_auto_route`.  The detector
+    ``True`` / ``False`` force it.  See :func:`_auto_route`.  A field routed
+    to ``'gbd'`` (``multivalued=False``, or a pair this detector misses) is
+    judged again by that member, which refuses several crossing beams by
+    default (``on_multi_congruence``; pass it through
+    ``gbd_kwargs``).  The detector
     can also flag a strongly aberrated SINGLE beam, which then takes
     ``'fga'`` at every plane too: a Gaussian (w 100 um, N 192, dx 2 um,
     1 um) with two waves of spherical aberration, ``exp(i 2 pi 2 (r/w)^4)``,
@@ -2941,6 +4353,15 @@ def apply_real_lens_auto(
     """
     from .._validation import _check_2d_scalar_field
     _check_2d_scalar_field(E_in, 'apply_real_lens_auto', input_kind='field')
+    from .._guards import refuse_non_finite_scalars as _rnfs_entry
+    _rnfs_entry('apply_real_lens_auto', wavelength=wavelength, dx=dx, dy=dy, output_plane_distance=output_plane_distance, caustic_pad_dof=caustic_pad_dof, multivalued_threshold=multivalued_threshold)
+    # One NaN in the dark tail made every routing reading "flat,
+    # single-valued" and the gbd member returned an ALL-ZERO field, silently.
+    from .._guards import refuse_non_finite, refuse_non_finite_scalars
+    refuse_non_finite(E_in, 'apply_real_lens_auto')
+    refuse_non_finite_scalars('apply_real_lens_auto', dx=dx, dy=dy,
+                              wavelength=wavelength,
+                              output_plane_distance=output_plane_distance)
     if method not in ("auto", "gbd", "fga"):
         raise ValueError(f"method must be 'auto', 'gbd' or 'fga', got {method!r}.")
     fga_kwargs = dict(fga_kwargs or {})
@@ -2953,15 +4374,66 @@ def apply_real_lens_auto(
             float(dx if dy is None else dy), float(output_plane_distance),
             caustic_pad_dof, multivalued, multivalued_threshold)
 
-    if chosen == "fga":
-        out = apply_real_lens_fga(
+    def _fga():
+        return apply_real_lens_fga(
             E_in, prescription=prescription, wavelength=wavelength, dx=dx, dy=dy,
             output_plane_distance=output_plane_distance, **fga_kwargs)
-    else:
+
+    def _gbd():
         from ..elements import apply_real_lens_gbd  # lazy: avoid import cycle
-        out = apply_real_lens_gbd(
+        return apply_real_lens_gbd(
             E_in, prescription=prescription, wavelength=wavelength, dx=dx, dy=dy,
             output_plane_distance=output_plane_distance, **gbd_kwargs)
+
+    if method != "auto":
+        out = _fga() if chosen == "fga" else _gbd()
+        return (out, chosen) if return_method else out
+    # The router chose the member: a member that refuses the field is not
+    # the caller's refusal.  The other member is tried, then the split-step
+    # element (see _route_on) -- except that a field the router reads as
+    # multi-valued is never sent to GBD, which launches one direction per
+    # point: it goes straight to _route_on.  MEASURED: a pair of w 150 um
+    # beams at +-8 mrad through an R +-25 mm singlet with a 0.5 mm stop
+    # (128 x 8 um, 5 mm), which FGA refuses, came back from GBD 4.4e-2 off
+    # (power 0.92).
+    order = ["fga", "gbd"] if chosen == "fga" else ["gbd", "fga"]
+    out, why = _try_member(_fga if order[0] == "fga" else _gbd)
+    refused = order[0]
+    if out is None:
+        dyg = float(dx if dy is None else dy)
+        mv = _is_multivalued(np.asarray(E_in), float(dx), dyg, prescription,
+                             float(wavelength), multivalued,
+                             multivalued_threshold)
+        if not (mv and order[1] == "gbd"):
+            out, why2 = _try_member(_fga if order[1] == "fga" else _gbd)
+        if out is not None:
+            _fpr.note_resolved(router_refused=refused,
+                               router_refusal=_first_sentence(why),
+                               router_route_on=order[1])
+            warnings.warn(
+                f"apply_real_lens_auto: the '{refused}' member refuses this "
+                f"field ({_first_sentence(why)}); it went to '{order[1]}' "
+                f"instead.", RuntimeWarning, stacklevel=2)
+            chosen = order[1]
+        else:
+            chosen = _route_on(
+                'apply_real_lens_auto', refused, why, np.asarray(E_in),
+                prescription, wavelength, dx, dyg, _ABERRATION_MAX_RAD, mv)
+            if chosen == "phase_screen":
+                out = _split_step_member(E_in, prescription, wavelength, dx,
+                                         dy, float(output_plane_distance),
+                                         pad=True, fn='apply_real_lens_auto')
+            else:
+                from ..elements import apply_real_lens_traced
+                from ..elements._lens_traced import _FIT_RADIUS_BEAM_FACTOR_DEFAULT
+                out = apply_real_lens_traced(
+                    E_in, prescription=prescription, wavelength=wavelength,
+                    dx=dx, dy=dy,
+                    fit_radius_beam_factor=_FIT_RADIUS_BEAM_FACTOR_DEFAULT)
+                if float(output_plane_distance) != 0.0:
+                    from .asm import angular_spectrum_propagate
+                    out = angular_spectrum_propagate(
+                        out, float(output_plane_distance), wavelength, dx, dy)
     return (out, chosen) if return_method else out
 
 
@@ -2988,13 +4460,8 @@ def _auto_route(E_in, prescription, wavelength, dx, dyg, opd, caustic_pad_dof,
     from the sum of 'gbd' of each beam by 0.33, where 'fga' is linear to
     1.7e-14 (and the per-beam 'gbd' sum agrees with 'fga' of the sum to
     0.035 at 0.5 mm, 0.30 at 2.0 mm)."""
-    if multivalued is None:
-        na = _system_na(prescription, wavelength)
-        mv = (_tilt_dispersion(E_in, dx, dyg, wavelength, na)
-              > float(multivalued_threshold))
-    else:
-        mv = bool(multivalued)
-    if mv:
+    if _is_multivalued(E_in, dx, dyg, prescription, wavelength, multivalued,
+                       multivalued_threshold):
         return "fga"
     zone = _caustic_zone(E_in, dx, prescription, wavelength)
     if zone is not None:
@@ -3007,6 +4474,17 @@ def _auto_route(E_in, prescription, wavelength, dx, dyg, opd, caustic_pad_dof,
         if (z_near - pad) <= float(opd) <= (z_far + pad):
             return "fga"
     return "gbd"
+
+
+def _is_multivalued(E_in, dx, dyg, prescription, wavelength, multivalued,
+                    multivalued_threshold):
+    """The routers' multi-valued reading: ``multivalued`` when given, else
+    :func:`_tilt_dispersion` over ``multivalued_threshold``."""
+    if multivalued is not None:
+        return bool(multivalued)
+    na = _system_na(prescription, wavelength)
+    return bool(_tilt_dispersion(E_in, dx, dyg, wavelength, na)
+                > float(multivalued_threshold))
 
 
 def _system_na(prescription, wavelength):
@@ -3044,7 +4522,9 @@ def _tilt_dispersion(E_in, dx, dyg, wavelength, na):
     applies the wrong angle-dependent OPD; the dispatcher then prefers FGA, whose
     phase-space swarm transports every direction independently.
 
-    Returns 0.0 for an empty/zero field.  The local mean uses an
+    Returns 0.0 for an empty/zero field and NaN for a field holding a NaN /
+    inf sample (it returned 0.0, "single-valued", which sent such a field
+    down the single-valued routes).  The local mean uses an
     amplitude-weighted Gaussian (sigma ~2 px) so low-amplitude pixels (fringe
     nulls, gaps between orders) can't drag the reading toward their noisy phase.
     """
@@ -3052,7 +4532,9 @@ def _tilt_dispersion(E_in, dx, dyg, wavelength, na):
     E = np.asarray(E_in)
     a2 = np.abs(E) ** 2
     tot = float(a2.sum())
-    if not np.isfinite(tot) or tot <= 0.0:
+    if not np.isfinite(tot):
+        return float('nan')
+    if tot <= 0.0:
         return 0.0
     # per-pair phase steps from the library's one local-direction estimator
     # (wraps once to (-pi, pi] per pair, no unwrap); direction cosine
@@ -3441,12 +4923,8 @@ def _universal_route(E_in, prescription, wavelength, dx, dyg, opd, na_threshold,
             return "displaced"
     # high NA, OR low-NA-but-aberrated: use a ray/beamlet member (no thin-screen
     # obliquity ceiling).  Multi-valued fields never route to traced.
-    if multivalued is None:
-        mv = (_tilt_dispersion(E_in, dx, dyg, wavelength, na)
-              > float(multivalued_threshold))
-    else:
-        mv = bool(multivalued)
-    if mv:
+    if _is_multivalued(E_in, dx, dyg, prescription, wavelength, multivalued,
+                       multivalued_threshold):
         return "fga"
     zone = _caustic_zone(E_in, dx, prescription, wavelength)
     if zone is not None:
@@ -3469,6 +4947,10 @@ def _universal_route(E_in, prescription, wavelength, dx, dyg, opd, na_threshold,
             #   oracle         1          2.112 um             --
             #   fga            0.9998     2.011 um             15.74 s
             #   phase_screen   0.9991     2.178 um              0.53 s
+            #
+            # (fga with its stop reading on 'warn': the beam reaches this
+            # singlet's 0.30 mm aperture, stop reading 2.3e-3, so the default
+            # fga call refuses this fixture.)
             #
             # so the screen is the seventh digit worse and ~30x cheaper here
             # (1.61 s against 0.02 s on the N = 192 dx = 1.8 um grid, where the
@@ -3579,7 +5061,9 @@ def apply_real_lens_universal(
       because the screen is much the cheaper member there, NOT because it is
       the more accurate one: measured against a brute-force
       Rayleigh-Sommerfeld oracle on an N-SF11 f = 1.12 mm NA 0.160 singlet at
-      its focus, fidelity 0.9998 for ``'fga'`` against 0.9991 for
+      its focus, fidelity 0.9998 for ``'fga'`` (with its stop reading on
+      ``'warn'``: the beam reaches that singlet's aperture and the default
+      ``'fga'`` call refuses it) against 0.9991 for
       ``'phase_screen'`` at roughly thirty times the cost (WP-B12; the
       0.1251-vs-0.9991 ordering 5.47.0 routed on was the reference-plane defect
       WP-B12 repaired).  Pass ``method='fga'`` to spend that time and take the
@@ -3710,6 +5194,15 @@ def apply_real_lens_universal(
     from .._validation import _check_2d_scalar_field
     _check_2d_scalar_field(E_in, 'apply_real_lens_universal',
                            input_kind='field')
+    from .._guards import refuse_non_finite_scalars as _rnfs_entry
+    _rnfs_entry('apply_real_lens_universal', wavelength=wavelength, dx=dx, dy=dy, output_plane_distance=output_plane_distance, na_threshold=na_threshold, caustic_pad_dof=caustic_pad_dof, multivalued_threshold=multivalued_threshold, aberration_threshold=aberration_threshold, seidel_sa_threshold=seidel_sa_threshold)
+    # Every routing reading below is a whole-field reduction that a
+    # NaN / inf sample turns into "no tilt, single-valued, collimated".
+    from .._guards import refuse_non_finite, refuse_non_finite_scalars
+    refuse_non_finite(E_in, 'apply_real_lens_universal')
+    refuse_non_finite_scalars('apply_real_lens_universal', dx=dx, dy=dy,
+                              wavelength=wavelength,
+                              output_plane_distance=output_plane_distance)
     valid = ("auto", "phase_screen", "displaced", "gbd", "traced", "fga")
     if method not in valid:
         raise ValueError(f"method must be one of {valid}, got {method!r}.")
@@ -3746,16 +5239,38 @@ def apply_real_lens_universal(
                 "to route automatically.",
                 RuntimeWarning, stacklevel=2)
 
-    if chosen == "fga":
-        out = apply_real_lens_fga(
-            E_in, prescription=prescription, wavelength=wavelength, dx=dx, dy=dy,
-            output_plane_distance=opd, **mkw.get("fga", {}))
-    elif chosen == "gbd":
-        from ..elements import apply_real_lens_gbd
-        out = apply_real_lens_gbd(
-            E_in, prescription=prescription, wavelength=wavelength, dx=dx, dy=dy,
-            output_plane_distance=opd, **mkw.get("gbd", {}))
-    else:
+    out = None
+    if chosen in ("fga", "gbd"):
+        def _member(m=chosen):
+            if m == "fga":
+                return apply_real_lens_fga(
+                    E_in, prescription=prescription, wavelength=wavelength,
+                    dx=dx, dy=dy, output_plane_distance=opd,
+                    **mkw.get("fga", {}))
+            from ..elements import apply_real_lens_gbd
+            return apply_real_lens_gbd(
+                E_in, prescription=prescription, wavelength=wavelength, dx=dx,
+                dy=dy, output_plane_distance=opd, **mkw.get("gbd", {}))
+        if method == "auto":
+            # The router chose the member: its refusal is not the caller's.
+            # A guard's refusal comes before the member's transport, so the
+            # re-route costs nothing but the readings (see _route_on).
+            out, why = _try_member(_member)
+            if out is None:
+                chosen = _route_on(
+                    'apply_real_lens_universal', chosen, why, E_in,
+                    prescription, wavelength, dx, dyg, aberration_threshold,
+                    _is_multivalued(E_in, float(dx), dyg, prescription,
+                                    float(wavelength), multivalued,
+                                    multivalued_threshold))
+                if chosen == "phase_screen":
+                    out = _split_step_member(
+                        E_in, prescription, wavelength, dx, dy, opd, pad=True,
+                        kwargs=mkw.get("phase_screen", {}),
+                        fn='apply_real_lens_universal')
+        else:
+            out = _member()
+    if out is None:
         # phase_screen / displaced / traced all return at the exit vertex -> finish
         # the output leg with an exact angular-spectrum propagation (the field is
         # smooth here, so ASM is wave-exact even through an intervening focus).

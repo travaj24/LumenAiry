@@ -6765,7 +6765,8 @@ def apply_real_lens(
         return apply_real_lens(E_in, **_resolve_lens_config(
             apply_real_lens, locals(), geometry=geometry, numerics=numerics,
             resources=resources, config=config, physics=physics))
-    from .._guards import guard_policy as _gp
+    from .._guards import guard_policy as _gp, refuse_non_finite as _rnf
+    _rnf(E_in, 'apply_real_lens')  # one NaN in the core returned all zeros
     if on_resample is not None:
         on_resample = _gp('on_resample', on_resample, 'apply_real_lens')
     from .._math.field_resample import policy_scope as _resample_scope

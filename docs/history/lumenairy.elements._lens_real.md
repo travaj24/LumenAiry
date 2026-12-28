@@ -1,7 +1,7 @@
 <!-- lumenairy-history-doc
 module: lumenairy/elements/_lens_real.py
-ast_sha256: ad7ea922f14b8d9d417a744799447297dadc16197adec7f1d333140f3249547b
-token_sha256: 8a7ddd72134d7fb93a00098bbd5abe5b231522209fbc525f570bcaeb54eb5b4d
+ast_sha256: f82a82ddd480cc7ae2ef7197d357098b8203b0a3d8499a89a918b84bf57b81ee
+token_sha256: bdace4aade66d16af6ccc1794d87bddb327433b68594003421273f13a05481fe
 pre_relocation_lines: 8117
 recorded_by: WP-A17 SWEEP-4 (audit AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11, finding P2-4 / sec. 14 V6)
 checker: tests/unit/test_audit2609_a17_history_relocation.py
@@ -43,6 +43,7 @@ re_recorded: 2026-12-14 -- stage 2 round 7: the 2-D inverse remap re-seeds stall
 re_recorded: 2026-12-14 -- stage 2 round 7: the 2-D remap records its Jacobian prediction as a deficit (a loss positive), in the resampler's convention
 re_recorded: 2026-12-14 -- 2-D remap: image membership of unconverged points decided before re-seeding (row-scan rim test); only stragglers inside the image are re-seeded; field unchanged
 re_recorded: 2026-12-14 -- 2-D remap Jacobian-gate warning names the caller's frame through the caller-stacklevel helper (no literal stacklevel)
+re_recorded: 2026-12-28 -- the split-step element refuses a non-finite input field at entry
 -->
 
 # Version history -- `lumenairy/elements/_lens_real.py`

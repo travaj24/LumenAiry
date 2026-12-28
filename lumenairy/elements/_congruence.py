@@ -321,46 +321,40 @@ def spectral_impurity(env, dx, dy=None, wavelength=None, W=None):
     return float(imp), info
 
 
-def _separated(E, dx, dy, wavelength):
-    """Detector D: SPATIALLY SEPARATED congruences.
+def separated_lobes(E, dx, dy, wavelength, curvature=False):
+    """THE lobe reading of a field (detector D's, and the GBD guard's
+    shared-wavefront test's): the connected bright regions (``|E|^2 >
+    _SEP_LEVEL`` of peak) holding at least ``_SEP_MIN_POWER`` of the power,
+    each with its power fraction, power-weighted mean DIRECTION (the angle of
+    the summed neighbour products of the library's one local-direction
+    estimator -- wrapping-safe), power centroid and rms radius.  Returns
+    ``(lobes, n_regions)``, ``lobes`` a list of dicts in label order.
 
-    Detector C is local, so beams that do not overlap read one congruence per
-    tile.  Measured on design larch (two corner emitters of the 8x8 array, launch
-    plane 2 mm): at the DOE the two beams are DISJOINT (two bright components
-    of 0.46 of the power each) and C read 0.08 -- yet a GLOBAL model (the
-    stationary-phase launch fits one potential to the whole residual) treats
-    them as one, and the chain gained power at the fine retrace.  So: label the
-    connected bright regions (``|E|^2 > _SEP_LEVEL`` of peak); among those
-    holding at least ``_SEP_MIN_POWER`` of the power each, compare their
-    power-weighted mean DIRECTIONS (wrapping-safe angle of neighbour
-    products); two whose directions differ by more than ``_SEP_DIFF_FACTOR``
-    diffraction angles ``lambda / (2 pi sigma)`` (sigma the smaller
-    component's rms radius) are two congruences.  Same-direction lobes (a
-    Hermite-Gauss mode, separated parallel emitters, a clipped beam's rings)
-    do not trip it."""
-    from scipy.ndimage import label
+    ``curvature=True`` adds, per lobe, ``'curvature'``: the 2 x 2 symmetric
+    local-curvature matrix ``K`` (rad/m) fitted INSIDE the lobe alone -- the
+    power-weighted least-squares slope of its local direction deviations
+    (from its own mean direction, wrapping-safe) against position about its
+    own mean, over its bounding box.  Nothing from the other lobes enters
+    it."""
+    from scipy.ndimage import find_objects, label
     I = np.abs(E) ** 2
     pk = float(I.max()) if I.size else 0.0
-    out = {'n_major': 0, 'spread_rad': 0.0, 'threshold_rad': None,
-           'hit': False}
     if not (pk > 0.0):
-        return out
+        return [], 0
     lab, n = label(I > _SEP_LEVEL * pk)
-    if n < 2:
-        out['n_major'] = int(n)
-        return out
+    if n < 2 and not curvature:
+        return [], int(n)
     P = float(I.sum())
     k = 2 * np.pi / wavelength
-    # neighbour products of the library's one local-direction estimator; the
-    # angle of their SUM over a component is its circular-mean direction
     from .._math.local_direction import neighbour_products
     gx = neighbour_products(E, -1, xp=np)
     gy = neighbour_products(E, -2, xp=np)
     ny, nx = E.shape
     xs = (np.arange(nx) - nx / 2) * dx
     ys = (np.arange(ny) - ny / 2) * dy
-    comps = []
+    lobes = []
     sums = np.bincount(lab.ravel(), weights=I.ravel(), minlength=n + 1)
+    boxes = find_objects(lab) if curvature else None
     for c in range(1, n + 1):
         if sums[c] < _SEP_MIN_POWER * P:
             continue
@@ -369,17 +363,82 @@ def _separated(E, dx, dy, wavelength):
         my_ = m[1:, :] & m[:-1, :]
         if not (mx.any() and my_.any()):
             continue
-        # power-weighted mean direction from the summed neighbour products
-        # (the angle of a SUM is wrapping-safe and amplitude-weighted)
-        tx = float(np.angle(gx[mx].sum())) / (k * dx)
-        ty = float(np.angle(gy[my_].sum())) / (k * dy)
+        Sx, Sy = gx[mx].sum(), gy[my_].sum()
+        tx = float(np.angle(Sx)) / (k * dx)
+        ty = float(np.angle(Sy)) / (k * dy)
         Ic = np.where(m, I, 0.0)
         pc = float(Ic.sum())
         cx = float((Ic.sum(axis=0) * xs).sum() / pc)
         cy = float((Ic.sum(axis=1) * ys).sum() / pc)
         sig = float(np.sqrt(((Ic.sum(axis=0) * (xs - cx) ** 2).sum()
                              + (Ic.sum(axis=1) * (ys - cy) ** 2).sum()) / pc))
-        comps.append((pc / P, tx, ty, max(sig, dx)))
+        lobe = {'power_frac': pc / P, 'direction': (tx, ty),
+                'centroid': (cx, cy), 'rms_radius': max(sig, dx)}
+        if curvature:
+            lobe['curvature'] = _lobe_curvature(
+                gx, gy, m, boxes[c - 1], Sx, Sy, xs, ys, k, dx, dy)
+            if lobe['curvature'] is None:
+                continue
+        lobes.append(lobe)
+    return lobes, int(n)
+
+
+def _lobe_curvature(gx, gy, m, sl, Sx, Sy, xs, ys, k, dx, dy):
+    """Symmetric 2 x 2 curvature fitted inside one lobe (see
+    :func:`separated_lobes`), or ``None`` when it cannot be fitted."""
+    s0, s1 = sl
+    mb = m[s0, s1]
+    gxb = gx[s0, s1.start:max(s1.stop - 1, s1.start)]
+    gyb = gy[s0.start:max(s0.stop - 1, s0.start), s1]
+    mxb = mb[:, 1:] & mb[:, :-1]
+    myb = mb[1:, :] & mb[:-1, :]
+    if not (mxb.any() and myb.any()):
+        return None
+    xb = xs[s1]
+    yb = ys[s0]
+    rows = []
+    for g, mm, S, d, px, py in (
+            (gxb, mxb, Sx, dx, 0.5 * (xb[1:] + xb[:-1])[None, :], yb[:, None]),
+            (gyb, myb, Sy, dy, xb[None, :], 0.5 * (yb[1:] + yb[:-1])[:, None])):
+        dev = np.angle(g[mm] * np.conj(S)) / (k * d)
+        w = np.abs(g[mm])
+        X = np.broadcast_to(px, g.shape)[mm]
+        Y = np.broadcast_to(py, g.shape)[mm]
+        W = w.sum()
+        A = np.stack([X - (w * X).sum() / W, Y - (w * Y).sum() / W], 1)
+        b = dev - (w * dev).sum() / W
+        try:
+            rows.append(np.linalg.lstsq((A * w[:, None]).T @ A,
+                                        (A * w[:, None]).T @ b,
+                                        rcond=1e-10)[0])
+        except np.linalg.LinAlgError:
+            return None
+    K = np.array(rows)
+    return 0.5 * (K + K.T)
+
+
+def _separated(E, dx, dy, wavelength):
+    """Detector D: SPATIALLY SEPARATED congruences.
+
+    Detector C is local, so beams that do not overlap read one congruence per
+    tile.  Measured on two corner emitters of a square emitter array (launch
+    plane 2 mm): at the DOE the two beams are DISJOINT (two bright components
+    of 0.46 of the power each) and C read 0.08 -- yet a GLOBAL model (the
+    stationary-phase launch fits one potential to the whole residual) treats
+    them as one, and the chain gained power at the fine retrace.  So: the
+    lobes of :func:`separated_lobes` (the one lobe reading); two whose
+    directions differ by more than ``_SEP_DIFF_FACTOR`` diffraction angles
+    ``lambda / (2 pi sigma)`` (sigma the smaller component's rms radius) are
+    two congruences.  Same-direction lobes (a Hermite-Gauss mode, separated
+    parallel emitters, a clipped beam's rings) do not trip it."""
+    out = {'n_major': 0, 'spread_rad': 0.0, 'threshold_rad': None,
+           'hit': False}
+    lobes, n = separated_lobes(E, dx, dy, wavelength)
+    if n < 2:
+        out['n_major'] = int(n)
+        return out
+    comps = [(lb['power_frac'], lb['direction'][0], lb['direction'][1],
+              lb['rms_radius']) for lb in lobes]
     out['n_major'] = len(comps)
     best, thr_at_best, ratio = 0.0, None, -1.0
     for i in range(len(comps)):

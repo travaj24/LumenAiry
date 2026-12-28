@@ -553,6 +553,9 @@ _SETTER_ASSIGNED_SETTINGS = {
     'DEFAULT_COMPLEX_DTYPE', 'DEFAULT_REAL_DTYPE', 'DEFAULT_WAVE_PROPAGATOR',
     'DEFAULT_DY', 'USE_PYFFTW', '_PYFFTW_AUTO_PROMOTE', '_PYFFTW_PLAN_FLAGS',
     '_LENS_SAG_DTYPE',
+    # written by set_traced_plane_wave_reference; every traced call that
+    # builds the reference records its window (traced_plane_wave_reference)
+    '_PLANE_WAVE_REFERENCE',
 }
 
 

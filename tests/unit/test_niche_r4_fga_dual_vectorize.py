@@ -264,7 +264,10 @@ def test_fga_end_to_end_unchanged_numba_vs_dual():
     N, dx = 256, 24e-6
     xg = (np.arange(N) - N / 2) * dx
     X, Y = np.meshgrid(xg, xg)
-    E0 = np.exp(-(X ** 2 + Y ** 2) / (5e-3) ** 2).astype(np.complex128)
+    # w 0.6 mm: the 5 mm beam reaches this 6.1 mm grid's edge at 0.69 of its
+    # peak (bar 8.3e-3) and, focused, bends past the deflection bar; the
+    # element refuses both.
+    E0 = np.exp(-(X ** 2 + Y ** 2) / (0.6e-3) ** 2).astype(np.complex128)
     # on_uncalibrated_scale='ignore': this collimated beam into a lens takes FGA's
     # content-sized momentum swarm, whose unscaled power is not calibrated, so
     # normalize_output='none' is refused by default; this test compares the
