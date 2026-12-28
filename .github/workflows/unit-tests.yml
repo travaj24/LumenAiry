@@ -599,7 +599,7 @@ jobs:
           fi
 
   slow-tests:
-    name: Slow tests shard ${{ matrix.shard }}/8 (eig-heavy + the > 2 min/file lane)
+    name: Slow tests shard ${{ matrix.shard }}/12 (eig-heavy + the > 2 min/file lane)
     runs-on: ubuntu-latest
     # v5.15.0: the graduated EME mode-solver convergence tests
     # (tests/unit/test_eme_*.py) and the RCWA FFF-NV slow test are eig-heavy
@@ -659,13 +659,26 @@ jobs:
     # eig-bound entries are on a different scale here than where they were
     # timed).  Until that is closed the worst-factor sizing is what holds.
     #
+    # 2026-12-28: 8 -> 12 shards.  The FGA element now places its centres at
+    # 0.30 of the beamlet width (was 0.40) and matches the width to the optics,
+    # so one FGA call costs 2x to 4x what it did, and the lane's three FGA
+    # files went from 709 s to 2 702 s on the runner (run 52310119002, which
+    # ended two shards at the 42-min in-script timeout with ZERO failures:
+    # shard 4 at 74 % and shard 8 at 94 % of their selections).  Their
+    # ``.test_durations`` entries are refreshed from that run's own log, on the
+    # file's scale (the lane's other files ran a median 1.151x their time in
+    # the run before, so the runner's seconds are divided by 1.151).  The lane
+    # is now 12 853 s by the committed timings: 1 607 s per shard on 8, which
+    # at the 1.48x worst runner factor above is 2 378 s against the 2 520 s
+    # timeout, a 6 % margin; 1 071 s on 12, 1 585 s at 1.48x, 37 % headroom.
+    #
     # ``--splits`` below and this ``shard:`` list MUST stay equal: pytest-split
     # partitions the selection into exactly ``--splits`` groups, so a matrix
     # shorter than ``--splits`` silently never runs the trailing groups.
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     # v5.24.3: 25 -> 35 (matches the raised 30min slow step cap + buffer).
     # 2026-09-14: 35 -> 50, tracking the step cap 30 -> 45 with the same
     # ~5 min of checkout/install/upload overhead outside the pytest step.
@@ -691,7 +704,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e ".[fft,perf,numba,hdf5,zarr,dev]"
 
-      - name: Run slow tests (shard ${{ matrix.shard }}/8)
+      - name: Run slow tests (shard ${{ matrix.shard }}/12)
         shell: bash
         # v5.18.1: pin BLAS to a single thread.  The eig-heavy EME vector
         # convergence tests (test_eme_2d_vector) resolve near-threshold modes
@@ -710,7 +723,7 @@ jobs:
           VECLIB_MAXIMUM_THREADS: '1'
         run: |
           # pytest-split --splits/--group distributes the slow tests across the
-          # 8 shard jobs, balanced by the committed .test_durations; each shard
+          # 12 shard jobs, balanced by the committed .test_durations; each shard
           # runs its subset serially.  KEEP --splits EQUAL TO THE LENGTH OF THE
           # matrix `shard:` LIST ABOVE -- a shorter matrix drops the trailing
           # groups without any error.
@@ -738,7 +751,7 @@ jobs:
           timeout --signal=ABRT --kill-after=60 42m \
             python -m pytest tests/unit -m "slow and not integration" --tb=short \
             -p no:cacheprovider -v -o faulthandler_timeout=900 \
-            --splits 8 --group ${{ matrix.shard }} \
+            --splits 12 --group ${{ matrix.shard }} \
             --splitting-algorithm least_duration \
             --durations-path .test_durations 2>&1 \
             | tee slow_test_output.txt

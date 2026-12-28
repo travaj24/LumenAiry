@@ -211,7 +211,7 @@ jobs:
   # fast matrix covers the interpreter axis), single-threaded BLAS for the
   # eig-heavy convergence tests, balanced by the same ``.test_durations``.
   verify-slow:
-    name: Verify tag -- slow lane, shard ${{ matrix.shard }}/8
+    name: Verify tag -- slow lane, shard ${{ matrix.shard }}/12
     runs-on: ubuntu-latest
     # 2026-09-15 (5.47.1): 5 -> 8 shards and a 45-min step cap, mirroring
     # unit-tests.yml's slow-tests job (Wave-5 item D resized THAT lane after
@@ -222,13 +222,16 @@ jobs:
     # publish run therefore never reached the build/upload jobs.  ``shard:``
     # and ``--splits`` below MUST stay equal (pytest-split never runs the
     # trailing groups of a matrix shorter than ``--splits``).
+    # 2026-12-28: 8 -> 12 shards, with unit-tests.yml's slow-tests job (the
+    # sizing is in the note there): the lane is 12 853 s by the committed
+    # timings, 1 071 s per shard on 12.
     # 5.51.2: 50 -> 55, as in unit-tests.yml: room for the log upload after
     # the 45-min step cap, not more test time.
     timeout-minutes: 55
     strategy:
       fail-fast: true
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -274,7 +277,7 @@ jobs:
           timeout --signal=ABRT --kill-after=60 42m \
             python -m pytest tests/unit -m "slow and not integration" --tb=short \
             -p no:cacheprovider --maxfail=10 -v -o faulthandler_timeout=900 \
-            --splits 8 --group ${{ matrix.shard }} \
+            --splits 12 --group ${{ matrix.shard }} \
             --splitting-algorithm least_duration \
             --durations-path .test_durations 2>&1 \
             | tee slow_test_output.txt
