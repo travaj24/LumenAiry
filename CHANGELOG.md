@@ -4,6 +4,24 @@ All notable changes to the core library are documented here.
 
 ## [Unreleased]
 
+### Fixed -- GBD element: `output_subsample` on an odd coarse grid
+
+`apply_real_lens_gbd(output_subsample=k)` reconstructs the field on a grid
+`k` times coarser and upsamples it by zero-padding its spectrum.  The coarse
+spectrum was placed one bin off whenever the coarse size along an axis was
+odd and `k` even, so the returned field was shifted in frequency by one fine
+bin along that axis: every call with an even `output_subsample` whose
+`N / output_subsample` is odd along either axis (for example N = 62, 126 or
+254 with `output_subsample=2`, N = 60 or 124 with 4) was wrong, silently.
+Measured on a w 100 um beam through a low-NA singlet at its exit plane,
+10 um pitch, against `output_subsample=1`: 0.66 / 0.34 relative L2 at N 62 /
+126 with 2, 0.68 / 0.34 at N 60 / 124 with 4; now 4.7e-5 at N 62 and 126,
+as on N 64 (4.9e-5).  The upsample helper alone was 0.50-0.53 off the
+analytic field, at the coarse samples too, for coarse sizes 61 / 63 / 65 and
+factors 2 / 4; now 8.2e-10 to 7.5e-9, and every coarse sample reproduced to
+5e-16.  Even coarse sizes, and odd factors, are unchanged bit for bit.  The
+default `output_subsample=1` never upsamples.
+
 ### Added -- traced element: the beam envelope's diffraction inside a group
 
 * `apply_real_lens_traced(preserve_input_phase='remap')` -- the route the

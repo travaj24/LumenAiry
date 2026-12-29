@@ -20952,5 +20952,16 @@
     "tests/unit/test_traced_envelope_diffraction.py::test_the_launched_fit_holds_wherever_the_beam_is[0.04]": 1.809,
     "tests/unit/test_traced_envelope_diffraction.py::test_a_fast_aberrated_beam_closer_to_a_focus_runs_the_launch_off": 302.022,
     "tests/unit/test_traced_envelope_diffraction.py::test_a_known_limit_the_launch_off_is_worse_than_the_released_route": 424.009,
-    "tests/unit/test_v4_14_2_dispatcher_pin_zero_plus_zeroj.py::test_no_unguarded_zero_plus_zeroj_in_np_where[elements/_lens_envelope_step.py]": 0.039
+    "tests/unit/test_v4_14_2_dispatcher_pin_zero_plus_zeroj.py::test_no_unguarded_zero_plus_zeroj_in_np_where[elements/_lens_envelope_step.py]": 0.039,
+    "tests/unit/test_gbd_output_subsample_parity.py::test_upsample_reproduces_the_analytic_field_for_every_parity[2-63]": 0.011,
+    "tests/unit/test_gbd_output_subsample_parity.py::test_upsample_reproduces_the_analytic_field_for_every_parity[2-64]": 0.007,
+    "tests/unit/test_gbd_output_subsample_parity.py::test_upsample_reproduces_the_analytic_field_for_every_parity[2-65]": 0.008,
+    "tests/unit/test_gbd_output_subsample_parity.py::test_upsample_reproduces_the_analytic_field_for_every_parity[3-63]": 0.014,
+    "tests/unit/test_gbd_output_subsample_parity.py::test_upsample_reproduces_the_analytic_field_for_every_parity[3-64]": 0.012,
+    "tests/unit/test_gbd_output_subsample_parity.py::test_upsample_reproduces_the_analytic_field_for_every_parity[3-65]": 0.011,
+    "tests/unit/test_gbd_output_subsample_parity.py::test_upsample_reproduces_the_analytic_field_for_every_parity[4-63]": 0.013,
+    "tests/unit/test_gbd_output_subsample_parity.py::test_upsample_reproduces_the_analytic_field_for_every_parity[4-64]": 0.015,
+    "tests/unit/test_gbd_output_subsample_parity.py::test_upsample_reproduces_the_analytic_field_for_every_parity[4-65]": 0.015,
+    "tests/unit/test_gbd_output_subsample_parity.py::test_output_subsample_two_agrees_with_the_full_grid_on_an_odd_coarse_grid[62]": 3.210,
+    "tests/unit/test_gbd_output_subsample_parity.py::test_output_subsample_two_agrees_with_the_full_grid_on_an_odd_coarse_grid[64]": 6.925
 }

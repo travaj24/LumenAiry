@@ -101,12 +101,17 @@ def _fft_upsample(Ec: np.ndarray, ky: int, kx: int) -> np.ndarray:
     (no spot structure forms until the later ASM to focus), so a coarse
     reconstruct + upsample matches the full-grid reconstruct to ~1e-5 at k^2 less
     reconstruct work AND peak memory.  Mirrors the Maslov ``output_subsample``.
+
+    The coarse spectrum's zero frequency (index ``nyc // 2`` after
+    ``fftshift``) is placed on the fine spectrum's (index ``Ny // 2``), which
+    holds for every parity of the coarse size and the factor; the fine
+    sample ``k * j`` is the coarse sample ``j``.
     """
     nyc, nxc = Ec.shape[-2], Ec.shape[-1]
     Ny, Nx = nyc * ky, nxc * kx
     F = np.fft.fftshift(np.fft.fft2(Ec))
     Fp = np.zeros((Ny, Nx), dtype=complex)
-    oy, ox = (Ny - nyc) // 2, (Nx - nxc) // 2
+    oy, ox = Ny // 2 - nyc // 2, Nx // 2 - nxc // 2
     Fp[oy:oy + nyc, ox:ox + nxc] = F
     return np.fft.ifft2(np.fft.ifftshift(Fp)) * (ky * kx)
 
