@@ -409,23 +409,36 @@ def test_y3_grad_wrt_image_point_matches_a_converged_finite_difference():
             f'5.2e-07 / 2.2e-06 for vx on the two builds)')
 
 
-def _y3_M(fit, v, w_s, w_p, vc):
+def _y3_M(fit, v, w_s, w_p, vc, s2x=0.0):
     from lumenairy.propagators.asymptotic import _compute_M_b
-    return _compute_M_b(fit, 0.0, 0.0, v[0], v[1], 0.0, 0.0,
+    return _compute_M_b(fit, s2x, 0.0, v[0], v[1], 0.0, 0.0,
                         w_s, w_p, vc[0], vc[1])[0]
 
 
 def test_y3_default_w_o_is_frozen_and_matches_numpy():
     """The DEFAULT ``w_o`` is a normalisation convention, so it is
     ``stop_gradient``-ed -- the reported gradient equals the one taken with
-    that same ``w_o`` supplied explicitly (bitwise).  It also equals the
-    NumPy twin's default, which the cross-backend contract requires.
+    that same ``w_o`` supplied explicitly.  It also equals the NumPy twin's
+    default, which the cross-backend contract requires.
 
-    MEASURED: 9.574540102e+11 both ways (1.7e-11 relative apart -- the
-    float round-trip of ``w_o`` through a Python float), against the
-    pre-fix default of 9.438e-03 where the converged FD said 6.738e-02.
-    The NumPy and JAX ``w_o`` agree to <= 1 ulp because both now call the
-    same closed-form helper.
+    The gradient is probed 0.3 ``w_s`` off the symmetric stationary point,
+    on the merit normalised to 1 there.  AT the symmetric point the true
+    derivative is zero by symmetry, and ``jax.grad`` returns the fit's
+    rounding-level asymmetry scaled by the merit's 3.7e15: MEASURED
+    -1.0e+11 (Windows), +3.3e+12 (WSL), +8.2e+09 (the CI runner) for the
+    same code, so a relative comparison there read 3.8e-11, 6.5e-13 and
+    1.6e-09.  Off that point the derivative is a property of the function:
+    MEASURED -1.08818e+02 (Windows) and -1.08817e+02 (WSL), the default
+    against the explicit ``w_o`` 1.1e-12 apart on both, against a bar of
+    1e-9.
+
+    ``w_o`` follows the image point (1.0e-05 relative at this probe), so the
+    explicit value is the one AT the probe; the stationary point's value
+    there moves the gradient by 2.0e-05.  The premise that the probe can
+    tell a frozen ``w_o`` from a live one is asserted first: with ``w_o``
+    left in the graph the gradient moves by 6.1e-02 (both builds), bar
+    1e-3.  The NumPy and JAX ``w_o`` agree to <= 1 ulp because both call
+    the same closed-form helper.
     """
     jax = pytest.importorskip('jax')
     jax.config.update('jax_enable_x64', True)
@@ -438,6 +451,7 @@ def test_y3_default_w_o_is_frozen_and_matches_numpy():
     from lumenairy.propagators.asymptotic_aberration_tensor import (
         _lg00_sampling_waist,
     )
+    from lumenairy.propagators.asymptotic_jax_twin import _compute_M_b_xp
     from lumenairy.propagators.asymptotic_maslov import (
         lg00_sampling_waist_from_M,
     )
@@ -446,26 +460,45 @@ def test_y3_default_w_o_is_frozen_and_matches_numpy():
     w_s, w_p = 20e-6, 0.02
     v, _, _ = solve_envelope_stationary(fit, (0.0, 0.0), (0.0, 0.0),
                                         w_s=w_s, w_p=w_p, v2_centre=vc)
-    M = _y3_M(fit, v, w_s, w_p, vc)
-    w_np = _lg00_sampling_waist(M)
-    w_jx = float(lg00_sampling_waist_from_M(jnp.asarray(M), jnp))
-    assert abs(w_np - w_jx) <= 4 * np.spacing(w_np), (
-        f'cross-backend w_o contract: NumPy {w_np!r} vs JAX {w_jx!r}')
+    t0 = 0.3 * w_s
 
-    def merit(s2x, wo):
+    waist = {}
+    for where, s2x in (('stationary', 0.0), ('probe', t0)):
+        M = _y3_M(fit, v, w_s, w_p, vc, s2x=s2x)
+        w_np = _lg00_sampling_waist(M)
+        w_jx = float(lg00_sampling_waist_from_M(jnp.asarray(M), jnp))
+        assert abs(w_np - w_jx) <= 4 * np.spacing(w_np), (
+            f'cross-backend w_o contract at the {where} point: NumPy '
+            f'{w_np!r} vs JAX {w_jx!r}')
+        waist[where] = w_np
+
+    def coupling(s2x, wo):
         return jnp.abs(aberration_tensor_lg00_jax(
             fit, (s2x, 0.0), (v[0], v[1]), source_point=(0.0, 0.0),
             w_s=w_s, w_p=w_p, w_o=wo, v2_centre=vc)) ** 2
 
-    g_default = float(jax.grad(lambda t: merit(t, None))(0.0))
-    g_explicit = float(jax.grad(lambda t: merit(t, w_np))(0.0))
-    # 1e-9: the two differ only by the float round-trip of ``w_o``
-    # (measured 1.7e-11 relative); what is pinned is that the default no
-    # longer carries the eigvalsh JVP, which put it 86 % off.
+    L0 = float(coupling(0.0, waist['stationary']))
+    assert L0 > 0.0 and math.isfinite(L0)
+
+    def live_w_o(s2x):
+        M = _compute_M_b_xp(fit, s2x, 0.0, v[0], v[1], 0.0, 0.0,
+                            w_s, w_p, vc[0], vc[1])[0]
+        return lg00_sampling_waist_from_M(M, jnp)
+
+    g_default = float(jax.grad(lambda t: coupling(t, None) / L0)(t0))
+    g_explicit = float(
+        jax.grad(lambda t: coupling(t, waist['probe']) / L0)(t0))
+    g_live = float(jax.grad(lambda t: coupling(t, live_w_o(t)) / L0)(t0))
+
+    moved = abs(g_live - g_explicit) / abs(g_explicit)
+    assert moved > 1e-3, (
+        f'PREMISE: at this probe a w_o left live in the graph must move '
+        f'the gradient (measured 6.1e-02), got {moved:.3e}; the probe '
+        f'cannot tell frozen from live')
     assert g_default == pytest.approx(g_explicit, rel=1e-9, abs=0.0), (
-        f'the default w_o must be frozen: grad {g_default:.9e} vs '
-        f'explicit-w_o grad {g_explicit:.9e}.  Pre-fix the eigvalsh JVP '
-        f'made the default 9.438e-03 where the FD said 6.738e-02.')
+        f'the default w_o must be frozen: grad {g_default:.12e} vs '
+        f'explicit-w_o grad {g_explicit:.12e} (measured 1.1e-12 apart); '
+        f'a live w_o gives {g_live:.12e}.')
 
 
 def test_y3_jax_twin_returns_zero_not_nan_outside_the_fit_box():
