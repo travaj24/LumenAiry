@@ -188,7 +188,10 @@ def test_an_elliptical_final_leg_is_rebuilt_on_its_own_pitches(
     with pytest.warns(RuntimeWarning, match='NON-SQUARE lattice') as wr:
         res = _run(E0, G, dx, **kw)
     assert len([w for w in wr if 'NON-SQUARE' in str(w.message)]) == 1
-    assert 'result.dy' in str(wr[0].message)
+    # the warning this test is about (a chain call now also summarises its
+    # groups' envelope readings in a warning of its own)
+    _ns = [w for w in wr if 'NON-SQUARE' in str(w.message)]
+    assert 'result.dy' in str(_ns[0].message)
     leg = legs.legs[-1]
     dxo, dyo = _pitch(leg[4])
     assert dyo > 1.4 * dxo, (dxo, dyo)

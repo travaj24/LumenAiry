@@ -111,11 +111,14 @@ def test_the_published_5_47_0_citations_are_caught():
     # band-limited chirp-Z resampler above them took a pitch per axis; they
     # now sit 26 lines further down): `mft.py:690`, `mft.py:749-774` and
     # `mft.py:755-764`, which the
-    # published text still carries at their published numbers.  Plus three
-    # citations of the block whose lines the element-model changes moved
-    # (guards and records added above them): `_lens_traced.py:10364`,
-    # `raytrace/trace.py:1288` and `elements/lens_config.py:1339`.
-    assert len(changed) == 77, f'{len(changed)} reported:\n{joined}'
+    # published text still carries at their published numbers.  Plus four
+    # citations of the block whose lines later changes moved: guards and
+    # records added above them in the element models and the
+    # envelope_diffraction keyword pair (`_lens_traced.py:10364`,
+    # `elements/lens_config.py:1339`), and the semi-diameter resolver
+    # becoming one shared function in trace.py (`jax_trace.py:961`,
+    # `raytrace/trace.py:1288`).
+    assert len(changed) == 78, f'{len(changed)} reported:\n{joined}'
     assert len(notes) == 10 and all(
         'time(s) at the base and' in n for n in notes), notes
 

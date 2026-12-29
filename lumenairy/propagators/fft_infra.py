@@ -1025,6 +1025,9 @@ _register_knob(
 #                     (the landing frame's parity sub-lattice sum, an
 #                     eleventh site added by s1-landing-frame)
 #     fresnel.py:216  _fft2(...) * H                               NAME
+#     fresnel.py      _fft2(...) * H                               NAME
+#                     (the same product on the branch whose distance
+#                     is a symmetric 2x2 form, a twelfth site)
 #     rs.py:936/939/942   E_fft * H, where E_fft = _fft2(...)      NAME
 #
 # (This list used to name six of the ten and say "every"; the four it omitted

@@ -11365,17 +11365,88 @@ def _chain_result_as_input(res, wavelength, dx, dy, r_in, carrier_reference,
     return field * np.exp(-1j * k * S), dxr, dyr, R
 
 
-def _framed_result(field, R, dx, stages, grid_centre, frame, dy=None):
+def _framed_result(field, R, dx, stages, grid_centre, frame, dy=None,
+                   env_records=None):
     """A :class:`TracedCarrierChainResult` that states its frame (refactor
     1b, conventions audit #2) and its y pitch ``dy`` (``dx`` when None);
-    the frame is also recorded in the numerics fingerprint."""
+    the frame is also recorded in the numerics fingerprint.
+
+    ``env_records``: the envelope-diffraction readings of the chain's element
+    calls (``apply_real_lens_traced(_envelope_record_out=...)``), published
+    on the result (``envelope_diffraction``) and in the record, and warned
+    about ONCE for the whole chain (:func:`_warn_chain_envelope`)."""
     res = TracedCarrierChainResult(field, R, dx, stages)
     gc = (float(grid_centre[0]), float(grid_centre[1]))
     object.__setattr__(res, 'grid_centre', gc)
     object.__setattr__(res, 'frame', str(frame))
     object.__setattr__(res, '_dy', float(dx if dy is None else dy))
     _fpr.note_resolved(result_grid_centre=gc, result_frame=str(frame))
+    if env_records is not None:
+        summary = [{'call': r.get('call'), 'mode': r.get('mode'),
+                    'reading': r.get('reading'), 'fired': r.get('fired'),
+                    'policy': r.get('policy')} for r in env_records]
+        object.__setattr__(res, 'envelope_diffraction', summary)
+        _fpr.note_resolved(envelope_diffraction_calls=summary)
+        _warn_chain_envelope(env_records)
     return res
+
+
+def _warn_chain_envelope(records):
+    """One warning for a chain call whose element calls read their envelope
+    diffraction above the bar: how many, the worst one and its reading.  The
+    per-call readings stay on the result and in the record."""
+    fired = [r for r in records if r.get('fired')
+             and r.get('policy') == 'warn']
+    if not fired:
+        return
+    # calls whose value is a floor or a placeholder (an internal focus, a
+    # beam outside the measured range) are counted, never quoted as the worst
+    est = [r for r in fired if r.get('reading_is_estimate', True)]
+    unread = [r for r in fired if not r.get('reading_is_estimate', True)]
+    mode = fired[0].get('mode')
+    from ..elements._lens_envelope_step import ENVELOPE_DIFFRACTION_TOL
+    what = ("the envelope diffraction one paraxial Fresnel step does not "
+            "carry" if mode != 'geometric' else
+            "the beam envelope's diffraction over the group, which this "
+            "route does not model (an estimate of its error)")
+    remedy = ""
+    if mode == 'geometric':
+        # the modelled mode is named only where every fired call lies inside
+        # its measured range (judged by each call on its launched congruence)
+        out = [r for r in fired
+               if not (r.get('stepped_mode') or {}).get('family')]
+        remedy = ("  envelope_diffraction='fresnel' models them: every one "
+                  "lies inside its measured range, where it is measured more "
+                  "accurate than this route." if not out else
+                  f"  No remedy is named: {len(out)} of them lie outside the "
+                  f"range in which envelope_diffraction='fresnel' is "
+                  f"measured, so it is not known to do better there.")
+    worst_txt = ""
+    if est:
+        worst = max(est, key=lambda r: float(r.get('reading') or 0.0))
+        worst_txt = (f"; the worst estimate is {worst.get('call')} at "
+                     f"{float(worst['reading']):.3e}")
+    if unread:
+        worst_txt += (f"; {len(unread)} of them have no estimate ("
+                      + ", ".join(sorted({'focus inside the group'
+                                          if r.get('focus') else
+                                          'outside the measured range'
+                                          for r in unread}))
+                      + ": the error is not computed and may be larger)")
+    import warnings
+
+    from ..elements._lens_kernels import caller_stacklevel
+    warnings.warn(
+        f"propagate_traced_carrier_chain: envelope_diffraction={mode!r}: "
+        f"{len(fired)} of {len(records)} element calls read {what} above "
+        f"{ENVELOPE_DIFFRACTION_TOL:.0e} (relative L2 field error)"
+        f"{worst_txt}.  "
+        f"Every call's reading is on result.envelope_diffraction and in the "
+        f"numerics record."
+        + remedy
+        + "  traced_kwargs={'on_envelope_diffraction': 'ignore'} silences "
+        "this reading (it stays recorded).",
+        RuntimeWarning, stacklevel=caller_stacklevel())
 
 
 def _group_abcd(prescription, wavelength):
@@ -16110,7 +16181,8 @@ def _note_chain_element_kwargs(gi, leg, used, traced_kwargs, g_kw):
     src_base = rec.resolved.get('element_kwargs_source') or {}
     where = f'groups[{gi}] {leg}' if gi is not None else leg
     for k, v in used.items():
-        if k in _CHAIN_CALL_GEOMETRY_KEYS:
+        if k in _CHAIN_CALL_GEOMETRY_KEYS or k == '_envelope_record_out':
+            # (the chain's own sink for the envelope readings: not a setting)
             continue
         if g_kw and k in g_kw:
             src = f'groups[{gi}].traced_kwargs'
@@ -16953,6 +17025,7 @@ def propagate_traced_carrier_chain(
     ray_subsample: int = 4,
     n_workers: Optional[int] = None,
     traced_kwargs: Optional[dict] = None,
+    envelope_diffraction: str = 'geometric',
     final_distance: float = 0.0,
     focus_readout: Optional[dict] = None,
     final_leg: str = 'auto',
@@ -17231,6 +17304,21 @@ def propagate_traced_carrier_chain(
         leaves the design-willow acceptance unchanged.  Pass
         ``traced_kwargs={'fit_radius_beam_factor': None}`` for the pre-v5.29
         aperture-only fit domain.
+    envelope_diffraction : {'geometric', 'fresnel'}, default 'geometric'
+        Handed to every traced call (coarse legs and the fine retrace) as
+        the element's ``envelope_diffraction``: whether a group diffracts
+        the beam envelope between its front and back vertex (a Fresnel step
+        of the de-chirped residual over the group's reduced distance
+        ``z_eff = B / (A + B / R_in)``) or carries it along the rays
+        (``'geometric'``, the released route).  Recorded with the other
+        element defaults (``element_kwargs_base`` / ``element_kwargs_source``).
+        Every element call records its reading of what it does not model
+        (guard ``traced:envelope_diffraction``; policy
+        ``traced_kwargs={'on_envelope_diffraction': ...}``); the readings
+        are on ``result.envelope_diffraction`` and in the record, and the
+        chain warns ONCE, naming how many calls read above the bar and the
+        worst.  Giving it in ``traced_kwargs`` with a value different from
+        this argument is refused.
     final_distance : float, default 0
         Free-space distance from the last group's exit vertex to the target
         (readout) plane (m).
@@ -18303,6 +18391,30 @@ def propagate_traced_carrier_chain(
                # the result ray_subsample-dependent.  'full' is dx- and
                # rs-flat and puts the willow at the ideal-field FWHM ceiling.
                'remap_sampling': 'full'}
+    # the envelope step over each group: the chain's own keyword, handed to
+    # every element call; a conflicting traced_kwargs value is refused
+    from ..elements._lens_envelope_step import check_envelope_diffraction
+    envelope_diffraction = check_envelope_diffraction(
+        envelope_diffraction, 'propagate_traced_carrier_chain')
+    if (traced_kwargs and 'envelope_diffraction' in traced_kwargs
+            and traced_kwargs['envelope_diffraction'] != envelope_diffraction):
+        raise ValueError(
+            f"propagate_traced_carrier_chain: envelope_diffraction="
+            f"{envelope_diffraction!r} conflicts with traced_kwargs["
+            f"'envelope_diffraction']="
+            f"{traced_kwargs['envelope_diffraction']!r}; give it once, as "
+            f"the chain's own keyword.")
+    if traced_kwargs and '_envelope_decomposition' in traced_kwargs:
+        raise ValueError(
+            "propagate_traced_carrier_chain: traced_kwargs['_envelope_"
+            "decomposition'] is a per-call test argument of "
+            "apply_real_lens_traced and is not accepted by the chain; the "
+            "stepped mode chooses its decomposition per group from its "
+            "error estimates.")
+    base_kw['envelope_diffraction'] = envelope_diffraction
+    # every element call of this chain hands its envelope reading here; the
+    # chain warns once, summarising its groups (``_framed_result``)
+    _env_records: list = []
     if traced_kwargs:
         base_kw.update(traced_kwargs)
     # census H1: the substitution is recorded, not just performed.
@@ -18310,7 +18422,10 @@ def propagate_traced_carrier_chain(
         element_kwargs_base=base_kw,
         element_kwargs_source={
             k: ('traced_kwargs' if traced_kwargs and k in traced_kwargs
-                else 'propagate_traced_carrier_chain default')
+                else ('propagate_traced_carrier_chain argument'
+                      if k == 'envelope_diffraction'
+                      and envelope_diffraction != 'geometric'
+                      else 'propagate_traced_carrier_chain default'))
             for k in base_kw})
     R, tilt_L, tilt_M, x_c, y_c, _tilted = _parse_chain_carrier(
         r_in, 'propagate_traced_carrier_chain')
@@ -18740,6 +18855,7 @@ def propagate_traced_carrier_chain(
         call_kw.setdefault('_c6_call_label',
                            f"propagate_traced_carrier_chain groups[{gi}] "
                            f"({_name})")
+        call_kw['_envelope_record_out'] = _env_records
         call_kw.setdefault('on_input_sampling', 'ignore')
         # The element's own beam-position check (frame 'axis') is NOT re-run
         # at the chain's hand-offs: the chain places the beam itself (shift by
@@ -19030,7 +19146,8 @@ def propagate_traced_carrier_chain(
             # lab-centred), so the window centre is the lab position.
             return _framed_result(
                 np.asarray(field), None, float(fr['dx_out']), stages,
-                tuple(fr.get('centre_out', (0.0, 0.0))), 'lab')
+                tuple(fr.get('centre_out', (0.0, 0.0))), 'lab',
+                env_records=_env_records)
 
         # ---- standard coarse trace + paraxial re-envelope ------------------
         if not _tilted:
@@ -19466,7 +19583,7 @@ def propagate_traced_carrier_chain(
             return _framed_result(np.asarray(field), None,
                                   float(fr['dx_out']), stages,
                                   tuple(fr.get('centre_out', (0.0, 0.0))),
-                                  'lab')
+                                  'lab', env_records=_env_records)
         # niche D1: read out in the chief-ray-tracking frame (the co-moving
         # grid collapses toward the focus, so a physically-placed off-axis
         # beam could not be held there), then restore the tilt theorem's ramp
@@ -19537,7 +19654,8 @@ def propagate_traced_carrier_chain(
         _chain_readout_capture(stages, field, _dxo, _nn, _c_abs,
                                on_readout_clip, readout_capture_tol, _fn,
                                note=_pm_note)
-        return _framed_result(field, None, _dxo, stages, _c_abs, 'lab')
+        return _framed_result(field, None, _dxo, stages, _c_abs, 'lab',
+                              env_records=_env_records)
 
     # ---- the plain final leg's ROUTE, decided once, before the guard ----
     # The guard below models the error of the route the leg WILL take, so the
@@ -19965,7 +20083,8 @@ def propagate_traced_carrier_chain(
             f"one pitch.", RuntimeWarning, stacklevel=_caller_stacklevel())
     return _framed_result(np.asarray(field), float(R), cur_dx, stages,
                           (x_c, y_c) if _tilted else (0.0, 0.0),
-                          'chief_ray' if _tilted else 'lab', dy=cur_dy)
+                          'chief_ray' if _tilted else 'lab', dy=cur_dy,
+                          env_records=_env_records)
 
 
 # ===========================================================================

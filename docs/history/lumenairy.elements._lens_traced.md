@@ -1,7 +1,7 @@
 <!-- lumenairy-history-doc
 module: lumenairy/elements/_lens_traced.py
-ast_sha256: 74b4c47fa232346045fa83ae16ebcb9ad52ecd292a6b61871cdfbe9a6e2d35d3
-token_sha256: 81e7ccb9112e553fd0f0351795729b9b4a29a0f8777a80e7eb1d10f0fd248ecf
+ast_sha256: a72001ded8347819d0a2b963374945f067c5d3ccf69daf74ed6a78d52a24de7b
+token_sha256: a02c64cfebb20b29a4fb8c955473f1fec04f24be4cba1e35657d7634cf8a8bed
 pre_relocation_lines: 14898
 recorded_by: WP-A17 SWEEP-4 (audit AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11, finding P2-4 / sec. 14 V6)
 checker: tests/unit/test_audit2609_a17_history_relocation.py
@@ -98,6 +98,7 @@ re_recorded: 2026-12-14 -- stage 2 round 5: the reads of one prepared field that
 re_recorded: 2026-12-14 -- traced amplitude thread pair re-enters the caller's complex-resampler policy (a context variable threads do not inherit)
 re_recorded: 2026-12-14 -- the element's amplitude legs (thread pair and serial) run under its on_resample or the caller's policy_scope
 re_recorded: 2026-12-28 -- the traced element refuses a non-finite input; a stop-free plane-wave reference is an option (the default stays the stopped one); one stop enumerator for the element family; one convention for continuing form_error maps into a padded grid
+re_recorded: 2026-12-28 -- envelope_diffraction setting on the remap route: a Fresnel step of the transported residual over the group's reduced distance with the per-surface stops; the modelled mode keeps the residual phase on the rays only inside its measured families, lets the resampler's guard decide after the transport, judges the HALO self-check with the launch kept and records it with the launch off, records the check's decline where its circle runs past the grid, and checks the inverse map's engagement after the transport
 -->
 
 # Version history -- `lumenairy/elements/_lens_traced.py`

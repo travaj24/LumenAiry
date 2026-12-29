@@ -323,13 +323,13 @@ CORRECTED_AT_BASE = {
         (979, 'ref_y, ref_x, img_y, img_x = _trace_fan_set(',
          'def opd_fan_data_world', '_trace_fan_set call site 4'),
     ('lumenairy/raytrace/jax_trace.py', 952):
-        (966, 'def clear_jax_prescription_cache() -> None:',
+        (904, 'def clear_jax_prescription_cache() -> None:',
          'def clear_jax_prescription_cache', 'clear_jax_prescription_cache'),
     ('lumenairy/raytrace/jax_trace.py', 1085):
-        (1127, 'def _build_jax_leaves(jnp, radii_py, conics_py, thicks_py, asph_pairs, aux):',
+        (1065, 'def _build_jax_leaves(jnp, radii_py, conics_py, thicks_py, asph_pairs, aux):',
          'def _build_jax_leaves', '_build_jax_leaves'),
     ('lumenairy/raytrace/jax_trace.py', 1066):
-        (1089, 'hit = _JAX_PRESCRIPTION_CACHE.get(aux)',
+        (1027, 'hit = _JAX_PRESCRIPTION_CACHE.get(aux)',
          'def _build_jax_prescription', 'the cache lookup after the Python-float work'),
     ('lumenairy/raytrace/intersection.py', 520):
         (522, 'def _normalize_directions(rays) -> None:',
@@ -338,7 +338,7 @@ CORRECTED_AT_BASE = {
         (747, 'def _surface_normal(x, y, surface, *, analytic_sphere=False):',
          'def _surface_normal', '_surface_normal'),
     ('lumenairy/raytrace/trace.py', 1285):
-        (1450, "if pattern == 'vogel':",
+        (1464, "if pattern == 'vogel':",
          'def make_rings', "make_rings' Vogel generator"),
     ('lumenairy/raytrace/differential.py', 629):
         (826, 'def _adrt_step(x, y, ux, uy, surf, wavelength, apply_transfer, O,',
@@ -398,7 +398,7 @@ CORRECTED_AT_BASE = {
         (8071, ('for r0, r1, _h0, _h1, _lo, _hi in _row_bands(Ny, cr, _hw):', 'h_sq_halo = _x_sq[None, :] + _y_sq[_h0:_h1, None]'),
          'def _apply_real_lens_impl', 'the slant / fresnel chunked screen'),
     ('lumenairy/elements/lens_config.py', 1159):
-        (1404, 'if strict and entry_point is None:',
+        (1414, 'if strict and entry_point is None:',
          'class LensConfig', 'strict=True without entry_point'),
     ('lumenairy/elements/pmm/twod_jones.py', 1058):
         (1065, 'ops = _tensor_layer_modes(',
@@ -1158,7 +1158,7 @@ REWRITTEN = {
          'the cited literal was in a read the one-resampler change removed',
          ()),
     '(`asm.py:928/931/1400`, `carrier.py:1787/10390`, `fresnel.py:217` are all `_fft2(...) * H`),':
-        ('(`asm.py:928`, `:931`, `:1400`, `carrier.py:1909`, `fresnel.py:217` are all `_fft2(...) * H`, and `carrier.py:11638` is `_fft2(_e) * ramp`),',
+        ('(`asm.py:928`, `:931`, `:1400`, `carrier.py:1909`, `fresnel.py:224` are all `_fft2(...) * H`, and `carrier.py:11709` is `_fft2(_e) * ramp`),',
          'one citation per number (the tool reads one number per token), and the ramp site said separately: it multiplies by `ramp`, not `H`',
          (('lumenairy/propagators/asm.py', 'E_out = _ifft2(_fft2(E_in) * H).copy()', 'def angular_spectrum_propagate'), ('lumenairy/propagators/asm.py', '_ifft2(_fft2(np.fft.ifftshift(E_in)) * H))', 'def angular_spectrum_propagate'), ('lumenairy/propagators/asm.py', 'E_prop = np.fft.fftshift(_ifft2(_fft2(np.fft.ifftshift(E_demod)) * H))', 'def angular_spectrum_propagate_tilted'), ('lumenairy/propagators/carrier.py', 'out = _ifft2(_fft2(E) * H)', 'def _exact_envelope_tf_step'), ('lumenairy/propagators/fresnel.py', 'out = _ifft2(_fft2(np.ascontiguousarray(E_in, dtype=np.complex128)) * H)', 'def fresnel_tf_propagate'), ('lumenairy/propagators/carrier.py', 'out = _ifft2(_fft2(_e) * ramp)', 'def _shift_envelope'))),
     'removal v5.32 (`optimize/driver.py:577`, `optimize/merit_terms.py:579`)':

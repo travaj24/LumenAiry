@@ -1,7 +1,7 @@
 <!-- lumenairy-history-doc
 module: lumenairy/raytrace/trace.py
-ast_sha256: 3128198fe9aac65a02c6b9ee19fc82fe6d35b2216e8220e448fe59fa7aacc53a
-token_sha256: c3c869611b60444f387121a231a21267332401c30924c9399bc98083e603a848
+ast_sha256: e755535ef950516f8c90d0be4e6a7f1daea1d644e8243fde45f5432dc1e164d1
+token_sha256: adbaa74c0964f7d0393cbcf105860e8433d1ff14c4d26bcb7a3140592ac2c597
 pre_relocation_lines: 1902
 recorded_by: WP-A17 SWEEP-3 (audit AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11, finding P2-4 / sec. 14 V6)
 checker: tests/unit/test_audit2609_a17_history_relocation.py
@@ -12,6 +12,7 @@ re_recorded: 2026-09-20 -- WP-C2 (5.49.0): trace() defaults to sphere_normal='an
 re_recorded: 2026-09-20 -- WP-C2 (5.49.0): trace() defaults to renormalize='exit' -- one exit-plane rescale instead of one per surface; 'surface' is the byte-identical way back, and the history-drift bound is restated as n_surfaces * eps
 re_recorded: 2026-09-20 -- WP-C2 round 2: trace_prescription and raytrace_system take the two way-back keywords (D4); the new _way_back_kwargs and _library_trace_default helpers (D4, D5); the sphere_normal docstring restated to the exact-input oracle (D1) and the renormalize docstring to the n*eps bound with the seventh-surface crossing (D3)
 re_recorded: 2026-12-28 -- validate_prescription refuses a non-finite thickness, form_error map, aspheric or freeform coefficient and keeps a non-finite semi-diameter or clear aperture an open stop
+re_recorded: 2026-12-28 -- resolve_semi_diameters: the one per-surface aperture resolver, moved here from the JAX twin and read by surfaces_from_prescription
 -->
 
 

@@ -1074,6 +1074,11 @@ KWARG_ONLY: Dict[str, Dict[str, str]] = {
         # 'remap' transports and how it is interpolated -- the traced
         # element's own model choice.
         'remap_interp': _MODEL_PRIVATE,
+        # whether 'remap' diffracts the beam envelope over the group (a
+        # Fresnel step of the residual it transports) -- the traced element's
+        # own model choice, like the two above.
+        'envelope_diffraction': _MODEL_PRIVATE,
+        'on_envelope_diffraction': "per-call diagnostic policy knob.",
         # refactor 1b (decision D3): the stationary-phase launch is a
         # one-engine model switch, and its validity depends on the INPUT
         # (one congruence) -- a config reused on a multi-beam field would be
@@ -1106,6 +1111,11 @@ KWARG_ONLY: Dict[str, Dict[str, str]] = {
             "calls (D3); a per-call policy, not a shared configuration.",
         '_c6_call_label': "diagnostic label of the chain call (D3).",
         '_imap_out': _PRIVATE_SINK,
+        '_envelope_record_out': _PRIVATE_SINK,
+        '_envelope_decomposition':
+            "forces one decomposition of the modelled envelope step, for "
+            "tests that need each alone; a per-call test knob, not a shared "
+            "configuration.",
     },
     'prepare_real_lens_traced': {
         'on_undersample': "per-call diagnostic policy knob.",

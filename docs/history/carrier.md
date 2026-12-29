@@ -1,7 +1,7 @@
 <!-- lumenairy-history-doc
 module: lumenairy/propagators/carrier.py
-ast_sha256: 1143e347de631cc77b9d96ff402004c7229299e9c03bde22203d740b66ab344f
-token_sha256: 86a2f0145daf596281206f3c394add4fc2ccccfc33fb14565c7c631d48fd9737
+ast_sha256: b38f77d5dc7960dc34f346d42113a1c7a8ec594eb9ba5e17005b7e104172c4f9
+token_sha256: de8c17ccf90a0b95e2c07d6a80de802e898d9ba8f49e323f5672bf06cdcaaf32
 pre_relocation_lines: 11602
 recorded_by: WP-A17 (audit AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11, finding P2-4 / sec. 14 V6)
 checker: tests/unit/test_audit2609_a17_history_relocation.py
@@ -127,6 +127,7 @@ re_recorded: 2026-12-16 -- The chain's field guard reads a chain result's field 
 re_recorded: 2026-12-16 -- The chain's field guard reads a chain result's field through a private accessor
 re_recorded: 2026-12-16 -- The exact window reading judged on every transfer-function leg; Collins route bar 0.98, chirp-Z period reading and route refusals; measured fallback of the exact-kernel refinement; on_paraxial_carrier check on the public step; kernel_applied on chain gap records; a Sziklas step ending exactly on its focus refused before any reading
 re_recorded: 2026-12-16 -- Parabola-frame chain legs judged by the paraxial-carrier check (warn, chain remedy text); a transfer-function step ending exactly on its focus refused before either reading; message and comment texts reworded
+re_recorded: 2026-12-28 -- envelope_diffraction keyword on the traced carrier chain: handed to every element call and recorded on the result; one warning per chain call summarising its groups, with calls that carry no estimate counted and never quoted as the worst; a conflicting traced_kwargs entry and the stepped mode's private decomposition argument are refused
 -->
 
 # Version history -- `lumenairy/propagators/carrier.py`

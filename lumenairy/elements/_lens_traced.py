@@ -8348,7 +8348,7 @@ def _congruence_spectrum_check(E_in, W_grid, resid_eik, wavelength, dx, dy,
 
 def _fit_residual_eikonal(E_in, W_grid, wavelength, dx, dy, centre, w_beam,
                           degree=None, stride=1, ray_fit_radius=None,
-                          origin=(0.0, 0.0)):
+                          origin=(0.0, 0.0), freeze_radius=None):
     """Fit the curl-free potential ``a_fit`` of the input RESIDUAL eikonal.
 
     The measured quantity is the residual's own transverse RAY SLOPE, taken as
@@ -8369,6 +8369,15 @@ def _fit_residual_eikonal(E_in, W_grid, wavelength, dx, dy, centre, w_beam,
     FREEZE circle clear of that disc, which is what keeps the polynomial and
     spline ``newton_fit`` backends describing the same map -- see
     ``_REMAP_RESID_FREEZE_MARGIN``.
+
+    ``freeze_radius`` (``None``: unused) pushes the freeze circle out to at
+    least that radius about ``centre``, past the margin's ceiling.  The
+    stepped envelope mode passes the radius outside which the input carries
+    a negligible part of its power, because it steps the leftover about the
+    launched congruence ``W + a_fit`` and needs that congruence to be the
+    fitted wavefront wherever the field is (a beam of 12 mm radius on a
+    40 mm carrier through a plate: 6e-4 with the circle inside the beam's
+    skirt, 7e-6 outside it).
 
     ``origin=(x0, y0)`` (niche D9) is the ABSOLUTE transverse position of the
     grid's CENTRE pixel; the returned model is expressed in that ABSOLUTE frame
@@ -8404,6 +8413,9 @@ def _fit_residual_eikonal(E_in, W_grid, wavelength, dx, dy, centre, w_beam,
         r_freeze = max(r_freeze,
                        min(_REMAP_RESID_FREEZE_MARGIN * float(ray_fit_radius),
                            _REMAP_RESID_FREEZE_MAX_W * float(w_beam)))
+    if (freeze_radius is not None and np.isfinite(freeze_radius)
+            and freeze_radius > 0.0):
+        r_freeze = max(r_freeze, float(freeze_radius))
     s = max(1, int(stride))
     xax = (np.arange(nx, dtype=np.float64) - nx / 2) * dx
     yax = (np.arange(ny, dtype=np.float64) - ny / 2) * _dy
@@ -10068,7 +10080,14 @@ def _fill_dead_launch_nodes(x_out_grid, y_out_grid, opl_grid, alive_grid):
     return out[0], out[1], out[2], dead
 
 
+# the modelled envelope step runs its other decomposition when the complex
+# resampler refuses the transported residual of the one it chose (inside the
+# numerics record, outside the one logical read whose end judges it)
+from ._lens_envelope_step import late_refusal_retry as _late_refusal_retry  # noqa: E402
+
+
 @_fpr.records_numerics
+@_late_refusal_retry
 @_judged_as_one_read
 def apply_real_lens_traced(
     E_in: np.ndarray,
@@ -10086,6 +10105,8 @@ def apply_real_lens_traced(
     preserve_input_phase: Union[bool, str] = True,
     remap_sampling: str = 'lattice',
     remap_interp: str = 'field',
+    envelope_diffraction: str = 'geometric',
+    on_envelope_diffraction: str = 'warn',
     on_resample: Optional[str] = None,
     stationary_phase_launch: Optional[bool] = None,
     on_multi_congruence: str = 'error',
@@ -10131,6 +10152,8 @@ def apply_real_lens_traced(
     _imap_out: Optional[dict] = None,
     _c6_congruence_policy: Optional[str] = None,
     _c6_call_label: Optional[str] = None,
+    _envelope_record_out: Optional[list] = None,
+    _envelope_decomposition: Optional[str] = None,
     geometry: Optional['LensGeometry'] = None,
     numerics: Optional['LensNumerics'] = None,
     resources: Optional['LensResources'] = None,
@@ -10990,6 +11013,132 @@ def apply_real_lens_traced(
         16.7 / 6.9 / 1.5 % relative L2.  A chain carrying several beams in
         different directions (an emitter array against one carrier) lost
         power group by group this way.
+    envelope_diffraction : {'geometric', 'fresnel'}, default 'geometric'
+        Whether ``preserve_input_phase='remap'`` diffracts the beam ENVELOPE
+        between the group's front and back vertex (the glass and any air
+        space inside the group).  With the group's ray-transfer matrix about
+        the chief ray ``(A B; C D)`` (front -> back vertex, 2x2 blocks, from
+        the real trace of the ray entering at the congruence's reference
+        point; the paraxial matrix on the axis), the slope Jacobian ``G`` of
+        the chief direction and the launched congruence's curvature matrix
+        ``K`` (``1/R_in`` on axis, ``R_in > 0`` diverging), the group factors
+        exactly to first order about that ray into a Fresnel step of the
+        de-chirped residual over the reduced-distance form
+        ``Z = (A + B G K)^-1 B G`` in entrance-plane coordinates, the
+        carrier's ray map and its OPL.  ``'geometric'``
+        (default) omits the step: the residual is sampled at the entrance
+        pullback as it is, which misses ``z_eff / (2 z_R)`` of the field on a
+        Gaussian envelope and more at a hard edge.  ``'fresnel'`` steps the
+        residual against the launched congruence over ``Z`` (the full 2x2
+        form) with the library's Fresnel transfer-function kernel before it
+        is sampled, and carries the input's residual phase either on the
+        rays or in the stepped field, whichever its error estimate says is
+        smaller: both readings are taken before the transport, and the
+        stationary-phase launch is kept (the rays launch along ``W + a_fit``
+        and the LEFTOVER ``E_in exp(-i k0 (W + a_fit))`` is stepped) only
+        when the call lies inside one of the launch kept's measured families
+        (transport settings included) and its reading is more than 3 %
+        below that of the launch off (the rays launch along the carrier
+        ``W`` and the whole residual is stepped).  Outside those families
+        the launch kept is not eligible -- its reading does not see the
+        transport's own error, which with the launch kept grows with the
+        aberration the ray map carries -- and the launch off runs.  The
+        settings are read with the inverse map as requested; a launch-kept
+        call whose map then engages otherwise than on its family's measured
+        rows is outside that family (``measured_family`` False, the reading
+        a floor, not an estimate), and is not refused or repeated for it.  A
+        decomposition refused by name (an internal focus) never runs.  The
+        complex resampler's own guard decides after the transport whether
+        the transported residual is resolved (``on_resample``): when it
+        refuses the decomposition that ran and the other one is eligible,
+        the call runs again with the other (up to two transports); when it
+        refuses both, the call is refused with both measured figures.  Such a
+        call carries one envelope warning and guard, those of the
+        decomposition that produced the output.  The HALO self-check
+        (``amplitude_model='ray_density'``) does not judge the launch off --
+        the step puts light beyond the traced support of the input rays by
+        design -- and its figures are recorded under
+        ``resolved['ray_density_halo_stepped']``; with the launch kept it
+        judges and warns as on the released route (the rays carry a fitted
+        wavefront whose inversion can manufacture a lobe there), its warning
+        given once at the end of the call by the attempt that produced the
+        output.  Where the check's circle runs past the grid (the traced exit
+        support wider than the grid reaches, as on slow beams through thick
+        plates) it declines by its own scope rule; under ``'fresnel'`` the
+        decline is recorded there (``'declined'``, the circle's radius and
+        the grid's reach), and with it declined only the no-answer-stencil
+        census watches for a manufactured lobe.  The launch
+        kept is right for a fast beam whose envelope the step reshapes
+        strongly, and wrong where the aberration's own features diffract
+        over the span (a slow beam); the launch off the other way about.
+        ``K`` and the chief direction are those of the launched congruence
+        at its reference point (the chief ray of a ``TiltedCarrier``, else
+        the axis), and the fit is kept unfrozen out to where the input's
+        power is negligible.  Where the launch carries nothing (no engaged
+        carrier, the fit declined, or ``stationary_phase_launch=False``)
+        only the launch off exists.  The launch fits the input, so with the
+        launch kept the route is not linear in ``E_in``; with the launch
+        off it is.  The record's ``'decomposition'`` names the one that ran
+        and ``'decomposition_reason'`` why,
+        ``'assessment'`` and ``'alternative'`` hold both readings, and
+        ``'late_refusal'`` the guard's refusal of the first one.  It applies the
+        entrance stop BEFORE the step and not again after it, applies each
+        per-surface stop (a ``semi_diameter`` on the surface or in the
+        prescription's ``'elements'``, read through the trace's own
+        resolver) at its own place along the step and traces without it,
+        launches rays over the whole grid and builds the traced support
+        from the disc that holds the stepped residual.  An aberration of
+        higher order than the launch's fitted wavefront stays in the
+        leftover; there the step gains nothing over the released route
+        (measured through a plate, direction cosine 0.25, an eighth-order
+        term, the launch kept forced: 2.8e-2 against 2.5e-2).  Stops are
+        applied as the
+        stop's AREA on each pixel under ``'fresnel'`` and as the 0 / 1 test
+        of the pixel centre under ``'geometric'`` (and on every other route):
+        for an edge 1.4 beam radii out the two differ by about 2e-2 in the
+        field at 5 um pitch, less on a finer pitch.  ``'fresnel'`` needs
+        ``remap_interp='field'``
+        sampled at wave-grid resolution and refuses, by name, a focus of the
+        launched congruence inside the group (an eigenvalue of ``A + B G K``
+        at a vertex at or below zero).  Recorded in
+        ``resolved['envelope_diffraction']`` and in the guard
+        ``traced:envelope_diffraction`` (see ``on_envelope_diffraction``).
+    on_envelope_diffraction : {'warn', 'error', 'ignore'}, default 'warn'
+        The reading of the envelope diffraction a 'remap' call does NOT
+        model, taken on every such call.  Under ``'geometric'``: the
+        envelope's change over the group,
+        ``sqrt(2 (1 - |<exp(-i pi lambda f^T Z f)>_P|))`` over the power
+        spectrum ``P`` of the residual this route samples (after the
+        stationary-phase launch has put the input's own phase on the rays;
+        relative L2 field change, global phase free; with per-surface stops,
+        the stepped field split at each stop against the stops applied
+        undiffracted) -- an estimate of the route's error: on the measured
+        rows the error is 0.71 to 3.5 times it (1.00 on smooth beams, and on
+        aberrated ones the launch fits at the default transport settings --
+        with ``inverse_map=False`` or ``ray_subsample=1`` the route's own
+        sampling adds error the reading does not see, 2.7 times it on a fast
+        aberrated beam; larger where the ray transport adds its own error,
+        at a stop it vignettes geometrically or on a carrier far from the
+        beam's wavefront; smaller for an aberration of higher order than
+        the launch fits).
+        Where it fires, the warning names ``'fresnel'`` as the remedy only
+        when the call lies inside a measured family of the decomposition
+        that mode would choose.  At a
+        focus of the launched congruence inside the group it is not computed
+        (a placeholder, recorded with ``reading_is_estimate=False``).  Under
+        ``'fresnel'``: what one paraxial step leaves out -- the window wrap
+        of the step, the change of ``Z`` across the beam, a bound on the
+        dropped non-paraxial term (large for a hard edge's high spatial
+        frequencies) and an obliquity bound -- calibrated on known-answer
+        cases; outside the measured families (``MEASURED_STEP_RANGE``,
+        direction cosine, envelope change and first-order magnification
+        held jointly, per decomposition) it is a floor of twice the bar and
+        NOT an estimate (``reading_is_estimate=False``).  Both readings are
+        of the field's shape (one complex amplitude removed); the global
+        amplitude is not read.  Against 1e-3:
+        ``'warn'`` warns, ``'error'`` refuses, ``'ignore'`` only records.
+        Inside ``propagate_traced_carrier_chain`` the chain warns once for
+        all its element calls.
     stationary_phase_launch : bool or None, default None
         The niche-C6 stationary-phase launch (see
         :data:`REMAP_STATIONARY_PHASE_LAUNCH`): with ``'remap'`` and an engaged
@@ -11989,6 +12138,44 @@ def apply_real_lens_traced(
             "Use on_noncollimated='warn' (the default) or 'off' with "
             "return_screen=True, or drop return_screen and accept a field.")
 
+    # ---- the envelope's diffraction over the group (``envelope_diffraction``)
+    # See ``_lens_envelope_step``.  'geometric' is the released route; the
+    # modelled modes step the de-chirped residual where it is built
+    # (``_pip_residual_ri``) and move the entrance stop onto it.
+    from . import _lens_envelope_step as _envd
+    envelope_diffraction = _envd.check_envelope_diffraction(
+        envelope_diffraction, 'apply_real_lens_traced')
+    if _envelope_decomposition not in (None, 'launch_off', 'launch_kept'):
+        raise ValueError(
+            f"apply_real_lens_traced: _envelope_decomposition must be None, "
+            f"'launch_off' or 'launch_kept', got {_envelope_decomposition!r}.")
+    on_envelope_diffraction = _guard_policy(
+        'on_envelope_diffraction', on_envelope_diffraction,
+        'apply_real_lens_traced')
+    _env_step = envelope_diffraction != 'geometric'
+    if _env_step:
+        if not (_pip_remap and _remap_field):
+            raise ValueError(
+                f"apply_real_lens_traced: envelope_diffraction="
+                f"{envelope_diffraction!r} steps the transported residual "
+                f"FIELD, so it needs preserve_input_phase='remap' with "
+                f"remap_interp='field' sampled at wave-grid resolution "
+                f"(remap_sampling='full' or ray_subsample=1); this call has "
+                f"preserve_input_phase="
+                f"{'remap' if _pip_remap else preserve_input_phase!r}, "
+                f"remap_interp={remap_interp!r}, "
+                f"remap_sampling={remap_sampling!r}.")
+        if _mb_family or tilt_aware_rays:
+            raise ValueError(
+                f"apply_real_lens_traced: envelope_diffraction="
+                f"{envelope_diffraction!r} factorises the group about the "
+                f"launched CARRIER congruence; it does not combine with "
+                f"caustic={caustic!r} / tilt_aware_rays={tilt_aware_rays!r}, "
+                f"whose rays follow something else.")
+    if _pip_remap or _env_step:
+        _fpr.note_resolved(envelope_diffraction_mode=envelope_diffraction,
+                           on_envelope_diffraction=on_envelope_diffraction)
+
     # Resolve ``wave_propagator``
     # / ``dy`` from the library-wide defaults when callers leave them
     # at the ``None`` sentinel.  Explicit values bypass the resolver.
@@ -12257,6 +12444,9 @@ def apply_real_lens_traced(
         return _mb
 
     aperture = lens_prescription.get('aperture_diameter')
+    # the entrance stop, kept under its own name for the envelope step (which
+    # applies it to the residual) and the admitted-power reference
+    _env_stop_ap = aperture
     thicknesses = lens_prescription['thicknesses']
     # VALIDATION BY EXCEPTION, stated so rather than left as a statement whose
     # value is discarded: a non-numeric entry in ``thicknesses`` must fail here,
@@ -12596,12 +12786,24 @@ def apply_real_lens_traced(
     # lazily and cached: both remap sampling paths need it, and it is a full
     # N^2 pair (the fine retrace leg runs at N = 8192-16384).
     _pip_res_ri = [None]
+    # the modelled mode's assessments of the decomposition it runs and of
+    # the other one (both recorded)
+    _env_alt = [None, None]
+    # the transport settings the modelled mode's measured families name:
+    # the ray lattice and whether the inverse map can engage (only on a
+    # coarse lattice)
+    from . import _lens_imap as _imap_env
+    _env_transport = (int(ray_subsample), bool(
+        int(ray_subsample) > 1
+        and (bool(_imap_env.TRACED_INVERSE_MAP) if inverse_map is None
+             else bool(inverse_map))))
 
-    def _pip_residual_ri():
-        if _pip_res_ri[0] is None:
-            _k = 2.0 * np.pi / wavelength
-            _r = np.asarray(E_in) * np.exp(-1j * _k * _pip_remap_W)
-            if _resid_eik is not None:
+    def _pip_dechirp(with_fit=True):
+        """The input de-chirped by the carrier and, when the stationary-phase
+        launch carries it, by ``a_fit`` too (a fresh array)."""
+        _k = 2.0 * np.pi / wavelength
+        _r = np.asarray(E_in) * np.exp(-1j * _k * _pip_remap_W)
+        if with_fit and _resid_eik is not None:
                 # niche C6: de-chirp by ``a_fit`` too, and do it HERE rather
                 # than at the sample points.  The rays already carry ``a_fit``
                 # (launch direction + H6 eikonal + traced OPL), so what is left
@@ -12636,6 +12838,49 @@ def apply_real_lens_traced(
                 # power table and accumulators are ~0.7 GB.
                 from ..propagators.carrier import _rows_map
                 _rows_map(_pip_band, range(0, N, _bd), max_threads=4)
+        return _r
+
+    def _pip_grads():
+        """``(carrier gradient, launched gradient)``: the launched congruence
+        ``W + a_fit`` is the rays' own direction field (the carrier's when the
+        launch carries nothing)."""
+        _cg = _carrier_grad if _carrier_W is not None else None
+        if _resid_eik is None or _cg is None:
+            return _cg, _cg
+
+        def _lg(xq, yq, _cg=_cg, _re=_resid_eik):
+            _L, _M = _cg(xq, yq)
+            _a, _b = _re.grad(xq, yq)
+            return (np.asarray(_L, dtype=np.float64) + _a,
+                    np.asarray(_M, dtype=np.float64) + _b)
+        return _cg, _lg
+
+    def _pip_env_kw():
+        return dict(prescription=lens_prescription, wavelength=wavelength,
+                    dx=dx, dy=dy, x_axis=x, y_axis=_y_ax,
+                    org=(_org_x, _org_y), stop_diameter=_env_stop_ap,
+                    stops=_env_stops, exit_stop=_env_exit_sd,
+                    carrier_ref=_envd.congruence_reference_point(carrier),
+                    transport=_env_transport)
+
+    def _pip_residual_ri():
+        if _pip_res_ri[0] is None:
+            _r = _pip_dechirp(True)
+            # envelope_diffraction: read (and, when modelled, apply) the
+            # envelope's diffraction over the group on the residual this
+            # route transports -- see ``_lens_envelope_step``.
+            _cg, _lg = _pip_grads()
+            _r = _envd.envelope_residual(
+                _r, mode=envelope_diffraction, policy=on_envelope_diffraction,
+                carrier_grad=(_lg if _env_step else _cg),
+                label=_c6_call_label, sink=_envelope_record_out,
+                support_out=_env_support,
+                decomposition=('launch_kept' if _resid_eik is not None
+                               else 'launch_off'),
+                alternative=_env_alt[0], assessment=_env_alt[1],
+                alt_residual=(None if (_env_step or _resid_eik is None)
+                              else (lambda: _pip_dechirp(False))),
+                **_pip_env_kw())
             if _remap_field:
                 # The complex residual FIELD, not normalised, held as cubic
                 # B-spline coefficients so every sampler below interpolates it
@@ -12764,6 +13009,7 @@ def apply_real_lens_traced(
                         ('preserve_input_phase',
                          'remap' if _pip_remap else preserve_input_phase),
                         ('remap_sampling', remap_sampling),
+                        ('envelope_diffraction', envelope_diffraction),
                         ('caustic', caustic),
                         ('output_plane_distance', output_plane_distance),
                         ('tilt_aware_rays', tilt_aware_rays),
@@ -13083,8 +13329,14 @@ def apply_real_lens_traced(
             _note_resolved(traced_plane_wave_reference=_pw_rec)
     else:
         # Sequential fallback (preserve_input_phase=False or RAM tight).
+        # envelope_diffraction (modelled): this leg contributes only its ZERO
+        # SET on the remap route, and its stops would put zeros on the
+        # stepped envelope's edge diffraction (measured 4.3e-2 on a clipped
+        # singlet): run it without them -- the step owns the stops.
         E_analytic = apply_real_lens(
-            E_in, prescription=lens_prescription, wavelength=wavelength, dx=dx, bandlimit=bandlimit,
+            E_in, prescription=(_envd.without_stops(lens_prescription)
+                                if _env_step else lens_prescription),
+            wavelength=wavelength, dx=dx, bandlimit=bandlimit,
             use_gpu=amp_use_gpu, wave_propagator=wave_propagator,
             sag_dtype=sag_dtype, sag_chunk_rows=_sag_chunk_rows_raw,
             on_resample=_amp_policy,
@@ -13191,6 +13443,21 @@ def apply_real_lens_traced(
     # physical aperture anyway.
     pres_no_ap = dict(lens_prescription)
     pres_no_ap.pop('aperture_diameter', None)
+    # envelope_diffraction: per-surface stops are read on every remap call;
+    # the modelled modes apply them to the residual along the step, so the
+    # trace runs without them (no second, geometric vignetting)
+    _pres_stopless, _env_stops = _envd.strip_internal_stops(pres_no_ap)
+    _env_exit_frac = _env_exit_sd = None
+    if _env_step:
+        pres_no_ap = _pres_stopless
+        # a stop on the LAST surface is the exit plane's own disc (exit field)
+        _env_last = len(lens_prescription.get('surfaces') or []) - 1
+        _env_exit = [sd for k, sd in _env_stops if k == _env_last]
+        _env_stops = [(k, sd) for k, sd in _env_stops if k != _env_last]
+        _env_exit_sd = min(_env_exit) if _env_exit else None
+        if _env_exit:
+            _env_exit_frac = _envd.stop_fraction(x, _y_ax, 2.0 * min(_env_exit))
+    del _pres_stopless
     surfaces = surfaces_from_prescription(pres_no_ap)
 
     sub = max(1, int(ray_subsample))
@@ -13209,6 +13476,16 @@ def apply_real_lens_traced(
         # quietly clipped.  Reach far enough to cover the moved grid.  Exactly
         # the historical value at origin=(0, 0).
         launch_radius = 0.5 * N * dx + float(np.hypot(_org_x, _org_y))
+    _env_support = {}
+    if _env_step:
+        # envelope_diffraction (modelled): the stepped envelope's edge
+        # diffraction lands beyond the stop's geometric image, so the rays
+        # are launched over the whole grid, and the traced support is the
+        # disc that holds the STEPPED residual
+        # (``_lens_envelope_step.SUPPORT_POWER_FRAC``); the residual is built
+        # right after the stationary-phase launch is resolved (below).
+        launch_radius = max(launch_radius,
+                            0.5 * N * dx + float(np.hypot(_org_x, _org_y)))
 
     # ----- P2 aperture:beam cliff guard (audit
     # AUDIT_TRACED_PRODUCTION_READINESS_2026_07_24 §4) -------------------
@@ -13650,10 +13927,22 @@ def apply_real_lens_traced(
                 E_in, dx, dy,
                 centre=((_bcx, _bcy) if _beam_decentred else None),
                 origin=(_org_x, _org_y))
+        _frz = None
+        if _env_step:
+            # the stepped mode steps the leftover about the LAUNCHED
+            # congruence, so that congruence must be the fitted wavefront
+            # wherever the field carries power: its radial freeze goes out to
+            # the disc about the beam centre outside which the input holds at
+            # most SUPPORT_POWER_FRAC of its power
+            _fs = max(1, int(N // 1024))
+            _fD, _fleft = _envd.support_diameter(
+                np.asarray(E_in)[::_fs, ::_fs], x[::_fs], _y_ax[::_fs],
+                centre=(_bcx, _bcy))
+            _frz = None if _fD is None else 0.5 * _fD
         _resid_eik = _fit_residual_eikonal(
             E_in, _carrier_W, wavelength, dx, dy, (_bcx, _bcy), _res_w,
             stride=max(1, int(sub)), ray_fit_radius=_fit_r_about_beam,
-            origin=(_org_x, _org_y))
+            origin=(_org_x, _org_y), freeze_radius=_frz)
     # ---- D3: is the input ONE congruence?  Measured BEFORE the fitted
     # launch is used (see ``_congruence_spectrum_check``).  ONE check at this
     # site: the element's public ``on_multi_congruence`` (refactor 1b) and the
@@ -13852,6 +14141,48 @@ def apply_real_lens_traced(
         'stride': (None if _resid_eik is None
                    else _resid_eik.diag.get('stride')),
         'span_filter_on': bool(RESID_SLOPE_SPAN_STRIDE)})
+    if _env_step:
+        # the modelled mode carries the input's residual phase either on the
+        # rays (the stationary-phase launch kept; the leftover is stepped
+        # about the launched congruence) or in the stepped field (launch
+        # off; the whole residual is stepped about the carrier): both read
+        # here, before the transport; the launch kept only inside its
+        # measured families (``_lens_envelope_step.choose_decomposition``)
+        if _resid_eik is None and _envelope_decomposition == 'launch_kept':
+            raise ValueError(
+                "apply_real_lens_traced: _envelope_decomposition="
+                "'launch_kept' was given, but the stationary-phase launch "
+                "carries nothing on this call (no engaged carrier, the fit "
+                "declined, or the launch switched off).")
+        if _resid_eik is not None:
+            _cg, _lg = _pip_grads()
+            _a_off = _envd.assess_decomposition(
+                _pip_dechirp(False), mode=envelope_diffraction,
+                policy='ignore', carrier_grad=_cg,
+                decomposition='launch_off', **_pip_env_kw())
+            _a_kept = _envd.assess_decomposition(
+                _pip_dechirp(True), mode=envelope_diffraction,
+                policy='ignore', carrier_grad=_lg,
+                decomposition='launch_kept', **_pip_env_kw())
+            _forced = 'not run: the other decomposition was forced'
+            if _envelope_decomposition == 'launch_off':
+                _ch = dict(_a_off, alternative=dict(_a_kept, refused=_forced))
+            elif _envelope_decomposition == 'launch_kept':
+                _ch = dict(_a_kept, alternative=dict(_a_off, refused=_forced))
+            else:
+                _ch = _envd.choose_decomposition(_a_off, _a_kept)
+            _env_alt[0] = _ch.get('alternative')
+            _env_alt[1] = {k: v for k, v in _ch.items()
+                           if k != 'alternative'}
+            if _ch['decomposition'] == 'launch_off':
+                # the transport launches along grad(W): the residual phase
+                # stays in the stepped field
+                _resid_eik = None
+                _note_resolved(stationary_phase_launch_effective=False)
+            _note_resolved(envelope_decomposition=_ch['decomposition'])
+        # the stepped residual (it sizes the traced support below) is built
+        # once the decomposition is known
+        _pip_residual_ri()
 
     # ----- Subsampling guardrail --------------------------------------
     # The Newton-inversion step builds a cubic-spline interpolant of the
@@ -14460,6 +14791,16 @@ def apply_real_lens_traced(
     _opl_piston = float(_opl_ref)
     if not np.isfinite(_opl_piston):
         _opl_piston = 0.0
+    # envelope_diffraction (modelled): the entrance stop is applied to the
+    # residual BEFORE its step (``_lens_envelope_step``), so from here on
+    # nothing applies it again -- re-applying it would cut the edge's
+    # diffracted light at the geometric image of the stop.  The support
+    # hulls, the ring fill and the pullback stop take the disc that holds the
+    # stepped residual instead (it carries at most SUPPORT_POWER_FRAC of the
+    # power outside); the exit-plane mask is not applied at all.  The fit
+    # domain above keeps the stop.
+    if _env_step:
+        aperture = _env_support.get('diameter')
 
     # ---- UNIT C (niche C14): the traced exit support, built ONCE ----------
     # Taken HERE, between the alive mask and the fit-domain restriction below,
@@ -17450,6 +17791,14 @@ def apply_real_lens_traced(
     # The forward ring is a public fact of the call (engaged or not, and how
     # many pixels it placed / darkened), on the call's numerics record.
     _note_resolved(forward_ring_fill=dict(_fwd_ring_stats))
+    if _env_step and _resid_eik is not None:
+        # envelope_diffraction modelled with the launch kept: its family was
+        # chosen with the inverse map as requested; whether the map engaged
+        # is known only now, and a call whose map did otherwise than on the
+        # family's measured rows is outside that family.
+        _envd.note_map_engagement(bool(_imap_rec.get('engaged')),
+                                  label=_c6_call_label,
+                                  sink=_envelope_record_out)
     call_progress(progress, 'real_lens_traced', 0.90,
                   'assembling exit field')
 
@@ -17599,13 +17948,13 @@ def apply_real_lens_traced(
         # where the peak plateau lives.
         _rd_pin = np.abs(E_in).astype(np.float64)
         _rd_pin *= _rd_pin
-        if aperture is not None:
+        if _env_stop_ap is not None:
             # (axes form -- identical to ``X ** 2 + Y ** 2`` on the whole-grid
             # path, where X / Y are broadcast views of these very axes, and
             # the only form available on the band path, where X is None.)
             np.copyto(_rd_pin, 0.0,
                       where=x[None, :] ** 2 + _y_ax[:, None] ** 2
-                      > (aperture / 2) ** 2)
+                      > (_env_stop_ap / 2) ** 2)
         _rd_p_in = float(_rd_pin.sum())
         del _rd_pin
         # ``vdot`` contracts without materialising ``|E|^2``: the old
@@ -17667,6 +18016,24 @@ def apply_real_lens_traced(
             _h_far = (((x[None, :] - _rd_hull_c[0]) ** 2
                        + (_y_ax[:, None] - _rd_hull_c[1]) ** 2) > _hb ** 2
                       if _hb <= _h_edge else np.zeros((1, 1), dtype=bool))
+            if _env_step and not _hb <= _h_edge:
+                # envelope_diffraction modelled: the decline is recorded
+                # (either decomposition).  With it declined nothing here
+                # watches for a manufactured lobe; only the no-answer-stencil
+                # census does.
+                _note_resolved(ray_density_halo_stepped={
+                    'declined': True,
+                    'radius': float(_hb),
+                    'grid_reach': float(_h_edge),
+                    'exit_support_radius': float(_rd_hull_r),
+                    'judged': False,
+                    'decomposition': ('launch_kept' if _resid_eik is not None
+                                      else 'launch_off'),
+                    'note': ('declined: the check circle runs past the '
+                             'grid (the traced exit support is wider than '
+                             'the grid reaches), so no lobe beyond it can '
+                             'be seen; only the no-answer-stencil census '
+                             'watches for one')})
             if _h_far.any():
                 _h_abs = np.abs(E_out)
                 _h_pkE = float(_h_abs.max())
@@ -17674,6 +18041,27 @@ def apply_real_lens_traced(
                     _h_amax = float(_h_abs[_h_far].max()) / _h_pkE
                     _h_gpow = (float((_h_abs[_h_far] ** 2).sum()) / _rd_p_in
                                if _rd_p_in > 0.0 else 0.0)
+                if _h_pkE > 0.0 and _env_step and _resid_eik is None:
+                    # envelope_diffraction modelled with the launch off: the
+                    # step diffracts the envelope past the traced support of
+                    # the input rays, so light beyond this circle is expected
+                    # and is not judged here.  Measured on a slow quartic beam
+                    # (0.25 rad at one beam radius) through a strong singlet:
+                    # the amplitude beyond the circle is the converged
+                    # reference's own (1.761e-3 against 1.762e-3) on a field
+                    # 4.9e-5 from it.  The figures are recorded, not judged.
+                    # With the launch kept the rays carry a fitted wavefront
+                    # whose inversion can manufacture a lobe there, so that
+                    # decomposition is judged as the released route is.
+                    _note_resolved(ray_density_halo_stepped={
+                        'amax_halo': float(_h_amax),
+                        'g_halo': float(_h_gpow),
+                        'radius': float(_hb),
+                        'judged': False,
+                        'note': ('light beyond the traced support of the '
+                                 'input rays is expected under the envelope '
+                                 'step with the launch off; not judged')})
+                elif _h_pkE > 0.0:
                     _fpr.note_guard('traced:ray_density_halo',
                                     fired=bool(_h_amax > _RD_HALO_AMAX_TOL),
                                     disposition=RAY_DENSITY_HALO_CHECK,
@@ -17682,7 +18070,9 @@ def apply_real_lens_traced(
                                     g_halo=float(_h_gpow))
                     if _h_amax > _RD_HALO_AMAX_TOL:
                         import warnings as _rd_hwarn
-                        _rd_hwarn.warn(
+                        # the modelled mode holds it to the end of the call:
+                        # only the attempt that produced the output warns
+                        (_envd.held_warn if _env_step else _rd_hwarn.warn)(
                             f"apply_real_lens_traced: amplitude_model="
                             f"'ray_density' HALO self-check FAILED -- "
                             f"amax_halo = {_h_amax:.3e} of peak beyond "
@@ -17818,7 +18208,8 @@ def apply_real_lens_traced(
         # field and run once, after the loop, through the shared closure.
         from scipy.ndimage import map_coordinates
         cr = int(sag_chunk_rows)
-        r_ap_sq = (aperture / 2) ** 2 if aperture is not None else None
+        r_ap_sq = ((aperture / 2) ** 2 if (aperture is not None
+                                            and not _env_step) else None)
         E_out = E_analytic
         _rd_swap_band = bool(_ray_density)
         _oa_tot = 0.0
@@ -17918,6 +18309,10 @@ def apply_real_lens_traced(
             band = _ard * _unit
             if resid_b is not None:
                 band = band * resid_b.astype(band.dtype, copy=False)
+            if _env_exit_frac is not None:
+                # envelope_diffraction: a stop AT the back vertex (no
+                # diffraction after it): its area on each exit pixel
+                band = band * _env_exit_frac[r0:r1]
             return band
 
         _unit_phasor = _rd_unit_phasor
@@ -18247,7 +18642,7 @@ def apply_real_lens_traced(
     # ``_step3_band`` already uses this cheap idiom; the values are identical.
     np.copyto(E_out, 0, where=~valid)
     del valid                  # full-grid bool, 0.268 GB at n_fine=16384
-    if aperture is not None:
+    if aperture is not None and not _env_step:
         _r2_mask = x[None, :] ** 2 + _y_ax[:, None] ** 2
         np.copyto(E_out, 0, where=_r2_mask > (aperture / 2) ** 2)
         del _r2_mask
@@ -18298,6 +18693,10 @@ def apply_real_lens_traced(
         if _rd_resid_map is not None:
             E_out = E_out * _rd_resid_map.astype(E_out.dtype, copy=False)
             _rd_resid_map = None       # consumed; 4.295 GB complex128
+        if _env_exit_frac is not None:
+            # envelope_diffraction: a stop AT the back vertex (no diffraction
+            # after it): its area on each exit pixel
+            E_out = E_out * _env_exit_frac
         _ray_density_self_checks(E_out)
 
     if E_out.dtype != target_cdtype:

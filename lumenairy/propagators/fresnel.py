@@ -178,9 +178,14 @@ def fresnel_tf_propagate(
     ----------
     E_in : ndarray (complex, Ny x Nx)
         Input field.
-    z : float
+    z : float or (2, 2) array_like
         Propagation distance [m]; may be negative.  ``z == 0`` returns
-        the input unchanged (exact identity).
+        the input unchanged (exact identity).  A symmetric 2x2 matrix
+        ``[[z_xx, z_xy], [z_xy, z_yy]]`` (a reduced-distance quadratic
+        form: an astigmatic or rotated envelope step) applies
+        ``H = exp(+i k (z_xx + z_yy) / 2) *
+        exp(-i pi lambda (z_xx fx^2 + 2 z_xy fx fy + z_yy fy^2))``; a
+        scalar keeps its own arithmetic.
     wavelength : float
         Wavelength [m].
     dx : float
@@ -195,6 +200,8 @@ def fresnel_tf_propagate(
     """
     from .._validation import _check_2d_scalar_field
     _check_2d_scalar_field(E_in, 'fresnel_tf_propagate', input_kind='field')
+    if np.ndim(z) == 2:
+        return _fresnel_tf_quadratic_form(E_in, z, wavelength, dx, dy)
     _validate_propagator_inputs(E_in, z, wavelength, dx, dy,
                                 fn_name='fresnel_tf_propagate')
     if dy is None:
@@ -229,6 +236,49 @@ def fresnel_tf_propagate(
     # byte-identical to a LATER leg's result, and live in-library via
     # ``carrier.propagate_carrier_referenced``, which stores this array
     # into the returned ``CarrierReferencedField.env``.
+    return out.copy()
+
+
+def _fresnel_tf_quadratic_form(E_in, z, wavelength, dx, dy):
+    """The matrix arm of :func:`fresnel_tf_propagate`: the same transfer
+    function with the reduced distance a symmetric 2x2 quadratic form."""
+    Z = np.asarray(z, dtype=np.float64)
+    if Z.shape != (2, 2) or not np.all(np.isfinite(Z)):
+        raise ValueError(
+            f"fresnel_tf_propagate: a matrix z must be a finite 2x2 "
+            f"[[z_xx, z_xy], [z_xy, z_yy]] in metres, got {np.asarray(z)!r}.")
+    if abs(Z[0, 1] - Z[1, 0]) > 1e-12 * max(float(np.abs(Z).max()), 1e-300):
+        raise ValueError(
+            f"fresnel_tf_propagate: a matrix z must be symmetric (it is a "
+            f"quadratic form), got z_xy = {Z[0, 1]!r}, z_yx = {Z[1, 0]!r}.")
+    z_bar = 0.5 * float(Z[0, 0] + Z[1, 1])
+    # the inputs are validated with the principal distance of largest
+    # magnitude (the axis that needs the finest sampling; the step's own
+    # window reading uses the same one); the piston ``k z_bar`` is the
+    # form's mean
+    ev = np.linalg.eigvalsh(0.5 * (Z + Z.T))
+    z_chk = float(ev[int(np.argmax(np.abs(ev)))])
+    _validate_propagator_inputs(E_in, z_chk, wavelength, dx, dy,
+                                fn_name='fresnel_tf_propagate')
+    if dy is None:
+        dy = dx
+    if not np.any(Z):
+        return E_in.copy()
+    Ny, Nx = E_in.shape
+    k = 2.0 * np.pi / wavelength
+    kx = 2.0 * np.pi * np.fft.fftfreq(Nx, d=dx)
+    ky = 2.0 * np.pi * np.fft.fftfreq(Ny, d=dy)
+    zxy = 0.5 * float(Z[0, 1] + Z[1, 0])
+    phase = (k * z_bar) - (1.0 / (2.0 * k)) * (
+        float(Z[0, 0]) * (kx * kx)[None, :]
+        + 2.0 * zxy * ky[:, None] * kx[None, :]
+        + float(Z[1, 1]) * (ky * ky)[:, None])
+    H = np.exp(1j * phase)
+    del phase
+    out = _ifft2(_fft2(np.ascontiguousarray(E_in, dtype=np.complex128)) * H)
+    if np.iscomplexobj(E_in) and E_in.dtype != np.complex128:
+        return out.astype(E_in.dtype)
+    # the cache-owned inverse buffer: see the scalar arm
     return out.copy()
 
 

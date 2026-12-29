@@ -75,6 +75,11 @@ _W_EVAL_OFF = (RuntimeWarning, r'the inverse-characteristic per-pixel evaluator 
 # The parabola <-> sphere band-limit notice, named on the chain coarse-leg
 # fixture only (see there).
 _W_SPHERE_PARAB = (RuntimeWarning, r'_sphere_parab_conversion: the band-limit radius r_safe=')
+# The chain's one summary of its element calls' envelope-diffraction reading
+# (on_envelope_diffraction='warn' by default), named on the chain coarse-leg
+# fixture only.
+_W_ENVELOPE_CHAIN = (RuntimeWarning, r"propagate_traced_carrier_chain: envelope_diffraction="
+                                     r"'\w+': \d+ of \d+ element calls read ")
 
 
 class UnexpectedWarning(Exception):
@@ -453,7 +458,8 @@ def _chain_leg_fields():
     out = {}
     for rs in (1, 4, 8):
         # _W_SPHERE_PARAB: r_safe ~ 2.5 w here (clipped w 1.6 mm beam behind the |R| 7.65 mm singlet); its consumer, apply_real_lens_traced, is the unaffected path.
-        with _named_warnings(_EXPECT_FAST_SINGLET + (_W_SPHERE_PARAB,), f'chain coarse leg, rs {rs}'):
+        with _named_warnings(_EXPECT_FAST_SINGLET + (_W_SPHERE_PARAB, _W_ENVELOPE_CHAIN),
+                             f'chain coarse leg, rs {rs}'):
             r = la.propagate_traced_carrier_chain(E, g, LAM, dx, r_in=np.inf, ray_subsample=rs,
                                                   n_workers=1, final_distance=0.0)
         out[rs] = (np.asarray(r.field), float(r.dx))

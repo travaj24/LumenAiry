@@ -534,6 +534,12 @@ _EXPECT_SCALAR_GAP = (_W_GAP_Q_EFF, _W_GAP_SPREAD)
 # window cannot hold the beam (the window / route guard's warning); the
 # tests that run such a leg assert its reading with _window_reads.
 _W_WINDOW = (RuntimeWarning, r'on_comoving_window')
+# the chain's one summary of its element calls' envelope-diffraction reading
+# (on_envelope_diffraction='warn' by default): named here and allowed on
+# every chain call of this file; any other warning still fails
+_W_ENVELOPE_CHAIN = (RuntimeWarning,
+                     r"propagate_traced_carrier_chain: envelope_diffraction="
+                     r"'\w+': \d+ of \d+ element calls read ")
 
 
 def _window_reads(rec):
@@ -577,8 +583,10 @@ _MULTI_CONGRUENCE_REFUSAL = (
 
 
 def _check_warnings(recorded, expect, label):
-    """Every recorded warning must be one of ``expect`` (category, regex)."""
+    """Every recorded warning must be one of ``expect`` (category, regex) or
+    the chain's envelope-diffraction summary (``_W_ENVELOPE_CHAIN``)."""
     import re
+    expect = tuple(expect) + (_W_ENVELOPE_CHAIN,)
     bad = [f'{w.category.__name__}: {str(w.message)[:160]}' for w in recorded
            if not any(issubclass(w.category, c) and re.search(p, str(w.message))
                       for c, p in expect)]

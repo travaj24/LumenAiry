@@ -4,6 +4,322 @@ All notable changes to the core library are documented here.
 
 ## [Unreleased]
 
+### Added -- traced element: the beam envelope's diffraction inside a group
+
+* `apply_real_lens_traced(preserve_input_phase='remap')` -- the route the
+  traced carrier chain takes -- carries the de-chirped residual
+  geometrically from a group's front vertex to its back vertex, so nothing
+  diffracts the beam envelope over that span: the glass and any air space
+  inside a multi-element group.  Measured against exact slabs and
+  independent split-step / wave-propagation references (lambda 1 um, N-BK7
+  or n 1.5, beams of 40-150 um): relative L2 field errors (global phase
+  free) of 0.02 to 0.55, growing as `z_eff / (2 z_R)`.
+* New setting `envelope_diffraction` on the element and on
+  `propagate_traced_carrier_chain` (handed to every element call, coarse
+  legs and the fine retrace, and recorded with the chain's element
+  defaults; a different value in `traced_kwargs` is refused):
+  `'geometric'` (default, unchanged arithmetic) or `'fresnel'`.  `'fresnel'`
+  steps the residual, before it is sampled, over the reduced-distance form
+  `Z = (A + B G K)^-1 B G` with the library's one Fresnel transfer-function
+  kernel (`fresnel_tf_propagate`, whose `z` may now be a symmetric 2x2
+  form).  `(A B; C D)` is the group's ray-transfer matrix about the chief
+  ray (the real-trace Jacobian of the ray entering at the launched
+  congruence's reference point -- the chief ray of a `TiltedCarrier`, else
+  the axis; the paraxial matrix on the axis), `G` the slope Jacobian of the
+  chief direction, `K` the launched congruence's curvature there.  The
+  stepped mode carries the input's residual phase either on the rays or in
+  the stepped field: both readings are taken before the transport, and the
+  stationary-phase launch is kept (rays along `W + a_fit`, the leftover
+  `E exp(-i k0 (W + a_fit))` stepped about that congruence) only when the
+  call lies inside one of the launch kept's measured families (transport
+  settings included) and its reading is more than 3 % below that of the
+  launch off (rays along the carrier `W`, the whole residual stepped).
+  Outside those families the launch kept is not eligible and the launch
+  off runs: with the launch kept the aberration rides on the ray map, the
+  transport's own error grows with it, and the reading does not see that
+  error.  A decomposition refused by name never runs.  The record names
+  the one that ran (`'decomposition'`), why (`'decomposition_reason'`, also
+  in the warning) and holds both assessments (`'assessment'`,
+  `'alternative'`).  The launch kept is right
+  for a fast beam whose envelope the step reshapes strongly (the
+  aberration then travels by geometric optics), and wrong where the
+  aberration's own features diffract over the span (a slow beam); the
+  launch off the other way about.  The fitted wavefront the rays follow is
+  kept unfrozen out to the radius about the beam centre outside which the
+  input carries 1e-10 of its power (frozen inside the beam's skirt it cost
+  6e-4 on a beam given a carrier three times its own radius).  With the
+  launch off the route is linear in the input (two beams under one
+  aberrated congruence: 1.6e-6); with it kept it is not, as the launch fits
+  the input.  Stops: the entrance stop before the step, every
+  per-surface stop (on the surface dict or in `'elements'`, read through the
+  trace's own resolver) at its place along the step, a stop on the last
+  surface on the exit field, each as its AREA on the pixel; the trace then
+  runs without them.  The released route (and every other route) keeps the
+  0 / 1 test of the pixel centre: for an edge 1.4 beam radii out (a
+  Gaussian of radius 100 um) the two conventions differ in the field by
+  2.1e-2 / 1.6e-2 / 1.1e-2 / 7.5e-3 at 5 / 2.5 / 1.25 / 0.625 um pitch (as
+  about the square root of the pitch).  A focus of the launched congruence inside the group (an
+  eigenvalue of `A + B G K` at or below zero, rotated or not) is refused by
+  name.
+* Measured, `'geometric'` -> `'fresnel'` (relative L2 field error against
+  exact slabs, or against wave-propagation references converged in slice,
+  padding and pitch): plates and singlets, both carrier signs, 0.13-0.27 ->
+  3e-6..2e-5; two air-spaced pairs 0.108 / 0.128 -> 5.8e-5 / 6.2e-5; chief-ray
+  direction cosine 0.1 / 0.2 / 0.3 / 0.35 through a plate (on one axis or
+  split over both) 0.068-0.071 -> 3.1e-5 / 6.3e-5 / 9.8e-5 / 1.2e-4; a
+  decentred, tilted singlet 0.118 -> 8.3e-5; the chief ray 0.5 / 1 / 2 / 2.5
+  beam radii off the axis of a curved singlet 0.058 -> 9.7e-5 / 1.5e-4 /
+  3.3e-4 / 4.4e-4 and of an air-spaced pair 0.159 -> 1.1e-4 / 1.7e-4 /
+  3.5e-4 / 4.6e-4; a rotated anamorphic congruence 0.16-0.18 -> 2.5e-5 /
+  3.7e-5; first-order magnification 1 / 0.8 / 0.6 / 0.4 0.023-0.059 ->
+  8e-6..3e-5, 0.3 / 0.2 / 0.15 / 0.1 (close to a focus) 0.078 / 0.117 /
+  0.155 / 0.230 -> 1.1e-4 / 4.6e-4 / 1.1e-3 / 3.5e-3 (1 um pitch; 2 um
+  within 10 %), 0.07 / 0.05 0.32 / 0.43 -> 9.8e-3 / 2.6e-2.  On all of
+  these the two decompositions give the same field or the launch off is
+  chosen.  Fast beams with strong reshaping -- a Gaussian on a converging
+  sphere whose rays two rms radii out have direction cosine 0.10 / 0.16 /
+  0.25, carrying a quartic residual phase (an aberration the sphere does
+  not hold), through a plate of first-order magnification 0.5, envelope
+  change about 0.03 / 0.06 / 0.15 / 0.30, against the exact slab (zero padding 2x
+  and 4x agree to 5e-8): 'geometric' 1.06e-2 / 6.6e-3 / 4.1e-3 to 4.4e-3 whatever the
+  aberration; 'fresnel' keeps the launch on every row, 4.4e-4 / 6.2e-4 /
+  1.0e-3 / 1.7e-3 (0.10), 2.4e-4 / 3.3e-4 / 5.4e-4 / 8.7e-4 (0.16), 1.5e-4 /
+  1.9e-4 / 3.0e-4 / 4.7e-4 (0.25), where stepping the whole residual gives
+  2.8e-4 to 2.8e-2 (one paraxial step does not carry the strongly reshaped
+  aberrated envelope).  Closer to a focus (magnification 0.4, direction
+  cosine 0.25), outside the launch kept's measured families, the mode runs
+  the launch off: a quartic (2 rad) 'geometric' 6.4e-3 -> 6.2e-2; quartic
+  and sextic 6.7e-3 -> 0.105; quartic and eighth-order 2.5e-2 -> 9.3e-2 --
+  less accurate than the released route there.  The launch kept (only
+  through a test argument there) gives 9.6e-4 / 1.95 / 2.8e-2 on these
+  rows: nothing measured says where its reading holds outside its
+  families, and on the second it fails outright.  Magnification 0.6,
+  direction cosine 0.20, the launch off: a quartic of 1.5 rad 3.7e-3 ->
+  1.1e-3; a quartic of 1 rad and a sextic of 0.6 rad 4.3e-3 -> 2.6e-2 (a
+  known limit, pinned by a test: the modelled mode is less accurate than
+  the released route there, and neither warning names the other route as
+  the remedy).  Magnification 0.8, direction cosine 0.12, quartic 0.8 rad:
+  2.2e-3 -> 7.9e-4.  An aberration of higher order than the launch's
+  fitted wavefront stays in the leftover, and there the launch kept gains
+  nothing.  Slow aberrated beams (beam radius 80 um on a
+  -30 mm carrier, quartic 0.5 / 1 / 2 rad at one beam radius) through a
+  strong singlet (radii 20 / -20 mm, 5 mm), against a wave-propagation
+  reference converged in slice to 3e-5: 'geometric' 0.104 / 0.106 / 0.103
+  -> 9.4e-4 / 9.3e-3 with the launch off (chosen; the launch kept gives
+  3.7e-2 / 5.5e-2) and 7.5e-2 with the launch kept at 2 rad (chosen; the
+  resampler refuses the launch off there); through a 5 / 10 mm plate at
+  1 rad (exact slab) 9.6e-2 -> 6.2e-3 (launch off) and 0.217 -> 0.152 (the
+  resampler refuses the launch off after the transport and the call runs
+  again with the launch kept); at 2 rad through 10 mm and 1 rad through
+  20 mm 0.207 / 0.440 -> 0.161 / 0.402.  A beam given a carrier other than
+  its own wavefront (beam -12 mm; carrier -18 / -40 / -120 mm, flat,
+  +40 mm, exact slab): 5.0e-6 / 4.8e-6 / 4.6e-6 / 4.5e-6 / 4.2e-6 (the launch
+  kept, outside its families there, gives 1.0e-5).  Stops, as area
+  fractions (the edge pixels sub-sampled 32 x 32; the
+  quadrature itself is 1.1e-4 / 5.9e-5 of the field at 5 / 2.5 um pitch for
+  a stop 1.4 beam radii out, and converges as about the 1.5 power of the
+  sub-sampling): a stop on the back face 0.15 -> 9.4e-5 (either form); on
+  the last face of a curved air-spaced pair 0.18 / 0.15 -> 8.1e-5 / 5.1e-5
+  at 5 / 2.5 um.  Hard edges whose diffracted light crosses a long span: a
+  stop between the two elements of that pair 0.24 / 0.20 -> 1.1e-2 /
+  1.7e-2 at 5 / 2.5 um; a beam clipped half a radius from its centre 0.30
+  -> 1.2e-2 at 4 um pitch, 3.0e-2 / 4.3e-2 at 2 / 1 um.  These grow on
+  refinement because the finer pitch carries more of the edge's high-angle
+  light, which a paraxial step does not propagate correctly: on one input
+  (the 4 um one, band-limited, on the finer grids) the route is flat at
+  4.9e-3, and on each pitch's own stop the exact paraxial answer departs
+  from the exact slab by 4.8e-3 / 3.2e-2 / 4.1e-2.
+* Every remap call records, in `resolved['envelope_diffraction']` and the
+  guard `traced:envelope_diffraction`, a reading of the envelope diffraction
+  it does not model, and warns above 1e-3 (policy `on_envelope_diffraction`,
+  `'warn'` / `'error'` / `'ignore'`; a chain call warns once, naming how many
+  of its element calls read above the bar and the worst, with every reading
+  on `result.envelope_diffraction`).  Both routes' readings are of the
+  field's SHAPE (relative L2 with one complex amplitude removed); the global
+  amplitude is not read (the element carries the input's sum |E|^2, not
+  its z-flux, and on the steepest measured rows the reference's power
+  differs from the route's by about 0.5 %).  On `'geometric'` it is the
+  envelope-diffraction part of the route's error only,
+  `sqrt(2 (1 - |<exp(-i pi lambda f^T Z f)>_P|))` over the residual's power
+  spectrum, read on the residual this route samples -- after the
+  stationary-phase launch has put the input's own phase on the rays -- an
+  estimate of the route's error: on the measured rows where both exist
+  the error is 0.71 to 3.5 times it (1.00 on smooth beams, and on
+  aberrated beams the launch fits at the element's default transport
+  settings -- with `inverse_map=False` or `ray_subsample=1` the route's own
+  sampling adds error the reading does not see, 2.7 times it on a fast
+  aberrated beam; 3.5 with a back-face stop the route vignettes
+  geometrically; 0.71 for an eighth-order aberration the launch does not
+  fit).  Where it fires, the warning names `'fresnel'` as the remedy only
+  when the call's own numbers (direction cosine, envelope change,
+  first-order magnification, transport settings) lie inside a measured
+  family -- the launch kept's when the launch engages and the call lies in
+  one, else the launch off's, its envelope change read on the whole residual
+  -- and otherwise says why no remedy is named; nothing is
+  assessed or stepped for that judgement.  The reading is taken on a copy
+  of the residual decimated to at most 512 samples a side, with the stops'
+  edge pixels sub-sampled 8 x 8: it agrees with the full-grid reading
+  (32 x 32) within 4 % on the measured rows (largest: a beam clipped half
+  a radius from its centre at 1 um pitch, 3.7 %).  It is not the same quantity as the modelled route's
+  `predicted_unstepped` with the launch off: on a beam that carries an
+  upstream group's aberration the latter is many times larger (measured on
+  a three-singlet relay: 0.416 against 3.7e-3 in the third group).  At a
+  focus of the launched congruence inside the group it is not computed: a
+  placeholder that fires the reading, worded and recorded as no estimate
+  (`reading_is_estimate=False`; the chain's summary counts such calls and
+  never quotes one as the worst).  On `'fresnel'` it is the
+  root-sum-square of the step's window wrap, the change of `Z` across the
+  beam (from the congruence's curvature and the real-ray transfer of its
+  rays two rms radii out), a bound on the dropped non-paraxial term and an
+  obliquity bound, times 1.5, for the decomposition that ran; the record
+  holds both decompositions' readings.  It is an estimate inside the
+  measured families, per decomposition, each a box held jointly in the
+  direction cosine of the beam's rays, the envelope change and the
+  first-order magnification, two-sided and only as wide as the rows the
+  mode ran that decomposition on: with the launch off, steep chief rays
+  through a plate (0.051-0.352, 0.067-0.169, 0.867-0.975), close to a
+  focus (0.031-0.041, 0.078-0.230, 0.100-0.301), singlets, pairs,
+  decentred beams, stops and hard edges (0-0.049, 0.023-0.304,
+  0.400-1.000), tilted beams off the axis of a singlet (0.101-0.302,
+  0.180-0.188, 0.802-0.806) and of an air-spaced pair (0.119-0.239,
+  0.408-0.421, 0.684-0.701), each box bounding only its own points, and
+  slow aberrated beams through
+  a singlet or a plate (0.002-0.007, 0.306-0.529, 0.805-0.890); with the
+  launch kept, fast aberrated beams through a thick plate (0.093-0.248, a
+  leftover envelope change of 0.004-0.011, 0.500-0.501) and slow aberrated
+  beams whose whole residual the resampler refuses (0.005-0.014,
+  0.101-0.516, 0.574-0.814).  Each box also names the transport settings
+  its rows were measured at: the launch-off families at `ray_subsample`
+  4 with and without the inverse map and at 1 (six of their rows moved by
+  at most 8 % across the three, the ray map being the carrier's own); the
+  fast-plate family only at 4 with the inverse map, because with the
+  launch kept the aberration rides on the ray map, and without the inverse
+  map or at `ray_subsample=1` the transport adds an error the reading does
+  not see (direction cosine 0.25, quartic 2.36 rad: 1.5e-2 against
+  4.7e-4, the released route there 1.2e-2 against 4.4e-3); the
+  slow-beam launch-kept family at 4 with the inverse map off and with it
+  requested, its rows with the map requested measured with the map
+  refusing to build (the output there is the map-off output bit for bit).
+  The settings are read before the transport as requested; each
+  launch-kept family also records whether the map engaged on its measured
+  rows (the fast-plate rows: engaged; the slow-beam rows: refused), and a
+  launch-kept call whose map does otherwise is outside its family after
+  the transport: `measured_family` is `False` with the reason in
+  `'outside_measured_range'` (the family its numbers name under
+  `'measured_family_by_numbers'`, the map's state under
+  `'inverse_map_engaged'`), the reading is the floor and the call's one
+  envelope warning carries the same out-of-family sentence as any other;
+  it is not refused or repeated for it.  The floor is not a bound: on a
+  fast aberrated plate (direction cosine 0.20, quartic 1 rad) whose map was
+  made to refuse, the error is 2.45e-3 against the floor's 2e-3 (the same
+  call with the map engaged: 3.4e-4).  The chain's coarse legs run without the
+  inverse map, so a fast aberrated group there runs the launch off.  The
+  boxes do not distinguish the group's
+  geometry: a curved group whose three numbers fall in a plate family's
+  box is read as inside it.  Outside all of them the reading is a floor of
+  twice the bar and the warning says it is NOT an estimate and the error
+  may be larger (`reading_is_estimate=False`): close to a focus the step's
+  error passes its reading below magnification 0.1 (0.07: 1.1e-2 against
+  9.2e-3 at 2 um), which lies outside.  The stepped mode is not measured at the Fresnel
+  number of millimetre-wide beams through a group of centimetres: their
+  envelope change (of order 1e-3) is below every family's lower edge
+  (0.004), so there the reading is a floor, not an estimate.  The factor
+  follows the rule "the largest raw reading below which every measured row
+  is within the bar, divided by 1.5", over the rows inside the families as
+  the mode chooses their decomposition: the smallest raw reading of such a
+  row above the bar is 1.0e-3 (magnification 0.15, error 1.2e-3).  Inside
+  the families every row above the bar
+  reads at least its error (closest: the stop between the elements,
+  1.06e-2 against 1.05e-2; magnification 0.1, 4.06e-3 against 3.9e-3).  On
+  the fast aberrated plates the reading is 1.6 to 4.5 times the error
+  (launch kept).  The tilted-beam ladder (direction cosine 0.10 to 0.30
+  through a singlet and 0.12 to 0.24 through an air-spaced pair, 0.5 to
+  2.5 beam radii off the axis) reads 1.8 to 2.7 times its shape error on
+  the 13 of 15 points whose reference resolves it.  A combined steep case
+  (direction cosine 0.2 split over both axes, 1.5 beam radii off the axis
+  of a strong singlet) has no reference fine enough to measure the route:
+  the route differs from its wave-propagation reference by 1.2e-3 /
+  6.8e-4 / 3.8e-4 at slice 0.25 / 0.125 / 0.0625 um, the reference
+  itself moving by 1.4e-3 / 6.7e-4 (first order in the slice), so the
+  8.2e-4 against the reference's extrapolation is bounded by that
+  extrapolation, not a measured error of the route; the reading is 4.4e-4.
+  The complex resampler's own guard decides, after the transport, whether
+  the transported residual is resolved (`on_resample`): when it refuses the
+  decomposition that ran and the other one is eligible, the call runs
+  again with the other one (a call can then cost two transports), and the
+  record keeps both guard verdicts and says why the second ran
+  (`'late_refusal'`, `'decomposition_reason'`); when it refuses both, the
+  call is refused with both measured figures.  No estimate taken before
+  the transport refuses or switches a decomposition: an estimate of the
+  resampler's verdict at first-order targets was measured and agreed
+  within 2 % on launch-off rows near the window's edge, but elsewhere it
+  read 27 to 2000 times the guard's figure on rows the guard passes
+  (thin-to-thick plates under a sextic aberration), which would have
+  refused them.  A call the second decomposition completes carries one
+  envelope warning and one envelope guard, those of the decomposition
+  that produced the output; the refused attempt's reading is kept under
+  `'alternative'` and `'late_refusal'`.  The traced element's HALO
+  self-check does not judge the launch off: the step diffracts the
+  envelope past the traced support of the input rays, so light beyond the
+  check's circle is expected there (on a slow quartic beam, 0.25 rad,
+  through a strong singlet the amplitude beyond the circle is the
+  converged reference's own, 1.761e-3 against 1.762e-3, on a field 4.9e-5
+  from it); its figures are recorded under
+  `resolved['ray_density_halo_stepped']`.  With the launch kept it judges
+  and warns as on the released route, the rays carrying a fitted wavefront
+  whose inversion can manufacture a lobe beyond the circle (forced on a
+  stimulus built to make one, it warns at 6.21e-3 of the peak, and reads
+  0.0 with the inverse support bound on); on the twelve fast-plate
+  launch-kept rows it reads 0.0.  On the slow-beam launch-kept rows it
+  declines by its own scope rule: the traced exit support runs past the
+  grid (on the 10 mm plate a support radius of 1.63 mm and a circle of
+  2.04 mm against a grid reaching 0.51 mm), so with it declined only the
+  no-answer-stencil census watches for a manufactured lobe there.  The
+  modelled mode records the decline under
+  `resolved['ray_density_halo_stepped']` (`'declined'`, the circle's
+  radius and the grid's reach); the released route's record is
+  unchanged.  In the modelled
+  mode its warning is given once, at the end of the call, by the attempt
+  that produced the output, and a refused attempt's HALO figures are
+  dropped from the record.  The released route's check is unchanged.
+  Existing remap calls whose envelope diffraction exceeds 1e-3 now WARN.
+* Cost (two cores, `ray_subsample=4`, warm calls).  The default route
+  against the release before the setting, the same calls alternated in one
+  session (a singlet, beam radius 150 um on a 2 mm grid; entrance stop /
+  no aperture / stops on both surfaces), two repeats: N 256 0.274 / 0.346 /
+  0.299 s and 0.275 / 0.334 / 0.304 s before, 0.332 / 0.345 / 0.381 s and
+  0.280 / 0.386 / 0.313 s now; N 2048 20.6 / 84.4 / 17.0 s and 19.4 / 76.4
+  / 16.3 s before, 18.1 / 83.9 / 16.9 s and 18.9 / 77.9 / 20.2 s now -- the
+  difference is within the session's own spread (the same call moves by up
+  to 30 % between repeats), and the fields are bit-identical.  The reading
+  is all it adds (no decomposition is assessed or stepped on this route),
+  and the reading itself, profiled inside the call, costs 0.025 / 0.028 /
+  0.055 s at N 256 and 0.30 / 0.31 / 0.23 s at N 2048 (under 2 % of the
+  call).
+  The modelled mode with stops on both surfaces: 4.7 -> 0.92 s at N 256
+  and 107 -> 38 s at N 2048, the stop's edge pixels now reading the
+  pullback once per pixel centre and interpolating it inside the pixel.
+  The modelled mode on the same singlet with a quartic residual of
+  0.5 rad and on a fast aberrated plate on a 1 mm grid (the launch off
+  runs on both at these settings), N 2048 / 4096: 30.7 / 111.9 s and
+  31.0 / 126.5 s against the default route's 27.8 / 101.8 s and 21.8 /
+  84.6 s, peak 1.70 / 5.53 and 1.76 / 4.82 GB against 2.08 / 6.19 and
+  2.07 / 6.24 GB.  Each decomposition's reading before the transport costs
+  2.0 to 2.7 s / 7.7 to 10.5 s and allocates 0.19 to 0.26 / 0.67 to
+  0.94 GB above the call; the step that runs 2.9 to 3.2 / 11.7 to 15.3 s.
+  A refusal by the resampler after the transport costs a second transport.
+  The traced support is the disc holding the stepped residual (1e-10 of
+  its power outside; the same call on the whole grid moves the field by
+  9.1e-6), not the launch square.
+* Known limit (both routes, and the element family's scalar interface
+  convention before this setting): the exit field carries the input's
+  sum |E|^2 (to 5e-11), not its z-flux; for a steep oblique beam the two
+  differ (direction cosine 0.2 through a strong singlet: the exit z-flux
+  is 3.3e-3 above the input's).
+* The per-surface aperture resolver of the ray trace is one function,
+  `raytrace.trace.resolve_semi_diameters`, used by the NumPy trace, the JAX
+  trace (which carried a copy) and the envelope step.
+
 ### Changed -- JAX 0.12.2 is required
 
 The `jax`, `jax-gpu` and `all` extras now require `jax>=0.12.2` (was
@@ -107,6 +423,7 @@ incident-amplitude projection returns the same gradient to the last digit.
   against 0.19), with only a residue warning; a 1-D cut through it was 0.5
   waves wrong in shape, and a cut through a plain disc one whole wave off in
   piston.  The optimizer's Zernike merits and the wavefront, Zernike,
+
   interferometry and field-browser docks read this map.  New keyword
   `amplitude_floor` (default `OPD_AMPLITUDE_FLOOR` = 1e-6 of the peak
   amplitude inside the aperture, i.e. intensity 1e-12): a sample at or below
@@ -10977,7 +11294,7 @@ determinism defect it was first raised as.
 | lumenairy entry points that move across the switch | **0 of 12** | **0 of 12** |
 
 Every in-library site that multiplies a dispatcher result NAMES the other operand
-(`asm.py:928`, `:931`, `:1400`, `carrier.py:1909`, `fresnel.py:217` are all `_fft2(...) * H`, and `carrier.py:11638` is `_fft2(_e) * ramp`),
+(`asm.py:928`, `:931`, `:1400`, `carrier.py:1909`, `fresnel.py:224` are all `_fft2(...) * H`, and `carrier.py:11709` is `_fft2(_e) * ramp`),
 so nothing is elided with the ping-pong on and only the LEFT operand is with it off -- and
 left-elided equals named on every build measured.  Four entry points x three shapes x both
 builds are byte-identical across the switch, so privatising every transform would cost
@@ -12365,7 +12682,7 @@ it by 2.2e-12 -- a change of basis, not a change of answer.
 
 That is fix D5 / `FIX_G8_PROBE`'s finding for the fit's ORDER, restated for its
 BASIS, and it is now stated on the parameter itself
-(`lumenairy/elements/_lens_traced.py:10879`).  Documentation only: no behaviour
+(`lumenairy/elements/_lens_traced.py:10902`).  Documentation only: no behaviour
 moves, and `scripts/record_history_fingerprints.py --check` is OK without a
 re-record, because both fingerprints drop docstrings.
 
@@ -14110,11 +14427,11 @@ medians): **296.5 us per warm call, of which `_build_jax_prescription` was
 Handing `trace_jax` an already-built `JaxPrescription` cost 56.8 us, i.e. the
 prep was 5.2x the work of the call it preceded.
 
-The built `JaxPrescription` is now memoised (`raytrace/jax_trace.py:961`, LRU of
+The built `JaxPrescription` is now memoised (`raytrace/jax_trace.py:899`, LRU of
 32, guarded by its own lock, cleared by `clear_jax_prescription_cache()` at
-`:966` and registered with the central `_cache_registry` so `clear_asm_caches()`
-reaches it).  Leaf construction moved to `_build_jax_leaves` (`:1127`); the
-lookup happens after the cheap Python-float work at `:1089`.
+`:904` and registered with the central `_cache_registry` so `clear_asm_caches()`
+reaches it).  Leaf construction moved to `_build_jax_leaves` (`:1065`); the
+lookup happens after the cheap Python-float work at `:1027`.
 
 **The key is the `aux` tuple the builder assembles anyway, and it is complete by
 construction** (audit sec. 15.5): the leaves are `jnp.asarray` of `radii_py` /
@@ -14214,8 +14531,8 @@ restating those pins; see the WP-B9 report.
 
 `make_rings` is equal-radius / equal-count, so the pupil areal sampling density
 falls off as `~1/r` and every unweighted `spot_rms` built on it is centre-biased
-small.  It gains `pattern={'rings' (default), 'vogel'}` (`raytrace/trace.py:1369`,
-generator at `:1450`): the Vogel / Fibonacci sunflower `r_i = R sqrt(i/N)`,
+small.  It gains `pattern={'rings' (default), 'vogel'}` (`raytrace/trace.py:1383`,
+generator at `:1464`): the Vogel / Fibonacci sunflower `r_i = R sqrt(i/N)`,
 `theta_i = i pi (3 - sqrt(5))`, with `i = 1..N` so the outermost ray sits exactly
 on the rim as the outer ring does.  Threaded through
 `through_focus_rms(pattern=)` (`ray_fan.py:1120`) and
@@ -15341,12 +15658,12 @@ and the exact edit each needs are in `docs/lens_configuration.md` section
 
 ### Added -- `LensConfig.to_kwargs(strict=True)`
 
-`elements/lens_config.py:1344`.  Raises instead of dropping when a field the
+`elements/lens_config.py:1354`.  Raises instead of dropping when a field the
 config actually REQUESTS -- one whose value differs from its dataclass default --
 is not a keyword of the named entry point.  A field left at its default is not a
 request and is still dropped quietly, including under `include_defaults=True`,
 because dropping it changes no argument.  `strict=True` without an
-`entry_point` is refused (`:1404`), since nothing is narrowed there and nothing
+`entry_point` is refused (`:1414`), since nothing is narrowed there and nothing
 could be dropped.  `narrowed_to(ep).to_kwargs(entry_point=ep, strict=True)`
 therefore never raises, and remains the explicit "yes, drop them" route.
 Default behaviour is unchanged.

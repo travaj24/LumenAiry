@@ -720,6 +720,77 @@ def validate_prescription(
         return issues
 
 
+def resolve_semi_diameters(prescription):
+    """Resolve the effective per-surface clear semi-aperture [m].
+
+    The ONE resolver of the per-surface aperture semantics, used by
+    :func:`surfaces_from_prescription`, by the JAX backends
+    (``jax_trace``) and by the traced element's stop handling, so the
+    identical prescription vignettes identically everywhere:
+
+    1. Default: ``aperture_diameter / 2`` (``inf`` when absent).
+    2. A finite, positive per-surface ``'semi_diameter'`` REPLACES the
+       default and WINS OUTRIGHT; ``None`` / non-finite / <= 0 falls
+       back (audit P2-35).
+    3. ``prescription['elements']`` is consulted ONLY when the
+       per-surface key is absent or invalid -- it is the fallback for
+       producers that carry their apertures there rather than on the
+       surface dicts -- and then TIGHTENS the default via ``min()``
+       when its ``'semi_diameter'`` is finite and positive.  Which
+       entry matches surface ``i`` depends on the prescription's shape:
+       positionally when ``surfaces`` itself carries mirrors and the
+       two lists are the same length (the designer UI's chronological
+       export), by index within the ``element_type == 'surface'``
+       entries otherwise (the .zmx / CodeV lens-only layout, whose
+       ``surfaces`` list excludes the mirrors that ``elements`` holds).
+
+    Audit U2: before rule 2 won outright, a present per-surface key was
+    ``min()``-ed against a refracting-only match whose index counts
+    mirrors, so every mirror shifted the mapping by one and a fold was
+    clamped to the FOLLOWING lens's aperture (measured: a 25 mm fold
+    mirror resolved to 6 mm).
+
+    The JAX builders must consult ``'elements'`` as well as the per-surface
+    ``'semi_diameter'`` key: a Zemax-loaded prescription keeps its apertures
+    in ``'elements'``, so reading only ``'semi_diameter'`` vignettes under
+    the NumPy trace but not under trace_jax / trace_jax_with_params.
+    Returns a list of Python
+    floats (static -- never a JAX tracer), so it is jit/grad safe.
+    """
+    surfaces_raw = prescription.get('surfaces', [])
+    aperture_d = prescription.get('aperture_diameter')
+    default_semi = (aperture_d / 2.0
+                    if aperture_d is not None else float('inf'))
+    elements = prescription.get('elements', None)
+    refr_elems = ([e for e in elements
+                   if e.get('element_type') == 'surface']
+                  if elements is not None else [])
+    semi_ds = []
+    for i, s in enumerate(surfaces_raw):
+        sd = default_semi
+        ps_sd = s.get('semi_diameter')
+        if ps_sd is not None and np.isfinite(ps_sd) and ps_sd > 0:
+            sd = float(ps_sd)
+        elif elements is not None:
+            chronological = (len(elements) == len(surfaces_raw)
+                             and any(_s.get('is_mirror')
+                                     for _s in surfaces_raw))
+            if chronological:
+                match = elements[i] if i < len(elements) else None
+            else:
+                match = refr_elems[i] if i < len(refr_elems) else None
+            if isinstance(match, dict):
+                # ``None`` is what the .zmx loader stores when the file
+                # carries no DIAM for that surface; ``> 0`` on it is a
+                # TypeError, so test for it before comparing.
+                elem_sd = match.get('semi_diameter', np.inf)
+                if (elem_sd is not None and np.isfinite(elem_sd)
+                        and elem_sd > 0):
+                    sd = min(sd, float(elem_sd))
+        semi_ds.append(float(sd))
+    return semi_ds
+
+
 def surfaces_from_prescription(
     prescription: Dict[str, Any],
     include_coord_breaks: bool = False,
@@ -763,70 +834,13 @@ def surfaces_from_prescription(
 
     p_surfs = prescription['surfaces']
     p_thick = prescription['thicknesses']
-    aperture = prescription.get('aperture_diameter')
-
-    # If the prescription has 'elements' with semi_diameter, use those
-    elements = prescription.get('elements', None)
+    # the clear semi-aperture of every surface: ONE resolver, shared with the
+    # JAX backend and with the traced element's stop handling
+    semi_ds = resolve_semi_diameters(prescription)
 
     surface_list = []
     for i, ps in enumerate(p_surfs):
-        # Determine semi-diameter
-        sd = np.inf
-        if aperture is not None:
-            sd = aperture / 2.0
-        # Audit P2-35: honour the per-surface 'semi_diameter' key.  A
-        # finite, positive per-surface value REPLACES the
-        # aperture_diameter/2 default; None / non-finite / <= 0 falls
-        # back to the default.  Before P2-35 the NumPy backend ignored
-        # the key entirely, so the identical prescription vignetted
-        # differently here and under trace_jax (25/25 vs 1/25 alive).
-        # ``jax_trace._resolve_semi_diameters`` is the twin of this
-        # block and has to mirror it key for key, precedence included.
-        ps_sd = ps.get('semi_diameter')
-        if ps_sd is not None and np.isfinite(ps_sd) and ps_sd > 0:
-            sd = float(ps_sd)
-        elif elements is not None:
-            # Fallback only: the producer put the apertures in
-            # 'elements' and not on the surface dicts.  When the
-            # per-surface key IS present it is the surface's own
-            # aperture and nothing may clip it -- ``min()``-ing it
-            # against a positionally-matched 'elements' entry clamped
-            # a mirror to the FOLLOWING lens's semi-diameter (audit
-            # U2: a 50 mm fold mirror reported 12 mm).
-            #
-            # Two 'elements' shapes exist and they index differently:
-            #
-            # * lens-only 'surfaces' (the .zmx / CodeV loaders): mirrors
-            #   live in 'elements' but NOT in 'surfaces', so surface i
-            #   is the i-th ``element_type == 'surface'`` entry;
-            # * chronological 'surfaces' (the designer UI, which emits
-            #   mirrors into 'surfaces' too): 'elements' is one entry
-            #   per surface in the same order, so surface i is
-            #   ``elements[i]`` -- the refracting-only filter shifts the
-            #   mapping by one per mirror and hands a mirror the
-            #   FOLLOWING lens's aperture.
-            #
-            # A mirror marked on a 'surfaces' entry is exactly the
-            # condition under which the refracting-only filter
-            # mis-indexes, so it is the discriminator; the equal-length
-            # requirement keeps the positional read off any 'elements'
-            # list that carries non-optical entries as well.
-            chronological = (len(elements) == len(p_surfs)
-                             and any(_s.get('is_mirror') for _s in p_surfs))
-            if chronological:
-                match = elements[i]
-            else:
-                refr_elems = [e for e in elements
-                              if e.get('element_type') == 'surface']
-                match = refr_elems[i] if i < len(refr_elems) else None
-            if isinstance(match, dict):
-                # ``None`` is what the .zmx loader stores when the file
-                # carries no DIAM for that surface; ``> 0`` on it is a
-                # TypeError, so test for it before comparing.
-                elem_sd = match.get('semi_diameter', np.inf)
-                if (elem_sd is not None and np.isfinite(elem_sd)
-                        and elem_sd > 0):
-                    sd = min(sd, float(elem_sd))
+        sd = semi_ds[i]
 
         thickness = p_thick[i] if i < len(p_thick) else 0.0
 
