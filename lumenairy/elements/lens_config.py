@@ -1166,6 +1166,7 @@ KWARG_ONLY: Dict[str, Dict[str, str]] = {
         'beamlets_per_aperture': _MODEL_PRIVATE,
         'waist_factor': _MODEL_PRIVATE,
         'direction_sampling': _MODEL_PRIVATE,
+        'launch': _MODEL_PRIVATE,
         'reexpand': _MODEL_PRIVATE,
         'reexpand_carrier': _MODEL_PRIVATE,
         'reexpand_threshold': _MODEL_PRIVATE,
@@ -1179,6 +1180,7 @@ KWARG_ONLY: Dict[str, Dict[str, str]] = {
         'normalize_output':
             "VALUE-SET CLASH -- see the maslov entry.",
         'on_multi_congruence': "per-call diagnostic policy knob.",
+        'on_launch_readings': "per-call diagnostic policy knob.",
         'diagnostics':
             "MUTABLE out-parameter (the call fills the dict the caller "
             "passes); a frozen config must not carry one.",

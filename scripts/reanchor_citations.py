@@ -398,7 +398,7 @@ CORRECTED_AT_BASE = {
         (8071, ('for r0, r1, _h0, _h1, _lo, _hi in _row_bands(Ny, cr, _hw):', 'h_sq_halo = _x_sq[None, :] + _y_sq[_h0:_h1, None]'),
          'def _apply_real_lens_impl', 'the slant / fresnel chunked screen'),
     ('lumenairy/elements/lens_config.py', 1159):
-        (1414, 'if strict and entry_point is None:',
+        (1416, 'if strict and entry_point is None:',
          'class LensConfig', 'strict=True without entry_point'),
     ('lumenairy/elements/pmm/twod_jones.py', 1058):
         (1065, 'ops = _tensor_layer_modes(',

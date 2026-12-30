@@ -4282,6 +4282,7 @@ def apply_real_lens_auto(
     gbd_kwargs: Optional[Dict[str, Any]] = None,
     multivalued: Optional[bool] = None,
     multivalued_threshold: float = 0.06,
+    on_gbd_launch: Optional[str] = None,
 ):
     """GBD / FGA auto-dispatching lens propagator.
 
@@ -4350,6 +4351,19 @@ def apply_real_lens_auto(
     many diffraction depth-of-focus units ``lambda / NA^2`` so the frozen method
     also covers the wave boundary layer around the geometric caustic.  It is
     read only for a single-valued field.
+
+    ``on_gbd_launch`` (``None``: :data:`AUTO_GBD_LAUNCH_POLICY`, 'record')
+    -- when the route lands on ``'gbd'``, the GBD member's launch readings
+    (:func:`lumenairy.elements.lenses_gbd.gbd_launch_readings`, measured on
+    this input with the launch settings ``gbd_kwargs`` asks for, before
+    any transport) are recorded ('record', default; the route is
+    unchanged) or skipped ('ignore').  'route' (opt-in) sends a field whose
+    GBD launch reads over its bar to ``'fga'`` -- only to FGA, and only when
+    the field's smooth phase step is within the largest one FGA was
+    measured good at (:data:`_AUTO_FGA_SMOOTH_STEP_MAX`); when FGA refuses
+    the field, or the step is past that limit, GBD is kept and the router
+    warns.  It never refuses a field the default route would have
+    answered.
     """
     from .._validation import _check_2d_scalar_field
     _check_2d_scalar_field(E_in, 'apply_real_lens_auto', input_kind='field')
@@ -4368,11 +4382,18 @@ def apply_real_lens_auto(
     gbd_kwargs = dict(gbd_kwargs or {})
 
     chosen = method
+    launch_rerouted = False
     if method == "auto":
         chosen = _auto_route(
             np.asarray(E_in), prescription, float(wavelength), float(dx),
             float(dx if dy is None else dy), float(output_plane_distance),
             caustic_pad_dof, multivalued, multivalued_threshold)
+        if chosen == "gbd":
+            chosen, _launch_note = _judge_gbd_launch(
+                np.asarray(E_in), prescription, float(wavelength), float(dx),
+                float(dx if dy is None else dy), gbd_kwargs, on_gbd_launch,
+                'apply_real_lens_auto', float(output_plane_distance))
+            launch_rerouted = chosen != "gbd"
 
     def _fga():
         return apply_real_lens_fga(
@@ -4388,6 +4409,18 @@ def apply_real_lens_auto(
     if method != "auto":
         out = _fga() if chosen == "fga" else _gbd()
         return (out, chosen) if return_method else out
+    if launch_rerouted:
+        # sent off GBD by its launch readings: FGA only; a field FGA refuses
+        # keeps GBD (with a warning), the route it had before
+        out, why = _try_member(_fga)
+        if out is not None:
+            return (out, chosen) if return_method else out
+        warnings.warn(
+            f"apply_real_lens_auto: {_launch_note}, and the 'fga' member "
+            f"refuses this field ({_first_sentence(why)}); GBD is kept.",
+            RuntimeWarning, stacklevel=2)
+        _fpr.note_resolved(router_gbd_launch_route_on='gbd (fga refuses)')
+        chosen = "gbd"
     # The router chose the member: a member that refuses the field is not
     # the caller's refusal.  The other member is tried, then the split-step
     # element (see _route_on) -- except that a field the router reads as
@@ -4404,7 +4437,8 @@ def apply_real_lens_auto(
         mv = _is_multivalued(np.asarray(E_in), float(dx), dyg, prescription,
                              float(wavelength), multivalued,
                              multivalued_threshold)
-        if not (mv and order[1] == "gbd"):
+        # (a field FGA already refused under 'route' is not offered to it again)
+        if not ((mv and order[1] == "gbd") or (launch_rerouted and order[1] == "fga")):
             out, why2 = _try_member(_fga if order[1] == "fga" else _gbd)
         if out is not None:
             _fpr.note_resolved(router_refused=refused,
@@ -4474,6 +4508,110 @@ def _auto_route(E_in, prescription, wavelength, dx, dyg, opd, caustic_pad_dof,
         if (z_near - pad) <= float(opd) <= (z_far + pad):
             return "fga"
     return "gbd"
+
+
+#: Default of :func:`apply_real_lens_auto`'s ``on_gbd_launch``: 'record'
+#: (the GBD member's launch readings are measured and recorded, the route is
+#: unchanged), 'route' (opt-in: a launch reading over its bar sends the field
+#: to 'fga' when FGA takes it and the smooth phase step is within
+#: ``_AUTO_FGA_SMOOTH_STEP_MAX``, else GBD is kept with a warning), 'ignore'
+#: (not measured).
+AUTO_GBD_LAUNCH_POLICY = 'record'
+_AUTO_GBD_LAUNCH_POLICIES = ('record', 'route', 'ignore')
+#: The GBD keywords that change what the member launches, and how it reads
+#: the launch.
+_GBD_LAUNCH_KWARGS = ('sample_step', 'beamlets_per_aperture', 'waist_factor',
+                      'direction_sampling', 'launch', 'clip_aperture',
+                      'mem_budget_mb', 'reexpand', 'per_surface')
+#: The largest smooth phase step per pixel (rad; the GBD launch reading
+#: ``smooth_phase_step``) at which a field is sent here under
+#: ``on_gbd_launch='route'``: a field whose step is at most this value may
+#: be routed, a field past it keeps GBD.  MEASURED on smooth curved w 150 um
+#: beams on 96 x 8 and 96 x 10 um (converging beams read at the exit
+#: vertex, diverging ones 1 to 5 mm past it) against the split-step element
+#: plus the exact angular spectrum on the analytic input at half the pitch,
+#: zero-padded (a wide-angle beam-propagation reference on the fast lens),
+#: through three lenses: a fast R +-4 mm singlet at 1 um, an N-SF11
+#: R +-8 mm singlet at 633 nm and a low-NA R +-20 mm N-BK7 singlet at 1 and
+#: 1.55 um.  At steps 1.53 to 1.561 this element is 1.2e-3 to 2.8e-3 off
+#: where GBD is 3.7e-3 to 4.0e-3 (the fast singlet 2.55e-3 / 2.82e-3 at
+#: 1.561).  At 1.57 to 1.58 it is 3.0e-3 to 3.4e-3 off through the two fast
+#: singlets -- over the 3e-3 target, and nearer than GBD (3.8e-3 to 4.1e-3)
+#: by less than those references' uncertainty (5e-4 to 7e-4) -- and 1.8e-3
+#: to 2.7e-3 through the low-NA singlet.  From 1.60 it is the worse of the
+#: two through the fast singlets (4.2e-3 to 4.7e-3 against 3.8e-3 to
+#: 4.1e-3), and through the low-NA singlet at 1 um it is 3.5e-3 at 1.60 and
+#: 4.6e-3 at 1.62 (GBD 3.9e-3); on 128 x 8 um through that singlet, 5 mm
+#: past it, a diverging beam is 5.4e-3 off at 1.64 (GBD 2.8e-3) and 4.4e-2
+#: at 1.97, silently, while converging beams on that grid and lens are
+#: within 7.4e-4 at 1.23 to 1.64.  No bar on the step alone separates (a
+#: tilted beam at 2.01 is 1.0e-3; through the low-NA singlet at 1.55 um this
+#: element stays at 1.8e-3 up to 1.61), so the limit is the largest step
+#: measured within 3e-3 and better than GBD through every lens.  Between it
+#: and about 1.60, ``apply_real_lens_fga`` can still be called directly
+#: where its accuracy on the lens at hand is known.
+_AUTO_FGA_SMOOTH_STEP_MAX = 1.56
+
+
+def _judge_gbd_launch(E_in, prescription, wavelength, dx, dyg, gbd_kwargs,
+                      policy, fn, output_plane_distance=0.0):
+    """The router's reading of the GBD member's launch, before the member
+    runs, on the launch the member will run (every ``gbd_kwargs`` setting
+    that changes it): ``(route, note)``, ``route`` ``'gbd'``, or ``'fga'``
+    under 'route' when a launch reading is over its bar and the field's
+    smooth phase step is within ``_AUTO_FGA_SMOOTH_STEP_MAX`` (past it, GBD
+    is kept and the router warns).  Recorded as guard ``auto:gbd_launch``
+    (every reading)."""
+    pol = AUTO_GBD_LAUNCH_POLICY if policy is None else policy
+    if pol not in _AUTO_GBD_LAUNCH_POLICIES:
+        raise ValueError(
+            f"{fn}: on_gbd_launch={policy!r} is not valid; choose from "
+            f"{_AUTO_GBD_LAUNCH_POLICIES!r}.")
+    if pol == 'ignore' or gbd_kwargs.get('on_launch_readings') == 'ignore':
+        _fpr.note_guard('auto:gbd_launch', fired=None, disposition=pol,
+                        where=fn, message='not measured (ignore)')
+        return "gbd", None
+    from ..elements.lenses_gbd import _reading_bars, gbd_launch_readings
+    kw = {k: gbd_kwargs[k] for k in _GBD_LAUNCH_KWARGS if k in gbd_kwargs}
+    try:
+        rd = gbd_launch_readings(E_in, prescription=prescription,
+                                 wavelength=wavelength, dx=dx, dy=dyg,
+                                 output_plane_distance=output_plane_distance,
+                                 fn=fn, **kw)
+    except MemoryError:
+        raise
+    except Exception as exc:
+        # the member judges its own keywords and input when it runs; a
+        # reading never makes the router fail where it ran before
+        _fpr.note_guard('auto:gbd_launch', fired=None, disposition=pol,
+                        where=fn, message=f'not measured: {exc}')
+        return "gbd", None
+    chosen = rd.get('launch', kw.get('launch', 'sampled'))
+    bars = {k: b for k, b in _reading_bars(chosen).items() if b is not None}
+    over = [k for k, b in bars.items()
+            if rd.get(k) is not None and rd[k] > b]
+    _fpr.note_guard('auto:gbd_launch', fired=(bool(over) if bars else None),
+                    disposition=pol, value=rd, threshold=bars, where=fn)
+    if not (over and pol == 'route'):
+        return "gbd", None
+    step = rd.get('smooth_phase_step')
+    note = ("the GBD launch reads outside its measured range ("
+            + ", ".join(f"{k} {rd[k]:.3g} over {bars[k]:g}" for k in over) + ")")
+    if step is None or step > _AUTO_FGA_SMOOTH_STEP_MAX:
+        _fpr.note_resolved(router_gbd_launch_over=over,
+                           router_gbd_launch_smooth_step=step,
+                           router_gbd_launch_route_on='gbd (step past the FGA limit)')
+        warnings.warn(
+            f"{fn}: {note}, but its smooth phase step "
+            f"({'not measured' if step is None else f'{step:.3g} rad'}) is past "
+            f"the largest one the 'fga' member was measured good at "
+            f"({_AUTO_FGA_SMOOTH_STEP_MAX:g} rad per pixel); GBD is kept.",
+            RuntimeWarning, stacklevel=3)
+        return "gbd", note
+    _fpr.note_resolved(router_gbd_launch_over=over,
+                       router_gbd_launch_smooth_step=step,
+                       router_gbd_launch_route_on='fga')
+    return "fga", note
 
 
 def _is_multivalued(E_in, dx, dyg, prescription, wavelength, multivalued,

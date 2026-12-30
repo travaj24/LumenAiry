@@ -22,6 +22,128 @@ factors 2 / 4; now 8.2e-10 to 7.5e-9, and every coarse sample reproduced to
 5e-16.  Even coarse sizes, and odd factors, are unchanged bit for bit.  The
 default `output_subsample=1` never upsamples.
 
+### Added -- GBD element: launch readings, a deconvolved axial launch and a per-input launch choice (opt-in)
+
+* Launch readings, measured from the input and the launch before the
+  transport and recorded in the numerics record of every
+  `apply_real_lens_gbd` call (new keyword `on_launch_readings`, default
+  `None`: each reading's module default; results unchanged): the launch
+  frame's own residual at the launch plane against the band-limited input
+  on a grid of half the pitch (with its global phase and power), the local
+  spectral impurity, the frozen-beamlet element's stop reading at this
+  element's beamlet width and its grid-edge reading (one implementation,
+  shared), the largest and the amplitude-weighted (smooth) phase step per
+  pixel, and the paraxial phase axial beamlets leave out past the exit
+  vertex for the content they carry off their base rays.
+  `lumenairy.elements.lenses_gbd.gbd_launch_readings` returns them for an
+  input without running the element.  Under the default launch every
+  reading only records: no reading separates the inputs that launch gets
+  right from those it gets wrong well enough to warn (see below).
+* `apply_real_lens_gbd(launch='deconvolved')` (opt-in) launches every
+  beamlet along the axis and SOLVES the amplitudes so that the beamlet frame
+  reproduces the field samples on its lattice exactly (a banded symmetric
+  Toeplitz system per axis, against the frame's own beamlet profile; worst
+  amplification 5.90 per axis, 34.8 at the lattice corner, for the default
+  waist equal to the spacing, recorded as `gbd_launch_worst_gain`).  The
+  launch reads nothing from the field, so the element is linear in it.  It
+  warns by default when its launch residual or its exit-angle phase reading
+  is over 3e-3, or when a stop cuts the beam (stop reading over 1e-5).
+* `launch='auto'` (opt-in) selects per input: the deconvolved launch unless
+  its launch residual is larger than the default launch's, a stop cuts the
+  beam or its exit-angle phase reading is over 3e-3;
+  `direction_sampling=True`, `reexpand` and `per_surface=False` take the
+  default launch instead of refusing.  The choice, its reason and the
+  readings it used are recorded (`gbd_launch_selected`).
+* `apply_real_lens_auto(on_gbd_launch=None)` records the GBD member's
+  launch readings when its route lands on `'gbd'`, measured on the launch
+  `gbd_kwargs` asks for (default `'record'`; the route is unchanged).
+  `'route'` (opt-in) sends a field whose GBD launch reads over its bar to
+  `'fga'` -- only when FGA takes the field and its smooth phase step is
+  at most 1.56 rad per pixel, the largest at which FGA was measured within
+  3e-3 and better than GBD on smooth curved beams through every lens
+  measured; otherwise GBD is kept and the router warns.  `'ignore'` skips
+  the readings.  `apply_real_lens_universal` never selects GBD by
+  itself, so it has no route to change.
+* The default launch (`launch='sampled'`) is unchanged bit for bit.  On a
+  curved input its flat beamlets carry only the wavefront's tangent plane,
+  so its output carries a global phase of `-k w0^2 / (2 R)` (see the
+  single-beam limitation below; a strict known-defect test pins it).
+
+Measured (relative L2 free of a global phase against the split-step element
+plus the exact angular spectrum, zero-padded, at half the pitch or finer --
+a wide-angle beam-propagation reference on the fast lenses; 127 inputs:
+w 120-450 um beams, single, curved R +-4 to +-20 mm, tilted, decentred,
+elliptical, Hermite-Gauss, flat-top, astigmatic, crossing pairs, hard cuts;
+96 x 10 to 256 x 5 um, odd and even sizes, dx != dy; eight lenses from a
+fast R +-4 mm singlet to a plano-convex f about 100 mm, and a flat plate;
+0.633, 1 and 1.55 um; read 0 to 40 mm past the lens):
+
+* The launch residual of the default launch is the element's own error to a
+  factor 0.19-2.27.  The 24 inputs under 1.5e-3 read at most 1.4e-3, but of
+  the 39 over 6e-3 one reads under 3e-3 (a w 200 um beam at R +9 mm on
+  128 x 8 um, 2 mm past the calibration singlet: 1.28e-2 off, reading
+  2.43e-3), so the reading does not warn.
+* Crossing beams.  The default launch reads one direction per point: an
+  equal pair at +-10 mrad (calibration singlet R +-20 mm, 2 mm, N-BK7,
+  0.9 mm, 1 um, read 5 mm past it) 6.4e-2 off (power 0.88; refused by
+  default), at +-20 / +-40 mrad 0.23 / 0.64; a 1:10 pair at +-5 mrad
+  1.8e-2, not refused.  `launch='deconvolved'`: 2.2e-4 to 6.4e-4 on every
+  pair up to +-10 mrad, 1.5e-3 at +-20 mrad, and the whole-field call equals
+  the sum of the single-beam calls to 6e-8 (the pruning of dark beamlets).
+* Floor and sample step.  A collimated beam: 3.1e-3 / 2.0e-3 / 7.9e-4 on
+  96 x 10 / 128 x 8 / 192 x 5 um by default, 8.0e-3 with `sample_step=2` on
+  128 x 8 um; deconvolved 2.1e-4 to 3.4e-4 on the same and at 1.55 um and
+  through the weak lens (5.5e-4 through an R +-10 mm one).
+* Where the deconvolved launch fails, and its readings.  (1) Content near
+  the lattice Nyquist: the Gaussian interpolant the frame is, with waist
+  equal to the spacing, is not band-limited, so content at a phase step `u`
+  per lattice cell is shared with its lattice alias at `u - 2 pi` and the
+  base band is short by as much (at the lattice points the two add up to
+  the sample); after the lens they separate.  The frame error is
+  `sqrt((1 - b)^2 + sum_m (G_m / S)^2)`, `G_m = exp(-(u + 2 pi m)^2 / 4)`,
+  `S = sum G_m`, `b = G_0 / S`, within 7 % at the launch plane wherever it
+  exceeds 1e-3; it reaches 3e-3 at `u` about 1.2 rad (a beam tilted 40 mrad
+  on 128 x 8 um: 3.5e-2 through the lens, the default launch 2.0e-3).  The
+  launch residual reads it.  A wider waist cuts the alias but the transport
+  error grows with the deconvolution's amplification (waist 1.25 / 1.5
+  spacings, worst gain 558 / 1.7e4: 6.8e-3 / 5.0e-3 at 40 mrad, 4.2e-4 /
+  5.1e-3 on a collimated beam).  (2) Content carried off the base rays:
+  each axial beamlet carries the field's own local direction `d` off its
+  base ray (exit angle `t`) and propagates it paraxially, leaving out
+  `k L (4 (t . d) |d|^2 + |d|^4) / 8` over the distance `L` past the exit;
+  largest for a beam converging after the lens, zero for a collimated one.
+  A beam converging to R -5 mm on 192 x 5 um: 1.3e-3 at the exit vertex,
+  3.0e-3 / 7.2e-3 / 1.35e-2 at 2 / 5 / 10 mm (the reading 0 / 2.5e-3 /
+  6.3e-3 / 1.26e-2); the default launch 1.2e-3 to 1.5e-3 there.  (3) Hard
+  edges: worse than the default launch on every beam a 0.6 / 0.9 mm stop
+  cuts (9.4e-3 to 0.10 against 4.3e-3 to 4.1e-2; these references still move
+  by up to 1.7e-2 between half and a quarter of the pitch, so only the
+  ranking is firm); the stop reading warns.  With the three readings, on
+  the 99 inputs this launch was run on (93 of the above and six more single
+  beams), none under 1.5e-3 (59) warns and every one over 6e-3 (16) does.
+* `launch='auto'` is not the default: on one input it is worse than the
+  default launch, a beam converging to R -7 mm on 192 x 5 um, read 5 mm past
+  the calibration singlet, 2.3e-3 against 9.7e-4 (its exit-angle reading,
+  2.0e-3, under the bar).  Cost on two cores: run time 0.87-1.33 times the
+  default launch's (the deconvolved frame keeps more beamlets: 408 -> 542 s
+  on a w 150 um beam on 192 x 5 um), peak traced memory unchanged (775 MB).
+* The opt-in route: of the 48 inputs whose zone route is GBD and whose
+  launch reads over its bar, 28 go to FGA, every one better and 26 within
+  3e-3 (e.g. a 1:10 pair at +-5 mrad 1.8e-2 -> 6.5e-4); GBD is kept, as
+  before, on the other 20 (FGA refuses 8 of them; 12 have a smooth step past
+  1.56 rad, where FGA is silently off by up to 4.4e-2).  Curved w 150 um
+  beams on 96 x 8 / 96 x 10 um through a fast R +-4 mm singlet (1 um), an
+  N-SF11 R +-8 mm singlet (633 nm) and the low-NA singlet (1 and 1.55 um):
+  at steps 1.53 to 1.561 FGA is 1.2e-3 to 2.8e-3 off where GBD is 3.7e-3
+  to 4.0e-3; at 1.57 to 1.58 FGA is 3.0e-3 to 3.4e-3 through the two fast
+  singlets (GBD 3.8e-3 to 4.1e-3, a gain within the references'
+  uncertainty) and 1.8e-3 to 2.7e-3 through the low-NA one; from 1.60 FGA
+  is the worse of the two through the fast singlets (4.2e-3 to 4.7e-3
+  against 3.8e-3 to 4.1e-3).  Between 1.56 and about 1.60
+  `apply_real_lens_fga` can be called directly where its accuracy on the
+  lens at hand is known.  The readings cost 0.1-1.4 s per call on top of
+  the member, and are taken again by the GBD member when it runs.
+
 ### Added -- traced element: the beam envelope's diffraction inside a group
 
 * `apply_real_lens_traced(preserve_input_phase='remap')` -- the route the
@@ -1083,18 +1205,34 @@ warnings on accurate single beams: a flat TEM11 mode reads 0.116 on
 tilted 30 mrad on 64-128 px warns.  The defect stays open; the remedy is a
 multi-direction launch.
 
-Open limitation, single beam (silent: no guard fires): the GBD element's
-error grows with the angular spread of its input, in either sign of
-curvature.  A w 150 um Gaussian through the same singlet, read 5 mm past it
-on 192 x 5 um against a resolved reference: 7.9e-4 collimated, 2.1e-3 at
-R +40 mm, 3.9e-3 / 4.0e-3 at R -20 / +20 mm, 5.3e-3 at R +15 mm, 7.8e-3 /
-8.2e-3 at R -10 / +10 mm, 1.6e-2 at R +7 mm -- about 0.7 times the input's
-rms angle; it reaches 3e-3 between R 20 and 40 mm and 1e-2 between R +7 and
-+10 mm.  Higher-order modes are worse at the same curvature: at R +5 mm the
-Gaussian is 4.8e-2, a TEM10 mode 0.12 and a TEM20 mode 0.20 (0.203 on
-384 x 2.5 um, so not sampling).  None of the guard's readings sees it
-(impurity 0.003-0.024, lobes on one wavefront, input-sampling reading 0 to
-0.02).
+Known limitation, single beam (the default launch): a curved input costs
+the field little, but the output carries a global phase.  The field-read
+launch puts each flat beamlet along the local wavefront normal, so a beamlet
+carries the wavefront's tangent plane and drops its curvature across the
+beamlet: the launch frame is the input times `1 / sqrt(1 + i k w0^2 / 2R)`
+per axis, a global phase of `-k w0^2 / (2 R)` rad over both axes (a strict
+known-defect test pins it), with `w0` the beamlet waist
+(`sample_step` times the pitch).  Measured at the launch plane on 96 x 10,
+128 x 8 and 192 x 5 um with `sample_step` 1 and 2 at R +-5 to +-20 mm: 0.99 to
+1.00 times that law (-7.85e-3 rad at R +10 mm on 192 x 5 um, -2.0e-2 on
+128 x 8 um, -3.1e-2 with `sample_step=2` on 192 x 5 um); read 5 mm past the
+singlet, the output is -7.9e-3 / +7.7e-3 / -1.6e-2 rad off the wave answer at
+R +10 / -10 / +5 mm on 192 x 5 um.  It matters wherever GBD outputs are
+added coherently (one call per beam, summed).  Free of that phase, a w 150 um
+Gaussian through the same singlet, read 5 mm past it on 192 x 5 um against
+the split-step element plus the exact angular spectrum zero-padded 8 times at
+half the pitch, is 7.9e-4 collimated, 8.1e-4 / 9.1e-4 / 1.3e-3 at R +20 /
++10 / +5 mm and 8.6e-4 / 1.3e-3 at R -10 / -5 mm; a Hermite-Gauss 20 mode
+8.4e-3 / 8.9e-3 at R +10 / +5 mm (the launch residual reads 8.1e-3 / 8.2e-3
+there before the transport).  The launch's own floor is a Gaussian blur of the
+beamlet width: on a collimated w 150 um Gaussian 3.1e-3 / 2.0e-3 / 7.9e-4 on
+96 x 10 / 128 x 8 / 192 x 5 um, 8.0e-3 with `sample_step=2` on 128 x 8 um and
+3.1e-3 / 7.0e-3 with `sample_step` 2 / 3 on 192 x 5 um (the beamlet waist is
+`sample_step` pixels).  `launch='deconvolved'` (the GBD launch entry at the top of this section) removes the global
+phase (below 2e-6 rad at the launch plane) and the blur (2.5e-4 to 3.0e-4 on
+the same collimated rows, 1.1e-3 / 3.5e-3 on the Hermite-Gauss 20 mode at
+R +10 / +5 mm).  The launch-residual reading recorded on every call reads
+the blur and the direction errors before the transport.
 
 Open limitation, flat-wavefront inputs (silent, the same as the published
 code): on 96 x 10 um through the same singlet, read 5 mm past it, against
@@ -15676,12 +15814,12 @@ and the exact edit each needs are in `docs/lens_configuration.md` section
 
 ### Added -- `LensConfig.to_kwargs(strict=True)`
 
-`elements/lens_config.py:1354`.  Raises instead of dropping when a field the
+`elements/lens_config.py:1356`.  Raises instead of dropping when a field the
 config actually REQUESTS -- one whose value differs from its dataclass default --
 is not a keyword of the named entry point.  A field left at its default is not a
 request and is still dropped quietly, including under `include_defaults=True`,
 because dropping it changes no argument.  `strict=True` without an
-`entry_point` is refused (`:1414`), since nothing is narrowed there and nothing
+`entry_point` is refused (`:1416`), since nothing is narrowed there and nothing
 could be dropped.  `narrowed_to(ep).to_kwargs(entry_point=ep, strict=True)`
 therefore never raises, and remains the explicit "yes, drop them" route.
 Default behaviour is unchanged.

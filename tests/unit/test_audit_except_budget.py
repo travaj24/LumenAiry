@@ -48,7 +48,7 @@ LUMENAIRY_DIR = os.path.join(REPO_ROOT, 'lumenairy')
 # them; every group name is one of the sanctioned classes.
 # ---------------------------------------------------------------------------
 
-# (1) JAX-TRACER / CONCRETIZATION GUARDS -- the dominant class (35 of 50).
+# (1) JAX-TRACER / CONCRETIZATION GUARDS -- the dominant class (35 of 52).
 #     ``try: <materialize a value> except Exception: <conservative fallback>``
 #     where the raised type is ``TracerArrayConversionError`` /
 #     ``ConcretizationTypeError`` / ``TypeError`` depending on the jax version
@@ -124,6 +124,18 @@ _PROBE_GUARDS = {
                                       # arbitrary type (an ndarray == ndarray
                                       # is not a bool); a non-comparison is
                                       # reported as "not equal"
+    'elements/lenses_gbd.py': 1,      # gbd_launch_readings: each launch
+                                      # reading is a diagnostic taken on an
+                                      # ARBITRARY caller field; one that cannot
+                                      # be taken is RECORDED under
+                                      # '<name>_not_measured' and never stops
+                                      # the element (MemoryError is re-raised)
+    'propagators/fga.py': 1,          # the router's GBD launch readings: a
+                                      # diagnostic taken before the member
+                                      # runs; if it cannot be taken the guard
+                                      # 'auto:gbd_launch' RECORDS 'not
+                                      # measured' and the member judges its own
+                                      # input (MemoryError is re-raised)
 }
 
 # (4) TEARDOWN PATHS THAT MUST NOT RAISE.
@@ -159,8 +171,9 @@ for _group in (_TRACER_GUARDS, _OPTIONAL_PACKAGE_GUARDS, _PROBE_GUARDS,
     for _k, _v in _group.items():
         _CENSUS[_k] = _CENSUS.get(_k, 0) + _v
 
-# The scalar bar is the census total, not an independent number: 50 justified
-# sites across 25 files, MEASURED 2026-09-12 on branch audit-fixes-2026-09
+# The scalar bar is the census total, not an independent number: 52 justified
+# sites across 27 files with the two GBD launch-reading probes of group (3);
+# 50 across 25 files, MEASURED 2026-09-12 on branch audit-fixes-2026-09
 # (51 across 26 before ``_lens_imap.py``'s narrowing landed; 53 across 27
 # before WP-A21 narrowed ``memory.py``'s two).
 # (History: 99 pre-sweep at v4.13.0; 48 was the last hand-maintained scalar,
@@ -256,7 +269,8 @@ class TestExceptExceptionBudget:
         for any addition.  This asserts the census TOTAL is not more than a
         small slack above the measured total, so the two tests together mean
         "each file is at its justified count, and the total is that sum".
-        MEASURED 2026-09-12, after ``_lens_imap.py``'s narrowing: census 50,
+        MEASURED with the two GBD launch-reading probes: census 52, tree 52,
+        slack 0.  On 2026-09-12, after ``_lens_imap.py``'s narrowing: census 50,
         tree 50, slack 0.  (After WP-A21's ``memory.py`` narrowing: census 51,
         tree 51, slack 0.  Before it: census 53, tree 53, slack 0.)
         """
