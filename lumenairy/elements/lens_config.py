@@ -1467,9 +1467,9 @@ class LensConfig:
                 f"silent drop.  Use .narrowed_to({entry_point!r}) to reset "
                 f"them to their defaults on purpose, or drop strict=True to "
                 f"keep the old silent narrowing."
-                + ''.join(sorted({_FIELD_HINTS[(entry_point, d.split('=')[0])]
+                + ''.join(sorted({_FIELD_HINTS[(str(entry_point), d.split('=')[0])]
                                   for d in dropped
-                                  if (entry_point, d.split('=')[0])
+                                  if (str(entry_point), d.split('=')[0])
                                   in _FIELD_HINTS})))
         return out
 

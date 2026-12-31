@@ -144,11 +144,14 @@ def main():
         'apply_real_lens_gbd': lambda: la.apply_real_lens_gbd(
             E, prescription=presc, wavelength=lam, dx=dx,
             beamlets_per_aperture=12),
+        # a stated 24 quadrature samples per axis (the automatic count, 113
+        # on this input, takes minutes at 256^2); the call still runs the
+        # default quadrature and its automatic output sampling
         'apply_real_lens_maslov': lambda: la.apply_real_lens_maslov(
-            E, prescription=presc, wavelength=lam, dx=dx),
+            E, prescription=presc, wavelength=lam, dx=dx, n_v2=24),
         'apply_real_lens_maslov_vector': lambda:
             la.apply_real_lens_maslov_vector(Ev, prescription=presc,
-                                             wavelength=lam, dx=dx),
+                                             wavelength=lam, dx=dx, n_v2=24),
         'apply_real_lens_fga': lambda: la.apply_real_lens_fga(
             E, prescription=presc, wavelength=lam, dx=dx),
         'apply_real_lens_fga_vector': lambda: la.apply_real_lens_fga_vector(
