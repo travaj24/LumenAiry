@@ -99,6 +99,7 @@ from typing import (
     Mapping,
     Optional,
     Tuple,
+    Union,
 )
 
 import numpy as np
@@ -437,7 +438,12 @@ class LensNumerics:
         which is the CAUSTIC launch spacing -- see ``caustic_ray_subsample``.
     output_subsample : int, default 1
         Evaluate the output field on every n-th pixel and interpolate.
-        Accepted by: ``apply_real_lens_maslov``, ``apply_real_lens_gbd``.
+        Accepted by: ``apply_real_lens_gbd``.
+    maslov_output_subsample : int or 'auto', default 'auto'
+        The same setting for ``apply_real_lens_maslov`` (spelled
+        ``output_subsample`` there): ``'auto'`` chooses the sampling for each
+        input before the transport; an integer (1 = every pixel) uses the
+        same sampling for every input and is exactly linear.
     remap_order : int, default 3
         Spline order (1/3/5) of the tangent-facet transverse remap.  Validated
         against ``_lens_real._VALID_REMAP_ORDERS``.  Accepted by:
@@ -552,6 +558,7 @@ class LensNumerics:
     wave_propagator: Optional[str] = None
     ray_subsample: int = 8
     output_subsample: int = 1
+    maslov_output_subsample: Union[int, str] = 'auto'
     remap_order: int = 3
     displaced_n_side: Optional[int] = None
     min_coarse_samples_per_aperture: int = 32
@@ -584,6 +591,9 @@ class LensNumerics:
                             _vocab('_VALID_WAVE_PROPAGATORS'))
         _require_positive_int(fn, 'ray_subsample', self.ray_subsample)
         _require_positive_int(fn, 'output_subsample', self.output_subsample)
+        if self.maslov_output_subsample != 'auto':
+            _require_positive_int(fn, 'maslov_output_subsample',
+                                  self.maslov_output_subsample)
         _require_choice(fn, 'remap_order', self.remap_order,
                         _vocab('_VALID_REMAP_ORDERS'))
         if self.displaced_n_side is not None:
@@ -890,9 +900,10 @@ class LensPhysics:
 # with}``.  The mapping is a RENAME table, not an alias table: a field appears
 # for an entry point only where the setting genuinely exists there with the
 # same meaning AND the same default, and where the spelling differs the
-# difference is called out in the field's docstring.  The three renames:
+# difference is called out in the field's docstring.  The renames:
 #
 #   caustic_ray_subsample  -> multibranch ``ray_subsample``   (both default 2)
+#   maslov_output_subsample -> Maslov ``output_subsample``    (both 'auto')
 #   caustic_min_area_ratio -> multibranch ``min_area_ratio``  (both 1e-6)
 #
 # ``tests/unit/test_audit2609_a16_lens_config_round_trip.py`` asserts, for
@@ -957,7 +968,7 @@ _NUMERICS_FOR: Dict[str, Dict[str, str]] = {
         'amplitude_model': 'amplitude_model',
         'inverse_map': 'inverse_map'},
     'apply_real_lens_maslov': {
-        'output_subsample': 'output_subsample',
+        'maslov_output_subsample': 'output_subsample',
         'renormalize': 'renormalize', 'sphere_normal': 'sphere_normal'},
     'apply_real_lens_gbd': {
         'output_subsample': 'output_subsample'},
@@ -966,6 +977,14 @@ _NUMERICS_FOR: Dict[str, Dict[str, str]] = {
         'caustic_band': 'caustic_band',
         'caustic_ray_subsample': 'ray_subsample',
         'caustic_min_area_ratio': 'min_area_ratio'},
+}
+
+#: Hints added to a refusal when a field is set for an entry point that has
+#: its own field for the same setting under another name.
+_FIELD_HINTS: Dict[Tuple[str, str], str] = {
+    ('apply_real_lens_maslov', 'output_subsample'):
+        "  The Maslov element's output sampling is "
+        "numerics.maslov_output_subsample.",
 }
 
 _RESOURCES_FOR: Dict[str, Dict[str, str]] = {
@@ -1155,6 +1174,11 @@ KWARG_ONLY: Dict[str, Dict[str, str]] = {
         'input_na': _MODEL_PRIVATE, 'on_aperture_spill': "per-call diagnostic guard policy.",
         'fold_split': _MODEL_PRIVATE, 'on_power_gain': "per-call diagnostic policy knob.",
         'on_resample': "per-call diagnostic policy knob.",
+        'on_chart_width': "per-call diagnostic guard policy.",
+        'on_stationary_phase_error': "per-call diagnostic guard policy.",
+        'on_under_resolved_quadrature': "per-call diagnostic guard policy.",
+        'n_v2_auto_cap': _MODEL_PRIVATE,
+        'on_saddle_unconverged': "per-call diagnostic guard policy.",
         'input_carrier': _MODEL_PRIVATE,
         'normalize_output':
             "VALUE-SET CLASH: default 'none' here and on gbd/fga, but only this "
@@ -1442,7 +1466,11 @@ class LensConfig:
                 f"that the entry point cannot carry is a refusal, not a "
                 f"silent drop.  Use .narrowed_to({entry_point!r}) to reset "
                 f"them to their defaults on purpose, or drop strict=True to "
-                f"keep the old silent narrowing.")
+                f"keep the old silent narrowing."
+                + ''.join(sorted({_FIELD_HINTS[(entry_point, d.split('=')[0])]
+                                  for d in dropped
+                                  if (entry_point, d.split('=')[0])
+                                  in _FIELD_HINTS})))
         return out
 
     def narrowed_to(self, entry_point: str) -> 'LensConfig':
@@ -1634,7 +1662,8 @@ def resolve_entry_point_kwargs(fn: Callable[..., Any],
                     f"  Passing it here would silently discard it.  Use "
                     f"config.narrowed_to({fn_name!r}) to drop the fields this "
                     f"entry point has no parameter for, or move the setting "
-                    f"to the entry point that owns it.")
+                    f"to the entry point that owns it."
+                    + _FIELD_HINTS.get((fn_name, f.name), ''))
             given = out[kw]
             if not _same(given, defaults[kw]):
                 # The caller ALSO passed the keyword explicitly.

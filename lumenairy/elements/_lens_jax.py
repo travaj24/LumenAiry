@@ -905,6 +905,11 @@ def apply_real_lens_maslov_jax(
     lens_prescription = prescription
 
     E_in = jnp.asarray(E_in)
+    # Refuse a NaN / inf sample, naming the first index (the
+    # NumPy elements do the same).  Inside ``jax.jit`` the field has no
+    # values to check and the check is skipped rather than breaking jit.
+    from .._guards import refuse_non_finite
+    _nf_checked = refuse_non_finite(E_in, 'apply_real_lens_maslov_jax', xp=jnp, skip_if_traced=True)
     Ny, Nx = E_in.shape
     if Ny != Nx:
         raise ValueError("apply_real_lens_maslov_jax requires a square grid")
@@ -1094,6 +1099,13 @@ def apply_real_lens_maslov_jax(
         ap = float(aperture) / 2.0
         E_out = jnp.where(Xw * Xw + Yw * Yw <= ap * ap,
                           E_out, jnp.zeros_like(E_out))
+    if not _nf_checked:
+        # inside jax.jit / jax.vmap the Python check above cannot read
+        # the field: a NaN / inf sample then makes the whole output NaN
+        # in-graph (it used to be dropped when it fell outside the
+        # aperture, leaving a finite output)
+        from .._guards import poison_non_finite
+        E_out = poison_non_finite(E_out, E_in, jnp)
     return E_out
 
 

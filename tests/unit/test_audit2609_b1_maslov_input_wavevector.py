@@ -284,7 +284,12 @@ def _maslov(E, method, centre=(0.0, 0.0), seam='auto', **kw):
                 # tilted input returns a WINDOW carrying 1.18x the whole input
                 # power (refused by default; the D10 collimated-input defect).
                 # These tests compare the S6 seam on / off bit for bit.
-                on_power_gain='ignore')
+                on_power_gain='ignore',
+                # the saddle is found on only 4-37 % of the window's pixels
+                # on some of these charts, and such an evaluation (the rest
+                # comes back as zero) is refused by default; the subject here
+                # is which saddle is solved, so the share is recorded only
+                on_saddle_unconverged='record')
     args.update(kw)
     old = LM._S6_INPUT_WAVEVECTOR_SADDLE
     if seam != 'auto':

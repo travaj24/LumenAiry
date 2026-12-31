@@ -120,12 +120,21 @@ def test_maslov_vector_legs_are_guarded():
 @pytest.mark.parametrize('integ,z,expected', [
     ('auto', 1e-4, '3.1x'), ('stationary_phase', 0.0, '2e277 relative')])
 def test_maslov_identity_leg_gain_is_refused(integ, z, expected):
+    # The chart is stated as the field-sized one (the element's own
+    # statistic, bit for bit): the subject is the refusal of a call that
+    # gains power.  By default the 'auto' call's chart is now widened to four
+    # Fresnel widths of the kernel (a chart of three widths measured 0.988 of
+    # the power, 6.0e-3 off, instead of 3.1x), and the raised count takes
+    # minutes.
+    from lumenairy.elements.lenses_maslov import _measured_input_na
     E, rx, dx = _identity()
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
         with pytest.raises(PowerGainError):
-            la.apply_real_lens_maslov(E, prescription=rx, wavelength=LAM, dx=dx,
-                                      integration_method=integ, output_plane_distance=z)
+            la.apply_real_lens_maslov(
+                E, prescription=rx, wavelength=LAM, dx=dx,
+                integration_method=integ, output_plane_distance=z,
+                input_na=_measured_input_na(E, LAM, dx, dx, E.shape[0])[0])
 
 
 @pytest.mark.slow

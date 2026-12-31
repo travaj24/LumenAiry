@@ -7,8 +7,12 @@ beamlet pruning compared every amplitude against a NaN peak and kept none);
 ``apply_real_lens_fga`` died with an unrelated "zero-size array to reduction
 operation maximum"; and the whole-field reductions the routers and guards
 read (mean tilt, angular spread, multi-valuedness score, residual angular
-spread) returned 0 -- "collimated, single-valued" -- for a non-finite
-field.
+spread, the Maslov chart-sizing statistic) returned 0 -- "collimated,
+single-valued" -- for a non-finite field.  ``apply_real_lens_maslov``
+refused a NaN sample only after its ray trace and fit, and a NaN wavelength
+or output-plane distance died inside the trace or the least-squares fit
+with an unrelated message; its JAX twin returned a finite field when the
+NaN sample fell outside the aperture.
 
 Every public entry now refuses such a field through the library's one guard
 (``lumenairy._guards.refuse_non_finite``), naming the count and the first
@@ -58,6 +62,8 @@ def _entries(dx):
             G, output_plane_distance=0.5e-3, **kw),
         'apply_real_lens_universal': lambda G: la.apply_real_lens_universal(
             G, output_plane_distance=0.5e-3, **kw),
+        'apply_real_lens_maslov': lambda G: la.apply_real_lens_maslov(
+            G, output_plane_distance=0.5e-3, **kw),
         'propagate_gbd_through_prescription':
             lambda G: la.propagate_gbd_through_prescription(
                 G, dx, presc, wavelength=LAM),
@@ -65,7 +71,8 @@ def _entries(dx):
 
 
 _NAMES = ('apply_real_lens_gbd', 'apply_real_lens_fga', 'apply_real_lens_auto',
-          'apply_real_lens_universal', 'propagate_gbd_through_prescription')
+          'apply_real_lens_universal', 'apply_real_lens_maslov',
+          'propagate_gbd_through_prescription')
 
 
 @pytest.mark.parametrize('name', _NAMES)
@@ -80,7 +87,8 @@ def test_entry_refuses_non_finite_sample_naming_its_index(name, value):
     assert '(2, 3)' in msg          # the first bad index is named
 
 
-@pytest.mark.parametrize('name', ['apply_real_lens_fga_vector'])
+@pytest.mark.parametrize('name', ['apply_real_lens_fga_vector',
+                                  'apply_real_lens_maslov_vector'])
 def test_vector_entry_refuses_non_finite_jones_field(name):
     _E, F, dx = _field()
     Ev = np.stack([F, np.zeros_like(F)])
@@ -99,14 +107,17 @@ def test_gbd_vector_through_prescription_refuses_non_finite():
 
 def test_reductions_return_nan_not_zero_for_a_non_finite_field():
     from lumenairy.elements._lens_traced import _carrier_residual_rms
+    from lumenairy.elements.lenses_maslov import _measured_input_na
     from lumenairy.propagators import fga, gbd
     E, F, dx = _field()
+    n = E.shape[0]
     finite = {
         'gbd mean tilt': gbd._mean_input_tilt(E, dx, dx, LAM),
         'gbd angular spread': gbd._input_angular_spread(E, dx, dx, LAM),
         'fga mean tilt x': fga._global_mean_tilt(E, dx, dx, LAM)[0],
         'fga multi-valuedness': fga._tilt_dispersion(E, dx, dx, LAM, 1.0),
         'traced residual rms': _carrier_residual_rms(E, None, LAM, dx, dx),
+        'maslov chart NA': _measured_input_na(E, LAM, dx, dx, n)[0],
     }
     # the readings of the finite field are real numbers, so a NaN below is
     # the non-finite sample and nothing else
@@ -118,12 +129,14 @@ def test_reductions_return_nan_not_zero_for_a_non_finite_field():
         'fga mean tilt y': fga._global_mean_tilt(F, dx, dx, LAM)[1],
         'fga multi-valuedness': fga._tilt_dispersion(F, dx, dx, LAM, 1.0),
         'traced residual rms': _carrier_residual_rms(F, None, LAM, dx, dx),
+        'maslov chart NA': _measured_input_na(F, LAM, dx, dx, n)[0],
     }
     assert all(np.isnan(v) for v in bad.values()), bad
 
 
 def test_reductions_still_read_zero_on_a_dark_field():
     from lumenairy.elements._lens_traced import _carrier_residual_rms
+    from lumenairy.elements.lenses_maslov import _measured_input_na
     from lumenairy.propagators import fga, gbd
     Z = np.zeros((32, 32), complex)
     dx = 3e-6
@@ -132,6 +145,7 @@ def test_reductions_still_read_zero_on_a_dark_field():
     assert fga._global_mean_tilt(Z, dx, dx, LAM) == (0.0, 0.0)
     assert fga._tilt_dispersion(Z, dx, dx, LAM, 1.0) == 0.0
     assert _carrier_residual_rms(Z, None, LAM, dx, dx) == 0.0
+    assert _measured_input_na(Z, LAM, dx, dx, 32) == (0.0, 0.0)
 
 
 def test_gbd_pruning_keeps_a_nan_amplitude_visible():
@@ -157,7 +171,8 @@ _HAVE_JAX = importlib.util.find_spec('jax') is not None
 
 
 @pytest.mark.skipif(not _HAVE_JAX, reason='jax not installed')
-@pytest.mark.parametrize('name', ['apply_real_lens_traced_jax'])
+@pytest.mark.parametrize('name', ['apply_real_lens_traced_jax',
+                                  'apply_real_lens_maslov_jax'])
 def test_jax_twin_refuses_concrete_non_finite_and_keeps_jit(name):
     import jax
     jax.config.update('jax_enable_x64', True)
@@ -182,7 +197,8 @@ def test_jax_twin_refuses_concrete_non_finite_and_keeps_jit(name):
 
 
 @pytest.mark.skipif(not _HAVE_JAX, reason='jax not installed')
-@pytest.mark.parametrize('name', ['apply_real_lens_traced_jax'])
+@pytest.mark.parametrize('name', ['apply_real_lens_traced_jax',
+                                  'apply_real_lens_maslov_jax'])
 def test_jax_twin_poisons_a_non_finite_input_inside_jit_and_vmap(name):
     """Where the Python check cannot read the field (jax.jit, jax.vmap) a
     NaN input sample makes the whole output NaN in-graph; it used to be
@@ -224,7 +240,8 @@ def test_gbd_free_space_entries_refuse_non_finite(name):
 
 @pytest.mark.parametrize('name', ['apply_real_lens_gbd', 'apply_real_lens_fga',
                                   'apply_real_lens_auto',
-                                  'apply_real_lens_universal'])
+                                  'apply_real_lens_universal',
+                                  'apply_real_lens_maslov'])
 @pytest.mark.parametrize('arg', ['output_plane_distance', 'dx'])
 def test_entry_refuses_a_non_finite_scalar(name, arg):
     """output_plane_distance=nan or dx=nan gave an ALL-ZERO field at the
@@ -247,3 +264,28 @@ def test_split_step_element_and_validator_refuse_non_finite():
     p['thicknesses'] = [float('nan')]
     with pytest.raises(ValueError, match='thicknesses'):
         la.apply_real_lens_gbd(E, prescription=p, wavelength=LAM, dx=dx)
+
+
+@pytest.mark.parametrize('kw', [dict(wavelength=float('nan')),
+                                dict(dy=float('inf')),
+                                dict(output_plane_distance=float('inf')),
+                                dict(output_plane_n=float('nan')),
+                                dict(E=None)],
+                         ids=['wavelength', 'dy', 'distance-inf', 'output-n',
+                              'sample'])
+def test_maslov_refuses_before_any_ray_is_traced(monkeypatch, kw):
+    """The Maslov element judges these from the inputs: the trace is never
+    reached (a trace raises here, so a refusal that reaches the caller was
+    made before it)."""
+    from lumenairy.elements import lenses_maslov as LM
+
+    def _boom(*a, **k):
+        raise AssertionError('the element traced rays before refusing')
+    monkeypatch.setattr(LM.rt, 'trace', _boom)
+    E, F, dx = _field()
+    kw = dict(kw)
+    field = F if kw.pop('E', 0) is None else E
+    args = dict(prescription=_lens(), wavelength=LAM, dx=dx)
+    args.update(kw)
+    with pytest.raises(ValueError, match='non-finite'):
+        la.apply_real_lens_maslov(field, **args)

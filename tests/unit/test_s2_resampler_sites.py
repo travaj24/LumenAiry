@@ -268,8 +268,15 @@ def test_maslov_output_upsample_never_extrapolates_a_grid_filling_beam():
     E = _gauss(X, Y, 0.45 * n * dx).astype(complex)
     presc = la.make_singlet(R1=0.05, R2=-0.05, d=2e-3, glass='N-BK7',
                             aperture=2.5 * n * dx)
+    # The chart is stated as the field-sized one (the statistic the element
+    # itself computes, so bit for bit the chart these numbers were measured
+    # on): the subject is the output upsample, and by default a chart this
+    # narrow at the exit plane is now widened to four Fresnel widths of the
+    # kernel, which moves the coarse field this measurement was made on.
+    from lumenairy.elements.lenses_maslov import _measured_input_na
     kw = dict(prescription=presc, wavelength=LAM, dx=dx,
-              on_power_gain='ignore', on_aperture_spill='ignore')
+              on_power_gain='ignore', on_aperture_spill='ignore',
+              input_na=_measured_input_na(E, LAM, dx, dx, n)[0])
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
         a1 = la.apply_real_lens_maslov(E, output_subsample=1,

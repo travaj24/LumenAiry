@@ -218,9 +218,15 @@ def test_a1_auto_n_v2_resolves_demanding_default_quadrature():
     """
     N, dx = 128, 90e-6
     E = _gauss(N, dx, w=3e-3).astype(np.complex128)
+    # The chart is stated as the field-sized one (the element's own
+    # statistic, bit for bit): the subject is the v2-count resolution on that
+    # chart; with the count left automatic the chart would now be widened to
+    # four Fresnel widths of the kernel while the stated n_v2 = 32 call keeps
+    # the field-sized one, so the two would differ.
+    from lumenairy.elements.lenses_maslov import _measured_input_na
     kw = dict(prescription=_singlet(), wavelength=LAM, dx=dx,
               output_subsample=1, ray_field_samples=14, ray_pupil_samples=14,
-              poly_order=6)
+              poly_order=6, input_na=_measured_input_na(E, LAM, dx, dx, N)[0])
 
     def il2(a, b):
         A, B = np.abs(a) ** 2, np.abs(b) ** 2
@@ -272,8 +278,14 @@ def test_a1_auto_n_v2_floor_is_byte_identical_to_32_on_weak_chart():
     xs = (np.arange(N) - N // 2) * dx
     X, Y = np.meshgrid(xs, xs)
     E = np.exp(-(X ** 2 + Y ** 2) / (6e-3) ** 2).astype(np.complex128)
+    # The chart is stated as the field-sized one (bit for bit the element's
+    # own statistic): the subject is the count floor on that chart; with the
+    # count automatic the chart would now be widened to four Fresnel widths of
+    # the kernel, while the stated n_v2 = 32 keeps it.
+    from lumenairy.elements.lenses_maslov import _measured_input_na
     kw = dict(prescription=weak, wavelength=LAM, dx=dx, output_subsample=1,
-              ray_field_samples=12, ray_pupil_samples=12, poly_order=4)
+              ray_field_samples=12, ray_pupil_samples=12, poly_order=4,
+              input_na=_measured_input_na(E, LAM, dx, dx, N)[0])
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
         auto = la.apply_real_lens_maslov(E, **kw)
@@ -359,8 +371,14 @@ def test_anamorphic_isotropic_beam_pixel_ellipticity_matches_analytic():
         # carries 1.0258 of the input power (refused by default -- a finding
         # recorded in the s1-maslov-norm ledger entry); this test judges the
         # pixel ellipticity, not the absolute power.
+        # the chart is stated as the field-sized one (the element's own
+        # statistic): the default chart of four Fresnel widths of the
+        # kernel took minutes on the full 160^2 output, and the subject is
+        # the pixel ellipticity at full output sampling
+        from lumenairy.elements.lenses_maslov import _measured_input_na
         mas = la.apply_real_lens_maslov(
             Eiso, prescription=p, wavelength=LAM, dx=dx, dy=dy,
+            input_na=_measured_input_na(Eiso, LAM, dx, dy, N)[0],
             output_subsample=1, ray_field_samples=14, ray_pupil_samples=14,
             poly_order=6, on_power_gain='ignore')
     sxa, sya = _rms_px(ana)
@@ -396,7 +414,10 @@ def test_anamorphic_dy_actually_threaded_changes_output():
     # passivity guard off: unscaled 1.0092 (dy) and 1.0286 (dy = dx, the wrong
     # pitch on purpose) of the input power; the second is refused by default.
     # This test checks that dy changes the output, not the absolute power.
-    kw = dict(prescription=p, wavelength=LAM, dx=dx, output_subsample=1,
+    # output_subsample=4: the default chart is now four Fresnel widths of the
+    # kernel, whose quadrature on the full 160^2 output took minutes; the
+    # subject (dy changes the output) reads the same on every fourth pixel
+    kw = dict(prescription=p, wavelength=LAM, dx=dx, output_subsample=4,
               ray_field_samples=14, ray_pupil_samples=14, poly_order=6,
               on_power_gain='ignore')
     with warnings.catch_warnings():

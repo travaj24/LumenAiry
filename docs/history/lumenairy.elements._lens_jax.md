@@ -1,7 +1,7 @@
 <!-- lumenairy-history-doc
 module: lumenairy/elements/_lens_jax.py
-ast_sha256: 7fa23fe974b5899b4280dda194b3400015e62a506db788499a5e0a1e57738a7a
-token_sha256: 8f6f642655faadc4cb5c378c07a23cf1cf248a08b178f1efb230eba71c6b196c
+ast_sha256: 010700351db034732702d97a93c8e41d4ebe0bde3727989f9bd600634606e6b3
+token_sha256: 72185f79786bf1ade8212fa2fc739a586bdb82a49e46591f2350ab4e241104e6
 pre_relocation_lines: 1021
 recorded_by: WP-A17 SWEEP-4 (audit AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11, finding P2-4 / sec. 14 V6)
 checker: tests/unit/test_audit2609_a17_history_relocation.py
@@ -9,6 +9,7 @@ re_recorded: 2026-09-13 -- WP-B7 (audit AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11,
 re_recorded: 2026-09-14 -- Wave-5 item D (CI run 34914295323): DIGEST-SCHEME change, not a code change -- token_fingerprint now feeds an f-string to the digest as ONE STRING record holding its exact source text instead of the running tokenizer's FSTRING_START/FSTRING_MIDDLE/FSTRING_END run, so the recorded value is a property of the file rather than of the interpreter that read it; PEP 701 made CPython 3.12 tokenize f-strings differently from 3.11, these digests were recorded on 3.12+, and all five py3.11 CI shards read a different token_sha256 for byte-identical sources (110 of 123 documents, measured).  The module source is unchanged and ast_sha256 is unchanged.
 re_recorded: 2026-12-13 -- refactor stage 2, one local-direction estimator: every local direction / wavevector / curvature reading off a sampled field goes through lumenairy._math.local_direction (angle form, each axis on its own pitch); the biased central-difference forms and the y-with-x-pitch and half-pixel-offset copies are replaced; see the CHANGELOG entry and validation/refactor/direction_estimator_table.py
 re_recorded: 2026-12-28 -- the traced JAX twin refuses a non-finite input outside a trace and poisons its output inside jit / vmap
+re_recorded: 2026-12-28 -- Maslov twin refuses a non-finite sample on a plain call and poisons its output under jit
 -->
 
 # Version history -- `lumenairy/elements/_lens_jax.py`

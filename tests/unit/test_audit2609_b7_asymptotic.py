@@ -579,7 +579,12 @@ def _maslov_a(E, **kw):
                 output_plane_distance=6.40e-3,
                 integration_method='stationary_phase',
                 roi=(0.0, 0.0, 8.0e-6), normalize_output='none',
-                poly_order=4, ray_field_samples=8, ray_pupil_samples=8)
+                poly_order=4, ray_field_samples=8, ray_pupil_samples=8,
+                # the saddle is found on only 0-8 % of the pixels on some of
+                # these charts, and such an evaluation is refused by default;
+                # the subject here is how the chart is sized, compared bit for
+                # bit, so the share is recorded only
+                on_saddle_unconverged='record')
     args.update(kw)
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')

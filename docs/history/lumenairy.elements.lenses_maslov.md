@@ -1,7 +1,7 @@
 <!-- lumenairy-history-doc
 module: lumenairy/elements/lenses_maslov.py
-ast_sha256: e3a0a695abbccd5f199cac83c26e135012bd36c891fa96b157c22f3ef1713cc4
-token_sha256: 5cfc3e432e2be25c5219ae98ceecc91936e737449ee66c9fcd484702e5152563
+ast_sha256: 00bddc187c3b0f5e34114691cb48284f5bd0edfe3f56fcd4dad0d6af344bfce5
+token_sha256: a2a4706badc5fce7a8d128118170986511c6b686b6c6d81f7e7047218e75e4d6
 pre_relocation_lines: 4484
 recorded_by: WP-A17 SWEEP-4 (audit AUDIT_ADVERSARIAL_EXHAUSTIVE_2026_09_11, finding P2-4 / sec. 14 V6)
 checker: tests/unit/test_audit2609_a17_history_relocation.py
@@ -36,6 +36,16 @@ re_recorded: 2026-12-14 -- stage 2 round 4: the GPU integrators read the input o
 re_recorded: 2026-12-13 -- refactor stage 2, one local-direction estimator: every local direction / wavevector / curvature reading off a sampled field goes through lumenairy._math.local_direction (angle form, each axis on its own pitch); the biased central-difference forms and the y-with-x-pitch and half-pixel-offset copies are replaced; see the CHANGELOG entry and validation/refactor/direction_estimator_table.py
 re_recorded: 2026-12-14 -- merge of refactor/stage2 (one local-direction estimator) into the resampler package: both sides' changes kept, both sides' re_recorded lines kept
 re_recorded: 2026-12-14 -- stage 2 round 5: the reads of one prepared field that split one logical read are judged together, once per call (one_logical_read)
+re_recorded: 2026-12-28 -- non-finite inputs refused at the entry before the trace; chart, stationary-phase and quadrature-count readings recorded (record-only defaults); one input spectrum per call
+re_recorded: 2026-12-29 -- pupil chart sized from the kernel when the caller does not size it (four Fresnel widths, automatic count); auto raises the quadrature over the stationary-phase bar up to n_v2_auto_cap; an unconverged saddle is refused; predicted window and band readings
+re_recorded: 2026-12-29 -- kernel chart not capped at the grid; kept-saddle warning names the raise and its work
+re_recorded: 2026-12-29 -- Maslov element: the stationary-phase reading taken in row-sorted chunks, the kept 'auto' saddle and the device evaluators judged by their saddle share, a stated count kept by 'auto', the chart reading warning by default at a stated count, and the raise notice
+re_recorded: 2026-12-29 -- Maslov element: the chart reading records by default at every count (on stated-count calls it missed three fold-split calls over 6e-3)
+re_recorded: 2026-12-30 -- Maslov element: the output sampling is chosen from the inputs before the transport (output_subsample='auto'), a refused automatic choice is recomputed on the full grid, and every quadrature over the long-work budget announces its work
+re_recorded: 2026-12-30 -- the automatic output sampling's prediction reads the input's content above the coarse band and works in blocks; the chart reading warns by default at a stated count; a configured call records on its own record
+re_recorded: 2026-12-30 -- the output-sampling prediction reads zero where a coarse node's input lies outside the sampled field
+re_recorded: 2026-12-30 -- the chart reading's bar is set from the stated-count calls; the long-work notice gives the predicted changes when every pixel is kept
+re_recorded: 2026-12-30 -- a configured call re-enters the element bound below its record wrapper at import
 -->
 
 # Version history -- `lumenairy/elements/lenses_maslov.py`

@@ -253,7 +253,8 @@ EDITED_IN_PLACE_REFUSALS = []
 #: the carrier-chain fixes
 #: moved lines of ``carrier.py`` (13 entries) and ``mft.py`` (2 entries), and
 #: after the element-model changes moved lines of ``_lens_real.py`` (4),
-#: ``raytrace/trace.py`` (1) and ``lens_config.py`` (1).
+#: ``raytrace/trace.py`` (1) and ``lens_config.py`` (1), and again after the
+#: Maslov element's new keywords moved ``lens_config.py`` (1).
 CORRECTED_BASE = '9d8c9b4d'
 CORRECTED_AT_BASE = {
     ('lumenairy/elements/_lens_real.py', 2347):
@@ -398,7 +399,7 @@ CORRECTED_AT_BASE = {
         (8071, ('for r0, r1, _h0, _h1, _lo, _hi in _row_bands(Ny, cr, _hw):', 'h_sq_halo = _x_sq[None, :] + _y_sq[_h0:_h1, None]'),
          'def _apply_real_lens_impl', 'the slant / fresnel chunked screen'),
     ('lumenairy/elements/lens_config.py', 1159):
-        (1416, 'if strict and entry_point is None:',
+        (1440, 'if strict and entry_point is None:',
          'class LensConfig', 'strict=True without entry_point'),
     ('lumenairy/elements/pmm/twod_jones.py', 1058):
         (1065, 'ops = _tensor_layer_modes(',

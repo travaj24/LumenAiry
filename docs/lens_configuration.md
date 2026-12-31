@@ -279,14 +279,15 @@ the config is passed to it un-narrowed.
 | `beam_centre` | None | -- | Y | -- | -- | -- | -- | -- |
 | `roi` | None | -- | -- | -- | Y | Y | -- | -- |
 
-### `LensNumerics` (21 fields)
+### `LensNumerics` (22 fields)
 
 | field | default | analytic | traced | prepare | maslov | gbd | fga | multibranch |
 |---|---|---|---|---|---|---|---|---|
 | `bandlimit` | True | Y | Y | Y | -- | -- | -- | -- |
 | `wave_propagator` | None | Y | Y | Y | -- | -- | -- | -- |
 | `ray_subsample` | 8 | -- | Y | Y | -- | -- | -- | -- |
-| `output_subsample` | 1 | -- | -- | -- | Y | Y | -- | -- |
+| `output_subsample` | 1 | -- | -- | -- | -- | Y | -- | -- |
+| `maslov_output_subsample` | `'auto'` | -- | -- | -- | `output_subsample` | -- | -- | -- |
 | `remap_order` | 3 | Y | -- | -- | -- | -- | -- | -- |
 | `displaced_n_side` | None | Y | -- | -- | -- | -- | -- | -- |
 | `min_coarse_samples_per_aperture` | 32 | -- | Y | Y | -- | -- | -- | -- |

@@ -1089,10 +1089,11 @@ with no warning (the beamlet pruning compared every amplitude with a NaN peak
 and kept none), and `apply_real_lens_fga` died with an unrelated "zero-size
 array to reduction operation maximum".  `apply_real_lens_gbd`,
 `apply_real_lens_fga`, `apply_real_lens_fga_vector`, `apply_real_lens_auto`,
-`apply_real_lens_universal`,
+`apply_real_lens_universal`, `apply_real_lens_maslov`,
+`apply_real_lens_maslov_vector`,
 `propagate_gbd_through_prescription`,
-`propagate_gbd_vector_through_prescription` and the JAX twin
-`apply_real_lens_traced_jax` now refuse such a
+`propagate_gbd_vector_through_prescription` and the JAX twins
+`apply_real_lens_traced_jax` and `apply_real_lens_maslov_jax` now refuse such a
 field with a `ValueError` naming the count and the first index, through the
 library's one guard (`lumenairy._guards.refuse_non_finite`, as the traced
 element and the chain already did).  The JAX twin, measured (jax 0.12.2, one
@@ -1112,10 +1113,15 @@ non-finite SCALAR argument is refused too, naming it (`dx`, `dy`,
 `wavelength`, `output_plane_distance`, `output_dx`, `z_image` where the entry
 takes them; a NaN `dx` used to propagate into an all-NaN or empty answer),
 and `validate_prescription` refuses a non-finite thickness.
+`apply_real_lens_maslov` judges these before it traces a ray (it refused a
+NaN sample only in its input read, after the trace and the fit, and a NaN
+wavelength or output-plane distance died inside the trace or the
+least-squares fit with an unrelated message); it also refuses a non-finite
+`output_plane_n`.
 
 The whole-field reductions the routers and guards read -- the GBD mean tilt
 and angular spread, the FGA mean tilt and multi-valuedness score, the traced
-element's residual angular spread --
+element's residual angular spread, the Maslov chart-sizing statistic --
 returned 0 ("collimated, single-valued") for a non-finite field; they now
 return NaN.  A dark field still reads 0.  No finite input changes.
 
@@ -1752,6 +1758,310 @@ off the split-step element plus the exact angular spectrum (zero-padded 4x;
 the pair as multi-valued and the GBD crossing-beam guard does not fire.  The
 published code gives the same field.  Pinned with its measured value
 (`test_auto_router_on_a_crossing_pair_through_a_fast_singlet_is_off_by_its_measured_error`).
+
+#### Fixed -- the Maslov element sizes its pupil chart from its own kernel
+
+Errors in this and the following Maslov subsections are relative L2 with
+the global phase FREE, against the split-step element plus the exact
+angular spectrum computed on a grid refined in pitch AND extent (zero-padded
+2x-8x, output cropped) until a further step moved it by less than 3e-4.
+
+`apply_real_lens_maslov` sized the input reach of its pupil chart from the
+field's angular spectrum.  At and near the exit plane that chart is
+narrower than the angular scale on which the v2 integrand varies at a fixed
+output point, the element's Fresnel width `sqrt(wavelength / |B|)` (`B` the
+paraxial ABCD element plus the output leg), and the integral was cut where
+its phase had not begun to cancel: measured on an f = 49.6 mm singlet
+(64 x 8 / 128 x 4 um, 1 um), a w 128 um Gaussian at the exit plane came back
+with 0.65 of its power and 0.19 off, silently; a w 61 um one with 1.92 of
+its power (refused by the power guard).  With `collimated_input=True` the
+chart was the lens term alone, a point: 0.4 % to 67 % of the power, 0.42 to
+1.13 off at every plane measured.
+
+Now, when `input_na` is not given, the v2 count is automatic and the
+integrator integrates over the chart (`'auto'`, `'quadrature'`,
+`'local_quadrature'`), a field-sized chart narrower than four Fresnel widths
+of the kernel is widened to four (`_CHART_KERNEL_WIDTHS`), and
+`collimated_input=True` uses the lens NA plus four widths.  A stated `n_v2`
+keeps the chart it was stated for; an explicit stationary phase or Levin
+evaluation is unchanged.  The rule that sized the chart is recorded
+(`maslov_chart_rule`).  The chart is not capped at the directions the grid
+carries: on a 40 um grid where the kernel's Fresnel radius was 1.5 pixels
+such a cap left the call 0.10 off where three widths gave 1.7e-2; the
+quadrature's cost is bounded by `n_v2_auto_cap` instead.
+
+Measured (exit plane and 5 mm past three lenses -- the singlet above, an
+R +-30 mm 6 mm singlet and a pair of the first -- w 61 um, 128 x 4 um):
+3 / 3.5 / 4 / 5 widths leave at most 6.7e-3 / 2.4e-3 / 1.1e-3 / 5.2e-4.
+On 202 'auto' calls with an automatic count judged against a resolved
+reference (calls recorded from the unit suite plus a designed set: singlets,
+a pair, Gaussians 40-128 um, tilted, converging, diverging, offset and
+two-beam inputs, exit plane to near focus), together with the raise below,
+the calls within 3e-3 went from 49 to 154 and those over 6e-3 from 138 to
+32.  Two got worse beyond the reference's own uncertainty, both a w 1 mm
+beam clipped by the stop of a singlet, 10 and 30 mm past it: 1.33e-2 to
+1.41e-2 and 1.25e-2 to 1.36e-2.  Of the 32, 22 are beams leaving the output
+window near focus, 4 keep the saddle above the count cap, 4 keep a
+field-sized chart wider than four widths (fold-split legs, a grid-filling
+beam) and 2 are an identity leg and a 40 um grid at 1.9e-2 / 1.7e-2 (three
+widths gave 6.0e-3 / 1.7e-2 on them).  The identity leg (one air/air flat,
+0.1 mm behind it) returns 1.038 of the input power, so the power guard
+refuses it by default as it refused the published code's 3.1x; its chart,
+window and band readings do not fire, and its field is pinned as a known
+defect.  On 47 calls whose reference converges only to 1e-3 .. 3e-2 (hard
+stops) those over 6e-3 went from 46 to 24.  The wider chart costs the
+samples it needs: on default calls of 64 to 128 pixels, 2.6 to 8.9 times
+the time of the field-sized chart (22 to 154 s on two cores, 5e7 to 3.4e8
+integrand evaluations).  Two strict known-defect pins now pass and are kept as
+regression tests: `collimated_input=True` (raw power 0.083, profile error
+0.996; now power 1.0004, focal intensity-profile error 2.8e-4) and the
+anamorphic grid's power gain (1.0258; now 0.99967 against the split-step
+element's 0.99968).
+
+Because the widened chart does not depend on the field, the element is now
+linear where it applies, at a stated output sampling: two-beam
+superpositions at the exit plane, 20 mm and 40 mm past the singlet (64 x 8
+and 128 x 8 um) depart from linearity by 6e-16 to 8e-7, where the published
+code was 0.21-0.55, 5.9e-4-1.9e-2 and 0.62-0.74 off.  The automatic output
+sampling (below) is chosen for each field, so outputs of separate calls at
+`output_subsample='auto'` must not be combined coherently (sums,
+differences, mode decompositions, interferometric comparisons) unless
+`output_subsample` is stated: each output carries its own sampling's
+interpolation error, which scales with that part, and where the parts
+nearly cancel the errors remain while the signal cancels.  Measured on the
+f = 49.6 mm singlet at the exit plane (64 x 8 um): a flat Gaussian and
+minus itself plus 1e-3 of a diverging one (wavefront radius 5 mm) are each
+evaluated on every third pixel, their sum on every pixel, and the sum of
+the outputs departs from the output of the sum by 8.3e-2; at a stated
+sampling by 5.6e-13.
+
+#### Fixed -- the Maslov element's 'auto' integrator raises the quadrature instead of returning an invalid stationary-phase field
+
+When uniform quadrature needed more than 256 v2 samples per axis,
+`integration_method='auto'` returned the leading-order stationary-phase
+evaluation with a warning, measured 1.37-2.7 off 40-47 mm past the singlet
+above (128 x 8 um) and up to 0.10 off on a wide beam behind a weak lens.
+The stationary-phase evaluation is now a candidate: its first neglected term
+and the share of output pixels whose saddle was found are measured, and when
+the term is over `_SP_AUTO_RAISE_BAR` (4e-3; on beams no stop clips the term
+measured 1.37-1.41 times the field error) or the saddle was found on fewer
+than half of the pixels, the quadrature is raised to the count its chart
+needs, up to `n_v2_auto_cap` (new keyword, default 512) samples per axis.
+A count the caller states is kept: the quadrature then runs at it, judged
+by the count reading.  Above the cap the saddle is kept, judged as an
+explicit one is (a saddle found on fewer than half of the pixels is
+refused), and the warning names `n_v2_auto_cap` only up to the largest count
+at which the raise was measured better (392); above it the warning states
+the limitation.  The choice, the reason, the reading and the work of the
+quadrature (integrand evaluations, the output pixels times the count
+squared) are recorded.  The raise is costly: 110 to 217 s on two cores for
+237 to 369 samples per axis on 64-pixel outputs (measured 1.8e6 to 2.8e6
+evaluations per second).  A quadrature (uniform or local) predicted over
+2e8 integrand evaluations announces the count and the measured time range
+in one RuntimeWarning before it starts, in every branch (an automatic
+count, a stated one, or a raise).  Where the caller stated a finer output
+sampling than the automatic one would use, the notice names
+`output_subsample='auto'`.  On the
+eight calls of that table where 'auto' fell to the saddle the quadrature was
+raised on three (2.67 to 2.7e-3, 2.54 to 7.3e-3, 0.10 to 8.8e-5; 267-377
+samples per axis, 1.2e9-2.3e9 integrand evaluations, against 0.1-0.3 s for
+the saddle), four need 7000 or more samples and keep the saddle (1.05e-2 /
+1.14e-2, as before), and one now reads 1.8e-3, under the bar, and keeps the
+saddle on the wider chart (3.4e-3; it was 0.96).  The two collimated calls
+that fell to the saddle on the wider chart were raised: 0.85 to 7.5e-5 and
+0.99 to 2.8e-4.  On the device path (`use_gpu`) the candidate and its
+reading are evaluated on the host, and a raised quadrature runs on the
+device.  The reading is taken in chunks of pixels, so it adds no full-grid
+array: at 512 x 512 the call's peak traced memory is 124.4 MB against
+122.8 MB without the reading.
+
+#### Changed -- the Maslov element chooses its output sampling before the transport
+
+`apply_real_lens_maslov(output_subsample=...)` defaults to `'auto'` (it was
+1).  When `integration_method` is `'auto'` or `'quadrature'` (no `roi=`),
+the element predicts, from the inputs and before any ray is traced, the
+relative L2 change that evaluating every k-th output pixel and upsampling
+would make, for k = 3 and 2, and uses the largest k whose predicted change
+is at most 2.5e-4, else every pixel.  The prediction combines two parts
+read from one FFT of the masked input: the in-band interpolation error of
+the coarse samples (the input carried paraxially to the output plane, read
+against the element's paraxial output sphere, scored by the resampler's
+spectral estimate; a coarse node whose input lies outside the sampled field
+reads zero there, as the element's input read does) and the input's
+spectral power above the coarse band,
+which the coarse samples alias and no estimate made from them can see.  An
+`'auto'` call that keeps its stationary-phase candidate evaluates it at the
+chosen k; explicit `'stationary_phase'`, `'local_quadrature'`, `'levin'`
+and `roi=` keep the full grid.  Measured on 54 calls against resolved
+references (singlets of f = 6 to 200 mm, a cemented doublet and a negative
+lens; collimated, diverging, converging, tilted, decentred and
+higher-order Gaussian inputs; the exit plane to 15 mm past it; 64 to 512
+pixels): at the chosen k every call was within 2.9e-5 of its full-grid
+error.  Where the measured change exceeded 1e-5 it was 0.36 to 1.48 times
+the prediction, except where the full-grid output carries content above
+the coarse band that the resolved reference does not (the evaluation's own
+error, which the coarse evaluation does not reproduce: up to 8.6e-5 at a
+prediction of 2.7e-6, at the exit plane of an f = 16 mm singlet, where the
+coarse field was as accurate as the full grid or more).  Past a fast
+singlet the content above the band is the field's own: 5 mm past an f =
+16 mm singlet (64 x 8 um, w 100 um) every third pixel would change the
+field by 9.5e-4 and every second by 6.1e-4 (predicted 1.3e-3 and 9.4e-4),
+and the full grid is kept.  The prediction takes 0.35 to 3.3 s at 1024 and
+2048 pixels on two cores and holds 1.27 to 1.45 times the input array
+(the masked copy included).
+
+Measured on default calls at the exit plane (a plano-convex singlet and a
+cemented doublet; collimated, diverging and converging Gaussians; 128 to
+512 pixels) against the previous release, on two cores: the previous
+default was 3.9e-3 to 1.8e-2 off a resolved split-step reference (0.4 % to
+1.8 %; three of the calls refused by the power guard); the new default is
+2.8e-4 to 5.2e-3 off.  Eleven calls are evaluated on every third or every
+second pixel at 0.99 to 2.19 times the previous release's time
+(`output_subsample=1` gives the same errors at 4.8 to 9.4 times it); the
+one over 2 times is a call the previous default left 8.8e-3 off.  A beam
+that fills most of its stop (512 pixels; the previous default 1.8e-2 off)
+is kept on the full grid: 5.1e-3 off (see the limitations below) at
+9.2 times the previous release's time (2078 s against 225 s).  There the
+automatic choice keeps the full grid because a coarser sampling changes
+the field by more than the bar (1.2e-3 at every second pixel, 1.5e-3 at
+every third), although the error against the resolved reference barely
+moves (5.13e-3 / 5.17e-3 / 5.21e-3 at k = 1 / 2 / 3): the rule bounds the
+change of the field, the quantity known at run time.  A caller who
+accepts that change can state `output_subsample`; when the automatic
+choice keeps every pixel and the long-work notice is given, the notice
+names the predicted change of the field at 3 and at 2.
+
+Exactly linear behaviour: a stated integer -- `output_subsample=1` (every
+pixel) or 2 / 3 as a keyword, or `LensNumerics(maslov_output_subsample=1)`
+through a configuration -- uses the same sampling for every input, and the
+element is then linear to rounding; the automatic default is chosen per
+input.
+
+When the upsample check refuses an automatic choice after the transport,
+the call is recomputed on the full grid with a warning naming the cost; an
+explicit integer behaves as before, including the check's refusal.  The
+configuration field is `LensNumerics.maslov_output_subsample` (default
+`'auto'`); `LensNumerics.output_subsample` now applies to the GBD element
+only.  A configuration that sets `output_subsample` for the Maslov element
+is refused, and the refusal names the new field; one that stated
+`output_subsample=1` (its default value, so not a request) now gets the
+automatic sampling -- `LensNumerics(maslov_output_subsample=1)` keeps the
+full grid.
+
+#### Fixed -- an asymptotic Maslov evaluation that finds few saddle points is refused
+
+47 mm past the singlet above (64 x 8 um, w 61 um, about 2.6 mm before its
+focus) the Newton solve found the saddle point on 2-3 % of the output
+pixels; explicit `integration_method='local_quadrature'` returned 0.0000 of
+the power (its window-truncation warning was the only message) and
+`'stationary_phase'` 7.1 times it, while uniform quadrature at its automatic
+count was 3.5e-3 off.  Such an evaluation (saddle found on fewer than half
+of the pixels) is now refused by default (`on_saddle_unconverged`, new;
+`'warn'` returns it, `'record'` records the share), on the host and on the
+device path.
+
+#### Added -- the Maslov element records readings of its chart and its integrators
+
+Every call records, before any ray is traced, the chart's reach in Fresnel
+widths, the paraxial `B`, the share of the input's angular-spectrum power
+beyond the chart, and the predicted share of the output power inside the
+output window and inside the directions the grid carries (from the input's
+first and second moments through the paraxial ABCD matrix, assuming a
+Gaussian of those moments); a stationary-phase evaluation on the CPU records
+its first neglected term and the share of pixels whose saddle was found; a
+uniform quadrature records its count against the count its chart needs.
+New policies `on_chart_width` and `on_stationary_phase_error`.  The chart
+reading (uniform and local quadrature) WARNS by default at a stated `n_v2`
+-- a stated count keeps the field-sized chart -- and records at an
+automatic count, whose chart is widened to four widths; the
+stationary-phase reading records by default; `'warn'` / `'error'` act on a
+reading over its bar.  The chart reading's bar is 2.08 widths: on 55 calls
+at a stated count judged against resolved references (calls recorded from
+the unit suite, singlets and cemented doublets at the exit plane and up to
+20 mm past them) the narrowest chart of a call under 1.5e-3 reached 2.30
+widths (a fast singlet 10 mm past it), and the bar sits 10 % under it.  It
+flags none of the 18 calls under 1.5e-3 and 25 of the 35 more than 6e-3
+off.  Of the ten it misses, eight state a count far under what their chart
+needs (0.27 to 20 off; the count reading flags them), one is an explicit
+local quadrature on an output grid that carries 15 % of the output's
+directions (2.4 off; see the band reading below), and one is a fold-split
+leg with no paraxial `B`, where the reading makes no claim (its call was
+flagged through its other leg).  The absence of the warning is not a
+guarantee: a chart at or above the bar can still be inaccurate (an
+identity leg at its stated count and chart reads 4 widths and is 1.9e-2
+off; pinned, `test_known_defect_no_chart_warning_is_not_a_guarantee`).
+Its warning names leaving `n_v2` automatic (on four calibration calls
+whose stated count was 9.7e-3 to 0.19 off, the automatic count was 4.5e-4
+to 1.6e-3 off) or stating `input_na` for a chart of four widths.  A call at an
+automatic count is reproduced, to rounding, by its recorded `maslov_n_v2`
+and `maslov_input_na` stated together.  Over all calls none of these
+readings separates accurate from inaccurate calls: on 200 quadrature calls
+(mostly at an automatic count, where the chart reaches four widths, the
+reading cannot be over its bar, and it only records) the chart reading is
+over its bar on none of the 154 within 3e-3 and on 1 of the 31 over 6e-3,
+the stationary-phase reading has no accurate call to test against and over-
+reads stop-clipped beams 1.5-30 times, and the window reading (bar 0.999)
+flags 13 of 131 accurate calls and misses 85 of 113 inaccurate ones, though
+it matches the power the reference keeps in the window to 3.2e-3 on 90 % of
+the calls.
+
+#### Changed -- two Maslov warnings name only remedies measured to be better
+
+The under-resolved-count warning (still on by default; on the table of
+judged calls it flagged no accurate call, and most inaccurate calls had
+enough samples and were not flagged) names the count the chart needs, which
+was more accurate on every measured call, instead of the local-quadrature /
+stationary-phase evaluators.  The 'auto' stationary-phase warning no longer
+names other elements; it names `n_v2_auto_cap` where the raised quadrature
+was measured better.  A chart that passes the horizon is clamped as before,
+and the warning now says when its reach came from the element's kernel
+rather than from the input's angular-spread estimate.
+
+#### Known limitations -- the Maslov element
+
+* A beam that fills most of its stop differs from the split-step element by
+  more than the target, growing with the fill rather than with the power
+  the stop removes: at the exit plane of a plano-convex singlet with a 6 mm
+  stop (512 x 20 um), Gaussians of w 0.67 / 1.0 / 1.14 / 1.25 / 1.33 /
+  1.40 mm (removed share below 1e-7 / below 1e-7 / 1e-6 / 1e-5 / 4e-5 /
+  1e-4) read 4.1e-4 / 1.6e-3 / 2.7e-3 / 4.0e-3 / 5.2e-3 / 6.4e-3, and the
+  traced element reads 5.4e-3 on the 1.33 mm beam; with a 2 mm stop (128
+  x 20 um) a removed share of 1e-6 / 1e-4 / 3e-3 read 1.25e-3 / 2.0e-3 /
+  7.0e-3.  Which model is right there is not established, and the 1 % stop
+  warning does not fire on these calls.  Pinned
+  (`test_known_defect_a_beam_filling_its_stop_is_outside_the_target`).
+* A beam that leaves the output window near focus (2 mrad tilt or 50 um
+  offset, 40-47 mm past the singlet above, 64 x 8 and 128 x 4 um) is
+  1.5e-2 to 3.1e-2 off the windowed reference although the power it keeps
+  matches; the predicted window share reads these calls but does not
+  separate them from accurate ones.  Pinned
+  (`test_known_defect_a_beam_leaving_the_window_near_focus`).
+* A w 1 mm Gaussian through an R +-100 mm, 4 mm singlet (6 mm stop), 3 mm
+  past it: the Maslov field differs from the traced element by 8.6e-3 (both
+  integrators; intensity 9e-4, so in phase), while the traced and split-step
+  elements agree to 1.1e-3; the fit order (4-8) and the ray count do not
+  change it.  Cause not established.  Pinned
+  (`test_known_defect_a_wide_beam_differs_in_phase_from_the_traced_element`).
+* Where a component of the field has an angular spread wider than four
+  Fresnel widths its chart stays sized from the field, so the element is not
+  exactly linear: 3.5e-5 measured on a w 61 + w 16 um pair 20 mm past the
+  singlet above.  Pinned
+  (`test_known_defect_the_field_sized_chart_is_not_exactly_linear`).
+* On an identity leg (one air/air flat, 0.1 mm behind it; 1.31 um, w
+  0.25 mm) the default chart of four widths returns 1.038 of the input
+  power and a field 1.9e-2 off the exact angular spectrum (three widths
+  gave 6.0e-3).  The power guard refuses it by default; no reading of the
+  chart, window or band fires.  Pinned
+  (`test_known_defect_the_identity_leg_field_at_the_default_chart`).
+* The stationary-phase reading makes no claim on stop-clipped beams; there
+  the split-step reference itself converges only to 1e-3 .. 2e-2 under
+  refinement (the pixelated stop), and the reading over-reads 1.5-30 times
+  and depends on the grid.
+* An output grid that cannot carry the output's directions (on 107 recorded
+  unit-suite calls the band-limited reference kept under 99.9 % of the
+  power): the element answers on that grid.  The predicted band share
+  under 0.999 reads 86 of those 107 calls and none of 391 others; it is
+  recorded only (most inaccurate calls are not of this kind).
 
 ### Changed -- one resampler for every complex field moved by interpolation
 
@@ -12299,7 +12609,7 @@ measured ladder, dated, says plainly what the statistic cannot see, and names
 statistic's calibration against its analytic value to a factor of 2, so a
 future drift of this size cannot pass unnoticed.
 
-* `lumenairy/elements/lenses_maslov.py:143-211`;
+* `lumenairy/elements/lenses_maslov.py:145-213`;
   `test_verify_b1_the_k1_fit_residual_is_the_statistic_it_claims_to_be`.
 
 ### Performance
@@ -12443,7 +12753,7 @@ silently accepted.  A call that would DISCARD the setting — any
 single shared predicate `_routes_to_displaced_remap_2d` (`:1567`) so the guard
 and the dispatch cannot drift apart.
 
-Carried as `LensNumerics.displaced_n_side` (`lens_config.py:556`), floored
+Carried as `LensNumerics.displaced_n_side` (`lens_config.py:563`), floored
 against `_lens_real._DISP_REMAP_2D_MIN_N_SIDE` through the existing `_vocab`
 accessor so a config cannot accept a value the call would refuse, and wired
 into `_NUMERICS_FOR['apply_real_lens']` so `from_kwargs` / `to_kwargs` round
@@ -12678,7 +12988,7 @@ before (i.e. marginally more often).  No output field moves.
 comment (including its pitch column: 55.6 / 39.1 / 19.5 / 9.8 um ->
 **57.2 / 40.2 / 20.1 / 10.1 um**), `_normalise_displaced_n_side`'s refusal
 message and `LensNumerics.displaced_n_side`'s docstring
-(`lens_config.py:450`) all stated the pitch as `2 * r_aperture / (n - 1)`.  All
+(`lens_config.py:456`) all stated the pitch as `2 * r_aperture / (n - 1)`.  All
 now state `2 * 1.03 * r_aperture / (n - 1)` and say why the factor is there.
 `_build_displaced_ray_map_2d`'s docstring no longer describes the default as
 "a fixed 181".
@@ -15814,12 +16124,12 @@ and the exact edit each needs are in `docs/lens_configuration.md` section
 
 ### Added -- `LensConfig.to_kwargs(strict=True)`
 
-`elements/lens_config.py:1356`.  Raises instead of dropping when a field the
+`elements/lens_config.py:1380`.  Raises instead of dropping when a field the
 config actually REQUESTS -- one whose value differs from its dataclass default --
 is not a keyword of the named entry point.  A field left at its default is not a
 request and is still dropped quietly, including under `include_defaults=True`,
 because dropping it changes no argument.  `strict=True` without an
-`entry_point` is refused (`:1416`), since nothing is narrowed there and nothing
+`entry_point` is refused (`:1440`), since nothing is narrowed there and nothing
 could be dropped.  `narrowed_to(ep).to_kwargs(entry_point=ep, strict=True)`
 therefore never raises, and remains the explicit "yes, drop them" route.
 Default behaviour is unchanged.

@@ -19,6 +19,8 @@ Author: Andrew Traverso
 
 from __future__ import annotations
 
+import contextvars
+import functools
 import time
 import warnings
 from functools import lru_cache
@@ -361,7 +363,105 @@ _S1_FIT_RESIDUAL_MAX = 2.5e-3
 _NA_MEAN_MIN_FRACTION = 0.1
 
 
-def _measured_input_na(E_in, wavelength, dx, dy, N):
+def _input_spectrum(E_in, dx, dy):
+    """The input's angular power spectrum ``(|FFT2(E)|^2, fx, fy)``, from
+    the library's one implementation
+    (:func:`lumenairy.propagators.carrier._angular_power_spectrum`, the same
+    floats as ``np.fft.fft2``).  Taken ONCE per call: the chart-sizing
+    statistic and the reading of the power beyond the chart both read it."""
+    from ..propagators.carrier import _angular_power_spectrum
+    return _angular_power_spectrum(E_in, float(dx), float(dy))
+
+
+def _spectrum_power_beyond(spectrum, wavelength, reach):
+    """Fraction of the input's angular-spectrum power (``spectrum`` from
+    :func:`_input_spectrum`) at direction cosines ``|v| > reach`` (paraxial
+    ``v = wavelength * f``): the part of the field a pupil chart of that
+    reach does not launch.  A reading of the shared spectrum, not a
+    transform."""
+    P, fx, fy = spectrum
+    tot = float(P.sum())
+    if not (tot > 0.0):
+        return 0.0
+    v2 = (wavelength ** 2) * (fx[None, :] ** 2 + fy[:, None] ** 2)
+    return float(P[v2 > reach * reach].sum()) / tot
+
+
+def _paraxial_b(prescription, wavelength, z_out, n_out):
+    """The paraxial ``B`` (``ds2/dv1``) of the element plus the output leg,
+    so that ``ds1/dv2 = -B`` on the canonical chart; ``nan`` when the ABCD
+    matrix of the prescription is not available.  ``sqrt(wavelength / |B|)``
+    is the angular scale on which the v2 integrand's phase varies about the
+    ray at a fixed output point (the element's Fresnel width)."""
+    M = _paraxial_abcd(prescription, wavelength, z_out, n_out)
+    return float('nan') if M is None else float(M[0, 1])
+
+
+def _paraxial_abcd(prescription, wavelength, z_out, n_out):
+    """The reduced paraxial ABCD matrix of the element followed by the output
+    leg (``z_out / n_out``), or ``None`` when the prescription's matrix is
+    not available."""
+    try:
+        M = np.asarray(rt.system_abcd_prescription(prescription, wavelength)[0],
+                       dtype=float)
+        leg = np.array([[1.0, float(z_out) / float(n_out)], [0.0, 1.0]])
+        return leg @ M
+    except (ValueError, RuntimeError, ZeroDivisionError, KeyError,
+            np.linalg.LinAlgError, IndexError, TypeError, AttributeError):
+        return None
+
+
+def _predicted_output_fractions(E, dx, dy, wavelength, M):
+    """Readings of the output judged before the transport, from the input's
+    first and second moments carried through the paraxial ABCD matrix ``M``
+    (exact for the moments of a first-order system; the fractions assume a
+    Gaussian of those moments): ``(window, band)`` -- the predicted share of
+    the output power inside the output window (the input grid's extent) and
+    inside the directions the grid carries (``|u| < wavelength / (2 d)`` per
+    axis).  ``(None, None)`` without a matrix or power."""
+    from math import erf, sqrt
+    if M is None:
+        return None, None
+    E = np.asarray(E)
+    I = np.abs(E) ** 2
+    P = float(I.sum())
+    if not (P > 0.0 and np.isfinite(P)):
+        return None, None
+    ny, nx = E.shape
+    k = 2.0 * np.pi / float(wavelength)
+    A, B, C, D = (float(M[0, 0]), float(M[0, 1]), float(M[1, 0]),
+                  float(M[1, 1]))
+
+    def phi(t):
+        return 0.5 * (1.0 + erf(t / sqrt(2.0)))
+
+    def inside(m, s, h):
+        if not s > 0.0:
+            return 1.0 if abs(m) < h else 0.0
+        return max(phi((h - m) / s) - phi((-h - m) / s), 0.0)
+
+    win, band = 1.0, 1.0
+    for axis, n, d in ((1, nx, float(dx)), (0, ny, float(dy))):
+        c = (np.arange(n) - n / 2) * d
+        x = c[None, :] if axis == 1 else c[:, None]
+        dE = np.gradient(E, d, axis=axis)
+        mx = float((x * I).sum()) / P
+        sxx = max(float((x * x * I).sum()) / P - mx * mx, 0.0)
+        # direction moments (paraxial u = gradient of the phase / k)
+        mu = float(np.imag(np.conj(E) * dE).sum()) / (k * P)
+        uu = float((np.abs(dE) ** 2).sum()) / (k * k * P)
+        suu = max(uu - mu * mu, 0.0)
+        cxu = float((x * np.imag(np.conj(E) * dE)).sum()) / (k * P) - mx * mu
+        mo = A * mx + B * mu
+        so = sqrt(max(A * A * sxx + 2 * A * B * cxu + B * B * suu, 0.0))
+        muo = C * mx + D * mu
+        suo = sqrt(max(C * C * sxx + 2 * C * D * cxu + D * D * suu, 0.0))
+        win *= inside(mo, so, 0.5 * n * d)
+        band *= inside(muo, suo, float(wavelength) / (2.0 * d))
+    return float(win), float(band)
+
+
+def _measured_input_na(E_in, wavelength, dx, dy, N, spectrum=None):
     """The driver's input-side NA sizing statistic, ``(na_meas, na_mean)``.
 
     Measured from the second moment of the field's angular spectrum (one
@@ -381,15 +481,17 @@ def _measured_input_na(E_in, wavelength, dx, dy, N):
     :func:`apply_real_lens_maslov` calls it, and the gates that pin the chart
     sizing call it too, so the number a gate compares against is the number
     the driver used, bit for bit, on every kernel.  Returns ``(0.0, 0.0)``
-    on a field with no energy.
+    on a field with no energy and ``(nan, nan)`` on a field holding a NaN /
+    inf sample (it returned ``(0.0, 0.0)``, a collimated reading).
+    ``spectrum`` (from :func:`_input_spectrum`) is the transform the driver
+    already took; ``None`` takes it here.
     """
-    _F = np.fft.fft2(E_in)
-    _P = np.abs(_F) ** 2
-    del _F
-    _fx = np.fft.fftfreq(N, d=dx)
-    _fy = np.fft.fftfreq(N, d=dy)   # v5.20: anamorphic y-axis pitch
+    _P, _fx, _fy = (spectrum if spectrum is not None
+                    else _input_spectrum(E_in, dx, dy))
     _FX, _FY = np.meshgrid(_fx, _fy, indexing='xy')
     _Ptot = float(_P.sum())
+    if not np.isfinite(_Ptot):
+        return float('nan'), float('nan')
     na_meas = 0.0
     na_mean = 0.0
     if _Ptot > 0.0:
@@ -1927,7 +2029,54 @@ def pearcey(x, y, *, mmax=60, pmax=60, tol=1e-16):
     return total
 
 
+#: What the last automatic ``output_subsample`` choice of this context was:
+#: ``(k, predicted deficits, integrand evaluations at k)``; read by
+#: :func:`_auto_subsample_fallback` when the upsample check refuses it.
+_AUTO_SUB_STATE = contextvars.ContextVar('maslov_auto_subsample', default=None)
+
+#: The ``where`` the Step-5 upsample check names in its refusal.
+_UPSAMPLE_WHERE = 'apply_real_lens_maslov (output upsample)'
+
+
+def _auto_subsample_fallback(fn):
+    """A call whose ``output_subsample='auto'`` choice the upsample check
+    refuses after the transport is recomputed at ``output_subsample=1``
+    with a warning naming the cost, instead of raising.  An explicit integer
+    is not touched (its refusal stands)."""
+    @functools.wraps(fn)
+    def _wrapped(*args, **kwargs):
+        sub = kwargs.get('output_subsample', 'auto')
+        tok = _AUTO_SUB_STATE.set(None)
+        try:
+            return fn(*args, **kwargs)
+        except ValueError as exc:
+            st = _AUTO_SUB_STATE.get()
+            if not (isinstance(sub, str) and st is not None
+                    and str(exc).startswith(_UPSAMPLE_WHERE)):
+                raise
+            k, readings, evals = st
+            pred = readings.get(k)
+            if isinstance(pred, dict):
+                pred = pred.get('change')
+            warnings.warn(
+                f"apply_real_lens_maslov: output_subsample='auto' chose "
+                f"{k} (predicted change "
+                f"{float('nan') if pred is None else pred:.3g}), but the "
+                f"upsample check refused it after the transport; the call "
+                f"is recomputed at output_subsample=1, about {k * k} times "
+                f"the integrand evaluations"
+                + (f" ({evals * k * k:.3g})" if evals else "") + ".  "
+                f"The check's reading: {str(exc)[len(_UPSAMPLE_WHERE) + 2:][:160]}",
+                RuntimeWarning, _caller_stacklevel())
+            _fpr.note_resolved(maslov_output_subsample_refused=int(k))
+            return fn(*args, **dict(kwargs, output_subsample=1))
+        finally:
+            _AUTO_SUB_STATE.reset(tok)
+    return _wrapped
+
+
 @_fpr.records_numerics
+@_auto_subsample_fallback
 @_judged_as_one_read
 def apply_real_lens_maslov(
     E_in: np.ndarray,
@@ -1940,7 +2089,7 @@ def apply_real_lens_maslov(
     ray_pupil_samples: int = 16,
     poly_order: Union[int, str] = 4,
     n_v2: Optional[int] = None,
-    output_subsample: int = 1,
+    output_subsample: Union[int, str] = 'auto',
     roi: Optional[Any] = None,
     output_plane_distance: float = 0.0,
     output_plane_n: float = 1.0,
@@ -1959,6 +2108,11 @@ def apply_real_lens_maslov(
     normalize_output: str = 'none',
     on_power_gain: str = 'error',
     on_resample: Optional[str] = None,
+    on_chart_width: Optional[str] = None,
+    on_stationary_phase_error: Optional[str] = None,
+    on_under_resolved_quadrature: Optional[str] = None,
+    n_v2_auto_cap: int = 512,
+    on_saddle_unconverged: Optional[str] = None,
     input_carrier: Optional[Any] = None,
     on_aperture_spill: str = 'error',
     entrance_aperture: str = 'apply',
@@ -2048,37 +2202,157 @@ def apply_real_lens_maslov(
     **auto-resolution**: the ``integration_method='quadrature'`` path
     sizes it from the fitted OPD's v2-oscillation count (want
     ``n_v2 >~ 4 * v2-oscillations``), clamped to
-    ``[_N_V2_AUTO_MIN, _N_V2_AUTO_MAX]``.  This keeps the robust default
-    integrator properly resolved (a demanding tight-focus chart wants
-    ~150-200 samples; the old fixed default of 32 speckled).  Low-NA
-    charts clamp to the floor and stay byte-identical to the historical
-    default; past the ceiling the N2 warning fires and steers you to the
-    cheap asymptotic evaluators.  ``n_v2`` is ignored by
+    ``[_N_V2_AUTO_MIN, _N_V2_AUTO_MAX]``.  ``n_v2`` is ignored by
     ``local_quadrature`` / ``stationary_phase`` (they window around the
-    per-pixel saddle rather than sample a uniform v2 grid); pass an
-    explicit int to pin the sampling for reproducibility.
+    per-pixel saddle rather than sample a uniform v2 grid).  A stated count
+    also keeps the chart sized from the field (below), so it does not by
+    itself reproduce an automatic call: that call is reproduced, to
+    rounding (largest difference measured 0 to 7e-14 on unit-peak
+    inputs), by its recorded
+    ``maslov_n_v2`` stated together with its recorded ``maslov_input_na``
+    as ``input_na``.  A stated count
+    below the one the chart needs warns (``on_under_resolved_quadrature``,
+    default ``'warn'``; ``'error'`` refuses, ``'record'`` / ``'ignore'``
+    do not act).  Measured on a table of calls judged against a resolved
+    split-step reference: this reading flagged no call that was accurate,
+    but most inaccurate calls had enough samples and were not flagged.
 
-    ``integration_method='auto'`` (v5.21; the **default**) resolves
-    to a concrete integrator from the fitted chart's v2-oscillation count
-    (:func:`_v2_oscillation_bound`): **uniform 'quadrature'** when it is
-    well-resolved (``4 * v2_osc <= _N_V2_AUTO_MAX``) -- exact and
-    caustic-safe, and where low-oscillation / near-caustic charts fall --
-    and the asymptotic **'stationary_phase'** only when uniform quadrature
-    would need more than the sample cap (the very oscillatory / high-NA
-    regime where quadrature is both slow and speckles).  Byte-identical to
-    the method it picks in the well-resolved regime (auto -> quadrature at
-    the same auto-sized ``n_v2``).
+    The pupil chart.  When ``input_na`` is not given and the integrator
+    integrates over the chart (``'auto'``, ``'quadrature'``,
+    ``'local_quadrature'``), the chart reaches at least
+    ``_CHART_KERNEL_WIDTHS`` (4) Fresnel widths ``sqrt(wavelength / |B|)`` of
+    the element's own kernel at the output plane (``B`` the paraxial ABCD
+    element plus the output leg): a chart sized from the field's angular
+    spectrum that is narrower is widened to that reach, and
+    ``collimated_input=True`` uses the lens NA plus that reach (the lens
+    term alone, a point, returned under 1 % of the power), both when the v2
+    count is automatic: a stated ``n_v2`` keeps the chart it was stated
+    for.  The chart, its reach in Fresnel widths and the rule that sized it
+    are recorded on every call; ``on_chart_width`` judges the chart for the
+    quadrature integrators below ``_CHART_MIN_FRESNEL_WIDTHS`` (2.08)
+    widths.  At a stated ``n_v2`` it WARNS by default; at an automatic count
+    (the chart widened to four widths) it records (``'record'``);
+    ``'error'`` refuses, ``'ignore'`` skips.  On 55 calls at a stated count
+    judged against resolved references (calls recorded from the unit suite,
+    singlets and cemented doublets at the exit plane and up to 20 mm past
+    them) the reading flags none of the 18 under 1.5e-3
+    (their charts reach 2.30 widths or more) and 25 of the 35 more than
+    6e-3 off.  Of the ten it misses, eight state a count far under what
+    their chart needs (0.27 to 20 off; the count reading flags them), one
+    is an explicit local quadrature on an output grid that carries 15 % of
+    the output's directions (2.4 off; see the band reading), and one is a
+    fold-split leg with no paraxial ``B`` (no width is read and the reading
+    makes no claim; its call was flagged through its other leg).  The
+    absence of the warning is not a guarantee: a chart at or above the bar
+    can still be inaccurate (an identity leg at its stated count and chart
+    reads 4 widths and is 1.9e-2 off).
 
-    The asymptotic fallback WARNS (audit S2).  A leading-order saddle
-    evaluation is only accurate where the integrand really is oscillatory;
-    at or near the lens EXIT plane of a focusing system it is not -- both
-    the v2-Hessian and ``ds1/dv2`` collapse there -- and both asymptotic
-    evaluators are then O(1) wrong (measured relL2 0.84 for
-    'stationary_phase' and 2.6 for 'local_quadrature' at its defaults,
-    against a converged uniform quadrature on an f = 6 mm singlet).  Pass
-    ``integration_method='quadrature'`` with an explicit ``n_v2`` for an
-    exit-plane field, or ``output_plane_distance=`` to put the observation
-    plane where the asymptotics belong.
+    Cost.  The chart of an automatic count reaches 4 widths, so the
+    quadrature needs more v2 samples than a field-sized chart (its work is
+    the output pixels times the v2 count squared, recorded as
+    ``maslov_quadrature_evaluations``): on the full output grid, default
+    calls of 128 to 512 pixels took 4.8 to 9.4 times the time of the
+    field-sized chart.  With the automatic output sampling (below) the same
+    calls took 0.99 to 2.22 times it, measured on two cores (over 2 only on
+    calls where the field-sized chart was more than 6e-3 off).  A uniform or
+    local quadrature whose predicted integrand evaluations exceed
+    ``_LONG_WORK_EVALUATIONS`` (2e8) gives one RuntimeWarning with the count
+    and the measured time range before it starts, whatever branch chose
+    it.
+
+    ``output_subsample`` (default ``'auto'``) has two modes.  ``'auto'``
+    chooses the sampling for each input: fastest, each call within its
+    tolerance, but outputs of separate calls must not be combined
+    coherently.  An integer uses the same sampling for every input and
+    makes the element exactly linear; ``1`` evaluates every pixel (through
+    a configuration: ``LensNumerics(maslov_output_subsample=...)``).
+    At k > 1 the output is evaluated on
+    every k-th pixel and the fine grid is read from it by the library's
+    resampler against the element's paraxial output sphere; the upsample
+    check (guard ``resample:residual_step``, policy ``on_resample``) judges
+    that read after the transport.  ``'auto'`` chooses k when
+    ``integration_method`` is ``'auto'`` or ``'quadrature'`` (no ``roi``),
+    from the inputs, before any ray is traced: the largest of 3 and 2 whose
+    predicted change of the upsample (:func:`_predicted_upsample`) is at
+    most ``_AUTO_SUBSAMPLE_MAX_CHANGE`` (2.5e-4), else 1.  An ``'auto'``
+    call that keeps its stationary-phase candidate evaluates it at that k
+    as well; explicit ``'stationary_phase'``, ``'local_quadrature'``,
+    ``'levin'`` and ``roi`` keep the full grid.  The predicted change
+    combines the in-band interpolation error of the coarse samples (the
+    resampler's spectral estimate, evaluated from the input's spectrum) with
+    the input's spectral power above the coarse band, which the coarse
+    samples alias and no estimate made from them can see.
+    Measured on 54 calls against resolved references (singlets of f = 6 to
+    200 mm, a cemented doublet and a negative lens; collimated, diverging,
+    converging, tilted, decentred and higher-order Gaussian inputs; the
+    exit plane to 15 mm past it; 64 to 512 pixels): at the chosen k every
+    call was within 2.9e-5 of its full-grid error.  Where the measured
+    change exceeded 1e-5 it was 0.36 to 1.48 times the prediction, except
+    where the full-grid output carries content above the coarse band that
+    the resolved reference does not -- the evaluation's own error, which
+    the coarse evaluation does not reproduce: there the change reached
+    8.6e-5 at a prediction of 2.7e-6 (an f = 16 mm singlet at its exit
+    plane), and the coarse field was as accurate as the full grid or more.
+    Past a fast singlet the content above the band is the field's own: 5 mm
+    past an f = 16 mm singlet (64 x 8 um, w 100 um) every third pixel would
+    change the field by 9.5e-4 and every second by 6.1e-4 (predicted 1.3e-3
+    and 9.4e-4), and the full grid is kept.  On a beam that fills most of
+    its stop the automatic choice also keeps the full grid, because a
+    coarser sampling changes the field by more than the bar (1.2e-3 at
+    every second pixel, 1.5e-3 at every third, on a 512-pixel w 1.33 mm
+    beam in a 6 mm stop), although the error against a resolved reference
+    barely moves there (5.13e-3 / 5.17e-3 / 5.21e-3 at k = 1 / 2 / 3); a
+    caller who accepts that change can state ``output_subsample``, and
+    the long-work notice gives the predicted changes.
+    The choice depends on the field, so outputs of SEPARATE calls are
+    each within their own tolerance but must not be combined coherently
+    (sums, differences, mode decompositions, interferometric comparisons)
+    unless ``output_subsample`` is stated (the exactly linear mode above:
+    an integer, or ``LensNumerics(maslov_output_subsample=...)``): each
+    output carries its own
+    sampling's interpolation error, and a nearly cancelling combination
+    keeps those errors while its signal cancels, so it can be wrong by far
+    more than either part.  A stated integer makes the element exactly
+    linear.  If the check refuses an automatic choice
+    after the transport, the call is recomputed at 1 with a warning naming
+    the cost (recorded as ``maslov_output_subsample_refused``); an explicit
+    integer is used as given and the check's refusal stands.  The choice and
+    the predictions are recorded (``maslov_output_subsample``,
+    ``maslov_predicted_upsample``).
+
+    ``integration_method='auto'`` (the **default**) resolves to uniform
+    'quadrature' when the chart needs at most ``_N_V2_AUTO_MAX`` (256) v2
+    samples per axis.  Above that the leading-order 'stationary_phase'
+    evaluation is a CANDIDATE: it is evaluated with the size of its first
+    neglected term (:func:`_stationary_phase_first_correction`) and the
+    share of output pixels whose saddle was found, and when the term is
+    over ``_SP_AUTO_RAISE_BAR`` or the saddle was found on fewer than half
+    of the pixels, the quadrature is raised to the count the chart needs,
+    up to ``n_v2_auto_cap`` (default 512) samples per axis; a stated
+    ``n_v2`` is kept (the quadrature runs at it, judged by the count
+    reading).  The raise is costly: measured 110 to 217 s on two cores for
+    counts of 237 to 369 on 64-pixel outputs (2.3e8 to 5.6e8 evaluations;
+    the work grows as the output pixels times the count squared), and it is
+    announced like any quadrature over the long-work budget (above).  Above
+    the cap the saddle is kept
+    with a warning and judged as an explicit one (``on_saddle_unconverged``).
+    The choice, the reason, the reading and the work of the quadrature are
+    recorded on the call.  On the device path (``use_gpu``) the candidate
+    and its reading are evaluated on the host, a kept saddle is that host
+    field, and a raised quadrature runs on the device.
+
+    ``on_stationary_phase_error`` (default ``'record'``): the first
+    neglected term of an explicit or kept stationary-phase evaluation is
+    recorded; ``'warn'`` / ``'error'`` act over 2 % of the field.  On beams
+    no stop clips the reading measured 1.37-1.41 times the field error
+    (global phase free); on stop-clipped beams it over-reads 1.5-30 times
+    and depends on the grid, and it makes no claim there.
+
+    ``on_saddle_unconverged`` (default ``'error'``): a stationary-phase or
+    local-quadrature evaluation whose saddle point was found on fewer than
+    half of the output pixels is refused (the unfound pixels would come back
+    as zero; see ``_SADDLE_MIN_CONVERGED``); ``'warn'`` returns it,
+    ``'record'`` records the share only.
 
     ``integration_method='levin'`` (v5.21) evaluates the v2 integral by the
     adaptive delaminating Levin method (:mod:`lumenairy._math.levin`, after
@@ -2227,7 +2501,17 @@ def apply_real_lens_maslov(
     a w = 0.47 mm beam at (0.9, 0.9) mm on a 2.5 mm-aperture singlet kept 0.999
     where the stopped reference keeps 0.464; masked, it keeps 0.4643 and its
     focal profile matches the stopped reference within the spread between
-    independent references (``_maslov_entrance_aperture``).
+    independent references (``_maslov_entrance_aperture``).  A beam that
+    fills most of its stop differs from the split-step element by more than
+    the target, growing with the fill rather than with the power the stop
+    removes: at the exit plane of a plano-convex singlet with a 6 mm stop
+    (512 x 20 um), Gaussians of w 0.67 / 1.0 / 1.14 / 1.25 / 1.33 / 1.40 mm
+    (removed share below 1e-7 / below 1e-7 / 1e-6 / 1e-5 / 4e-5 / 1e-4) read
+    4.1e-4 / 1.6e-3 / 2.7e-3 / 4.0e-3 / 5.2e-3 / 6.4e-3, and the traced
+    element reads 5.4e-3 on the 1.33 mm beam; with a 2 mm stop (128 x 20
+    um) a removed share of 1e-6 / 1e-4 / 3e-3 read 1.25e-3 / 2.0e-3 /
+    7.0e-3 on the full grid.  Which model is right there is not
+    established; the 1 % stop warning does not fire on these calls.
     ``entrance_aperture='ignore'`` restores the old unstopped behaviour for
     comparison.  A DECENTRED entrance stop (first surface ``decenter`` with an
     entrance aperture) is refused whatever ``entrance_aperture`` and
@@ -2342,10 +2626,26 @@ def apply_real_lens_maslov(
     # re-entered with them -- so the configured path is the SAME code as the
     # equivalent keyword call, by construction rather than by review.  Four
     # ``is not None`` tests when nothing is configured; nothing else changes.
+    # The re-entry skips the record wrapper (``_maslov_unrecorded``, bound
+    # once at import, so a caller that wraps the public name does not change
+    # it), and what the call resolves is recorded on this call's own record.
     if _wants_config(geometry, numerics, resources, config):
-        return apply_real_lens_maslov(E_in, **_resolve_lens_config(
+        return _maslov_unrecorded(E_in, **_resolve_lens_config(
             apply_real_lens_maslov, locals(), geometry=geometry,
             numerics=numerics, resources=resources, config=config))
+    # Judged from the inputs before any ray is traced: a NaN / inf sample
+    # (refused on its own backend, a CuPy field on the device, naming the
+    # first index) and a NaN or infinite pitch, wavelength or output-plane
+    # distance (each named).  The input read refused a NaN sample only
+    # after the trace and the fit, and a NaN wavelength or output distance
+    # died inside the trace or the least-squares fit with an unrelated
+    # message.
+    from .._guards import refuse_non_finite, refuse_non_finite_scalars
+    refuse_non_finite(E_in, 'apply_real_lens_maslov')
+    refuse_non_finite_scalars('apply_real_lens_maslov', dx=dx, dy=dy,
+                              wavelength=wavelength,
+                              output_plane_distance=output_plane_distance,
+                              output_plane_n=output_plane_n)
     from .._passivity import (
         check_passive as _check_passive,
         guard_policy as _guard_policy,
@@ -2358,6 +2658,28 @@ def apply_real_lens_maslov(
                              'apply_real_lens_maslov')
     on_aperture_spill = _guard_policy('on_aperture_spill', on_aperture_spill,
                                       'apply_real_lens_maslov')
+    # The readings of the chart and of the integrators (see
+    # ``_CHART_MIN_FRESNEL_WIDTHS``, ``_SP_MAX_FIRST_CORRECTION`` and the
+    # quadrature-resolution check): 'record' measures and records only,
+    # 'warn' / 'error' act on a reading over its bar, 'ignore' does not
+    # judge.  The under-resolved count warns by default, as it always did.
+    from .._guards import guard_policy as _gp_rd
+    # A stated v2 count keeps the chart the field sizes, and a chart under
+    # the bar then warns by default (see ``_CHART_MIN_FRESNEL_WIDTHS``);
+    # with an automatic count the chart is widened and the reading records.
+    on_chart_width = _gp_rd(
+        'on_chart_width',
+        on_chart_width or ('warn' if n_v2 is not None else 'record'),
+        'apply_real_lens_maslov', extra=('record',))
+    on_stationary_phase_error = _gp_rd(
+        'on_stationary_phase_error', on_stationary_phase_error or 'record',
+        'apply_real_lens_maslov', extra=('record',))
+    on_under_resolved_quadrature = _gp_rd(
+        'on_under_resolved_quadrature', on_under_resolved_quadrature or 'warn',
+        'apply_real_lens_maslov', extra=('record',))
+    on_saddle_unconverged = _gp_rd(
+        'on_saddle_unconverged', on_saddle_unconverged or 'error',
+        'apply_real_lens_maslov', extra=('record',))
     if entrance_aperture not in ('apply', 'ignore'):
         raise ValueError(
             "apply_real_lens_maslov: entrance_aperture must be 'apply' (mask the input "
@@ -2431,6 +2753,11 @@ def apply_real_lens_maslov(
                 input_wavevector_saddle=input_wavevector_saddle,
                 normalize_output=normalize_output, on_power_gain=on_power_gain,
                 on_resample=on_resample,
+                on_chart_width=on_chart_width,
+                on_stationary_phase_error=on_stationary_phase_error,
+                on_under_resolved_quadrature=on_under_resolved_quadrature,
+                n_v2_auto_cap=n_v2_auto_cap,
+                on_saddle_unconverged=on_saddle_unconverged,
                 on_aperture_spill=on_aperture_spill,
                 entrance_aperture=entrance_aperture, verbose=verbose,
                 use_gpu=use_gpu)
@@ -2623,7 +2950,6 @@ def apply_real_lens_maslov(
         len(lens_prescription.get('surfaces') or surfaces),
         fn_name='apply_real_lens_maslov')
     if _stop_index is not None and int(_stop_index) != 0:
-        import warnings
         warnings.warn(
             f"apply_real_lens_maslov: prescription specifies "
             f"stop_index={_stop_index}, but the Maslov ray bundle is "
@@ -2655,6 +2981,42 @@ def apply_real_lens_maslov(
     # keep reading the caller's unmasked field, whose spectrum a hard edge
     # would otherwise broaden (measured: masking here re-sized the chart and
     # flipped the S6 gate on centred, unclipped beams).
+
+    # output_subsample='auto' (the default): the output sampling is chosen
+    # here, from the inputs, before any ray is traced -- the largest of
+    # _AUTO_SUBSAMPLES whose predicted change is at most
+    # _AUTO_SUBSAMPLE_MAX_CHANGE (see _predicted_upsample), else 1.  It is
+    # chosen for integration_method 'auto' and 'quadrature' (an 'auto' call
+    # that keeps its stationary-phase candidate evaluates it at this k too);
+    # the other integrators and roi= keep the full grid.
+    _sub_auto = isinstance(output_subsample, str)
+    if _sub_auto and output_subsample != 'auto':
+        raise ValueError(
+            f"apply_real_lens_maslov: output_subsample must be a positive "
+            f"integer or 'auto'; got {output_subsample!r}.")
+    def _sub_choice():
+        # a masked copy of the input of its own (the prediction takes its
+        # spectrum in place of it)
+        _E_masked = (np.asarray(E_in) * _M_ent if _M_ent is not None
+                     else np.array(E_in, copy=True))
+        return _choose_output_subsample(
+            _E_masked, float(dx), float(dy), float(wavelength),
+            lens_prescription, float(output_plane_distance or 0.0),
+            float(output_plane_n or 1.0), input_carrier)
+    _sub_readings = None
+    if _sub_auto:
+        if integration_method in ('auto', 'quadrature') and roi is None:
+            output_subsample, _sub_readings = _sub_choice()
+        else:
+            output_subsample = 1
+        _fpr.note_resolved(
+            maslov_output_subsample_rule='auto',
+            maslov_predicted_upsample=(
+                None if _sub_readings is None else
+                {str(kk): vv for kk, vv in _sub_readings.items()}))
+        if output_subsample > 1:
+            _AUTO_SUB_STATE.set((int(output_subsample), _sub_readings, None))
+    _fpr.note_resolved(maslov_output_subsample=int(max(output_subsample, 1)))
 
     aperture_m = lens_prescription.get('aperture_diameter', None)
     if aperture_m is None:
@@ -2717,7 +3079,14 @@ def apply_real_lens_maslov(
     # rays are extrapolated or clip at |u_v2| = 1 -- silently dim / wrong
     # output at ANY resolution.  Split the sizing into a lens term and an
     # input term.
-    if collimated_input:
+    # Whether the chart is sized from the element's own kernel when the caller
+    # did not size it (see ``_CHART_KERNEL_WIDTHS``): only for the
+    # integrators that integrate over the chart ('auto' resolves to one of
+    # them or to the saddle), and only with an automatic v2 count (a count
+    # the caller states keeps the chart it was stated for).
+    _kernel_chart = (input_na is None and n_v2 is None and integration_method
+                     in ('auto', 'quadrature', 'local_quadrature'))
+    if collimated_input and not _kernel_chart:
         na_lens = 1e-5
     else:
         try:
@@ -2744,6 +3113,9 @@ def apply_real_lens_maslov(
     # input_na explicitly (or the field is declared collimated).
     _na_meas = 0.0
     _na_mean = 0.0
+    # The input's angular spectrum, taken once: the sizing statistic and the
+    # reading of the power the chart leaves out both read it.
+    _spec = _input_spectrum(E_in, dx, dy)
     if not collimated_input:
         # v5.47.0 CI hardening (2026-09-15): the sizing arithmetic lives in
         # ``_measured_input_na`` so a gate can ask the driver's OWN number
@@ -2751,7 +3123,8 @@ def apply_real_lens_maslov(
         # whose last bit depends on the reduction order, and the chart NA
         # scales every launch direction, so a test that recomputed it
         # bit-for-bit held on two kernels and failed on a third.
-        _na_meas, _na_mean = _measured_input_na(E_in, wavelength, dx, dy, N)
+        _na_meas, _na_mean = _measured_input_na(E_in, wavelength, dx, dy, N,
+                                                spectrum=_spec)
     if input_na is not None:
         na_input = float(input_na)
         # Explicit input_na must be a finite, non-negative direction cosine.
@@ -2768,7 +3141,6 @@ def apply_real_lens_maslov(
         # Coverage guard: warn if the caller under-specified input_na
         # relative to the measured angular spread (the field will clip).
         if (not collimated_input) and na_input < 0.7 * _na_meas:
-            import warnings
             warnings.warn(
                 f"apply_real_lens_maslov: input_na={na_input:.4f} is well "
                 f"below the measured input angular spread "
@@ -2780,6 +3152,37 @@ def apply_real_lens_maslov(
         na_input = 0.0
     else:
         na_input = _na_meas
+
+    # The element's own Fresnel width at the output plane (see
+    # ``_CHART_KERNEL_WIDTHS``), from the paraxial ABCD of the prescription
+    # plus the output leg; read before any ray is traced.
+    _B_out = _paraxial_b(lens_prescription, wavelength,
+                         float(output_plane_distance or 0.0),
+                         float(output_plane_n or 1.0))
+    _fresnel_w = (float(np.sqrt(float(wavelength) / abs(_B_out)))
+                  if (np.isfinite(_B_out) and abs(_B_out) > 0.0) else None)
+    _chart_rule = ('given by the caller' if input_na is not None else
+                   ('collimated: lens term only' if collimated_input else
+                    "sized from the field's angular spectrum"))
+    if _kernel_chart and _fresnel_w:
+        # K widths (no cap at the grid: measured on a 40 um grid where the
+        # kernel's Fresnel radius was 1.5 pixels, a chart capped at the
+        # grid's directions stayed 0.10 off where three widths gave 1.7e-2;
+        # the cost is bounded by the count cap of the quadrature instead)
+        _k_reach = _CHART_KERNEL_WIDTHS * _fresnel_w
+        if collimated_input:
+            # the input adds no reach of its own, but the integral still
+            # varies on the kernel's scale: the lens NA plus K widths
+            na_input = _k_reach
+            _chart_rule = (f'collimated: lens NA plus '
+                           f'{_CHART_KERNEL_WIDTHS:g} Fresnel widths')
+        elif na_lens + na_input < _k_reach:
+            # a field-sized chart narrower than K widths of the kernel cuts
+            # the integral before its phase cancels; widened to K widths
+            # (a count the caller states keeps the field-sized chart)
+            na_input = _k_reach - na_lens
+            _chart_rule = (f'widened to {_CHART_KERNEL_WIDTHS:g} Fresnel '
+                           f'widths')
 
     # Chart spans the lens acceptance plus the input's own reach about v = 0
     # (its mean launch direction plus its spread).
@@ -2797,20 +3200,57 @@ def apply_real_lens_maslov(
     # from na_lens) is also caught -- NaN would already have been rejected
     # for explicit input_na above, but this keeps N_dir strictly real.
     if not (na_proxy < 1.0):
-        import warnings
+        if _chart_rule.startswith(('widened', 'collimated: lens NA')):
+            # the reach came from the element's own kernel, not the input
+            _why = (f"the chart was sized from the element's kernel "
+                    f"({_CHART_KERNEL_WIDTHS:g} Fresnel widths of "
+                    f"{_fresnel_w:.3g} in direction cosine at this output "
+                    f"plane, where |B| is "
+                    f"{abs(_B_out):.3g} m), which reaches past the horizon")
+        else:
+            _why = ("the input angular-spread estimate is likely inflated by "
+                    "high-frequency / aperture-edge content")
         warnings.warn(
             f"apply_real_lens_maslov: NA proxy {na_proxy:.3f} (lens "
-            f"{na_lens:.3f} + input {na_input:.3f}) exceeds 1; the input "
-            f"angular-spread estimate is likely inflated by high-frequency / "
-            f"aperture-edge content.  Clamping the pupil chart to NA=0.999 "
-            f"(the physical horizon).  Pass input_na explicitly to size the "
-            f"chart deliberately.",
+            f"{na_lens:.3f} + input {na_input:.3f}) exceeds 1; {_why}.  "
+            f"Clamping the pupil chart to NA=0.999 (the physical horizon).  "
+            f"Pass input_na explicitly to size the chart deliberately.",
             RuntimeWarning, _caller_stacklevel())
         na_proxy = 0.999
 
     if verbose:
         print(f"  NA_proxy = {na_proxy:.5f}  (lens {na_lens:.5f} + "
               f"input {na_input:.5f}; collimated_input={collimated_input})")
+
+    # Readings of the chart, taken from the inputs before any ray is traced
+    # and recorded on every call (see ``_CHART_MIN_FRESNEL_WIDTHS``): its
+    # reach in Fresnel widths of the element's own kernel at the output
+    # plane, and the share of the input's angular-spectrum power beyond it.
+    _chart_widths = (float(na_proxy) / _fresnel_w if _fresnel_w else None)
+    _beyond = _spectrum_power_beyond(_spec, wavelength, na_proxy)
+    del _spec
+    # The predicted share of the output inside the output window and inside
+    # the directions the grid carries (record only; see
+    # :func:`_predicted_output_fractions`).
+    _win_frac, _band_frac = (
+        _predicted_output_fractions(
+            (np.asarray(E_in) * _M_ent if _M_ent is not None else E_in),
+            dx, dy, wavelength,
+            _paraxial_abcd(lens_prescription, wavelength,
+                           float(output_plane_distance or 0.0),
+                           float(output_plane_n or 1.0)))
+        if roi is None else (None, None))
+    _fpr.note_resolved(
+        maslov_predicted_window_fraction=_win_frac,
+        maslov_predicted_band_fraction=_band_frac,
+        maslov_chart_rule=_chart_rule,
+        maslov_chart_na=float(na_proxy), maslov_lens_na=float(na_lens),
+        maslov_input_na=float(na_input),
+        maslov_input_na_measured=float(_na_meas),
+        maslov_paraxial_b=(float(_B_out) if np.isfinite(_B_out) else None),
+        maslov_fresnel_width=_fresnel_w,
+        maslov_chart_fresnel_widths=_chart_widths,
+        maslov_input_power_beyond_chart=_beyond)
 
     v1x = PX * na_proxy
     v1y = PY * na_proxy
@@ -3059,7 +3499,6 @@ def apply_real_lens_maslov(
         # An unrecognised normalize_output now also reaches Step 6's
         # ValueError instead of being swallowed by the overwrite.
         if normalize_output in ('power', 'peak'):
-            import warnings
             warnings.warn(
                 f"apply_real_lens_maslov: roi= cannot honour "
                 f"normalize_output={normalize_output!r} -- that scale is a "
@@ -3094,6 +3533,17 @@ def apply_real_lens_maslov(
     # safe path), and switch to the asymptotic only when quadrature would need
     # MORE samples than the cap -- with a warning, because that regime is not
     # automatically one where the saddle approximation holds.
+    _requested_method = integration_method
+    _n_v2_stated = n_v2 is not None
+    _auto_sp = False
+    _raised_count = False
+    _need_a = None
+    if not (isinstance(n_v2_auto_cap, (int, np.integer))
+            and not isinstance(n_v2_auto_cap, bool) and n_v2_auto_cap >= 1):
+        raise ValueError(
+            f"apply_real_lens_maslov: n_v2_auto_cap must be a positive "
+            f"integer (the largest v2 count per axis 'auto' raises the "
+            f"quadrature to); got {n_v2_auto_cap!r}.")
     if integration_method == 'auto':
         _osc_a = _v2_oscillation_bound(mi, coef_opd)
         _need_a = int(np.ceil(4.0 * _osc_a)) + 1
@@ -3109,22 +3559,18 @@ def apply_real_lens_maslov(
                               else 'quadrature')
         _progress('integrate', 0.595,
                   f"auto -> {integration_method} (need n_v2~{_need_a})")
-        if integration_method != 'quadrature':
-            import warnings  # function-local, matching this driver
-            warnings.warn(
-                f"apply_real_lens_maslov: integration_method='auto' resolved "
-                f"to 'stationary_phase' because uniform quadrature would need "
-                f"n_v2 ~ {_need_a} samples (cap {_N_V2_AUTO_MAX}).  The "
-                f"leading-order saddle evaluation is only accurate where the "
-                f"integrand really is oscillatory -- near the lens EXIT plane "
-                f"of a focusing system it is not (the v2-Hessian and the "
-                f"Jacobian both collapse there) and it can be O(1) wrong.  "
-                f"For an observation plane at or near the exit vertex pass "
-                f"integration_method='quadrature' with an explicit n_v2, or "
-                f"use apply_real_lens_traced / apply_real_lens_fga; for a "
-                f"plane near focus pass output_plane_distance= and keep this "
-                f"evaluator.",
-                RuntimeWarning, _caller_stacklevel())
+        _fpr.note_resolved(maslov_auto_n_v2_needed=int(_need_a))
+        # The stationary-phase evaluation is only a CANDIDATE (see
+        # ``_SP_AUTO_RAISE_BAR``): it is evaluated on the host (on the device
+        # path too: the host field and reader exist on both) with its first
+        # neglected term, and over the bar the quadrature is raised to the
+        # count its chart needs, up to ``n_v2_auto_cap`` (a stated count is
+        # kept); the raised quadrature runs on the path the call asked for.
+        _auto_sp = integration_method == 'stationary_phase'
+        if not _auto_sp:
+            _fpr.note_resolved(maslov_auto_choice='quadrature',
+                               maslov_auto_reason='count needed within the '
+                                                  'automatic range')
 
     # A1 (v5.20): auto-resolve the uniform-quadrature v2 sampling when the
     # caller left n_v2 unset.  n_v2 drives ONLY integration_method='quadrature'
@@ -3140,6 +3586,17 @@ def apply_real_lens_maslov(
                                _N_V2_AUTO_MIN, _N_V2_AUTO_MAX))
         else:
             n_v2 = _N_V2_AUTO_MIN
+    _fpr.note_resolved(maslov_integrator=str(integration_method),
+                       maslov_n_v2=int(n_v2))
+    # The chart-width reading judges the integrators that integrate OVER the
+    # chart (uniform and local quadrature: the chart cuts their integral);
+    # the saddle and Levin evaluators are not cut by it.
+    if not _auto_sp:
+        # (an auto stationary-phase candidate is judged once it is decided)
+        _chart_width_judgement(_chart_widths, _fresnel_w, na_proxy,
+                               integration_method, on_chart_width,
+                               na_lens=na_lens,
+                               chart_given=input_na is not None)
 
     u_v2x_samples = np.linspace(-1.0, 1.0, n_v2)
     u_v2y_samples = np.linspace(-1.0, 1.0, n_v2)
@@ -3308,9 +3765,9 @@ def apply_real_lens_maslov(
                       f'k1 fit residual {_k1_res_rel:.2e} '
                       f'({"engaged" if _k1_fit is not None else "refused"})')
     if (_asymptotic and not collimated_input and _k1_fit is None
+            and not _auto_sp
             and (_na_wf > _SADDLE_FLAT_INPUT_NA
                  or _k1_na_rays > _SADDLE_FLAT_INPUT_NA)):
-        import warnings  # function-local, matching this driver
         if _s6_mode is False:
             _why = ("it was asked for the OPD-only saddle "
                     + ("(input_wavevector_saddle=False)"
@@ -3401,7 +3858,88 @@ def apply_real_lens_maslov(
             _cp.asarray(E_in), float(dx), float(dy), float(wavelength),
             input_carrier, _r_ent, on_resample, _cp)
 
-    if integration_method == 'levin':
+    _sp_done = False
+    if _auto_sp:
+        # The auto stationary-phase candidate, with its first neglected term
+        # (see ``_SP_AUTO_RAISE_BAR``), evaluated on the host.
+        _sp_diag = {}
+        _sp_hess = _input_hessian_sampler(E_in, _M_ent, _k1_fit is not None,
+                                          N, dx, dy)
+        _E_sp = _integrate_stationary_phase(
+            coef_opd, coef_s1x, coef_s1y, mi,
+            K1_arr, K2_arr, K3_arr, K4_arr,
+            poly_order, N_out_coarse,
+            u_s2x_out, u_s2y_out, inbox_flat,
+            v2x_h, v2y_h,
+            sample_E_bilinear,
+            stationary_newton_iter, stationary_newton_tol,
+            _progress, verbose,
+            out_dtype=E_in.dtype,
+            lin_v3=_lin_v3, lin_v4=_lin_v4, k1_fit=_k1_fit,
+            sample_hessian=_sp_hess, diag=_sp_diag)
+        del _sp_hess
+        _sp_eps = float(_sp_diag.get('first_correction_rel', float('inf')))
+        _sp_conv = float(_sp_diag.get('converged_fraction', 1.0))
+        _fpr.note_resolved(maslov_saddle_converged_fraction=_sp_conv)
+        _bad = (_sp_eps > _SP_AUTO_RAISE_BAR
+                or _sp_conv < _SADDLE_MIN_CONVERGED)
+        if _bad and (_n_v2_stated or _need_a <= int(n_v2_auto_cap)):
+            # raise the quadrature to the count its chart needs; a count the
+            # caller stated is kept (the count reading then says whether it
+            # is enough)
+            integration_method = 'quadrature'
+            if not _n_v2_stated:
+                n_v2 = int(_need_a)
+                _raised_count = True
+            u_v2x_samples = np.linspace(-1.0, 1.0, n_v2)
+            u_v2y_samples = np.linspace(-1.0, 1.0, n_v2)
+            du = u_v2x_samples[1] - u_v2x_samples[0]
+            tuk_x = tukey(n_v2)
+            tuk_y = tuk_x
+            tuk_2d = tuk_x[None, :] * tuk_y[:, None]
+            _choice, _reason = (
+                'quadrature',
+                'stationary-phase reading over its bar; quadrature at the '
+                'stated count' if _n_v2_stated else
+                'stationary-phase reading over its bar; quadrature raised to '
+                'the count needed')
+            del _E_sp
+        else:
+            E_out_coarse = _E_sp
+            del _E_sp
+            _sp_done = True
+            _choice = 'stationary_phase'
+            _reason = ('stationary-phase reading under its bar' if not _bad
+                       else 'count needed over n_v2_auto_cap')
+        _fpr.note_resolved(
+            maslov_auto_choice=_choice, maslov_auto_reason=_reason,
+            maslov_stationary_phase_first_correction=_sp_eps,
+            maslov_auto_raise_bar=_SP_AUTO_RAISE_BAR,
+            maslov_n_v2_auto_cap=int(n_v2_auto_cap),
+            maslov_integrator=integration_method, maslov_n_v2=int(n_v2))
+        if _sp_done:
+            # the kept saddle is judged as an explicit one would be
+            _saddle_judgement(_sp_diag, on_saddle_unconverged, 'auto')
+            _warn_auto_saddle(_need_a, _sp_eps, n_v2_auto_cap, _reason)
+        # a candidate the raise replaced is recorded, never acted on
+        _sp_judgement(_sp_diag, (on_stationary_phase_error if _sp_done
+                                 else ('ignore' if on_stationary_phase_error
+                                       == 'ignore' else 'record')),
+                      requested='auto')
+        _chart_width_judgement(_chart_widths, _fresnel_w, na_proxy,
+                               integration_method, on_chart_width,
+                               na_lens=na_lens,
+                               chart_given=input_na is not None)
+
+    if not _sp_done:
+        _long_work_notice(integration_method, N_out_coarse, n_v2,
+                          local_n_samples, output_subsample, _sub_auto,
+                          _raised_count, int(n_v2_auto_cap), _sub_choice,
+                          auto_readings=_sub_readings)
+
+    if _sp_done:
+        pass
+    elif integration_method == 'levin':
         E_out_coarse = _integrate_levin(
             coef_opd, coef_s1x, coef_s1y,
             K1_arr, K2_arr, K3_arr, K4_arr,
@@ -3415,6 +3953,7 @@ def apply_real_lens_maslov(
         )
     elif integration_method == 'stationary_phase':
         if _use_gpu:
+            _sp_diag = {}
             E_out_coarse = _cp.asnumpy(_integrate_stationary_phase_cupy(
                 _cp, coef_opd, coef_s1x, coef_s1y,
                 K1_arr, K2_arr, K3_arr, K4_arr,
@@ -3424,9 +3963,17 @@ def apply_real_lens_maslov(
                 _E_in_gpu, N, dx, dy,
                 stationary_newton_iter, stationary_newton_tol,
                 out_dtype=E_in.dtype, lin_v3=_lin_v3, lin_v4=_lin_v4,
-                k1_fit=_k1_fit,
+                k1_fit=_k1_fit, diag=_sp_diag,
             ))
+            # the first-term reading is host-only; the saddle share is judged
+            # on both paths
+            _saddle_judgement(_sp_diag, on_saddle_unconverged,
+                              'stationary_phase')
         else:
+            _sp_diag = {}
+            _sp_hess = (None if on_stationary_phase_error == 'ignore' else
+                        _input_hessian_sampler(E_in, _M_ent, _k1_fit is not None,
+                                               N, dx, dy))
             E_out_coarse = _integrate_stationary_phase(
                 coef_opd, coef_s1x, coef_s1y, mi,
                 K1_arr, K2_arr, K3_arr, K4_arr,
@@ -3438,9 +3985,16 @@ def apply_real_lens_maslov(
                 _progress, verbose,
                 out_dtype=E_in.dtype,
                 lin_v3=_lin_v3, lin_v4=_lin_v4, k1_fit=_k1_fit,
+                sample_hessian=_sp_hess, diag=_sp_diag,
             )
+            del _sp_hess
+            _saddle_judgement(_sp_diag, on_saddle_unconverged,
+                              'stationary_phase')
+            _sp_judgement(_sp_diag, on_stationary_phase_error,
+                          requested=_requested_method)
     elif integration_method == 'local_quadrature':
         if _use_gpu:
+            _lq_diag = {}
             E_out_coarse = _cp.asnumpy(_integrate_local_quadrature_cupy(
                 _cp, coef_opd, coef_s1x, coef_s1y,
                 K1_arr, K2_arr, K3_arr, K4_arr,
@@ -3451,9 +4005,12 @@ def apply_real_lens_maslov(
                 stationary_newton_iter, stationary_newton_tol,
                 local_n_samples, local_window_sigma,
                 out_dtype=E_in.dtype, lin_v3=_lin_v3, lin_v4=_lin_v4,
-                k1_fit=_k1_fit,
+                k1_fit=_k1_fit, diag=_lq_diag,
             ))
+            _saddle_judgement(_lq_diag, on_saddle_unconverged,
+                              'local_quadrature')
         else:
+            _lq_diag = {}
             E_out_coarse = _integrate_local_quadrature(
                 coef_opd, coef_s1x, coef_s1y,
                 K1_arr, K2_arr, K3_arr, K4_arr,
@@ -3466,7 +4023,10 @@ def apply_real_lens_maslov(
                 _progress, verbose,
                 out_dtype=E_in.dtype,
                 lin_v3=_lin_v3, lin_v4=_lin_v4, k1_fit=_k1_fit,
+                diag=_lq_diag,
             )
+            _saddle_judgement(_lq_diag, on_saddle_unconverged,
+                              'local_quadrature')
     else:
         # N2 (audit): estimate the v2 oscillation count of the integrand
         # phase 2*pi*OPD(s2,v2) from the fitted coefficients -- see
@@ -3477,18 +4037,29 @@ def apply_real_lens_maslov(
         # output-resolution fix helps) -- warn and point at the asymptotic
         # evaluators, which are the correct choice at production NA.
         _v2_osc = _v2_oscillation_bound(mi, coef_opd)
-        if n_v2 < 4.0 * _v2_osc:
-            import warnings
-            warnings.warn(
+        _under = bool(n_v2 < 4.0 * _v2_osc)
+        if on_under_resolved_quadrature != 'ignore':
+            _fpr.note_guard('maslov:quadrature_resolution', fired=_under,
+                            disposition=on_under_resolved_quadrature,
+                            value=int(n_v2), threshold=float(4.0 * _v2_osc),
+                            where='apply_real_lens_maslov',
+                            n_v2_needed=int(np.ceil(4.0 * _v2_osc)) + 1)
+        if _under and on_under_resolved_quadrature in ('warn', 'error'):
+            _msg = (
                 f"apply_real_lens_maslov: integration_method='quadrature' "
                 f"with n_v2={n_v2} is under-resolved for this chart "
-                f"(~{_v2_osc:.0f} v2 oscillations; want n_v2 >~ "
-                f"{int(4 * _v2_osc)}).  Uniform quadrature will speckle "
-                f"regardless of output resolution or memory.  Increase "
-                f"n_v2, or use integration_method='local_quadrature' / "
-                f"'stationary_phase' (the correct evaluators at "
-                f"production NA).",
-                RuntimeWarning, _caller_stacklevel())
+                f"(~{_v2_osc:.0f} v2 oscillations; it needs n_v2 >= "
+                f"{int(np.ceil(4.0 * _v2_osc)) + 1}).  Uniform quadrature "
+                f"then speckles regardless of output resolution or memory.  "
+                f"n_v2={int(np.ceil(4.0 * _v2_osc)) + 1} (or n_v2 left unset, "
+                f"which sizes it) was the more accurate answer on every "
+                f"measured call.  (This reading flags no call measured "
+                f"accurate, but most inaccurate calls have enough samples "
+                f"and are not flagged by it.)")
+            if on_under_resolved_quadrature == 'error':
+                from .._guards import GuardRefusal
+                raise GuardRefusal(_msg)
+            warnings.warn(_msg, RuntimeWarning, _caller_stacklevel())
         # N1 + F2 (audit): the (N_out^2, M) Chebyshev design matrix G is used
         # ONLY by the quadrature integrator (its G @ H GEMMs).  The
         # stationary_phase / local_quadrature integrators evaluate the
@@ -3498,6 +4069,13 @@ def apply_real_lens_maslov(
         # (F2); instead we pass only the two cheap per-axis Vandermondes
         # ((poly_order+1, N_out) each) and let the integrator build a
         # per-output-row-band G on the fly.
+        # the work of the uniform quadrature, recorded as its cost figure
+        _fpr.note_resolved(maslov_quadrature_evaluations=(
+            float(N_out_coarse) ** 2 * float(n_v2) ** 2))
+        _st = _AUTO_SUB_STATE.get()
+        if _st is not None:
+            _AUTO_SUB_STATE.set((_st[0], _st[1], float(N_out_coarse) ** 2
+                                 * float(n_v2) ** 2))
         _progress('integrate', 0.61,
                   f'precomputing (s2)-axis basis on {N_out_coarse} points')
         Tx_1d = _chebyshev_vandermonde(
@@ -4022,6 +4600,10 @@ def _maslov_entrance_aperture(A_in, dx, dy, aperture_diameter, semi_diameters,
     return M
 
 
+#: The element below its record wrapper: what a configured call re-enters.
+_maslov_unrecorded = apply_real_lens_maslov.__wrapped__
+
+
 @_fpr.records_numerics
 def apply_real_lens_maslov_vector(
     E_vec: np.ndarray,
@@ -4117,6 +4699,9 @@ def apply_real_lens_maslov_vector(
         raise ValueError(
             "apply_real_lens_maslov_vector: E_vec must be (2, Ny, Nx) (the "
             f"E_x, E_y Jones components); got shape {E_vec.shape}.")
+    from .._guards import refuse_non_finite
+    refuse_non_finite(E_vec, 'apply_real_lens_maslov_vector', xp=np,
+                      what='input Jones field (E_x, E_y)')
     Ny, Nx = E_vec.shape[-2], E_vec.shape[-1]
     if dy is None:
         dy = dx
@@ -4320,12 +4905,25 @@ def _sample_real_bilinear(G, N, dx, dy, xq, yq):
     a ray outside is announced separately by
     :func:`_warn_if_aperture_exceeds_grid`.
     """
+    ix, iy, wx, wy = _bilinear_cells(N, dx, dy, xq, yq)
+    return _bilinear_gather(G, ix, iy, wx, wy)
+
+
+def _bilinear_cells(N, dx, dy, xq, yq):
+    """Cell indices and weights of :func:`_sample_real_bilinear` (the
+    driver's grid origin, queries clamped to the edge cell)."""
     fx = (np.asarray(xq) + (N / 2) * dx) / dx
     fy = (np.asarray(yq) + (N / 2) * dy) / dy
     ix = np.clip(np.floor(fx).astype(np.int64), 0, N - 2)
     iy = np.clip(np.floor(fy).astype(np.int64), 0, N - 2)
     wx = np.clip(fx - ix, 0.0, 1.0)
     wy = np.clip(fy - iy, 0.0, 1.0)
+    return ix, iy, wx, wy
+
+
+def _bilinear_gather(G, ix, iy, wx, wy):
+    """The bilinear combination of :func:`_sample_real_bilinear` on cells
+    already located (``iy`` counted from the first row of ``G``)."""
     return ((1.0 - wx) * (1.0 - wy) * G[iy, ix]
             + wx * (1.0 - wy) * G[iy, ix + 1]
             + (1.0 - wx) * wy * G[iy + 1, ix]
@@ -4727,6 +5325,398 @@ def _integrate_quadrature_cupy(
     return E_out_flat.reshape(N_out_coarse, N_out_coarse)
 
 
+#: Bar of the stationary-phase reading (``on_stationary_phase_error``): the
+#: size of the FIRST NEGLECTED term of the expansion, relative L2 over the
+#: output field (:func:`_stationary_phase_first_correction`).  2 % of the
+#: field, an accuracy level stated in advance, not fitted to fixtures.
+_SP_MAX_FIRST_CORRECTION = 0.02
+
+#: Bar of the chart-width reading (``on_chart_width``): the pupil chart's
+#: reach in Fresnel widths ``sqrt(wavelength / |B|)`` of the element's v2
+#: kernel at the output plane (``B`` the paraxial ABCD element plus the
+#: output leg).  Below it a uniform or local quadrature is cut where the
+#: integrand's phase has not begun to cancel.  MEASURED on 55 calls at a
+#: stated count against resolved references: the narrowest chart of a call
+#: under 1.5e-3 reached 2.30 widths (a fast singlet 10 mm past it), and the
+#: bar sits 10 % under it, so no such call is flagged; 25 of the 35 calls
+#: over 6e-3 read under it.  At the exit plane of three lenses (w 61 um
+#: Gaussian, 128 x 4 um, 1 um, chart width set through input_na) the error
+#: stops falling at 2.7 widths on the slowest of the three.  A chart at or
+#: above the bar is not thereby accurate.
+_CHART_MIN_FRESNEL_WIDTHS = 2.08
+
+
+#: Reach of the pupil chart, in Fresnel widths of the element's own kernel,
+#: when the caller does not size it and the integrator integrates over it:
+#: a field-sized chart narrower than this is widened to it (automatic v2
+#: count only), and ``collimated_input=True`` uses the lens NA plus this.
+#: MEASURED at the exit plane and 5 mm past three lenses (w 61 um Gaussian,
+#: 128 x 4 um, 1 um, against the split-step element refined in pitch and
+#: extent): 3 / 3.5 / 4 / 5 widths left at most 6.7e-3 / 2.4e-3 / 1.1e-3 /
+#: 5.2e-4 relative L2; the cost of the quadrature grows with the count the
+#: wider chart needs (about 1.7x the count of 3 widths at 4).
+_CHART_KERNEL_WIDTHS = 4.0
+
+#: Bar of the stationary-phase reading at which ``integration_method='auto'``
+#: raises the quadrature instead of keeping the saddle.  On beams no stop
+#: clips, the reading measured 1.37-1.41 times the field error (global phase
+#: free), so 4e-3 stands for about 3e-3 of the field.  A choice of
+#: integrator, not a refusal: a reading that over-reads (stop-clipped beams,
+#: 1.5-30x) costs time only.
+_SP_AUTO_RAISE_BAR = 4e-3
+
+
+#: Largest v2 count per axis at which the raised quadrature was MEASURED
+#: against the stationary-phase evaluation it replaces (counts 265-392 on
+#: 128 x 128 outputs: more accurate on every call, or equal within the
+#: reference's own uncertainty).  The kept-saddle warning names the raise as
+#: a remedy only up to this count.
+_RAISE_MEASURED_MAX = 392
+
+#: Predicted integrand evaluations above which a quadrature announces its
+#: work before it starts (one RuntimeWarning, in every branch).  MEASURED on
+#: two cores on default calls of 128-512 pixels: 1.5e6 to 3.6e6 evaluations
+#: per second, so the budget is about 55 to 130 s (the count is recorded on
+#: every call, ``maslov_quadrature_evaluations``).
+_LONG_WORK_EVALUATIONS = 2e8
+
+#: The two-core evaluation rates the notice quotes (measured range).
+_LONG_WORK_RATES = (1.5e6, 3.6e6)
+
+
+def _long_work_notice(method, n_out, n_v2, n_local, k, k_auto, raised, cap,
+                      sub_choice, auto_readings=None):
+    """The notice a quadrature gives before it starts when its predicted
+    integrand evaluations are over ``_LONG_WORK_EVALUATIONS``: the count,
+    how it arises, the measured time range, and the one remedy measured
+    cheaper at equal error -- the automatic output sampling, named only when
+    the caller stated a smaller one and its prediction allows it here.
+    When the automatic sampling kept every pixel, the notice gives the
+    predicted change of the field at the coarser samplings
+    (``auto_readings``, already computed), so a caller can state one."""
+    if method == 'quadrature':
+        per, what = float(n_v2) ** 2, f"{int(n_v2)}^2 v2 samples"
+    elif method == 'local_quadrature':
+        per, what = float(n_local) ** 2, f"{int(n_local)}^2 local samples"
+    else:
+        return
+    evals = float(n_out) ** 2 * per
+    if not evals > _LONG_WORK_EVALUATIONS:
+        return
+    how = (f"; integration_method='auto' raised the count from its "
+           f"stationary-phase candidate, n_v2_auto_cap={int(cap)}"
+           if raised else "")
+    remedy = ""
+    if not k_auto and int(k) < _AUTO_SUBSAMPLES[0]:
+        kk, rd = sub_choice()
+        if kk > int(k):
+            remedy = (f"  output_subsample='auto' would use {kk} here "
+                      f"(predicted relative L2 change "
+                      f"{rd[kk]['change']:.3g}), about "
+                      f"{(kk / float(k)) ** 2:.3g} times fewer evaluations; "
+                      f"measured with the full-grid error on default calls.")
+    elif k_auto and int(k) == 1 and auto_readings:
+        got = [(kk, r['change']) for kk, r in sorted(auto_readings.items(),
+                                                     reverse=True)
+               if r is not None and np.isfinite(r.get('change', np.nan))]
+        if got:
+            remedy = ("  output_subsample='auto' kept every pixel: " + "; ".join(
+                f"output_subsample={kk} is predicted to change the field by "
+                f"{c:.3g} ({kk * kk} times fewer evaluations)" for kk, c in got)
+                + f" (bar {_AUTO_SUBSAMPLE_MAX_CHANGE:g}); a stated "
+                f"output_subsample accepts that change.")
+    lo, hi = _LONG_WORK_RATES
+    warnings.warn(
+        f"apply_real_lens_maslov: the {method.replace('_', ' ')} will take "
+        f"about {evals:.3g} integrand evaluations ({int(n_out)}^2 output "
+        f"pixels at output_subsample={int(k)} times {what}{how}); measured "
+        f"{lo:.2g} to {hi:.2g} evaluations per second on two cores, about "
+        f"{evals / hi:.0f} to {evals / lo:.0f} s.{remedy}",
+        RuntimeWarning, _caller_stacklevel())
+
+
+def _warn_auto_saddle(need, eps, cap, reason):
+    """The warning of an 'auto' call that keeps the stationary-phase
+    evaluation: its reading, and the raise as a remedy only for counts where
+    it was measured better (``_RAISE_MEASURED_MAX``)."""
+    what = (f"whose first neglected term reads {eps:.3g} of the field "
+            f"(bar {_SP_AUTO_RAISE_BAR:g}; on beams no stop clips the "
+            f"reading has measured 1.4 times the error, on stop-clipped "
+            f"beams it makes no claim)")
+    remedy = ""
+    if reason != 'stationary-phase reading under its bar':
+        if int(need) <= _RAISE_MEASURED_MAX:
+            remedy = (f"  n_v2_auto_cap={int(need)} raises the uniform "
+                      f"quadrature to the count its chart needs ({int(need)} "
+                      f"samples per axis, about {int(need) ** 2:.3g} integrand "
+                      f"evaluations per output pixel); on the calls measured "
+                      f"that was more accurate, or equal within the "
+                      f"reference's own uncertainty.")
+        else:
+            remedy = (f"  The raise to {int(need)} samples per axis has not "
+                      f"been measured against this evaluator (measured up to "
+                      f"{_RAISE_MEASURED_MAX}), and no other remedy was "
+                      f"measured better on such calls.")
+    warnings.warn(
+        f"apply_real_lens_maslov: integration_method='auto' kept the "
+        f"leading-order stationary-phase evaluation ({reason}; uniform "
+        f"quadrature needs {int(need)} v2 samples per axis, cap "
+        f"n_v2_auto_cap={int(cap)}), {what}.  Near the exit plane of a "
+        f"focusing element that evaluator was measured 0.06 to 2.7 off."
+        f"{remedy}", RuntimeWarning, _caller_stacklevel())
+
+
+#: Smallest share of the in-box output pixels whose saddle point the Newton
+#: solve must find for a stationary-phase or local-quadrature evaluation to
+#: be returned (``on_saddle_unconverged``); the others come back as zero.
+#: MEASURED 47 mm past an f = 49.6 mm singlet (w 61 um Gaussian, 64 x 8 um,
+#: about 2.6 mm before its focus): the saddle was found on 2 % of the
+#: pixels, local quadrature returned 0.0000 of the power (1.0 off) and
+#: stationary phase 7.1 times it (2.9 off), while uniform quadrature at its
+#: automatic count was 3.5e-3 off the split-step element.  A structural
+#: failure of the evaluator, not an accuracy estimate.
+_SADDLE_MIN_CONVERGED = 0.5
+
+
+def _converged_share(xp, converged, inbox):
+    """Share of the in-box output pixels whose saddle the Newton solve found
+    (``xp`` the array module the integrator ran on); 1.0 with no in-box
+    pixel.  Read by :func:`_saddle_judgement` on both paths."""
+    n_in = int(xp.count_nonzero(inbox))
+    if n_in == 0:
+        return 1.0
+    return float(int(xp.count_nonzero(converged & inbox)) / n_in)
+
+
+def _saddle_judgement(diag, policy, method):
+    """Record the share of in-box pixels whose saddle was found, and refuse
+    (default) / warn when it is under ``_SADDLE_MIN_CONVERGED``."""
+    if policy == 'ignore':
+        return
+    frac = float(diag.get('converged_fraction', 1.0))
+    _fpr.note_resolved(maslov_saddle_converged_fraction=frac)
+    fired = bool(frac < _SADDLE_MIN_CONVERGED)
+    msg = None
+    if fired:
+        who = (f"integration_method={method!r} found" if method != 'auto' else
+               "integration_method='auto' kept its stationary-phase "
+               "candidate, which found")
+        msg = (f"apply_real_lens_maslov: {who} "
+               f"the saddle point on only {frac:.1%} of the output pixels; the "
+               f"others would be returned as zero (bar "
+               f"{_SADDLE_MIN_CONVERGED:.0%}).  Measured on such a call (2.6 mm "
+               f"before a focus): this evaluator was 1.0 to 2.9 off while "
+               f"integration_method='quadrature' with its automatic count was "
+               f"3.5e-3 off.  on_saddle_unconverged='warn' returns the field "
+               f"anyway, 'record' records the share only.")
+    _fpr.note_guard('maslov:saddle_converged', fired=fired, disposition=policy,
+                    value=frac, threshold=_SADDLE_MIN_CONVERGED,
+                    where='apply_real_lens_maslov', message=msg, method=method)
+    if fired and policy == 'error':
+        from .._guards import GuardRefusal
+        raise GuardRefusal(msg)
+    if fired and policy == 'warn':
+        warnings.warn(msg, RuntimeWarning, _caller_stacklevel())
+
+
+def _chart_width_judgement(widths, fresnel_w, na_proxy, method, policy,
+                           na_lens=0.0, chart_given=False):
+    """Record (and under 'warn' / 'error' act on) the chart-width reading
+    for the integrators the chart cuts (uniform and local quadrature)."""
+    if policy == 'ignore':
+        return
+    if method not in ('quadrature', 'local_quadrature') or widths is None:
+        _fpr.note_guard('maslov:chart_width', fired=None, disposition=policy,
+                        where='apply_real_lens_maslov',
+                        message=('not judged: the integrator does not '
+                                 'integrate over the chart'
+                                 if widths is not None else
+                                 'not judged: paraxial B not available'))
+        return
+    fired = bool(widths < _CHART_MIN_FRESNEL_WIDTHS)
+    msg = None
+    if fired:
+        _na_k = max(_CHART_KERNEL_WIDTHS * fresnel_w - na_lens, 0.0)
+        remedy = (f"input_na={_na_k:.4g} states a chart of "
+                  f"{_CHART_KERNEL_WIDTHS:g} widths (with a count that chart "
+                  f"needs; the count reading says whether n_v2 suffices)")
+        if not chart_given:
+            remedy = (f"Leaving n_v2 automatic widens the chart to "
+                      f"{_CHART_KERNEL_WIDTHS:g} widths (on four calibration "
+                      f"calls whose stated count was 9.7e-3 to 0.19 off, the "
+                      f"automatic count was 4.5e-4 to 1.6e-3 off), or "
+                      f"{remedy}.")
+        else:
+            remedy = 'Stating ' + remedy.replace(' states ', ' gives ') + '.'
+        msg = (f"apply_real_lens_maslov: the pupil chart reaches direction "
+               f"cosine {na_proxy:.4f}, {widths:.2f} Fresnel widths of the "
+               f"element's own kernel at this output plane (sqrt(wavelength "
+               f"/ |B|) = {fresnel_w:.4f}; bar {_CHART_MIN_FRESNEL_WIDTHS:g}).  "
+               f"The v2 integral is then cut where its phase has not begun "
+               f"to cancel.  {remedy}  "
+               f"on_chart_width='record' records this reading without "
+               f"acting on it, 'ignore' skips it.")
+    _fpr.note_guard('maslov:chart_width', fired=fired, disposition=policy,
+                    value=widths, threshold=_CHART_MIN_FRESNEL_WIDTHS,
+                    where='apply_real_lens_maslov', message=msg,
+                    fresnel_width=fresnel_w, chart_na=float(na_proxy))
+    if fired and policy == 'error':
+        from .._guards import GuardRefusal
+        raise GuardRefusal(msg)
+    if fired and policy == 'warn':
+        warnings.warn(msg, RuntimeWarning, _caller_stacklevel())
+
+
+def _input_hessian_sampler(E_in, mask, modulus_only, N, dx, dy):
+    """A callable ``(xq, yq) -> (Exx, Exy, Eyy)``: the finite-difference
+    Hessian of the input the saddle samples (the entrance stop applied, so a
+    hard edge under the beam is in it), bilinearly sampled at the saddle
+    entrance points.  ``modulus_only`` (the input's own phase is in the
+    saddle) differentiates ``|E|``.  Read by the stationary-phase reading.
+
+    The Hessian is formed only on the rows the queries need (plus a
+    two-row halo, which makes ``np.gradient``'s values there the full-grid
+    ones), never on the whole grid: callers pass queries in row-sorted
+    chunks (:func:`_stationary_phase_first_correction`)."""
+    E = np.asarray(E_in)
+
+    def sample(xq, yq):
+        ix, iy, wx, wy = _bilinear_cells(N, dx, dy, xq, yq)
+        r0, r1 = int(iy.min()), int(iy.max()) + 1        # rows r0..r1 used
+        b0, b1 = max(r0 - 2, 0), min(r1 + 3, N)          # block with halo
+        G = E[b0:b1] * mask[b0:b1] if mask is not None else E[b0:b1]
+        G = (np.abs(G).astype(np.float64) if modulus_only
+             else np.asarray(G, dtype=np.complex128))
+        if G.shape[0] >= 2:
+            Gy, Gx = np.gradient(G, float(dy), float(dx))
+        else:                                            # a one-row grid
+            Gx = np.gradient(G, float(dx), axis=1)
+            Gy = np.zeros_like(G)
+        del G
+        lo, hi = r0 - b0, r1 - b0 + 1
+        out = []
+        for g, ax, h in ((Gx, 1, dx), (Gx, 0, dy), (Gy, 0, dy)):
+            H = (np.gradient(g, float(h), axis=ax) if g.shape[ax] >= 2
+                 else np.zeros_like(g))[lo:hi]
+            out.append(_bilinear_gather(H, ix, iy - r0, wx, wy))
+        return tuple(out)
+    return sample
+
+
+def _sp_judgement(diag, policy, requested):
+    """Record (and under 'warn' / 'error' act on) the stationary-phase
+    reading of one CPU stationary-phase evaluation."""
+    if policy == 'ignore':
+        return
+    eps = float(diag.get('first_correction_rel', float('nan')))
+    _fpr.note_resolved(maslov_stationary_phase_first_correction=eps)
+    fired = bool(eps > _SP_MAX_FIRST_CORRECTION)
+    msg = None
+    if fired:
+        msg = (f"apply_real_lens_maslov: the stationary-phase evaluation "
+               f"(integration_method={requested!r}) has a first neglected "
+               f"term of {eps:.3g} of the field (bar "
+               f"{_SP_MAX_FIRST_CORRECTION:g}): the saddle's Fresnel zone is "
+               f"wide against the input's variation along the chart, or the "
+               f"plane is near a caustic.  on_stationary_phase_error='record' "
+               f"records this reading without acting on it, 'ignore' skips "
+               f"it.")
+    _fpr.note_guard('maslov:stationary_phase_error', fired=fired,
+                    disposition=policy, value=eps,
+                    threshold=_SP_MAX_FIRST_CORRECTION,
+                    where='apply_real_lens_maslov', message=msg,
+                    requested=requested,
+                    n_pixels=int(diag.get('n_pixels', 0)))
+    if fired and policy == 'error':
+        from .._guards import GuardRefusal
+        raise GuardRefusal(msg)
+    if fired and policy == 'warn':
+        warnings.warn(msg, RuntimeWarning, _caller_stacklevel())
+
+
+class _Lazy:
+    """An element-wise product evaluated only where it is indexed, so the
+    chunked reading of :func:`_stationary_phase_first_correction` holds no
+    full-size temporary."""
+
+    def __init__(self, fn):
+        self._fn = fn
+
+    def __getitem__(self, k):
+        return self._fn(k)
+
+
+def _SpAmp(abs_J, amp_sp, phase_sp):
+    return _Lazy(lambda k: abs_J[k] * amp_sp[k] * phase_sp[k])
+
+
+def _SpScaled(arrays, scales):
+    return tuple(_Lazy(lambda k, a=a, s=s: a[k] / s)
+                 for a, s in zip(arrays, scales))
+
+
+def _stationary_phase_first_correction(E_star, opd_star, amp, s1x, s1y, J,
+                                       H, det_H, ok, sample_hessian,
+                                       chunk=1 << 13):
+    """Relative size of the first neglected term of the stationary-phase
+    evaluation, ``{'first_correction_rel', 'n_pixels'}``.
+
+    DERIVATION.  At one output pixel the integral is
+    ``I = int a(v) exp(i pi v^T H v) d^2v`` about the saddle (``v`` the
+    physical output direction cosine measured from the saddle, ``H`` the
+    Hessian of the phase in waves, ``a`` everything else).  With the
+    Gaussian-moment identity ``<v v^T> = (i / (2 pi)) H^{-1}`` for the weight
+    ``exp(i pi v^T H v)``, a second-order Taylor expansion of ``a`` gives
+
+        I = I_0 [1 + (i / (4 pi)) tr(H^{-1} grad^2 a) / a(0) + ...],
+
+    and the leading-order evaluator keeps ``I_0`` only.  The amplitude is the
+    input sampled along the chart, ``a(v) = E_in(s1(v)) |J|^(1/2)``, so
+    ``grad^2 a ~ J^T (grad_s^2 E_in) J`` with ``J = ds1/dv2``.  The quantity
+    returned is the relative L2 norm, over the converged in-box pixels, of
+    that correction field against the leading-order field.  It grows as the
+    Fresnel zone of the saddle (``H^{-1}``) widens against the scale on which
+    the input varies along the chart and diverges at a caustic, where
+    ``det H -> 0``.  NOT included: the cubic / quartic phase terms, the
+    variation of ``|J|`` and the first-derivative terms of ``s1(v)``.
+
+    Evaluated in chunks of ``chunk`` pixels taken in the order of the input
+    row their entrance point falls in, so the Hessian is formed on a band of
+    rows at a time and no full-size temporary is held (``amp`` is the
+    real-or-complex amplitude factor ``|J| a phase`` of the evaluator; the
+    leading-order field is ``E_star exp(2 pi i opd) amp``).
+    """
+    j11, j12, j21, j22 = J
+    H33, H34, H44 = H
+    idx = np.flatnonzero(ok)
+    if idx.size == 0:
+        return {'first_correction_rel': float('inf'), 'n_pixels': 0}
+    idx = idx[np.argsort(np.asarray(s1y)[idx], kind='stable')]
+    num2 = den2 = 0.0
+    n_ok = 0
+    for c0 in range(0, idx.size, int(chunk)):
+        k = idx[c0:c0 + int(chunk)]
+        Exx, Exy, Eyy = sample_hessian(s1x[k], s1y[k])
+        a11, a12, a21, a22 = j11[k], j12[k], j21[k], j22[k]
+        # C = J^T M J with M the input Hessian (s-space)
+        c11 = a11 * (a11 * Exx + a21 * Exy) + a21 * (a11 * Exy + a21 * Eyy)
+        c12 = a11 * (a12 * Exx + a22 * Exy) + a21 * (a12 * Exy + a22 * Eyy)
+        c22 = a12 * (a12 * Exx + a22 * Exy) + a22 * (a12 * Exy + a22 * Eyy)
+        dh = det_H[k]
+        dh = np.where(np.abs(dh) > 0, dh, np.inf)
+        tr = (H44[k] * c11 - 2.0 * H34[k] * c12 + H33[k] * c22) / dh
+        factor = np.exp(2j * np.pi * opd_star[k]) * amp[k]
+        lead = E_star[k] * factor
+        corr = (1j * tr / (4.0 * np.pi)) * factor
+        m = np.isfinite(corr) & np.isfinite(lead)
+        den2 += float(np.sum(np.abs(lead[m]) ** 2))
+        num2 += float(np.sum(np.abs(corr[m]) ** 2))
+        n_ok += int(np.count_nonzero(m))
+    den, num = float(np.sqrt(den2)), float(np.sqrt(num2))
+    return {'first_correction_rel': (num / den if den > 0 else float('inf')),
+            'n_pixels': n_ok}
+
+
 def _integrate_stationary_phase(
     coef_opd, coef_s1x, coef_s1y, mi,
     K1_arr, K2_arr, K3_arr, K4_arr,
@@ -4742,8 +5732,14 @@ def _integrate_stationary_phase(
     _progress, verbose,
     out_dtype=np.complex128,
     lin_v3=0.0, lin_v4=0.0, k1_fit=None,
+    sample_hessian=None, diag=None,
 ):
     """Leading-order stationary-phase (Gaussian-moment) evaluation.
+
+    ``sample_hessian`` / ``diag`` (both optional): when given, the size of the
+    FIRST NEGLECTED term of the expansion is measured and stored in ``diag``
+    (see :func:`_stationary_phase_first_correction`); the returned field is
+    unchanged.
 
     v4.14.0: ``out_dtype`` defaults to ``np.complex128`` for back-
     compat; callers pass ``E_in.dtype`` to preserve complex64 inputs.
@@ -4856,6 +5852,18 @@ def _integrate_stationary_phase(
               * abs_J
               * amp_sp
               * phase_sp).astype(out_dtype)
+
+    if diag is not None:
+        diag['converged_fraction'] = _converged_share(np, converged_mask,
+                                                      inbox_flat)
+    if diag is not None and sample_hessian is not None:
+        diag.update(_stationary_phase_first_correction(
+            Eobj_star, opd_star, _SpAmp(abs_J, amp_sp, phase_sp),
+            s1x_star, s1y_star,
+            _SpScaled((ds1x_du3, ds1x_du4, ds1y_du3, ds1y_du4),
+                      (v2x_h, v2y_h, v2x_h, v2y_h)),
+            (H33_phys, H34_phys, H44_phys), det_H_phys,
+            converged_mask & inbox_flat, sample_hessian))
 
     not_conv = ~converged_mask
     if not_conv.any():
@@ -5366,9 +6374,13 @@ def _integrate_local_quadrature(
     n_samples, window_sigma,
     _progress, verbose,
     out_dtype=np.complex128,
-    lin_v3=0.0, lin_v4=0.0, k1_fit=None,
+    lin_v3=0.0, lin_v4=0.0, k1_fit=None, diag=None,
 ):
     """Gaussian-windowed local quadrature about the per-pixel saddle.
+
+    ``diag`` (optional): receives ``converged_fraction``, the share of the
+    in-box output pixels whose saddle the Newton solve found (the others are
+    returned as zero).
 
     Samples the integrand on a lattice that is laid out on the PRINCIPAL
     AXES of the phase Hessian (not the coordinate axes), tapers it with a
@@ -5411,6 +6423,9 @@ def _integrate_local_quadrature(
     u_v2x, u_v2y, converged = _maslov_newton_saddle_cpu(   # shared CPU (S2-14)
         _opd_and_derivs, coef_opd, u_s2x_flat, u_s2y_flat, inbox_flat,
         newton_iter, newton_tol, lin_v3, lin_v4, k1_fit=k1_fit)
+    if diag is not None:
+        diag['converged_fraction'] = _converged_share(np, converged,
+                                                      inbox_flat)
 
     _progress('integrate', 0.72, 'computing Hessian eigen-scales')
     _, _, _, H33, H34, H44 = _opd_and_derivs(
@@ -5541,15 +6556,10 @@ def _maslov_output_reference(prescription, wavelength, d_out, n_out,
     if carrier is not None:
         R, L, M = _carrier_radius_tilt(carrier)
         q = 0.0 if not np.isfinite(R) or R == 0.0 else 1.0 / R
-    try:
-        _M = np.asarray(rt.system_abcd_prescription(
-            prescription, wavelength)[0], dtype=np.float64)
-    except (ValueError, RuntimeError, ZeroDivisionError, KeyError,
-            np.linalg.LinAlgError, IndexError, TypeError, AttributeError):
+    _M = _paraxial_abcd(prescription, wavelength, d_out, n_out)
+    if _M is None:
         return None
-    A = _M[0, 0] + (float(d_out) / float(n_out)) * _M[1, 0]
-    B = _M[0, 1] + (float(d_out) / float(n_out)) * _M[1, 1]
-    C, D = _M[1, 0], _M[1, 1]
+    (A, B), (C, D) = _M
     den = A + B * q
     if not (np.all(np.isfinite([A, B, C, D])) and abs(den) > 1e-12):
         return None
@@ -5559,6 +6569,189 @@ def _maslov_output_reference(prescription, wavelength, d_out, n_out,
         return None
     return quadratic_reference(c0=tx, d0=ty, c1=cur, d2=cur,
                                k0=2.0 * np.pi / float(wavelength))
+
+
+#: The output samplings ``output_subsample='auto'`` chooses from, largest
+#: first.  Measured on default calls of singlets and a cemented doublet
+#: (collimated, diverging and converging Gaussians, 128-512 pixels): 3
+#: returned the full-resolution field to within 1e-6 of its error against a
+#: resolved reference on every call; larger values were refused by the
+#: upsample check on diverging inputs and are not chosen automatically.
+_AUTO_SUBSAMPLES = (3, 2)
+
+#: Largest predicted relative L2 change of the upsample an automatic choice
+#: may have: half of 5e-4, the change within which the automatic choice is
+#: to return the full-grid field.  The prediction is the in-band
+#: interpolation error of the coarse samples (the resampler's spectral
+#: estimate) together with the content above the coarse band, which the
+#: coarse samples alias and cannot show: ``sqrt(rel_l2**2 + 2 * out)``.
+#: MEASURED on 54 calls against resolved references (see the docstring of
+#: :func:`apply_real_lens_maslov`): the change the upsample made was 0.36 to
+#: 1.48 times this prediction wherever it exceeded 1e-5, larger only where
+#: the full-grid output carries its own error above the coarse band.
+_AUTO_SUBSAMPLE_MAX_CHANGE = 2.5e-4
+
+#: The paraxial magnification ``|A|`` below which the prediction makes no
+#: claim (an output plane near an image of the input), and 'auto' keeps the
+#: full output grid.
+_AUTO_SUBSAMPLE_MIN_A = 0.2
+
+
+def _masked_spectrum(E_masked):
+    """``fft2`` of the masked input copy, written over the copy where the
+    FFT can (the copy is the prediction's own: no second array of the
+    input's size is held)."""
+    import scipy.fft
+    E = np.asarray(E_masked)
+    if not np.iscomplexobj(E):
+        E = E.astype(np.complex128)
+    return scipy.fft.fft2(E, overwrite_x=True)
+
+
+def _predicted_upsample(E_masked, dx, dy, wavelength, prescription,
+                        d_out, n_out, carrier, k, spectrum=None):
+    """``{'deficit', 'rel_l2', 'out_of_band', 'change'}``: what the upsample
+    of ``output_subsample=k`` is predicted to do, from the inputs alone
+    (before any ray is traced); ``None`` where the prediction makes no
+    claim.  ``spectrum``: ``fft2(E_masked)``, when the caller has it;
+    without it the spectrum is taken IN PLACE of ``E_masked``, so pass a copy
+    the caller does not read again (the element passes its own masked copy).
+
+    The paraxial ABCD matrix of the element and its output leg is split as
+    ``Q(C / A) M(A) P(B / A)``: free space ``B / A``, a magnification ``A``,
+    and the paraxial output sphere ``C / A`` -- the sphere the Step-5
+    upsample reads its coarse field against.  So the field the upsample
+    interpolates is the masked input carried over ``B / A`` and magnified by
+    ``A``.  Two parts are predicted from one FFT of the masked input:
+
+    * the content above the coarse band (``out_of_band``): the share of the
+      input's spectral power at or above ``|A| / (2 k dx)`` on either axis
+      -- the coarse samples alias it, so no estimate made from them sees it;
+    * the in-band error (``deficit``, ``rel_l2``): the coarse samples
+      themselves, evaluated exactly from the spectrum (paraxial transfer and
+      the band-limited interpolation are separable, so no full-grid array is
+      formed; a coarse node that reads its input outside the sampled field
+      reads zero there, as the element's input read does), times the output
+      sphere, against the reference the upsample
+      uses (the caller's carrier, when given), read by the resampler's
+      spectral estimate
+      (:func:`~lumenairy._math.field_resample.residual_step_report`).
+
+    ``change`` combines them, ``sqrt(rel_l2**2 + 2 * out_of_band)``.
+    Memory: the spectrum is taken in place of the masked copy (one array of
+    the input's size, complex128), the coarse samples are ``1 / k**2`` of
+    it, and every other work array is kept to a sixteenth of it.
+    Measured at 1024 and 2048 pixels (a flat and a diverging input, the
+    one-time set-up of a process's first call excluded): peak traced memory
+    of the choice 1.27 to 1.45 times the input array, the masked copy
+    included; 0.35 to 3.3 s on two cores."""
+    from .._math import field_resample as _fr
+    M = _paraxial_abcd(prescription, wavelength, d_out, n_out)
+    if M is None:
+        return None
+    (A, B), (C, _D) = M
+    if not (np.all(np.isfinite(M)) and abs(A) >= _AUTO_SUBSAMPLE_MIN_A):
+        return None
+    ny, nx = E_masked.shape
+    S = _masked_spectrum(E_masked) if spectrum is None else spectrum
+    fx = np.fft.fftfreq(nx, d=dx)
+    fy = np.fft.fftfreq(ny, d=dy)
+    # the content above the coarse band, summed in row bands
+    inx = np.abs(fx) < abs(A) / (2.0 * k * dx)
+    iny = np.abs(fy) < abs(A) / (2.0 * k * dy)
+    tot = inb = 0.0
+    # work arrays are kept to a sixteenth of the input's size
+    budget = max(1 << 15, (nx * ny) // 16)
+    step = max(1, budget // max(nx, 1))
+    for r0 in range(0, ny, step):
+        blk = S[r0:r0 + step]
+        p2 = blk.real * blk.real + blk.imag * blk.imag
+        tot += float(p2.sum())
+        inb += float(p2[iny[r0:r0 + step]][:, inx].sum())
+        del p2
+    if not tot > 0.0:
+        return None
+    out = max(1.0 - inb / tot, 0.0)
+    # the coarse lattice of Step 3 at this k (one node per side past the
+    # stride grid), in output coordinates, read at 1 / A in the input's
+    z = float(B / A)
+    lam = float(wavelength)
+    x0, y0 = -(nx / 2) * dx, -(ny / 2) * dy
+    n_sx, n_sy = nx // k, ny // k
+    xc = (np.arange(n_sx + 2) - n_sx / 2 - 1) * (dx * k)
+    yc = (np.arange(n_sy + 2) - n_sy / 2 - 1) * (dy * k)
+    def _rows(u, u0, f, n, d, r0, r1):
+        # rows r0:r1 of the band-limited interpolation matrix (columns: the
+        # frequencies f), the paraxial transfer folded into its phase (cos /
+        # sin written in place); a node that reads its input outside the
+        # sampled field reads zero there, as the element's input read does
+        # (the band-limited interpolant alone would wrap the field around)
+        v = u[r0:r1] - u0
+        ph = np.outer(v, f)
+        ph *= 2.0 * np.pi
+        ph -= (np.pi * lam * z * f * f)[None, :]
+        W = np.empty(ph.shape, dtype=S.dtype)
+        np.cos(ph, out=W.real)
+        np.sin(ph, out=W.imag)
+        W /= n
+        W[(v < 0.0) | (v > (n - 1) * d)] = 0.0
+        return W
+
+    # Sc = Wy S Wx^T, accumulated over blocks of the spectrum's rows and
+    # columns of the coarse lattice, so no work array exceeds the budget
+    Sc = np.zeros((yc.size, xc.size), dtype=np.complex128)
+    cstep = max(1, budget // max(nx, 1))
+    rstep = max(1, budget // max(yc.size, cstep, 1))
+    for j0 in range(0, ny, rstep):
+        j1 = min(ny, j0 + rstep)
+        Wy = _rows(yc / A, y0, fy[j0:j1], ny, dy, 0, yc.size)  # (yc, j)
+        for c0 in range(0, xc.size, cstep):
+            c1 = min(xc.size, c0 + cstep)
+            Sc[:, c0:c1] += Wy @ (S[j0:j1] @ _rows(xc / A, x0, fx, nx, dx,
+                                                  c0, c1).T)
+        del Wy
+    k0 = 2.0 * np.pi / lam
+    ref = _maslov_output_reference(prescription, wavelength, d_out, n_out,
+                                   carrier)
+    for r in range(yc.size):
+        # the output sphere, less the reference the upsample uses, row by row
+        ph = (0.5 * k0 * float(C / A)) * (xc * xc + yc[r] * yc[r])
+        if ref is not None:
+            ph = ph - np.asarray(ref(xc, np.full_like(xc, yc[r])))
+        Sc[r] *= np.exp(1j * ph)
+    rep = _fr.residual_step_report(Sc, extend='edge', band_elems=budget)
+    rel = float(rep.get('rel_l2', float('nan')))
+    return {'deficit': float(rep.get('deficit', float('nan'))),
+            'rel_l2': rel, 'out_of_band': out,
+            'change': float(np.sqrt(rel * rel + 2.0 * out))}
+
+
+def _choose_output_subsample(E_masked, dx, dy, wavelength, prescription,
+                             d_out, n_out, carrier):
+    """``(k, readings)``: the largest ``k`` in ``_AUTO_SUBSAMPLES`` whose
+    predicted change is at most ``_AUTO_SUBSAMPLE_MAX_CHANGE``, else 1;
+    ``readings`` maps each k tried to its prediction (``None``: no claim).
+    ``E_masked`` is the prediction's own copy: its spectrum is taken in
+    place of it."""
+    readings = {}
+    S = None
+    for k in _AUTO_SUBSAMPLES:
+        if min(E_masked.shape) // k < 8:
+            readings[k] = None
+            continue
+        try:
+            if S is None:
+                S = _masked_spectrum(E_masked)
+            r = _predicted_upsample(E_masked, dx, dy, wavelength,
+                                    prescription, d_out, n_out, carrier, k,
+                                    spectrum=S)
+        except (ValueError, FloatingPointError, MemoryError):
+            r = None
+        readings[k] = r
+        if (r is not None and np.isfinite(r['change'])
+                and r['change'] <= _AUTO_SUBSAMPLE_MAX_CHANGE):
+            return k, readings
+    return 1, readings
 
 
 def _maslov_entrance_radius(aperture_diameter, semi_diameters):
@@ -5670,7 +6863,7 @@ def _integrate_stationary_phase_cupy(
     v2x_h, v2y_h,
     E_in_gpu, N, dx, dy,
     newton_iter, newton_tol,
-    out_dtype=np.complex128, lin_v3=0.0, lin_v4=0.0, k1_fit=None,
+    out_dtype=np.complex128, lin_v3=0.0, lin_v4=0.0, k1_fit=None, diag=None,
 ):
     """CuPy GPU twin of :func:`_integrate_stationary_phase`.
 
@@ -5701,6 +6894,8 @@ def _integrate_stationary_phase_cupy(
     u_v2x, u_v2y, converged = _maslov_newton_saddle_xp(
         xp, opd6, cop, u_s2x, u_s2y, inbox, newton_iter, newton_tol,
         lin_v3, lin_v4, k1_fit=k1_dev)
+    if diag is not None:
+        diag['converged_fraction'] = _converged_share(xp, converged, inbox)
 
     opd_star, g3, g4, H33, H34, H44 = opd6(cop, u_s2x, u_s2y, u_v2x, u_v2y)
     opd_star = opd_star + lin_v3 * u_v2x + lin_v4 * u_v2y
@@ -5750,7 +6945,7 @@ def _integrate_local_quadrature_cupy(
     E_in_gpu, N, dx, dy,
     newton_iter, newton_tol,
     n_samples, window_sigma,
-    out_dtype=np.complex128, lin_v3=0.0, lin_v4=0.0, k1_fit=None,
+    out_dtype=np.complex128, lin_v3=0.0, lin_v4=0.0, k1_fit=None, diag=None,
 ):
     """CuPy GPU twin of :func:`_integrate_local_quadrature`.
 
@@ -5782,6 +6977,8 @@ def _integrate_local_quadrature_cupy(
     u_v2x, u_v2y, converged = _maslov_newton_saddle_xp(
         xp, opd6, cop, u_s2x, u_s2y, inbox, newton_iter, newton_tol,
         lin_v3, lin_v4, k1_fit=k1_dev)
+    if diag is not None:
+        diag['converged_fraction'] = _converged_share(xp, converged, inbox)
 
     _, _, _, H33, H34, H44 = opd6(cop, u_s2x, u_s2y, u_v2x, u_v2y)
     if k1_dev is not None:

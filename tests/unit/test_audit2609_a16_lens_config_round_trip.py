@@ -286,8 +286,9 @@ def test_to_kwargs_emits_only_requests_unless_asked_for_defaults():
     n_fields = sum(len(_dataclass_defaults(d)) for _, d, _ in lc._GROUPS)
     # 42 across geometry/numerics/resources + LensPhysics's 9.  WP-C2
     # round 3 (2026-09-20) added LensNumerics.renormalize and
-    # .sphere_normal, taking 49 to 51.
-    assert len(everything) == n_fields == 51, (
+    # .sphere_normal, taking 49 to 51; LensNumerics.maslov_output_subsample
+    # (the Maslov element's own output sampling, default 'auto') makes 52.
+    assert len(everything) == n_fields == 52, (
         f'to_kwargs(include_defaults=True) emitted {len(everything)} of '
         f'{n_fields} fields.')
     assert everything['newton_poly_order'] == 8
@@ -306,6 +307,7 @@ def test_to_kwargs_for_an_entry_point_is_exactly_what_it_accepts(ep):
                               beam_centre=(0.0, 1e-6), roi=(0, 4, 0, 4)),
         numerics=LensNumerics(bandlimit=False, wave_propagator='rs',
                               ray_subsample=4, output_subsample=2,
+                              maslov_output_subsample=2,
                               remap_order=5, displaced_n_side=513,
                               min_coarse_samples_per_aperture=8,
                               fit_radius_beam_factor=1.5,
@@ -406,6 +408,8 @@ def test_requests_is_to_kwargs():
     (LensNumerics, dict(ray_subsample=0), 'ray_subsample'),
     (LensNumerics, dict(ray_subsample=2.5), 'ray_subsample'),
     (LensNumerics, dict(output_subsample=0), 'output_subsample'),
+    (LensNumerics, dict(maslov_output_subsample=0),
+     'maslov_output_subsample'),
     (LensNumerics, dict(remap_order=2), 'remap_order'),
     (LensNumerics, dict(newton_poly_order=0), 'newton_poly_order'),
     (LensNumerics, dict(newton_max_iters=0), 'newton_max_iters'),
@@ -463,6 +467,7 @@ def test_post_init_accepts_every_documented_legal_value():
                  carrier=np.zeros((4, 4)), beam_centre=None, roi=None)
     LensNumerics(bandlimit=False, wave_propagator='rayleigh_sommerfeld',
                  ray_subsample=1, output_subsample=4, remap_order=5,
+                 maslov_output_subsample=3,
                  min_coarse_samples_per_aperture=0,
                  fit_radius_beam_factor=1.5, newton_fit='spline',
                  newton_poly_order=12, newton_max_iters=1,

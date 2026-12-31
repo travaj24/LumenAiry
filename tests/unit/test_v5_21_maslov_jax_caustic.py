@@ -109,6 +109,11 @@ def test_maslov_integration_method_auto_matches_and_is_fast():
     chart's v2-oscillation count and is byte-identical to it: uniform
     'quadrature' when well-resolved (low-NA), an asymptotic evaluator when
     uniform quadrature would over-run its sample cap (high-NA oscillatory).
+    This holds when the concrete calls get the same chart (``input_na``
+    stated) and output sampling, and 'auto' stays in the automatic count range
+    (``n_v2_auto_cap`` at the automatic limit, 256): a raised count, or the
+    kernel-sized chart of an automatic count, is a call no concrete method
+    at its own defaults makes.
 
     v5.46 (audit S2): the asymptotic arm is now ``'stationary_phase'``, not
     ``'local_quadrature'``.  Measured on an f = 6 mm N-BK7 biconvex at its
@@ -135,19 +140,30 @@ def test_maslov_integration_method_auto_matches_and_is_fast():
     # a beam dark at the grid edge: w 50 um on the 0.256 mm grid (edge 1.4e-3 of peak); the
     # former w 2 mm filled it (edge 0.996), where stationary phase quantises the hard edge
     E = np.exp(-(X ** 2 + Y ** 2) / (0.05e-3) ** 2).astype(np.complex128)
+    # The chart is stated as the field-sized one (the element's own
+    # statistic, bit for bit) and 'auto' is kept to the automatic count range
+    # (n_v2_auto_cap=256): the subject is that 'auto' IS one concrete method,
+    # and with the default kernel-sized chart and raise this pair of calls
+    # took 726 s instead of under a minute (measured).
+    from lumenairy.elements.lenses_maslov import _measured_input_na
+    # The output sampling is stated too: the automatic one applies to the
+    # uniform quadrature only, so 'auto' resolving to an asymptotic
+    # evaluator would otherwise run on a coarser grid than that evaluator
+    # called by name.
+    same = dict(wavelength=lam, dx=dx, output_subsample=1,
+                input_na=_measured_input_na(E, lam, dx, dx, N)[0])
     for ap, back in [(3e-3, 40e-3), (10e-3, 48e-3)]:
         Fa = apply_real_lens_maslov(E, prescription=_singlet(back, ap),
-                                    wavelength=lam, dx=dx,
-                                    integration_method='auto')
+                                    integration_method='auto',
+                                    n_v2_auto_cap=256, **same)
         Fq = apply_real_lens_maslov(E, prescription=_singlet(back, ap),
-                                    wavelength=lam, dx=dx,
-                                    integration_method='quadrature')
+                                    integration_method='quadrature', **same)
         Fl = apply_real_lens_maslov(E, prescription=_singlet(back, ap),
-                                    wavelength=lam, dx=dx,
-                                    integration_method='local_quadrature')
+                                    integration_method='local_quadrature',
+                                    **same)
         Fs = apply_real_lens_maslov(E, prescription=_singlet(back, ap),
-                                    wavelength=lam, dx=dx,
-                                    integration_method='stationary_phase')
+                                    integration_method='stationary_phase',
+                                    **same)
         # auto must be byte-identical to exactly one concrete method
         deltas = {'quadrature': float(np.max(np.abs(Fa - Fq))),
                   'local_quadrature': float(np.max(np.abs(Fa - Fl))),

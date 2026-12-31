@@ -451,12 +451,13 @@ def test_fga_output_beam_leaving_its_grid_is_off_by_its_measured_error():
     err = float(np.linalg.norm(out - ref) / np.linalg.norm(ref))
     assert 3.4e-3 < err < 4.2e-3, err
 
-@known('D10 (Maslov collimated)', 'probe_maslov.py',
-       'collimated_input=True: rank-deficient canonical fit, raw power 0.083, profile '
-       "error 0.996 -- what the default call now returns (normalize_output='none' since "
-       "s1-maslov-norm); an explicit normalize_output='power' reports P = 1 with profile "
-       'error 0.948, which is what the old default hid it behind')
 def test_D10_maslov_collimated_input():
+    """Was a strict expected failure: with collimated_input=True the pupil
+    chart was the lens term alone, a point (rank-deficient canonical fit, raw
+    power 0.083, profile error 0.996).  The chart is now the lens NA plus four
+    Fresnel widths of the element's kernel: measured power 1.0004 and focal
+    intensity-profile error 2.8e-4 (bars 1e-3 and 5e-3); kept as a
+    regression test."""
     cs, dx, E = _beam('ss', 256)
     out = la.apply_real_lens_maslov(E, prescription=cs['presc'], wavelength=LAM, dx=dx,
                                     collimated_input=True, normalize_output='none')
@@ -554,22 +555,23 @@ def _anamorphic_fixture():
     return E, p, dx, dy
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError,
-    reason='Maslov on an anamorphic grid (dy = 2 dx) gains power: unscaled P 1.0258, refused '
-           'by default by the passivity guard; the pixel ellipticity is right (review of '
-           's1-maslov-norm round 2, section 2; ledger s1-maslov-norm round 3, C3).  '
-           'Reproducer: this test with on_power_gain="ignore"')
 def test_maslov_anamorphic_grid_conserves_power():
-    """Target: the analytic element on the same anamorphic grid (independent,
-    applies the stop).  Tolerance 1e-2 = the passivity margin, the largest
-    evaluator over-shoot the library accepts on a validated fixture."""
+    """Was a strict expected failure: on this anamorphic grid (dy = 2 dx) the
+    field-sized chart (1.0 Fresnel widths of the kernel) returned unscaled P
+    1.0258.  The default chart is now four widths: P 0.99967 against the
+    analytic element's 0.99968 (measured); kept as a regression test.  The
+    output is evaluated on every fourth pixel (output_subsample=4, then
+    upsampled; P 0.99967 at 2 as well): the full-resolution call needs 153 v2
+    samples per axis and took minutes.  Target: the analytic element on the
+    same anamorphic grid (independent, applies the stop).  Tolerance 1e-2 =
+    the passivity margin."""
     E, p, dx, dy = _anamorphic_fixture()
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
         mas = np.asarray(la.apply_real_lens_maslov(
             E, prescription=p, wavelength=LAM, dx=dx, dy=dy, ray_field_samples=14,
-            ray_pupil_samples=14, poly_order=6, on_power_gain='ignore'))
+            ray_pupil_samples=14, poly_order=6, on_power_gain='ignore',
+            output_subsample=4))
         ana = np.asarray(la.apply_real_lens(E, prescription=p, wavelength=LAM, dx=dx, dy=dy))
     pin = float(np.sum(np.abs(E) ** 2))
     P, T = float(np.sum(np.abs(mas) ** 2)) / pin, float(np.sum(np.abs(ana) ** 2)) / pin

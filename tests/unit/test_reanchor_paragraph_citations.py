@@ -117,8 +117,11 @@ def test_the_published_5_47_0_citations_are_caught():
     # envelope_diffraction keyword pair (`_lens_traced.py:10364`,
     # `elements/lens_config.py:1339`), and the semi-diameter resolver
     # becoming one shared function in trace.py (`jax_trace.py:961`,
-    # `raytrace/trace.py:1288`).
-    assert len(changed) == 78, f'{len(changed)} reported:\n{joined}'
+    # `raytrace/trace.py:1288`).  Plus three whose lines the Maslov
+    # element's imports and its output-sampling configuration field moved
+    # (`lenses_maslov.py:143-211`, `lens_config.py:450`,
+    # `lens_config.py:556`).
+    assert len(changed) == 81, f'{len(changed)} reported:\n{joined}'
     assert len(notes) == 10 and all(
         'time(s) at the base and' in n for n in notes), notes
 
